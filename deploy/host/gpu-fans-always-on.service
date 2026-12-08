@@ -1,0 +1,12 @@
+[Unit]
+Description=Disable AMDGPU zero-RPM fan mode on all GPUs
+After=multi-user.target
+
+[Service]
+Type=oneshot
+# Zero-RPM disable is unsupported on some cards (e.g. R9700 blowers, which never
+# stop their fans) — treat ENOTSUPP as success, fail only on unexpected errors.
+ExecStart=/bin/sh -c 'rc=0; for f in /sys/bus/pci/devices/*/gpu_od/fan_ctrl/fan_zero_rpm_enable; do [ -e "$f" ] || continue; if echo 0 > "$f" 2>/dev/null; then echo c > "$f" || rc=1; echo "zero-RPM disabled: $f"; else echo "zero-RPM not supported (skipped): $f"; fi; done; exit $rc'
+
+[Install]
+WantedBy=multi-user.target

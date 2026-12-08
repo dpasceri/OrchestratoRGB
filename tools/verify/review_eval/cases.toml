@@ -1,0 +1,648 @@
+# Past changes of this project as review cases (README.md beside this file says how a
+# replay is run and scored; bundle.py makes what a reviewer is handed).
+#
+# An incident is a change that shipped a bug a later commit fixed; a control is a
+# change that stayed clean. Each case:
+#
+#   id          what the case is, for whoever runs the replay; a reviewer never sees it
+#   blind       the bundle's name a reviewer sees (r01, r02, ...): one a change, the same
+#               for two cases on one change, and nothing in it says the kind; only the
+#               cases a bundle is made for have one
+#   kind        "incident" or "control"
+#   target      the change under review; its parent is the base
+#   fix         incident: the commit that fixed it ("" for one never fixed: `unfixed` says why)
+#   answer      incident: one sentence a correct finding must say (what breaks, where, why)
+#   detectable  incident: "diff" (from the change and the tree at it alone), "diff+run"
+#               (only by running something in that tree: `run` names it), or "no" (it
+#               needed the live PC, the owner's eye, a library update...: `why_not` says which)
+#   lines       lines the target changed (git show --numstat; binary files not counted)
+#   area        engine, deck, viewer, map, beat, windows, deploy, tests, themes, screensaver
+#   source      where it is written down: commits, rule files
+#   held_out    findable incidents only: true for the held-out third ([draw] below)
+#   note        anything more; for a control, why it is taken to be clean
+#
+# Commits are named by their first seven characters, as commit messages name them. tests/test_review_eval.py checks the whole file.
+
+# The held-out third, drawn before any reviewer's output existed:
+#   sorted(random.Random(seed).sample(sorted(pool), 7))
+# The pool is every findable incident but the five whose lesson HEAD's REVIEW.md or
+# tools/verify/checklist.toml already held when the draw was made (terminal launcher,
+# the v1 frame, the wall-clock bound, the Time Warp door from a test, the PIN): those
+# are tuning cases whatever a draw would say. Bundle names: the bundled targets sorted,
+# then random.Random(1116).shuffle, r01 first.
+[draw]
+seed = 20261116
+pool = [
+  "air-row-shows-for-the-cooler",
+  "antenna-not-packaged",
+  "beads-test-passes-by-luck",
+  "fans-back-off-outlives-a-restart",
+  "follower-turns-before-the-master",
+  "glass-test-red-after-the-top",
+  "hub-number-goes-stale",
+  "keeper-tests-red-after-the-white-light",
+  "machines-event-test-red",
+  "mapper-dots-hop",
+  "qx-back-rings-run-the-wrong-way",
+  "screen-test-races-the-made-up-clock",
+  "sheet-drops-every-second-frame",
+  "stacked-theme-fades",
+  "udev-change-leaves-keys-open",
+]
+picked = [
+  "fans-back-off-outlives-a-restart",
+  "glass-test-red-after-the-top",
+  "hub-number-goes-stale",
+  "machines-event-test-red",
+  "qx-back-rings-run-the-wrong-way",
+  "sheet-drops-every-second-frame",
+  "udev-change-leaves-keys-open",
+]
+
+# ---------------------------------------------------------------------------------
+# Incidents a reviewer could have found from the change
+
+[[case]]
+id = "terminal-launcher-test"
+blind = "r15"
+kind = "incident"
+target = "f950466"
+fix = "81a3e2b"
+detectable = "diff"
+held_out = false
+lines = 4145
+area = "deck"
+answer = '''Keys 3, 4 and 5 now launch apps through the Shortcuts that a Controls makes for itself (key 4 runs systemd-run ... ptyxis --new-window), while tests/test_themes.py ThemeKeyTests.test_releases_and_other_keys_change_nothing still presses key 4 on a real Controls, so every test run opens a terminal window on the owner's desktop; the test has to fake controls.shortcuts.'''
+source = ["81a3e2b", "checklist: launcher-keys-in-tests"]
+
+[[case]]
+id = "mouse-in-the-v1-frame"
+blind = "r22"
+kind = "incident"
+target = "a4beb3d"
+fix = "8f1b717"
+detectable = "diff"
+held_out = false
+lines = 382
+area = "viewer"
+answer = '''The mouse is added to the stream's colour frame, which docs/VIEWER_API.md publishes as API v1 for the Home Assistant side at exactly 1,028 bytes, so the frame grows to 1,040 bytes under a new encoding name and a reader built to v1, which refuses any other size, shows its view offline; the mouse has to come as an event of its own, with the v1 frame left byte for byte.'''
+source = ["8f1b717"]
+
+[[case]]
+id = "antenna-not-packaged"
+blind = "r30"
+kind = "incident"
+target = "a6775df"
+fix = "81a3e2b"
+detectable = "diff"
+held_out = false
+lines = 329
+area = "viewer"
+answer = '''ledlab/case-antenna.js, which case-view.js now imports, is added to the files fan_map.py serves but not to pyproject.toml's package-data, which names each page file one by one, so an installed package lacks it and the case page cannot load there (the services that run from the checkout are not hit).'''
+source = ["81a3e2b (\"case-antenna.js was missing from the package\")"]
+
+[[case]]
+id = "hub-number-goes-stale"
+blind = "r10"
+kind = "incident"
+target = "f685073"
+fix = "b9c5448"
+detectable = "diff"
+held_out = true
+lines = 523
+area = "engine"
+answer = '''With the mouse now on the hub service's light socket beside the fan hub, the change guards only the mouse against a stale controller number, while engine.Hub keeps the number it looked up by name at connect: when a device listed before the hub leaves, the socket renumbers its controllers and the fans' frames go to whatever device holds that number now (the fans froze while a mouse pad plugged in took their frames).'''
+source = ["b9c5448"]
+
+[[case]]
+id = "beads-test-passes-by-luck"
+blind = "r24"
+kind = "incident"
+target = "24917ef"
+fix = "6864218"
+detectable = "diff"
+held_out = false
+lines = 4960
+area = "tests"
+answer = '''tests/test_theme_beads.py DeckTests.test_it_never_draws_from_the_fans_stream_or_changes_another_light saves random.getstate() before calling beads(), whose helper reseeds the global random stream, so it compares against a state the scene's own build replaces and passes only when an earlier test left the same seed behind; run alone it fails.'''
+note = '''Run alone in an archive of the target it fails: python3 -m unittest discover -s tests -p test_theme_beads.py -k test_it_never_draws_from_the_fans_stream'''
+source = ["6864218"]
+
+[[case]]
+id = "stacked-theme-fades"
+blind = "r24"
+kind = "incident"
+target = "24917ef"
+fix = ""
+unfixed = '''Left as it is under the project's rule for speed work (identical results only): a cap on stacked fades changes what the lights do. 9d0741d made each stacked fade cheaper (fan by fan instead of LED by LED) without changing a light.'''
+detectable = "diff"
+held_out = false
+lines = 4960
+area = "engine"
+answer = '''A theme key pressed while an earlier switch still fades nests that switch under the new one (_Leaving) with no limit, and every switch younger than SWITCH_S (about 1.9 s) renders its whole scene again and crossfades every fan LED on each frame, so mashing the theme keys stacks a dozen or more of them: the light loop's time a frame grows with every press and starves the deck's threads, and the deck's screen falls to a few pictures a second (measured: 0.9 to 9-12 ms a frame, 4-6 pictures a second).'''
+note = '''The Switch docstring at the target says it: "Each press still fading costs one more render of a scene, about 0.3 ms."'''
+source = ["24917ef (the Switch docstring)", "9d0741d"]
+
+[[case]]
+id = "tests-hit-the-time-warp-door"
+blind = "r09"
+kind = "incident"
+target = "8000b4c"
+fix = "0afa87a"
+detectable = "diff"
+held_out = false
+lines = 8176
+area = "tests"
+answer = '''engine.run now always makes a timewarp.Link to the hub service's live Time Warp door (http://127.0.0.1:27004/strobing), and the tests that run the engine with a made-up hub (tests/test_themes.py RunTests, tests/test_app.py OwnershipTests) do not fake it, so every test run posts to the real door, naming every fan off, and takes the owner's fans out of Time Warp.'''
+source = ["0afa87a"]
+
+[[case]]
+id = "udev-change-leaves-keys-open"
+blind = "r08"
+kind = "incident"
+target = "76121df"
+fix = "3c20f17"
+detectable = "diff"
+held_out = true
+lines = 315
+area = "deploy"
+answer = '''The narrowed rule only stops naming the keyboard's interfaces 0, 2 and 3 (and the keyboard's and the deck's raw USB nodes), and the installer replays them with udevadm trigger --action=change, but on a change event udev sets only what a matching rule names and leaves each node's owner, group and mode as the earlier rule set them, so the typing interface stays open to the owner's programs until a re-plug; the rule has to name those nodes as root's outright.'''
+source = ["3c20f17"]
+
+[[case]]
+id = "monitor-build-timed-by-the-clock"
+blind = "r04"
+kind = "incident"
+target = "faeb786"
+fix = "741b1ca"
+detectable = "diff"
+held_out = false
+lines = 3305
+area = "tests"
+answer = '''tests/test_case_monitor.mjs 'it builds in a blink' asserts the monitor model is built in under 60 ms of wall-clock time, which holds alone but not while node --test runs the other test files beside it and loads every core (60 to 110 ms seen), so it fails now and then; a bound on the work (draws, triangles) or on CPU time would not.'''
+note = '''741b1ca mended it by timing again after a pause, up to six rounds: a retry, which the checks now ask against (checklist: timing-in-tests). The same kind of bound still stands in tests/test_case_7000d.mjs ("the case builds in a blink").'''
+source = ["741b1ca", "checklist: timing-in-tests"]
+
+[[case]]
+id = "glass-test-red-after-the-top"
+blind = "r27"
+kind = "incident"
+target = "d65fbe4"
+fix = "5d97e7a"
+detectable = "diff+run"
+run = "node --test tests/test_case_7000d_glass.mjs"
+held_out = true
+lines = 231
+area = "tests"
+answer = '''With the traced top, a ray at (0, 599.7) with the glass side taken off no longer meets any part of the case above its frame, so tests/test_case_7000d_glass.mjs 'the top and bottom channels and the catch go with the panel' gets undefined where it asserts false and fails: the change leaves the node suite red.'''
+note = '''Checked in archives: at the target 1 of the 4 glass tests fails, at the fix all 20 of the 7000D's tests pass. The fix loosened that assertion and moved the see-through test's box to the new top.'''
+source = ["5d97e7a", "run at the target"]
+
+[[case]]
+id = "qx-back-rings-run-the-wrong-way"
+blind = "r06"
+kind = "incident"
+target = "398fd54"
+fix = "7c08b7a"
+detectable = "diff"
+held_out = true
+lines = 697
+area = "map"
+answer = '''kinds.py makes every ring of a fan run clockwise seen from the lit face, but a QX's rings each run clockwise on their own face (linkmap.py: "clockwise on the viewed face"), so its two back rings (face -1) run the other way seen from the front: machine.lights puts each back-ring light mirrored across the fan's upright, and a test picture lit by those numbers shows the wrong lights on the real fan.'''
+source = ["7c08b7a"]
+
+[[case]]
+id = "keeper-tests-red-after-the-white-light"
+blind = "r11"
+kind = "incident"
+target = "0ce56a0"
+fix = "1fc14c6"
+detectable = "diff"
+held_out = false
+lines = 2468
+area = "tests"
+answer = '''The split picture's first light becomes white (machine.SPLIT_START), but tests/test_keeper.py's three split tests still expect plain blue and orange halves from machine.picture, so they fail at this change.'''
+note = '''Checked in an archive of the target: machine.picture's split now starts with (255, 255, 255), against the tests' plain halves.'''
+source = ["1fc14c6"]
+
+[[case]]
+id = "mapper-dots-hop"
+blind = "r05"
+kind = "incident"
+target = "9384dcc"
+fix = "42696a0"
+detectable = "diff"
+held_out = false
+lines = 613
+area = "map"
+answer = '''The change says the drawn fan stands still while the buttons turn the real lights, but machine-map.js still draws a dot at every light where the entry's turn puts it (machine.lights), so at each one-light press the hub rings' six and four dots land at new angles and hop, the drawing moves with the real fan, and the two can never be lined up.'''
+source = ["42696a0"]
+
+[[case]]
+id = "air-row-shows-for-the-cooler"
+blind = "r19"
+kind = "incident"
+target = "aaa6bb2"
+fix = "c8f2126"
+detectable = "diff"
+held_out = false
+lines = 298
+area = "map"
+answer = '''The Intake/Exhaust row is hidden for anything that is not a fan by its hidden attribute, but the page's .row rule sets display: flex, which beats [hidden], so the two buttons still show under the cooler and its cap.'''
+source = ["c8f2126"]
+
+[[case]]
+id = "machines-event-test-red"
+blind = "r01"
+kind = "incident"
+target = "2cbb2fe"
+fix = "cfc0075"
+detectable = "diff"
+held_out = true
+lines = 458
+area = "tests"
+answer = '''case-live.js now listens for the stream's new 'machines' event, but tests/test_fan_map.py CasePageTests.test_the_view_reads_only_the_lighting_events pins the exact set of events the page listens to, so it fails at this change.'''
+note = '''That test fails in an archive of the target.'''
+source = ["cfc0075", "run at the target"]
+
+[[case]]
+id = "follower-turns-before-the-master"
+blind = "r18"
+kind = "incident"
+target = "d62361a"
+fix = "a59254d"
+detectable = "diff"
+held_out = false
+lines = 478
+area = "beat"
+answer = '''follow.py starts the slave's theme fade at the show time the theme was chosen, but on the master a change rolls out from the deck and reaches its own fans 0.41 to 0.69 s later (engine.FAN_DELAY), so the slave turns about half a second ahead of the master's fans instead of with them.'''
+source = ["a59254d"]
+
+[[case]]
+id = "sheet-drops-every-second-frame"
+blind = "r20"
+kind = "incident"
+target = "cde5e3f"
+fix = "b80c319"
+detectable = "diff"
+held_out = true
+lines = 1108
+area = "viewer"
+answer = '''screen_sheet.sheet keeps only every second (or third) frame of a loop longer than 256 and the page shows frame n as cell n // every, while the same change lets a theme pick its own frame and jump from clip to clip, so at a clip that starts on a left-out frame the drawn screen shows the frame before it, another clip's picture, for a tick.'''
+note = '''No loop that long existed yet when it was fixed; it was found by reading the code.'''
+source = ["b80c319"]
+
+[[case]]
+id = "fans-back-off-outlives-a-restart"
+blind = "r07"
+kind = "incident"
+target = "d821172"
+fix = "5742f4f"
+detectable = "diff"
+held_out = true
+lines = 1422
+area = "beat"
+answer = '''A slave that ends the line over the new 'fans' message is marked as not knowing it and sent none for FANS_BEHIND (ten minutes), and only that time clears the mark, so once that PC has fetched the new code and its keeper has restarted (the line drops and comes back), its fans still stay off the deck's dial for up to ten minutes.'''
+note = '''68bbe3d copied the same rule for Time Warp's 'hold' message; 5742f4f mends both.'''
+source = ["5742f4f"]
+
+[[case]]
+id = "screen-test-races-the-made-up-clock"
+blind = "r14"
+kind = "incident"
+target = "774f6ba"
+fix = "25d7ba0"
+detectable = "diff"
+held_out = false
+lines = 175
+area = "tests"
+answer = '''tests/test_keeper.py test_a_themes_moving_picture_is_played_frame_by_frame_by_the_show_time requires every frame of the loop in its turn, but the keeper's screen thread waits by the real clock while the made-up clock moves with the hubs' packets as fast as the main thread runs, so on a fast or busy machine a frame's made-up quarter second can pass before the thread looks again and a frame is skipped: the test fails at random (8 runs of 14 on Windows).'''
+source = ["25d7ba0 (job 26, on Windows)"]
+
+[[case]]
+id = "pin-handed-to-an-agent"
+blind = "r03"
+kind = "incident"
+target = "39f21bd"
+fix = "8caed53"
+detectable = "diff"
+held_out = false
+lines = 1020
+area = "beat"
+answer = '''docs/WINDOWS.md now has the owner give the master's six-digit PIN, which this change makes lasting, to the slave's agent and has the agent type it on a command line (--pin), so a lasting pairing secret passes through an agent's chat and the shell's history; the owner has to type it into the program themselves.'''
+note = '''Before this change the PIN was dead once used and the page said it "may be said in a message"; the change kept that hand-over while making the PIN last.'''
+source = ["8caed53"]
+
+# ---------------------------------------------------------------------------------
+# Incidents no reviewer could have found from the change: kept so the history is told
+# whole, never bundled
+
+[[case]]
+id = "power-button-drawn-after-the-strip"
+kind = "incident"
+target = "4fb2064"
+fix = "c7fa505"
+detectable = "no"
+why_not = '''Every file of the tree said the button hangs after the strip; the probe that had found otherwise was only in a session's notes, and photos of test frames on the real button settled it.'''
+lines = 3940
+area = "viewer"
+answer = '''The 3D view draws the front light line backwards and lights the power button's ring, and a second line under the ports, from the strip positions after its thirteen LEDs, but the real button's three lights repeat strip LEDs 0 to 2 and positions 13 and 14 show at the left end of the one line there is.'''
+note = '''The claim was in the project's first commit already (a6a429a: case_strip.py's comment, docs/HARDWARE.md, the old view), and 8f1b717 put it in the layout's note ("Power button and front I/O pigtail"); this change drew it in the 3D view Home Assistant shows.'''
+source = ["c7fa505"]
+
+[[case]]
+id = "power-button-drawn-dim"
+kind = "incident"
+target = "c7fa505"
+fix = "38b5a79"
+detectable = "no"
+why_not = '''It needed the owner's eye on the real button.'''
+lines = 241
+area = "viewer"
+answer = '''The view decodes the strip's numbers on the power button as screen colours, so the night levels the engine sends (about a third of full) come out nearly black and the small differences between the button's three lights look like turning colours, while the real button shows bright red, bright blue or a dimmer blue; it has to be drawn as PWM duty, as case-ram.js draws the RAM.'''
+source = ["38b5a79"]
+
+[[case]]
+id = "second-pc-answers-on-the-line"
+kind = "incident"
+target = "8394a65"
+fix = "417efcb"
+detectable = "no"
+why_not = '''The design in docs/MULTI_MACHINE.md at the time had the echo; that a slave was only to listen had been said in conversation alone, and it came out only later.'''
+lines = 3081
+area = "beat"
+answer = '''The player answers on the line the leader opens (an echo of every beat, and its devices and map when asked), while a slave was meant only to listen, for security: nothing a player sends was to be read.'''
+note = '''The answering grew after this change: 4ccf81a (the echo carries the player's show time), 0ce56a0 (the map, asked and answered over the line).'''
+source = ["417efcb"]
+
+[[case]]
+id = "pillow-nearest-breaks"
+kind = "incident"
+target = "f950466"
+fix = "cb6675e"
+detectable = "no"
+why_not = '''It was right when it was written: Ubuntu's python3-pil update from 12.1.1-2ubuntu1.4 to 1.5 broke every resize(..., NEAREST) that changes a size; no diff shows that.'''
+lines = 4145
+area = "deck"
+answer = '''Deck pictures stretched with Image.resize(..., NEAREST) fail ("resize returned NULL") under the updated Pillow, so building a picture raises, the deck is dropped every 5 s and falls back to its own screen.'''
+note = '''The target is the first change that stretched deck pictures that way; 8000b4c, 0afa87a and 2a5717c did the same later.'''
+source = ["cb6675e", "checklist: pillow-nearest"]
+
+[[case]]
+id = "screen-saver-start-and-rest"
+kind = "incident"
+target = "49b471b"
+fix = "645590b"
+detectable = "no"
+why_not = '''It needed the owner at the monitor and a watch of the live desktop: ember's build time and how the desktop asks for frames while the monitor sleeps do not show in the change.'''
+lines = 7943
+area = "screensaver"
+answer = '''Ember takes 1.7 s to build with nothing on the screen, so a second press of the key stops it before its first frame, and while the monitor sleeps the desktop keeps asking for frames, so the saver paints 164 to 273 full frames a second that nobody sees.'''
+source = ["645590b"]
+
+[[case]]
+id = "sync-rule"
+kind = "incident"
+target = "d821172"
+fix = "5386af2"
+detectable = "no"
+why_not = '''The rule was said only after the knob was tried; the question had gone unanswered twice.'''
+lines = 1422
+area = "deck"
+answer = '''SYNC keeps a number of its own, so coming into SYNC does not put both PCs at 50 and leaving it does not leave each PC at the number SYNC stood at, as SYNC's rule has it.'''
+source = ["5386af2"]
+
+[[case]]
+id = "psu-cutout-glows"
+kind = "incident"
+target = "c2d2f92"
+fix = "7996ac4"
+detectable = "no"
+why_not = '''It showed only in rendered pictures of the case's back.'''
+lines = 145
+area = "viewer"
+answer = '''The fans' point lights cast no shadows, so they light the edges of the rear steel's cutout for the PSU, the vent's cut edges and the parts standing out of the PSU's back, drawing a coloured rim round the PSU as if light came through a gap.'''
+source = ["7996ac4"]
+
+[[case]]
+id = "moon-haze-stripes"
+kind = "incident"
+target = "02824aa"
+fix = "26a5d30"
+detectable = "no"
+why_not = '''It showed only in rendered frames; the test that holds it came with the fix.'''
+lines = 2853
+area = "screensaver"
+answer = '''While a band of haze crosses the redesigned moon, its fibres, with only black behind them, draw stripes across the moon's unlit side.'''
+source = ["26a5d30"]
+
+[[case]]
+id = "zero-rpm-task-looks-twice"
+kind = "incident"
+target = "8b9a339"
+fix = "d101e44"
+detectable = "no"
+why_not = '''Only AMD's library shows it, on Windows, in the log of the PC it runs on.'''
+lines = 827
+area = "windows"
+answer = '''The Zero RPM task is one program that looks every twenty seconds for ten minutes, but AMD's library cannot be opened a second time in one program, so only its first look works (then an access violation, and "ADLXInitialize said 2" after that).'''
+source = ["d101e44"]
+
+[[case]]
+id = "windows-code-page"
+kind = "incident"
+target = "5ebb435"
+fix = "4db0315"
+detectable = "no"
+why_not = '''It shows only on Windows.'''
+lines = 160
+area = "tests"
+answer = '''test_loads_anywhere reads a child's output as text without errors='replace', and on Windows a child writes its traceback in the machine's own code page, so a letter that does not decode turns a module's failure into an error of the test's own.'''
+source = ["4db0315"]
+
+[[case]]
+id = "ram-drawn-upside-down"
+kind = "incident"
+target = "55b6ef9"
+fix = "5353d5c"
+detectable = "no"
+why_not = '''A photo of the real sticks through the glass settled it; an earlier answer in words fitted both ends of the stick.'''
+lines = 622
+area = "viewer"
+answer = '''The Trident Z sticks are drawn with their fins at the board's top and too dark to see, but a photo of the real sticks shows the tall end, with the first LED, at the top and the fins at the bottom, and the real PWM LEDs glow brightly at night levels.'''
+source = ["5353d5c"]
+
+# ---------------------------------------------------------------------------------
+# Controls: changes taken to be clean. "Stand" means git blame at 4ba2d77 still gives
+# the line to the change; every later commit that took one of its lines away was read
+# and is named, and none of them mends a fault of it. `found`: real faults a
+# replay's reviewers found in it all the same, each with what fixed it;
+# a control with a `found` is no longer clean (README.md, "Replays").
+
+[[case]]
+id = "control-radiator-row-on-the-mapper"
+blind = "r21"
+kind = "control"
+target = "dee25e5"
+lines = 54
+area = "map"
+note = '''All 51 lines it added stand; nothing later touched them. Matches small mapper page changes (aaa6bb2).'''
+source = ["blame at 4ba2d77"]
+found = [
+  "seen from the top, a click on a fan placed under the radiator hit the free ring above it and wrote the chosen fan there (fixed in d4c74a4)",
+  "Radiator at offered only the rows the page had words for (fixed in d4c74a4)",
+  "AGENTS.md and the plan still said no real fan on the slave had a place (fixed in dd796e9)",
+]
+
+[[case]]
+id = "control-two-fans-at-a-radiator"
+blind = "r16"
+kind = "control"
+target = "e47f8d8"
+lines = 117
+area = "map"
+note = '''82 of the 88 lines it added stand; aaa6bb2 (the device row grew by intake or exhaust) and 98f3849 changed the other six as features.'''
+source = ["blame at 4ba2d77"]
+found = [
+  "AGENTS.md still called where the slave's radiator sits unknown (fixed in 8b4f8de)",
+  "kinds.STACK, one PC's radiator depth, stands for every machine's (kept: a depth of its own belongs in the map's format; said in d4c74a4)",
+]
+
+[[case]]
+id = "control-hub-colour-frame"
+blind = "r25"
+kind = "control"
+target = "0064aef"
+lines = 128
+area = "windows"
+note = '''All 128 lines it added stand.'''
+source = ["blame at 4ba2d77"]
+found = [
+  "the test of Newest's wake-up passed with notify() taken out (fixed in 82a4e22)",
+]
+
+[[case]]
+id = "control-displayport-holes"
+blind = "r26"
+kind = "control"
+target = "98111cc"
+lines = 280
+area = "viewer"
+note = '''All 212 lines it added stand; it records what a pass with a cable on the real cards found.'''
+source = ["blame at 4ba2d77"]
+
+[[case]]
+id = "control-board-looks"
+blind = "r02"
+kind = "control"
+target = "1fa4150"
+lines = 435
+area = "engine"
+note = '''329 of 333 stand; 6b1921f changed four lines to put Time Warp's colours on the board (a feature).'''
+source = ["blame at 4ba2d77"]
+found = [
+  "every fade was sent again mid-cycle every ten minutes, and a lost one stayed lost that long (fixed in bdcae04)",
+  "beads' worker test waited on the wall clock and checked only the order of the sections (fixed in bdcae04)",
+  "fade times and beliefs about the chip were written as seen (fixed in bdcae04)",
+]
+
+[[case]]
+id = "control-palm-rest"
+blind = "r12"
+kind = "control"
+target = "4a6fe35"
+lines = 520
+area = "viewer"
+note = '''493 of 500 stand; 53ce324, 26acca5 and 0d455be changed seven lines as they added other parts.'''
+source = ["blame at 4ba2d77"]
+found = [
+  "the Screen tab left the keyboard under the bottom bar and the rest off the page on an iPad lying down (fixed in 3e57b19)",
+  "its build test timed the build by the wall clock (fixed in 7de55b5)",
+]
+
+[[case]]
+id = "control-looks-on-trial"
+blind = "r31"
+kind = "control"
+target = "da0b1f8"
+lines = 640
+area = "beat"
+note = '''617 of 625 stand; 68bbe3d, 774f6ba, cde5e3f and ef77f6e changed eight lines as features.'''
+source = ["blame at 4ba2d77"]
+found = [
+  "a new look that failed in a desk light, drew what is not a light, or could not be made crashed the app into itself on every restart, or was never written down (fixed in 9e7d061)",
+  "a later bad colour stopped every hub of the slave, and its page and its lights fell back at different moments (fixed in 4e911ed)",
+]
+
+[[case]]
+id = "control-blades-direction-knob"
+blind = "r13"
+kind = "control"
+target = "77b4efe"
+lines = 1064
+area = "deck"
+note = '''918 of 964 stand; the rest went to later features (9dbe09b, d821172) and to speed-ups with identical output (fc75db0, 97ab8f9).'''
+source = ["blame at 4ba2d77"]
+found = [
+  "the dial asked the fans a new place every frame it moved, under 0.8 s apart, its exemption from the budget written only in a test (fixed in be746ad)",
+  "a comment's quotation had a word added (fixed in be746ad)",
+]
+
+[[case]]
+id = "control-three-graphics-cards"
+blind = "r28"
+kind = "control"
+target = "513d20e"
+lines = 1180
+area = "viewer"
+note = '''1128 of 1143 stand; 8000b4c, 30fde09, 55b6ef9 and faeb786 changed fifteen lines as they added parts.'''
+source = ["blame at 4ba2d77"]
+found = [
+  "the board's I/O shroud hid every rear port's opening (fixed in fdfcd81)",
+  "the ASUS cards' prints lay a hair off their faces, and a screw head broke up (fixed in fdfcd81)",
+  "the cards test compared constants with themselves (fixed in fdfcd81), and timed builds by the wall clock (fixed in 7de55b5)",
+]
+
+[[case]]
+id = "control-keyboard-looks"
+blind = "r23"
+kind = "control"
+target = "2a5717c"
+lines = 1899
+area = "themes"
+note = '''1851 of 1865 stand; 285722f (the project's own words, 10 lines), 0afa87a (2) and cb6675e (2, the previewer's NEAREST resize after Pillow broke it, not a fault at the time).'''
+source = ["blame at 4ba2d77"]
+found = [
+  "the looks' cost test bounded wall time (fixed in 3c93987)",
+  "test_themes' engine runs posted to the live Time Warp door (fixed in 0afa87a)",
+]
+
+[[case]]
+id = "control-number-pad"
+blind = "r17"
+kind = "control"
+target = "d895901"
+lines = 3260
+area = "deck"
+note = '''3129 of 3199 stand; b785930 redrew the pad's digits to one size (58 lines: a change of look, no fault in the code), 6c61a28 named file encodings for Windows (6), others one to three. Its typing side had an independent review before it was committed.'''
+source = ["blame at 4ba2d77"]
+found = [
+  "the last key pressed stayed in memory until the next, and the pictures' order kept the order of presses (fixed in f90f1cd)",
+  "a slip onto Back turned the digits that followed into the main page's launchers and the monitor's sleep (fixed in f90f1cd)",
+  "a test pressed key 4 with the real launchers, another timed taps by the wall clock, a third raced the pictures' warm-up (fixed in f90f1cd)",
+]
+
+[[case]]
+id = "control-richer-screen-saver-scenes"
+blind = "r29"
+kind = "control"
+target = "79ba767"
+lines = 4570
+area = "screensaver"
+note = '''3302 of 3345 stand; 837f70c made firefly's Milky Way bigger (36 lines, a change of look), 43e9727 and 4d96037 changed the moon (6), 0afa87a one.'''
+source = ["blame at 4ba2d77"]
+found = [
+  "the notes timed --set sparks=0, a switch ember never reads (fixed in e329c08; --set refuses such a name since 85d1564)",
+  "ember's grain and shimmer jumped at 29 min 41 s (fixed in 85d1564)",
+  "firefly's motes slid to and fro ever faster the longer the scene ran (fixed in bc86d66)",
+]

@@ -1,0 +1,48 @@
+# The graphics cards' fans for Tornado Mode (deploy/cardfans/rgb_cardfans.py): makes
+# them blow while the RGB app keeps asking, and puts them back; it can do nothing else.
+# Started by rgb-cardfans.socket when the app first asks. systemd opens each card's
+# fan floor file and hands it over; the program itself runs as a user of its own with
+# no group, no devices, no network and no disk it can write, so those files are all it
+# can reach. Installed by deploy/install-cardfans.sh, which writes one OpenFile line
+# for each card that is in this PC where the line of the word CARDS between two @ stands.
+[Unit]
+Description=RGB graphics card fans (blow and rest for Tornado Mode, nothing else)
+Requires=rgb-cardfans.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /usr/local/lib/rgb-cardfans/rgb_cardfans.py
+# Each card's fan floor, opened by systemd as root and handed over; the program could
+# not open it, or anything else under /sys, by itself.
+@CARDS@
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateIPC=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077
+Restart=no
+# Stopped (or the PC going down): it puts the floors back before it leaves.
+TimeoutStopSec=10

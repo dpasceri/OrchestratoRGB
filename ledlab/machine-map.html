@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Map the other PC's lights</title>
+<meta name="description" content="The mapper: put each of a PC's fans and lit devices into the place it sits in, and turn its lights until its white light is at the bottom, as on the drawn one. It maps a master's slave PC, and the fan hubs of the PC it runs on where the lighting app drives them. It works only in a browser on that PC itself.">
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"./assets/three/three.module.min.js"}}</script>
+<style>
+* { box-sizing: border-box; }
+html { background: #000; color: #e5e5e5; font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+body { margin: 0; }
+button { font: inherit; color: inherit; background: #101010; border: 1px solid #383838; border-radius: 4px; min-height: 36px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { background: #202020; }
+button:disabled { color: #666; cursor: default; }
+button[aria-pressed="true"], button[aria-pressed="true"]:hover:not(:disabled) { background: #dedede; color: #000; border-color: #dedede; }
+button:focus-visible, canvas:focus-visible { outline: 2px solid #b7e3ff; outline-offset: 3px; }
+header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; padding: 18px 24px 6px; }
+h1 { font-size: 18px; font-weight: 500; margin: 0; }
+#status { font-size: 13px; color: #b0b0b0; }
+#status[data-state="ok"] { color: #9fe0b0; }
+#status[data-state="bad"] { color: #ffb1a8; }
+.steps { margin: 0; padding: 0 24px 10px; color: #aaa; font-size: 13px; }
+.toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 24px 14px; }
+.toolbar .spacer { flex: 1; }
+.toolbar span { color: #999; font-size: 12px; margin-right: 2px; }
+.toolbar .group { display: inline-flex; gap: 8px; margin: 0; }
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 560px; height: calc(100dvh - 176px); }
+#viewport { position: relative; min-width: 0; min-height: 460px; overflow: hidden; }
+#viewport canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#scene-error { position: absolute; inset: 24px; color: #ffb1a8; white-space: pre-wrap; pointer-events: none; }
+#hint { position: absolute; left: 24px; bottom: 12px; color: #999; font-size: 12px; pointer-events: none; }
+aside { padding: 0 20px 20px; border-left: 1px solid #242424; overflow-y: auto; }
+#controls { position: sticky; top: 0; z-index: 1; background: #000; padding-bottom: 12px; border-bottom: 1px solid #242424; }
+h2 { font-size: 14px; font-weight: 500; margin: 18px 0 8px; color: #dedede; }
+#devices { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+#devices button { width: 100%; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 10px; }
+#devices .where { grid-column: 1 / -1; font-size: 12px; color: #999; }
+#devices button[aria-pressed="true"] .where { color: #333; }
+#devices .lit { color: #ffd27a; font-size: 12px; }
+#devices button[aria-pressed="true"] .lit { color: #7a4b00; }
+#chosen { color: #ddd; min-height: 22px; }
+.row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+/* What is marked hidden stays hidden: a row's own display would otherwise show it. The Intake and
+   Exhaust buttons are for a fan only. */
+[hidden] { display: none !important; }
+.row button { flex: 1; }
+.note { font-size: 12px; color: #aaa; margin: 8px 0 0; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: baseline; }
+@media (max-width: 760px) {
+  .editor { display: flex; flex-direction: column; height: auto; }
+  #viewport { height: 56dvh; min-height: 360px; }
+  aside { border-left: 0; border-top: 1px solid #242424; padding: 12px 16px; overflow: visible; }
+  #controls { position: static; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="heading">Map the other PC's lights</h1>
+  <div id="status" role="status" aria-live="polite">Looking for the other PC…</div>
+</header>
+<p class="steps">1. Click a fan in the list: it lights up on <span id="steps-pc">the other PC</span>, the rest go dark. &nbsp;2. Click the ring where you see it, and say Intake or Exhaust (and 140 mm for a 140). &nbsp;3. Press Turn until its white light is at the bottom, with the short green tail on the glass side, as on the drawn one.</p>
+<div class="toolbar">
+  <span id="machines" class="group" hidden title="Which PC is mapped: this one's own fan hubs, or the other PC"></span>
+  <span>Look from</span>
+  <button type="button" data-view="corner" aria-pressed="true">Corner</button>
+  <button type="button" data-view="front">Front</button>
+  <button type="button" data-view="glass">Glass</button>
+  <button type="button" data-view="top">Top</button>
+  <button type="button" data-view="back">Back</button>
+  <button type="button" data-view="tray">Cable side</button>
+  <button type="button" data-view="below" id="view-below" hidden title="Up at the floor's places, from under the case">Below</button>
+  <button type="button" id="case-toggle" aria-pressed="true">Case</button>
+  <span id="deep-label" hidden title="Where two fans sit one behind the other with a radiator between them">&nbsp; Radiator at</span>
+  <span id="deep" class="group"></span>
+  <div class="spacer"></div>
+  <button type="button" id="all-on">Light every fan</button>
+  <button type="button" id="all-off">Back to the theme</button>
+</div>
+<div class="editor">
+  <div id="viewport"><div id="scene-error"></div><div id="hint">Drag to turn · wheel to zoom · right-drag to move</div></div>
+  <aside>
+    <section id="controls" aria-label="The chosen one and its buttons">
+    <h2>The chosen one</h2>
+    <div id="chosen">None yet: click one below.</div>
+    <div class="row" id="air-row" hidden>
+      <button type="button" id="intake" aria-pressed="false" title="This fan blows into the case">Intake</button>
+      <button type="button" id="exhaust" aria-pressed="false" title="This fan blows out of the case">Exhaust</button>
+    </div>
+    <div class="row" id="size-row" hidden>
+      <button type="button" data-size="120" aria-pressed="false" title="This fan is a 120 mm one (every fan is, until you say otherwise)">120 mm</button>
+      <button type="button" data-size="140" aria-pressed="false" title="This fan is a 140 mm one">140 mm</button>
+    </div>
+    <p class="note" id="match"></p>
+    <div class="row">
+      <button type="button" id="turn-left" disabled title="Move the real fan's lights round by one light (left arrow)">◀ Turn the lights</button>
+      <button type="button" id="turn-right" disabled title="Move the real fan's lights round by one light, the other way (right arrow)">Turn the lights ▶</button>
+    </div>
+    <div class="row">
+      <button type="button" id="flip" disabled title="The white light is at the bottom but its green tail is on the other side from the drawn one: the fan is the other way round. This moves the tail across and leaves the white light where it is (F)">Tail is on the wrong side</button>
+    </div>
+    <div class="row">
+      <button type="button" id="layer" disabled title="Of two fans with a radiator between them: the one against the case, or the one further in">Other layer</button>
+      <button type="button" id="forget" disabled title="Take it out of its place">Take out</button>
+    </div>
+    <p class="note"><span class="key" style="background:#fff"></span>the bottom light &nbsp;<span class="key" style="background:#1fd655"></span>its tail &nbsp;<span class="key" style="background:#4a545c"></span>dark</p>
+    <p class="note">The drawn fan never turns; the buttons turn the real one's lights. If they go round the wrong way, use the other button. The tail shows which way round the lights run.</p>
+    </section>
+    <h2 id="has">What the other PC has</h2>
+    <ul id="devices"></ul>
+    <p class="note" id="count"></p>
+  </aside>
+</div>
+<script type="module" src="./assets/machine-map.js"></script>
+</body>
+</html>

@@ -1,0 +1,875 @@
+# The feature map, from the owner's side: what each feature is called in plain words,
+# how it is used, and what must come out. tools/verify/e2e.py runs it on the whole
+# app with every device faked (tools/verify/fakes.py); `python3 tools/verify/e2e.py
+# --list` names them. A deck key is named by what it does and where it sits:
+# keys count 0 to 11 from the back left, three to a row (0 1 2 / 3 4 5 / 6 7 8 / 9 10 11),
+# and the knobs are the left (brightness) and the right (the fans).
+#
+# Every feature starts from the same known state: the theme beads at 100 %, the fans at
+# 50 % with the dial on this PC alone, no light set through the API, Time Warp off, the
+# deck on its main page, the screen saver not showing, the monitor lit, every key's
+# wait time over. A feature that needs another start says so in its first steps.
+#
+# A feature is the made-up PC `first`'s, the one with every part, unless it names another made-up PC
+# (`pc`, one of fakes.py's PCS: "hubs", whose own iCUE LINK hub the app drives itself and
+# which has nothing else; "hubs-keyboard", that one with a keyboard too; "hubs-fans", that
+# one with a hub of fans alone, no liquid cooler). Each PC is stood up by itself, after the
+# one before was stopped; its known state is the same as far as it has the devices. A
+# feature that reads a path the app's API did not always serve says which (`needs`), and one
+# that reads a field that path's answer did not always have says that too (`needs_field`):
+# it is skipped, in words, on a tree that does not serve the one or has not the other.
+#
+# A step is one `do` or one `expect`, on one line.
+#   do = "press"     key (times): a press of the real deck's key, as the deck reports it
+#   do = "presses"   keys: those keys one after another
+#   do = "turn"      dial ("left" | "right"), by: clicks of the real knob (+ clockwise)
+#   do = "push"      dial: a press of the real knob; "double": two presses at once
+#   do = "tap"       name: a tap on the drawn deck (POST the viewer's /api/press), status
+#   do = "tap-dial"  dial, turn | press: the drawn deck's knob; "tap-raw" body: any body
+#   do = "api"       method, path, body, status: the app's API, as Home Assistant calls it
+#   do = "second"    on: stands in for "a slave's fans are on the dial" (nothing
+#                    is paired in the sandbox, so no slave can say it)
+#   do = "pause"     s, why: time passing, as the owner waits (a key's own wait time)
+#   do = "mark"      name: a moment later checks can count from (since = name)
+# A check waits up to within_s (from after_s past the step before) for:
+#   state      path equals: the app's state (and GET /v1/controls reads it back)
+#   theme      light(s) theme from: more of the light is in the colours it showed in
+#              `theme` when the sandbox was calibrated than in those of `from`, the
+#              theme it came from, by 0.3 (fakes.theme_verdict). One of the two is
+#              ember, except on the lights of [lists] beads-firefly-apart: beads and
+#              firefly share blues on some fans (the calibration's own check,
+#              themes-differ, runs before the features and holds every pair apart)
+#   solid      light(s) color: every LED of the light's newest frame is that colour
+#   still      light frames: byte for byte the same in every frame from the moment the
+#              freeze settled (the app had the hub's answer to the door's first freeze
+#              request since the step before) to the end of within_s, at least that many;
+#              judged when within_s runs out
+#   moving     light frames: not all the same over the newest that many frames
+#   made-up    every fan held in Time Warp is lit up for its dimness: its brightest
+#              byte about five times the frame's before the freeze (engine.warp_boost),
+#              on the fans that have room for it (under 230 before)
+#   door       mode (0 off, 1 frozen, 2 clockwise, 3 counter) speed double: the Time Warp
+#              door, single blades unless double = true
+#   events     source equals | has | count | none: what a fake was handed (typist, ...)
+#   launched   command: the one launcher command since the step before, whole (the
+#              desktop's own, fakes.LAUNCH); without command: nothing, not even a try
+#   saver      running calls: the screen saver's lock, and the calls since the step
+#   monitor    set: the power mode the desktop was told (3 asleep, 0 lit)
+#              (the launcher, the screen saver and the monitor's fakes take only the
+#              desktop's own commands, written out in fakes.py, and refuse any other)
+#   duty       percent: this PC's fans are all set to it: every fan of the fans' hub was
+#              last sent it, and never less than 20 (no fan of such a hub is set under)
+#   level      light most least frames: the light's brightest byte over its newest frames,
+#              in percent of full
+#   own-hub    mode ("the app" | "its own") taken fans pump never: who drives the made-up
+#              hub of a PC that has `hubs`, how often it was taken over since the app
+#              started, the percent every fan of it and its pump were last set to since,
+#              and a percent no fan of it was ever sent since the app started
+#   deck       page stills names dials theme: GET /v1/deck, the drawn deck's stills
+#   pictures   keys least / quiet most: pictures the fake deck's keys were sent
+#   journal    has | lacks: a line the app printed since the step before
+#   open, integrated, quiet-network: which devices are open, whose hub the app drives
+#              (held = ["fans"]: the fans' hub) or has handed back, that the beat calls nobody
+#   pad        is ("handed back" | "taken"): the mouse pad handed back to its own lighting,
+#              or taken again, since the step before (the made-up pad's own reports)
+#   mouse      is ("handed back" | "taken"): the same of the mouse (the made-up mouse's own
+#              reports)
+#   api / viewer   path field equals | has: a GET of the app / of the viewer
+#   stream     source (app | viewer) event data | has | light color: the SSE streams
+#   page       page.py shoot against the sandbox viewer (skipped while it is absent)
+# `fail` is the plain sentence said when a check fails ({saw}, {light}, {theme}).
+#
+# Besides the map, every run checks three things of its own (e2e.py): before the features,
+# that every light looks its own way in each theme (themes-differ); after them, that the
+# app's stop handed every device back (hand-back, counting only what came after the stop
+# began) and that every frame the keyboard was sent, all run long, was a colour frame as
+# the keyboard takes one, of its whole 440 bytes (keyboard-frames). A feature need not
+# check those again. Each other PC has the same three for the devices it has, named with
+# the PC (themes-differ-hubs, hand-back-hubs: its hub drives itself again). On a tree that
+# lights the mouse pad itself there is a fourth: that every report the made-up pad was
+# written, all run long, was one of the pad's five, on its lighting interface alone
+# (mousepad-reports). And on a tree that lights the mouse itself, the same of the mouse:
+# every report was one of its three, and the interface its movement and buttons come from
+# was written nothing (mouse-reports).
+
+calibrate_s = 3.0
+
+out_of_reach = [
+  "Both PCs turning together on a theme key: nothing is paired here, so the slave's half of a theme change goes nowhere; that the beat stays silent is checked (the-beat-is-silent).",
+  "The fans' dial reaching a slave's fans (its way PC 2): the slave's side is not here. Its three ways are driven with a stand-in for 'a slave's fans are on the dial', and checked by what this PC keeps and sends to its own fans.",
+  "How soon a press of the fans' knob sets 50 (at once while no slave's fans are on the dial, 0.4 s later while they are) is a timing claim, not checked here, where the machine may be busy: tests/test_fan_dial.py holds it. Here a press is checked to set 50 both ways, within a second and a half.",
+  "The 3D page's own press code (case-view.html's key and knob buttons with their data-turn, case-view.js's sendPress) is not run: the drawn deck is driven here by POSTs to the viewer's /api/press made from this map, and page.py only takes pictures of the page.",
+  "The deck screen's gauges and the fans' way row (gauges.WayRow) are pictures: checked here only as drawn and sent; tools/gaugeview.py is where they are judged.",
+  "The screen saver itself and the monitor's real power: the fakes get the calls the app makes; nothing is drawn or switched.",
+  "The monitor's rest after 30 minutes of screen saver is driven with the 30 minutes made 8 s (fakes.REST_S); the real wait is tests/test_monitor.py's.",
+  "Tornado Mode (both knobs held together, then the launch code on the keys; every fan at its most until both are held again) is not driven here yet: it came to the app after this map. Every feature starts with it off, and the graphics cards' helper it talks to is a socket of the sandbox's own.",
+]
+
+[lists]
+# every light but the RAM, which takes a new theme only between its own swaps (ram.py: a
+# swap of 0.7 s finishes, then a crossfade of 1.5 s), so it is looked at later, on its own,
+# and given longer: one whole run saw it still in another theme's colours
+# for the whole of four seconds after the key
+every-light = ["fans", "fan-1", "fan-2", "fan-3", "fan-4", "fan-5", "fan-6", "fan-13", "fan-14", "fan-15", "fan-16", "fan-17", "fan-18", "keyboard", "mouse", "mousepad", "headset-stand", "deck-free-keys", "deck-rings", "deck-lcd", "case-strip", "board"]
+ram = ["ram-0", "ram-1"]
+# the lights where beads and firefly share no colour on a healthy tree, so a check of one
+# against the other means something on them (the calibrations). Not the case
+# strip: firefly's palette begins in a deep blue beads has too, and over a few seconds a
+# healthy strip can look like either (e2e.BEADS_FIREFLY says how far)
+beads-firefly-apart = ["board", "mousepad", "ram-0", "ram-1"]
+main-names = ["", "", "", "", "", "", "", "", "warp:open", "theme:ember", "theme:beads", "theme:firefly"]
+
+# -- the three theme keys ------------------------------------------------------------
+
+[[feature]]
+id = "theme-ember"
+name = "The bottom row's left deck key (ember)"
+how = "from beads, press the bottom row's left key on the deck"
+steps = [
+  { do = "press", key = 9, says = "press the bottom row's left key" },
+  { expect = "state", path = "scene", equals = "ember", within_s = 2, fail = "the theme stayed {saw}: the ember key did nothing" },
+  { expect = "journal", has = "deck: theme -> ember", fail = "the journal does not say the theme changed" },
+  { expect = "theme", theme = "ember", from = "beads", lights = "every-light", after_s = 3.2, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
+  { expect = "theme", theme = "ember", from = "beads", lights = "ram", after_s = 4.0, within_s = 6, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
+  { expect = "deck", theme = "ember", within_s = 3, fail = "the drawn deck's pictures did not turn to ember's: {saw}" },
+  { do = "mark", name = "settled" },
+  { expect = "pictures", since = "settled", keys = [9], least = 8, quiet = [10, 11], most = 0, after_s = 1.0, within_s = 1, fail = "on the deck, the ember key does not play while the other two sleep: {saw}" },
+]
+
+[[feature]]
+id = "theme-firefly"
+name = "The bottom row's right deck key (firefly)"
+how = "from ember (set through the API), press the bottom row's right key on the deck"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, says = "start from ember, set through the API" },
+  { expect = "theme", theme = "ember", from = "beads", light = "fans", after_s = 3.2, within_s = 4, window_s = 1.0 },
+  { do = "press", key = 11, says = "press the bottom row's right key" },
+  { expect = "state", path = "scene", equals = "firefly", within_s = 2, fail = "the theme stayed {saw}: the firefly key did nothing" },
+  { expect = "journal", has = "deck: theme -> firefly" },
+  { expect = "theme", theme = "firefly", from = "ember", lights = "every-light", after_s = 3.2, within_s = 4, window_s = 1.2, fail = "{light} did not turn from ember to firefly ({saw})" },
+  { expect = "theme", theme = "firefly", from = "ember", lights = "ram", after_s = 4.0, within_s = 6, window_s = 1.2, fail = "{light} did not turn from ember to firefly ({saw})" },
+  { expect = "deck", theme = "firefly", within_s = 3, fail = "the drawn deck's pictures did not turn to firefly's: {saw}" },
+  { do = "mark", name = "settled" },
+  { expect = "pictures", since = "settled", keys = [11], least = 8, quiet = [9, 10], most = 0, after_s = 1.0, within_s = 1, fail = "on the deck, the firefly key does not play while the other two sleep: {saw}" },
+]
+
+[[feature]]
+id = "theme-firefly-from-beads"
+name = "The bottom row's right deck key (firefly), from beads"
+how = "from beads (the known state), press the bottom row's right key on the deck, and look at the lights where the two share no colour: the board, the mouse pad and the RAM"
+steps = [
+  { do = "press", key = 11, says = "press the bottom row's right key" },
+  { expect = "state", path = "scene", equals = "firefly", within_s = 2, fail = "the theme stayed {saw}: the firefly key did nothing" },
+  { expect = "theme", theme = "firefly", from = "beads", lights = ["board", "mousepad"], after_s = 3.2, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to firefly: it shows beads' look in firefly ({saw})" },
+  { expect = "theme", theme = "firefly", from = "beads", lights = ["ram-0", "ram-1"], after_s = 4.0, within_s = 6, window_s = 1.2, fail = "{light} did not turn from beads to firefly: it shows beads' look in firefly ({saw})" },
+]
+
+[[feature]]
+id = "theme-beads"
+name = "The bottom row's middle deck key (beads)"
+how = "from ember (set through the API), press the bottom row's middle key on the deck"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, says = "start from ember, set through the API" },
+  { expect = "theme", theme = "ember", from = "beads", light = "fans", after_s = 3.2, within_s = 4, window_s = 1.0 },
+  { do = "press", key = 10, says = "press the bottom row's middle key" },
+  { expect = "state", path = "scene", equals = "beads", within_s = 2, fail = "the theme stayed {saw}: the beads key did nothing" },
+  { expect = "journal", has = "deck: theme -> beads" },
+  { expect = "theme", theme = "beads", from = "ember", lights = "every-light", after_s = 3.2, within_s = 4, window_s = 1.2, fail = "{light} did not turn from ember to beads ({saw})" },
+  { expect = "theme", theme = "beads", from = "ember", lights = "ram", after_s = 4.0, within_s = 6, window_s = 1.2, fail = "{light} did not turn from ember to beads ({saw})" },
+  { expect = "deck", theme = "beads", within_s = 3, fail = "the drawn deck's pictures did not turn to beads': {saw}" },
+  { do = "mark", name = "settled" },
+  { expect = "pictures", since = "settled", keys = [10], least = 8, quiet = [9, 11], most = 0, after_s = 1.0, within_s = 1, fail = "on the deck, the beads key does not play while the other two sleep: {saw}" },
+]
+
+[[feature]]
+id = "theme-drawn-deck"
+name = "A theme key on the drawn deck (Home Assistant's 3D view)"
+how = "tap the ember key on the drawn deck: the viewer forwards it to the app, which does what the real key does"
+steps = [
+  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "theme:ember", "theme:beads", "theme:firefly"], within_s = 2, says = "the drawn deck names the theme keys and the Time Warp key, and nothing else" },
+  { do = "tap", name = "theme:ember", status = 200, says = "tap the ember key on the drawn deck" },
+  { expect = "state", path = "scene", equals = "ember", within_s = 2, fail = "the drawn deck's tap did not change the theme ({saw})" },
+  { expect = "journal", has = "deck: theme -> ember (remote)", fail = "the journal does not mark the press as remote" },
+  { expect = "theme", theme = "ember", from = "beads", lights = ["fans", "keyboard", "headset-stand", "case-strip"], after_s = 3.2, within_s = 4, window_s = 1.2 },
+  { expect = "theme", theme = "ember", from = "beads", light = "ram-0", after_s = 4.0, within_s = 6, window_s = 1.2 },
+  { expect = "deck", theme = "ember", within_s = 3 },
+]
+
+# -- the knobs -------------------------------------------------------------------------
+
+[[feature]]
+id = "brightness-knob"
+name = "The left knob: the brightness"
+how = "light ten lights in known colours through the API, turn the left knob ten clicks down, then press it"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/lighting", body = { "fan-1" = { mode = "solid", color = [250, 125, 50] }, keyboard = { mode = "solid", color = [200, 100, 40] }, mouse = { mode = "solid", color = [100, 200, 40] }, mousepad = { mode = "solid", color = [40, 100, 200] }, "headset-stand" = { mode = "solid", color = [200, 40, 100] }, "deck-keys" = { mode = "solid", color = [200, 100, 40] }, "deck-rings" = { mode = "solid", color = [100, 40, 200] }, "case-strip" = { mode = "solid", color = [40, 200, 100] }, "ram-0" = { mode = "solid", color = [200, 200, 40] }, board = { mode = "solid", color = [40, 40, 200] } }, says = "light ten lights in known colours" },
+  { expect = "solid", light = "fan-1", color = [250, 125, 50], within_s = 2 },
+  { expect = "solid", light = "deck-keys", color = [200, 100, 40], within_s = 2 },
+  { do = "turn", dial = "left", by = -10, says = "turn the left knob ten clicks down" },
+  { expect = "state", path = "brightness_percent", equals = 80, within_s = 2, fail = "ten clicks down left the brightness at {saw}, not 80" },
+  { expect = "solid", light = "fan-1", color = [200, 100, 40], within_s = 2, fail = "the fan was not dimmed to 80 %: {saw}" },
+  { expect = "solid", light = "keyboard", color = [160, 80, 32], within_s = 2, fail = "the keyboard was not dimmed to 80 %: {saw}" },
+  { expect = "solid", light = "mouse", color = [80, 160, 32], within_s = 2, fail = "the mouse was not dimmed to 80 %: {saw}" },
+  { expect = "solid", light = "mousepad", color = [32, 80, 160], within_s = 2, fail = "the mouse pad was not dimmed to 80 %: {saw}" },
+  { expect = "solid", light = "headset-stand", color = [160, 32, 80], within_s = 2, fail = "the headset stand was not dimmed to 80 %: {saw}" },
+  { expect = "solid", light = "deck-keys", color = [160, 80, 32], within_s = 2, fail = "the deck's keys were not dimmed to 80 %: {saw}" },
+  { expect = "solid", light = "deck-rings", color = [100, 40, 200], within_s = 1, fail = "the knobs' rings were dimmed (they never are, so the knobs stay easy to find): {saw}" },
+  { expect = "solid", light = "case-strip", color = [40, 200, 100], within_s = 1, fail = "the case strip followed the main brightness (it keeps its own): {saw}" },
+  { expect = "solid", light = "ram-0", color = [200, 200, 40], within_s = 1, fail = "the RAM followed the main brightness (it keeps its own): {saw}" },
+  { expect = "solid", light = "board", color = [40, 40, 200], within_s = 1, fail = "the board's lights followed the main brightness: {saw}" },
+  { expect = "deck", dials = { left = "80 %" }, within_s = 2, fail = "the drawn deck's left knob does not say 80 %: {saw}" },
+  { do = "push", dial = "left", says = "press the left knob" },
+  { expect = "state", path = "brightness_percent", equals = 100, within_s = 2, fail = "a press of the left knob left the brightness at {saw}, not 100" },
+  { expect = "solid", light = "fan-1", color = [250, 125, 50], within_s = 2 },
+  { expect = "solid", light = "keyboard", color = [200, 100, 40], within_s = 2 },
+]
+
+[[feature]]
+id = "brightness-knob-drawn-deck"
+name = "The left knob on the drawn deck: the brightness"
+how = "light the keyboard in a known colour through the API, turn the drawn deck's left knob ten clicks down, then tap it"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/lighting", body = { keyboard = { mode = "solid", color = [200, 100, 40] } }, says = "light the keyboard in a known colour" },
+  { expect = "solid", light = "keyboard", color = [200, 100, 40], within_s = 2 },
+  { do = "tap-dial", dial = "left", turn = -10, status = 200, says = "turn the drawn deck's left knob ten clicks down (down: at 100 % a turn up shows nothing)" },
+  { expect = "state", path = "brightness_percent", equals = 80, within_s = 2, fail = "ten clicks down on the drawn left knob left the brightness at {saw}, not 80" },
+  { expect = "state", path = "fan_percent", equals = 50, fail = "the drawn left knob moved the fans to {saw} %" },
+  { expect = "solid", light = "keyboard", color = [160, 80, 32], within_s = 2, fail = "the keyboard was not dimmed to 80 %: {saw}" },
+  { expect = "deck", dials = { left = "80 %" }, within_s = 2, fail = "the drawn deck's left knob does not say 80 %: {saw}" },
+  { do = "tap-dial", dial = "left", press = true, status = 200, says = "tap the drawn deck's left knob" },
+  { expect = "state", path = "brightness_percent", equals = 100, within_s = 2, fail = "a tap on the drawn left knob left the brightness at {saw}, not 100" },
+  { expect = "solid", light = "keyboard", color = [200, 100, 40], within_s = 2 },
+]
+
+[[feature]]
+id = "fans-knob-alone"
+name = "The right knob: the fans' speed, with no slave's fans on the dial"
+how = "turn the right knob five clicks up, press it, press it twice quickly, turn it far down"
+steps = [
+  { do = "turn", dial = "right", by = 5, says = "turn the right knob five clicks up" },
+  { expect = "state", path = "fan_percent", equals = 60, within_s = 2, fail = "five clicks up left the fans at {saw} %, not 60" },
+  { expect = "duty", percent = 60, within_s = 4, fail = "the fans' hub was not sent 60 %: {saw}" },
+  { expect = "deck", dials = { right = "60 %" }, within_s = 2 },
+  { do = "push", dial = "right", says = "press the right knob" },
+  { expect = "state", path = "fan_percent", equals = 50, within_s = 2, fail = "a press of the right knob did not set 50 % ({saw})" },
+  { expect = "duty", percent = 50, within_s = 4 },
+  { do = "double", dial = "right", says = "press the right knob twice quickly" },
+  { expect = "state", path = "fan_dial.way", equals = "pc1", after_s = 1.2, within_s = 0.5, fail = "with no slave's fans on the dial, a double press changed the dial's way to {saw}" },
+  { expect = "state", path = "fan_percent", equals = 50, within_s = 0.5 },
+  { do = "turn", dial = "right", by = -30, says = "turn the right knob thirty clicks down" },
+  { expect = "state", path = "fan_percent", equals = 10, within_s = 2, fail = "the fans went to {saw} %, not their lowest, 10" },
+  { expect = "duty", percent = 10, within_s = 4 },
+]
+
+[[feature]]
+id = "fans-knob-three-ways"
+name = "The right knob's three ways: PC 1, PC 2, SYNC by a double press"
+how = "with a slave's fans on the dial (a stand-in), step the ways by double presses and turn in each"
+steps = [
+  { do = "second", on = true, says = "stand in for a slave's fans being on the dial" },
+  { do = "turn", dial = "right", by = 10, says = "in PC 1, turn the right knob ten clicks up" },
+  { expect = "state", path = "fan_percent", equals = 70, within_s = 2 },
+  { expect = "duty", percent = 70, within_s = 4 },
+  { do = "double", dial = "right", says = "press the right knob twice quickly" },
+  { expect = "state", path = "fan_dial.way", equals = "pc2", after_s = 0.6, within_s = 1.5, fail = "a double press did not step the dial to PC 2 (it stands in {saw})" },
+  { expect = "state", path = "fan_percent", equals = 70, fail = "stepping to PC 2 changed this PC's fans to {saw} %" },
+  { expect = "deck", dials = { right = "50 %" }, within_s = 2, fail = "the drawn deck's right knob does not show PC 2's number: {saw}" },
+  { do = "turn", dial = "right", by = 5, says = "in PC 2, turn the right knob five clicks up" },
+  { expect = "state", path = "fan_dial.pc2", equals = 60, within_s = 2, fail = "PC 2's number is {saw}, not 60" },
+  { expect = "state", path = "fan_percent", equals = 70, fail = "turning in PC 2 moved this PC's fans to {saw} %" },
+  { expect = "events", source = "hub", after_s = 1.5, within_s = 0.5, fail = "turning in PC 2 sent this PC's fans something: {saw}" },
+  { do = "push", dial = "right", says = "in PC 2, press the right knob once" },
+  { expect = "state", path = "fan_dial.pc2", equals = 50, after_s = 0.6, within_s = 1.5, fail = "a press in PC 2 did not set PC 2's number to 50 ({saw})" },
+  { expect = "state", path = "fan_percent", equals = 70, fail = "a press in PC 2 moved this PC's fans to {saw} %" },
+  { do = "turn", dial = "right", by = -30, says = "in PC 2, turn the right knob thirty clicks down" },
+  { expect = "state", path = "fan_dial.pc2", equals = 20, after_s = 0.5, within_s = 2, fail = "PC 2's number went to {saw}, not its lowest, 20" },
+  { do = "double", dial = "right", says = "press the right knob twice quickly" },
+  { expect = "state", path = "fan_dial.way", equals = "sync", after_s = 0.6, within_s = 1.5, fail = "a double press did not step the dial to SYNC (it stands in {saw})" },
+  { expect = "state", path = "fan_dial.sync", equals = 50, fail = "coming into SYNC did not put both at 50 ({saw})" },
+  { expect = "state", path = "fan_percent", equals = 50, within_s = 1, fail = "in SYNC this PC's fans are at {saw} %, not 50" },
+  { expect = "duty", percent = 50, within_s = 4 },
+  { do = "turn", dial = "right", by = -30, says = "in SYNC, turn the right knob thirty clicks down" },
+  { expect = "state", path = "fan_dial.sync", equals = 20, after_s = 0.5, within_s = 2, fail = "SYNC's number went to {saw}, not its lowest, 20" },
+  { expect = "state", path = "fan_percent", equals = 20, within_s = 1, fail = "in SYNC this PC's fans went to {saw} %, not SYNC's lowest, 20" },
+  { expect = "duty", percent = 20, within_s = 4 },
+  { do = "turn", dial = "right", by = 10, says = "in SYNC, turn the right knob ten clicks up" },
+  { expect = "state", path = "fan_dial.sync", equals = 40, within_s = 2 },
+  { expect = "state", path = "fan_percent", equals = 40, within_s = 1 },
+  { expect = "duty", percent = 40, within_s = 4 },
+  { do = "double", dial = "right", says = "press the right knob twice quickly" },
+  { expect = "state", path = "fan_dial.way", equals = "pc1", after_s = 0.6, within_s = 1.5, fail = "a double press did not step the dial back to PC 1 (it stands in {saw})" },
+  { expect = "state", path = "fan_dial.pc1", equals = 40, fail = "leaving SYNC, PC 1 did not keep what SYNC stood at ({saw})" },
+  { expect = "state", path = "fan_dial.pc2", equals = 40, fail = "leaving SYNC, PC 2 did not keep what SYNC stood at ({saw})" },
+  { expect = "state", path = "fan_percent", equals = 40 },
+  { do = "double", dial = "right", says = "press the right knob twice quickly" },
+  { do = "double", dial = "right", says = "and twice quickly again, round to SYNC" },
+  { expect = "state", path = "fan_dial.way", equals = "sync", after_s = 0.6, within_s = 1.5, fail = "two double presses did not bring the dial round to SYNC again (it stands in {saw})" },
+  { expect = "state", path = "fan_dial.sync", equals = 50, fail = "coming into SYNC again kept {saw}: SYNC must start at 50 every time" },
+  { expect = "state", path = "fan_percent", equals = 50, within_s = 1, fail = "in SYNC again this PC's fans are at {saw} %, not 50" },
+  { expect = "duty", percent = 50, within_s = 4, fail = "in SYNC again the fans' hub was not sent 50 %: {saw}" },
+  { do = "second", on = false, says = "the slave's fans off the dial again" },
+]
+
+[[feature]]
+id = "fans-knob-drawn-deck"
+name = "The right knob on the drawn deck"
+how = "turn the drawn deck's right knob, then, with a slave's fans on the dial (a stand-in), tap it twice quickly"
+steps = [
+  { do = "tap-dial", dial = "right", turn = 5, status = 200, says = "turn the drawn deck's right knob five clicks up" },
+  { expect = "state", path = "fan_percent", equals = 60, within_s = 2, fail = "the drawn knob left the fans at {saw} %" },
+  { expect = "duty", percent = 60, within_s = 4 },
+  { do = "second", on = true, says = "stand in for a slave's fans being on the dial" },
+  { do = "tap-dial", dial = "right", press = true, status = 200, says = "tap the drawn deck's right knob" },
+  { do = "tap-dial", dial = "right", press = true, status = 200, says = "and tap it again at once" },
+  { expect = "state", path = "fan_dial.way", equals = "pc2", after_s = 0.6, within_s = 1.5, fail = "two taps on the drawn knob did not step the dial to PC 2 ({saw})" },
+  { do = "second", on = false },
+]
+
+# -- Time Warp's page -------------------------------------------------------------------
+
+[[feature]]
+id = "timewarp-colour"
+name = "Time Warp's page: a colour freezes every fan in it"
+how = "press the Time Warp key (third row, right), then the page's red key (top left)"
+steps = [
+  { do = "press", key = 8, says = "press the Time Warp key" },
+  { expect = "deck", page = "time-warp", names = ["warp:red", "warp:back", "warp:white", "warp:orange", "warp:off", "warp:pink", "warp:yellow", "warp:theme", "warp:purple", "warp:green", "warp:cyan", "warp:blue"], within_s = 3, fail = "the Time Warp page did not open on the drawn deck: {saw}" },
+  { expect = "pictures", keys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], within_s = 2, fail = "the deck's keys were not all sent the page's pictures: {saw}" },
+  { do = "press", key = 0, says = "press the page's red key" },
+  { expect = "journal", has = "deck: time warp -> red", within_s = 2 },
+  { expect = "door", mode = 1, speed = 1, within_s = 3, fail = "the Time Warp door was not asked to freeze every fan, with single blades: {saw}" },
+  { expect = "solid", lights = ["fan-1", "fan-2", "fan-3", "fan-4", "fan-5", "fan-6", "fan-13", "fan-14", "fan-15", "fan-16", "fan-17", "fan-18"], color = [255, 0, 0], within_s = 2, fail = "{light} is not red: {saw}" },
+  { expect = "still", light = "fans", frames = 60, within_s = 3, fail = "the fans' light is not still while they are frozen: {saw}" },
+  { expect = "solid", lights = ["ram-0", "ram-1", "board"], color = [255, 0, 0], within_s = 3, fail = "{light} does not stand in the red: {saw}" },
+  { expect = "deck", dials = { left = "standing still" }, within_s = 2, fail = "the drawn deck's left knob does not say the blades stand still: {saw}" },
+]
+
+[[feature]]
+id = "timewarp-blades"
+name = "Time Warp's left knob: the blades' way"
+how = "with the brightness at 60 % and the keyboard lit in a known colour, freeze the fans in red, turn the left knob five clicks up, then press it"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/controls", body = { brightness_percent = 60 }, says = "the brightness at 60 %" },
+  { do = "api", method = "PUT", path = "/v1/lighting/keyboard", body = { mode = "solid", color = [200, 100, 40] }, says = "light the keyboard in a known colour" },
+  { expect = "solid", light = "keyboard", color = [120, 60, 24], within_s = 2, fail = "at 60 % the keyboard is not dimmed to 60 %: {saw}" },
+  { do = "press", key = 8, says = "press the Time Warp key" },
+  { expect = "deck", page = "time-warp", within_s = 3 },
+  { do = "press", key = 0, says = "press the page's red key" },
+  { expect = "door", mode = 1, speed = 1, within_s = 3 },
+  { expect = "solid", light = "keyboard", color = [200, 100, 40], within_s = 2, fail = "while Time Warp is on the lights are not at full brightness: the keyboard shows {saw}" },
+  { expect = "solid", light = "fan-1", color = [255, 0, 0], within_s = 2, fail = "the rear exhaust fan is not frozen in red at full: {saw}" },
+  { do = "turn", dial = "left", by = 5, says = "turn the left knob five clicks up" },
+  { expect = "door", mode = 2, speed = 0, within_s = 3, fail = "the blades were not set turning clockwise, slow: {saw}" },
+  { expect = "state", path = "brightness_percent", equals = 60, fail = "the left knob changed the brightness to {saw} while Time Warp is on" },
+  { expect = "solid", light = "keyboard", color = [200, 100, 40], within_s = 1, fail = "turning the blades took the lights off full brightness: the keyboard shows {saw}" },
+  { expect = "deck", dials = { left = "clockwise, slow" }, within_s = 2 },
+  { do = "push", dial = "left", says = "press the left knob" },
+  { expect = "door", mode = 1, speed = 1, within_s = 3, fail = "a press of the left knob did not stand the blades still: {saw}" },
+]
+
+[[feature]]
+id = "timewarp-off"
+name = "Time Warp's Off key gives the fans back to the theme"
+how = "freeze the fans in red, then press the page's Off key (second row, middle)"
+steps = [
+  { do = "press", key = 8, says = "press the Time Warp key" },
+  { expect = "deck", page = "time-warp", within_s = 3 },
+  { do = "press", key = 0, says = "press the page's red key" },
+  { expect = "door", mode = 1, within_s = 3 },
+  { do = "press", key = 4, says = "press the page's Off key" },
+  { expect = "journal", has = "deck: time warp -> off", within_s = 2 },
+  { expect = "door", mode = 0, within_s = 3, fail = "the door still holds fans after Off: {saw}" },
+  { expect = "moving", light = "fans", frames = 30, after_s = 1.2, within_s = 3, fail = "the fans did not move with the theme again: {saw}" },
+  { expect = "theme", theme = "beads", from = "ember", lights = ["fans", "ram-0", "board"], after_s = 3.5, within_s = 4, window_s = 1.0, says = "the fans, the RAM and the board are back in beads (the red they stood in reads nearest ember)", fail = "{light} did not go back to beads from the red: {saw}" },
+  { expect = "deck", page = "time-warp", fail = "Off left the page (only Back does): {saw}" },
+]
+
+[[feature]]
+id = "timewarp-theme"
+name = "Time Warp's theme key: the fans freeze on the theme's own picture"
+how = "with the rear exhaust fan dimmed to 30 % in the theme through the API, press the Time Warp key, then the page's theme key (third row, middle)"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/lighting/fan-1", body = { mode = "scene", brightness_percent = 30 }, says = "dim the rear exhaust fan to 30 % in the theme, through the API (it still follows the theme, and its make-up has room to show)" },
+  { do = "press", key = 8 },
+  { expect = "deck", page = "time-warp", within_s = 3 },
+  { do = "press", key = 7, says = "press the page's theme key" },
+  { expect = "journal", has = "deck: time warp -> the theme's picture", within_s = 2 },
+  { expect = "door", mode = 1, within_s = 3, fail = "the door was not asked to freeze the fans, with single blades: {saw}" },
+  { expect = "made-up", within_s = 1, fail = "the frozen fans were not lit up for Time Warp's dimness: {saw}" },
+  { expect = "still", light = "fans", frames = 60, within_s = 3, fail = "the fans' picture is not still: {saw}" },
+  { expect = "theme", theme = "beads", from = "ember", light = "fans", window_s = 0.5, within_s = 1, says = "the fans froze on beads' own picture (not a colour of the page, which reads nearest ember)", fail = "the fans froze on something other than beads' picture: {saw}" },
+]
+
+[[feature]]
+id = "timewarp-back"
+name = "Time Warp's Back key leaves the page and keeps the fans frozen"
+how = "freeze the fans in red, press the page's Back key (top middle), then Off from the drawn deck"
+steps = [
+  { do = "press", key = 8 },
+  { expect = "deck", page = "time-warp", within_s = 3 },
+  { do = "press", key = 0, says = "press the page's red key" },
+  { expect = "door", mode = 1, within_s = 3 },
+  { do = "press", key = 1, says = "press the page's Back key" },
+  { expect = "deck", page = "main", within_s = 3, fail = "Back did not bring the main page back: {saw}" },
+  { expect = "door", mode = 1, fail = "Back let the fans go (only Off does): {saw}" },
+  { expect = "solid", light = "fan-1", color = [255, 0, 0], within_s = 1 },
+  { do = "tap", name = "warp:off", status = 200, says = "tap Time Warp's Off on the drawn deck, the page closed" },
+  { expect = "launched", after_s = 1.0, within_s = 0.5, fail = "Off from the drawn deck, the page closed, launched {saw} (the terminal's key is in its place on the main page)" },
+  { expect = "door", mode = 0, within_s = 3, fail = "Off from the drawn deck did not let the fans go: {saw}" },
+]
+
+[[feature]]
+id = "timewarp-drawn-deck"
+name = "Time Warp from the drawn deck: the real deck follows"
+how = "tap the Time Warp key on the drawn deck, then its green key, turn and tap its left knob, then Back"
+steps = [
+  { do = "tap", name = "warp:open", status = 200, says = "tap the Time Warp key on the drawn deck" },
+  { expect = "deck", page = "time-warp", within_s = 3, fail = "the real deck did not open the Time Warp page: {saw}" },
+  { expect = "pictures", keys = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], within_s = 2 },
+  { do = "tap", name = "warp:green", status = 200, says = "tap green on the drawn deck" },
+  { expect = "door", mode = 1, within_s = 3 },
+  { expect = "solid", lights = ["fan-2", "fan-13"], color = [0, 255, 0], within_s = 2, fail = "{light} is not green: {saw}" },
+  { expect = "journal", has = "deck: time warp -> green (remote)" },
+  { do = "tap-dial", dial = "left", turn = 5, status = 200, says = "turn the drawn deck's left knob five clicks up" },
+  { expect = "door", mode = 2, speed = 0, within_s = 3, fail = "the drawn left knob did not set the blades turning clockwise, slow: {saw}" },
+  { do = "tap-dial", dial = "left", press = true, status = 200, says = "tap the drawn deck's left knob" },
+  { expect = "door", mode = 1, speed = 1, within_s = 3, fail = "a tap on the drawn left knob did not stand the blades still: {saw}" },
+  { do = "tap", name = "warp:back", status = 200, says = "tap Back on the drawn deck" },
+  { expect = "deck", page = "main", within_s = 3 },
+]
+
+# -- the number pad page -------------------------------------------------------------------
+
+[[feature]]
+id = "numberpad-types"
+name = "The number pad page types digits from the real deck"
+how = "press the top-left key, then 7, 5, 0 and the full stop on the page, then Back twice at once"
+steps = [
+  { do = "press", key = 0, says = "press the top-left key" },
+  { expect = "deck", page = "number-pad", names = ["", "", "", "", "", "", "", "", "", "", "", ""], within_s = 3, fail = "the number pad page did not open, or the drawn deck names one of its keys: {saw}" },
+  { expect = "journal", has = "deck: number pad on" },
+  { expect = "events", source = "typist", has = "wake", wakes = true, since = "feature", fail = "the typist was not woken as the page opened: {saw}" },
+  { do = "mark", name = "before-digits" },
+  { do = "presses", keys = [0, 4, 10, 11], says = "press 7, 5, 0 and the full stop on the page" },
+  { expect = "events", source = "typist", equals = ["7", "5", "0", "."], within_s = 2, fail = "the typist was handed {saw}, not 7 5 0 ." },
+  { expect = "deck", same_as_mark = true, since = "before-digits", after_s = 1.0, within_s = 0.5, fail = "the drawn deck's pictures changed with the presses (they must stand still): {saw}" },
+  { do = "press", key = 9, times = 2, says = "press Back, and at once the same key again" },
+  { expect = "deck", page = "main", within_s = 3 },
+  { expect = "journal", has = "deck: number pad off" },
+  { expect = "state", path = "scene", equals = "beads", after_s = 0.5, fail = "the second press of Back reached the ember key under it: the theme is {saw}" },
+  { expect = "events", source = "typist", equals = ["7", "5", "0", "."], since = "before-digits", fail = "the typist was handed more than the four keys: {saw}" },
+]
+
+[[feature]]
+id = "numberpad-drawn-cannot-type"
+name = "The drawn deck can never type"
+how = "open the number pad page on the real deck, then try every way in from the drawn deck"
+steps = [
+  { do = "press", key = 0, says = "press the top-left key" },
+  { expect = "deck", page = "number-pad", within_s = 3 },
+  { do = "tap", name = "pad:7", status = 422, says = "tap the page's 7 on the drawn deck (it has no name)" },
+  { do = "tap-raw", body = "{\"key\": 7}", status = 422, says = "send the key by its number" },
+  { do = "tap-raw", body = "{\"key\": \"7\"}", status = 422, says = "send the key by its digit" },
+  { do = "tap-dial", dial = "left", turn = 1, status = 200, says = "turn the drawn deck's left knob while the page is open" },
+  { do = "tap", name = "theme:ember", status = 200, says = "tap a theme key on the drawn deck while the page is open" },
+  { expect = "events", source = "typist", after_s = 1.0, within_s = 0.5, fail = "something from the drawn deck reached the typist: {saw}" },
+  { expect = "deck", page = "number-pad", fail = "the page closed: {saw}" },
+]
+
+# -- the screen saver, the monitor and the app keys ----------------------------------------
+
+[[feature]]
+id = "screensaver-key"
+name = "The screen saver key (third row, middle)"
+how = "press it, press it again at once, wait out its three seconds, press it again"
+steps = [
+  { do = "press", key = 7, says = "press the screen saver key" },
+  { expect = "saver", running = true, calls = 1, within_s = 2, fail = "the screen saver was not started: {saw}" },
+  { expect = "events", source = "screensaver", count = 1, fail = "the screen saver was not asked once: {saw}" },
+  { expect = "deck", differs_from_mark = true, since = "feature", within_s = 3, fail = "the drawn deck's screen saver key did not wake: {saw}" },
+  { do = "press", key = 7, says = "press it again at once" },
+  { expect = "saver", running = true, calls = 0, after_s = 0.6, within_s = 0.5, fail = "a press right after a start stopped it: {saw}" },
+  { do = "pause", s = 3.1, why = "for three seconds after a start a press does not stop it" },
+  { do = "press", key = 7, says = "press the screen saver key again" },
+  { expect = "saver", running = false, calls = 1, within_s = 2, fail = "the screen saver was not stopped: {saw}" },
+  { do = "tap", name = "screen", status = 422, says = "tap a made-up name on the drawn deck: the screen saver key has none" },
+  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "theme:ember", "theme:beads", "theme:firefly"] },
+]
+
+[[feature]]
+id = "monitor-key"
+name = "The monitor key (third row, left)"
+how = "press it to put the monitor to sleep, wait a second, press it to ask it back"
+steps = [
+  { do = "press", key = 6, says = "press the monitor key" },
+  { expect = "monitor", set = 3, within_s = 2, fail = "the desktop was not told to put the monitor to sleep: {saw}" },
+  { expect = "journal", has = "deck: monitor to sleep", within_s = 1 },
+  { expect = "deck", differs_from_mark = true, since = "feature", within_s = 3, fail = "the drawn deck's monitor key did not go to sleep: {saw}" },
+  { do = "pause", s = 1.1, why = "a second press within a second is the same press" },
+  { do = "press", key = 6, says = "press the monitor key again" },
+  { expect = "monitor", set = 0, within_s = 2, fail = "the desktop was not asked for the monitor back: {saw}" },
+  { expect = "journal", has = "deck: monitor asked back on", within_s = 1 },
+]
+
+[[feature]]
+id = "monitor-rest"
+name = "The screen saver rests the monitor by itself"
+how = "press the screen saver key and leave it showing: after its time (30 minutes, 8 s here) the app puts the lit monitor to sleep, and leaves the screen saver showing"
+steps = [
+  { do = "press", key = 7, says = "press the screen saver key" },
+  { expect = "saver", running = true, calls = 1, within_s = 2, fail = "the screen saver was not started: {saw}" },
+  { do = "mark", name = "showing" },
+  { expect = "monitor", set = 3, since = "showing", within_s = 14, fail = "the screen saver did not put the lit monitor to sleep by itself: {saw}" },
+  { expect = "journal", has = "minutes of screen saver", since = "feature", fail = "the journal does not say the screen saver's rest put the monitor to sleep: {saw}" },
+  { expect = "saver", running = true, calls = 0, since = "showing", fail = "the monitor's rest stopped the screen saver: {saw}" },
+]
+
+[[feature]]
+id = "app-keys"
+name = "The three app keys (second row): Claude, a terminal, ChatGPT"
+how = "press the second row's left, middle and right keys"
+steps = [
+  { do = "press", key = 3, says = "press the second row's left key" },
+  { expect = "launched", command = ["gtk-launch", "com.anthropic.Claude"], within_s = 2, fail = "Claude was not launched: {saw}" },
+  { expect = "journal", has = "deck: opened claude" },
+  { do = "press", key = 4, says = "press the second row's middle key" },
+  { expect = "launched", command = ["ptyxis", "--new-window"], within_s = 2, fail = "the terminal was not launched: {saw}" },
+  { do = "press", key = 5, says = "press the second row's right key" },
+  { expect = "launched", command = ["gtk-launch", "chatgpt"], within_s = 2, fail = "ChatGPT was not launched: {saw}" },
+  { expect = "events", source = "launcher", count = 3, since = "feature", fail = "the launcher was handed {saw}" },
+]
+
+[[feature]]
+id = "app-keys-drawn-deck"
+name = "The drawn deck can never launch an app"
+how = "tap the app keys' would-be names on the drawn deck, then the three Time Warp keys that stand where the app keys are, with the page closed"
+steps = [
+  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "theme:ember", "theme:beads", "theme:firefly"], fail = "the drawn deck names an app key: {saw}" },
+  { do = "tap", name = "app:claude", status = 422 },
+  { do = "tap", name = "claude", status = 422 },
+  { do = "tap", name = "terminal", status = 422 },
+  { do = "tap-raw", body = "{\"key\": 4}", status = 422, says = "send the terminal key by its number" },
+  { do = "tap", name = "warp:orange", status = 200, says = "tap Time Warp's orange, the page closed (on the main page Claude's key is in its place)" },
+  { do = "tap", name = "warp:off", status = 200, says = "tap Time Warp's Off, the page closed (the terminal's key is in its place)" },
+  { do = "tap", name = "warp:pink", status = 200, says = "tap Time Warp's pink, the page closed (ChatGPT's key is in its place)" },
+  { expect = "journal", has = "deck: time warp -> pink (remote)", within_s = 2, fail = "the drawn deck's Time Warp taps did not reach the app: {saw}" },
+  { expect = "door", mode = 1, within_s = 3, fail = "pink from the drawn deck did not freeze the fans: {saw}" },
+  { expect = "launched", after_s = 1.0, within_s = 0.5, since = "feature", fail = "something was launched from the drawn deck: {saw}" },
+]
+
+# -- the API's lighting controls ---------------------------------------------------------------
+
+[[feature]]
+id = "api-scene"
+name = "The API's scene"
+how = "PUT /v1/controls with the scene ember, as Home Assistant does"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
+  { expect = "state", path = "scene", equals = "ember", within_s = 1 },
+  { expect = "theme", theme = "ember", from = "beads", lights = ["fans", "keyboard", "mouse", "headset-stand", "case-strip", "board"], after_s = 3.2, within_s = 4, window_s = 1.2 },
+  { expect = "deck", theme = "ember", within_s = 3, fail = "the deck's theme keys did not follow the API: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "nowhere" }, status = 422, says = "an unknown scene is refused" },
+  { expect = "state", path = "scene", equals = "ember" },
+]
+
+[[feature]]
+id = "api-brightness"
+name = "The API's brightness"
+how = "light the fan and the rings in known colours, PUT /v1/controls with the brightness at 50 %"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/lighting", body = { "fan-1" = { mode = "solid", color = [250, 125, 50] }, "deck-rings" = { mode = "solid", color = [100, 40, 200] }, mousepad = { mode = "solid", color = [40, 100, 200] } } },
+  { expect = "solid", light = "fan-1", color = [250, 125, 50], within_s = 2 },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { brightness_percent = 50 }, status = 202 },
+  { expect = "solid", light = "fan-1", color = [125, 62, 25], within_s = 2, fail = "the fan was not halved: {saw}" },
+  { expect = "solid", light = "mousepad", color = [20, 50, 100], within_s = 2, fail = "the mouse pad was not halved: {saw}" },
+  { expect = "solid", light = "deck-rings", color = [100, 40, 200], within_s = 1, fail = "the knobs' rings were dimmed: {saw}" },
+  { expect = "deck", dials = { left = "50 %" }, within_s = 2 },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { brightness_percent = 101 }, status = 422, says = "101 % is refused" },
+]
+
+[[feature]]
+id = "api-one-light"
+name = "The API's colour for one light"
+how = "PUT /v1/lighting/fan-1 solid, read it back three ways, then give it back to the theme"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/lighting/fan-1", body = { mode = "solid", color = [0, 180, 255] }, status = 202 },
+  { expect = "solid", light = "fan-1", color = [0, 180, 255], within_s = 2, fail = "the rear exhaust fan did not take the colour: {saw}" },
+  { expect = "moving", light = "fan-2", frames = 20, within_s = 2, fail = "another fan stopped with the theme: {saw}" },
+  { expect = "api", path = "/v1/lighting/fan-1", field = "desired.mode", equals = "solid" },
+  { expect = "api", path = "/v1/lighting/fan-1", field = "observed.rendered_colors", all = [0, 180, 255], fail = "the API does not read the colour back: {saw}" },
+  { expect = "stream", source = "app", light = "fan-1", color = [0, 180, 255], within_s = 3, fail = "the frame stream does not carry the colour: {saw}" },
+  { expect = "stream", source = "viewer", event = "lighting", within_s = 5, fail = "the viewer's stream carries no lighting: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/lighting/fan-1", body = { mode = "scene" }, status = 202, says = "give the fan back to the theme" },
+  { expect = "moving", light = "fan-1", frames = 20, within_s = 3 },
+  { expect = "solid", light = "fan-1", color = [0, 180, 255], not = true, within_s = 2, fail = "the fan kept the API's colour after it was given back to the theme: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/lighting/fan-99", body = { mode = "off" }, status = 404, says = "an unknown light is refused" },
+]
+
+[[feature]]
+id = "api-batch"
+name = "The API's batch of lights, checked whole"
+how = "PUT /v1/lighting with two lights, then a batch with one bad member"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/lighting", body = { "fan-1" = { mode = "solid", color = [255, 0, 0] }, "ram-0" = { mode = "off" } }, status = 202 },
+  { expect = "solid", light = "fan-1", color = [255, 0, 0], within_s = 2 },
+  { expect = "solid", light = "ram-0", color = [0, 0, 0], within_s = 2, fail = "the near RAM stick did not go off: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/lighting", body = { "fan-2" = { mode = "solid", color = [0, 255, 0] }, "ram-1" = { mode = "bogus" } }, status = 422, says = "a batch with a bad member" },
+  { expect = "api", path = "/v1/lighting/fan-2", field = "desired.mode", equals = "scene", fail = "a refused batch still set its good member: {saw}" },
+  { expect = "moving", light = "fan-2", frames = 20, within_s = 2 },
+  { expect = "solid", light = "fan-1", color = [255, 0, 0], within_s = 1 },
+]
+
+[[feature]]
+id = "api-override-keeps"
+name = "A light set through the API keeps its colour across a theme change"
+how = "set one fan solid, change the theme with the deck"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/lighting/fan-13", body = { mode = "solid", color = [255, 255, 255], brightness_percent = 40 }, status = 202 },
+  { expect = "solid", light = "fan-13", color = [102, 102, 102], within_s = 2, fail = "the side bottom fan is not white at 40 %: {saw}" },
+  { do = "press", key = 9, says = "press the ember key" },
+  { expect = "theme", theme = "ember", from = "beads", light = "fan-1", after_s = 3.2, within_s = 4, window_s = 1.0 },
+  { expect = "solid", light = "fan-13", color = [102, 102, 102], fail = "the theme change took the API's colour away: {saw}" },
+]
+
+[[feature]]
+id = "api-onboard"
+name = "The keyboard and the mouse handed to their own lighting, and taken back"
+how = "PUT onboard for the keyboard and the mouse, then scene"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/lighting", body = { keyboard = { mode = "onboard" }, mouse = { mode = "onboard" } }, status = 202 },
+  { expect = "events", source = "keyboard", has = "handed back to its own lighting", within_s = 2, fail = "the keyboard was not handed back: {saw}" },
+  { expect = "open", closed = ["keyboard", "mouse"], within_s = 2 },
+  { expect = "mouse", is = "handed back", within_s = 2, fail = "the mouse was not handed back to its own lighting: {saw}" },
+  { expect = "integrated", held = ["fans"], within_s = 2, fail = "the fans were let go with the mouse: {saw}" },
+  { expect = "api", path = "/v1/lighting/mouse", field = "observed.reason", equals = "onboard lighting selected; the app leaves it alone" },
+  { expect = "api", path = "/v1/lighting/keyboard", field = "observed.reason", equals = "onboard lighting selected; the app leaves it alone" },
+  { do = "api", method = "PUT", path = "/v1/lighting", body = { keyboard = { mode = "scene" }, mouse = { mode = "scene" } }, status = 202 },
+  { expect = "open", open = ["keyboard", "mouse"], within_s = 8, fail = "the keyboard and the mouse were not taken back: {saw}" },
+  { expect = "mouse", is = "taken", within_s = 8, fail = "the mouse was not taken again: {saw}" },
+  { expect = "frames", light = "keyboard", count = 20, within_s = 4 },
+  { expect = "frames", light = "mouse", count = 20, within_s = 4, fail = "the mouse was not lit again: {saw}" },
+  { expect = "integrated", held = ["fans"], within_s = 2 },
+]
+
+[[feature]]
+id = "api-onboard-pad"
+name = "The mouse pad handed to its own lighting, and taken back"
+how = "PUT onboard for the mouse pad, then scene"
+steps = [
+  { expect = "frames", light = "mousepad", count = 20, within_s = 4, fail = "the mouse pad was not being lit to begin with: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/lighting/mousepad", body = { mode = "onboard" }, status = 202 },
+  { expect = "pad", is = "handed back", within_s = 2, fail = "the mouse pad was not handed back to its own lighting: {saw}" },
+  { expect = "open", closed = ["mousepad"], within_s = 2 },
+  { expect = "api", path = "/v1/lighting/mousepad", field = "observed.reason", equals = "onboard lighting selected; the app leaves it alone" },
+  { do = "api", method = "PUT", path = "/v1/lighting/mousepad", body = { mode = "scene" }, status = 202 },
+  { expect = "pad", is = "taken", within_s = 8, fail = "the mouse pad was not taken again: {saw}" },
+  { expect = "open", open = ["mousepad"], within_s = 8 },
+  { expect = "frames", light = "mousepad", count = 20, within_s = 4, fail = "the mouse pad was not lit again: {saw}" },
+  { expect = "theme", theme = "beads", from = "ember", light = "mousepad", within_s = 3 },
+]
+
+# -- what the drawn deck and the page show -------------------------------------------------
+
+[[feature]]
+id = "drawn-deck-pictures"
+name = "The drawn deck shows the real deck's pictures"
+how = "read GET /v1/deck and /v1/deck/screen as the viewer does"
+steps = [
+  { expect = "deck", page = "main", stills = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11], dials = { left = "100 %", right = "50 %" }, fail = "the drawn deck's stills are not the main page's ten: {saw}" },
+  { expect = "pictures", keys = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11], ever = true, fail = "the real deck was not sent a picture for every key the drawn deck shows: {saw}" },
+  { expect = "api", path = "/v1/deck/screen", field = "width", equals = 240 },
+  { expect = "api", path = "/v1/state", field = "observed.deck.page", equals = "main" },
+  { expect = "stream", source = "app", event = "deck", within_s = 3 },
+  { expect = "stream", source = "viewer", event = "deck", within_s = 6, fail = "the viewer's stream does not carry the deck's stills: {saw}" },
+]
+
+[[feature]]
+id = "the-beat-is-silent"
+name = "Nothing is paired: the beat calls nobody"
+how = "look at what the app holds and says about slaves"
+steps = [
+  { expect = "quiet-network", fail = "the beat has a caller: {saw}" },
+  { expect = "api", path = "/v1/machines", field = "machines", equals = [] },
+  { expect = "stream", source = "app", event = "beat", data = "null", within_s = 3, fail = "the frame stream's beat is not null: {saw}" },
+  { expect = "journal", lacks = "calling the slave", since = "feature" },
+]
+
+[[feature]]
+id = "viewer-serves"
+name = "The case viewer serves the page and relays the app"
+how = "GET the viewer's page, its description and its lights"
+steps = [
+  { expect = "viewer", path = "/case", has = ["<!doctype html", "case-view.js"], fail = "the viewer does not serve the 3D page: {saw}" },
+  { expect = "viewer", path = "/api/viewer", has = ["\"viewer\":\"/case\""] },
+  { expect = "viewer", path = "/api/lighting", has = ["\"fan-1\"", "\"deck-keys\""] },
+  { do = "api", method = "PUT", path = "/v1/lighting/mouse", body = { mode = "solid", color = [9, 99, 199] }, status = 202 },
+  { expect = "viewer", path = "/api/lighting", has = ["[9,99,199]"], fail = "the viewer does not relay a light's colour: {saw}" },
+]
+
+[[feature]]
+id = "page-tabs"
+name = "The 3D page's tabs draw"
+how = "page.py shoot against the sandbox viewer, every tab"
+page = true
+steps = [
+  { expect = "page", name = "tabs", fail = "the page did not draw: {saw}" },
+]
+
+[[feature]]
+id = "fan-speeds-read"
+name = "The fans' speeds as the hub reads them"
+how = "set every fan to 60 % through the API, and read one fan's speed back as Home Assistant does"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/controls", body = { fan_percent = 60 }, says = "set every fan to 60 % through the API" },
+  { expect = "duty", percent = 60, within_s = 4, fail = "the fans were not set to 60 %: {saw}" },
+  { expect = "api", path = "/v1/devices/fan-13", field = "rpm", equals = 1360, within_s = 5, fail = "the speed read for a fan is not the 1,360 rpm the made-up hub gives at 60 %: {saw}" },
+  { expect = "api", path = "/v1/devices/fan-13", field = "temperature_c", equals = 31.0, within_s = 3, fail = "the temperature read at a QX fan is not the made-up hub's 31 degrees: {saw}" },
+]
+
+[[feature]]
+id = "psu-watts"
+name = "The power supply's watts"
+how = "read /v1/psu, as Home Assistant does"
+steps = [
+  { expect = "api", path = "/v1/psu", field = "status", equals = "ok", within_s = 8, fail = "the power supply's readings are not there: {saw}" },
+  { expect = "api", path = "/v1/psu", field = "output_watts", equals = 139.93, within_s = 3, fail = "the watts are not the 139.93 that the made-up power supply's volts and amps make: {saw}" },
+  { expect = "api", path = "/v1/psu", field = "rails.12V.volts", equals = 12.0, fail = "the 12 V rail does not read the made-up 12.000 V: {saw}" },
+]
+
+# -- a PC whose own hub the app drives itself (the part `hubs`) ------------------------------
+# Another made-up PC, stood up once the first one has stopped. Its config names `hubs` and
+# nothing else, a made-up iCUE LINK hub stands behind the hub file's way to one
+# (fakes.OwnHub: four QX fans, an LX fan and a cooler with its pump, 174 lights), and its map
+# places all six in a 7000D. Everything on that hub is one light here, `own-hub`: the hub's
+# whole colour frame as it was sent. Its coolant reads 33 degrees, where the keeper's curve
+# for the hub with the cooler has the fans at 35 % (above the 20 % no fan is ever set
+# under, so a keeper that asked too little would show); the pump is given 70 % at the
+# take-over.
+
+[[feature]]
+id = "own-hub-taken"
+pc = "hubs"
+name = "A PC with a hub of its own: the app takes the hub, sets its fans and its pump, and lights it"
+how = "the whole app, started on a PC whose config names hubs and nothing else"
+steps = [
+  { expect = "own-hub", mode = "the app", taken = 1, fans = 35, pump = 70, within_s = 12, fail = "the hub was not taken once and kept, or its fans were not set by the keeper's curve and its pump to 70 %: {saw}" },
+  { expect = "moving", light = "own-hub", frames = 30, within_s = 4, fail = "the hub's lights stand still: {saw}" },
+  { expect = "api", path = "/v1/state", field = "parts", equals = ["hubs"] },
+  { expect = "api", path = "/v1/lighting", equals = {}, fail = "the API lists a light on a PC that has none of the shelf's: {saw}" },
+  { expect = "quiet-network", fail = "the beat has a caller: {saw}" },
+]
+
+[[feature]]
+id = "own-hub-theme"
+pc = "hubs"
+name = "A PC with a hub of its own: a theme set through the API shows on the hub's lights"
+how = "PUT scene ember, then firefly, then beads"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
+  { expect = "state", path = "scene", equals = "ember", within_s = 2 },
+  { expect = "theme", theme = "ember", from = "beads", light = "own-hub", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "firefly" }, status = 202 },
+  { expect = "theme", theme = "firefly", from = "ember", light = "own-hub", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from ember to firefly ({saw})" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
+  { expect = "theme", theme = "ember", from = "firefly", light = "own-hub", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from firefly to ember ({saw})" },
+  { expect = "own-hub", mode = "the app", taken = 1, fans = 35, pump = 70, fail = "a change of theme moved the fans or the pump, or the hub was let go: {saw}" },
+]
+
+[[feature]]
+id = "own-hub-brightness"
+pc = "hubs"
+name = "A PC with a hub of its own: the brightness set through the API dims the hub's lights"
+how = "PUT brightness_percent 30, then 100"
+steps = [
+  { expect = "level", light = "own-hub", least = 60, frames = 20, within_s = 4, fail = "{light} are dim at full brightness: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { brightness_percent = 30 }, status = 202 },
+  { expect = "level", light = "own-hub", most = 30, least = 10, frames = 20, after_s = 1.5, within_s = 4, fail = "{light} did not dim to 30 %: {saw}" },
+  { expect = "moving", light = "own-hub", frames = 30, within_s = 4, fail = "the dimmed lights stand still: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { brightness_percent = 100 }, status = 202 },
+  { expect = "level", light = "own-hub", least = 60, frames = 20, after_s = 1.5, within_s = 4, fail = "{light} did not come back to full: {saw}" },
+]
+
+[[feature]]
+id = "own-hub-api"
+pc = "hubs"
+needs = "/v1/own"
+name = "A PC with a hub of its own: the API says where its devices sit and what its lights stand on"
+how = "GET /v1/own, and the frame stream's own event; then PUT scene ember"
+steps = [
+  { expect = "api", path = "/v1/own", field = "own.live", equals = true, within_s = 3, fail = "the API does not say the app holds the hub: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.follows", equals = "own", within_s = 3, fail = "the API does not say the hub is lit by this PC's own settings: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.map.case", equals = "7000d" },
+  { expect = "api", path = "/v1/own", field = "own.map.devices.0.name", equals = "7A00-1" },
+  { expect = "api", path = "/v1/own", field = "own.map.devices.0.lights", equals = 34 },
+  { expect = "api", path = "/v1/own", field = "own.map.devices.1.place", equals = "front-2" },
+  { expect = "api", path = "/v1/own", field = "own.map.devices.1.turn", equals = 90 },
+  { expect = "api", path = "/v1/own", field = "own.standing.settings.theme", equals = "beads" },
+  { expect = "api", path = "/v1/own", field = "own.standing.settings.brightness", equals = 1.0 },
+  { expect = "stream", source = "app", event = "own", has = "\"theme\":\"beads\"", within_s = 3, fail = "the frame stream does not say what this PC's own hubs stand on: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
+  { expect = "api", path = "/v1/own", field = "own.standing.settings.theme", equals = "ember", within_s = 2, fail = "the API did not follow the theme: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.standing.before.theme", equals = "beads" },
+]
+
+# -- that PC with a keyboard too ----------------------------------------------------------------
+# The engine lights the keyboard and the keeper beside it lights the hub, from the one theme.
+
+[[feature]]
+id = "own-hub-and-keyboard"
+pc = "hubs-keyboard"
+name = "A PC with a hub of its own and a keyboard: one theme shows on both"
+how = "PUT scene ember"
+steps = [
+  { expect = "own-hub", mode = "the app", taken = 1, fans = 35, pump = 70, within_s = 12, fail = "the hub was not taken beside the keyboard: {saw}" },
+  { expect = "open", open = ["keyboard"], within_s = 2 },
+  { expect = "api", path = "/v1/state", field = "parts", equals = ["keyboard", "hubs"] },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
+  { expect = "theme", theme = "ember", from = "beads", light = "keyboard", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
+  { expect = "theme", theme = "ember", from = "beads", light = "own-hub", within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
+  { expect = "frames", light = "keyboard", count = 20, within_s = 4 },
+]
+
+# -- the fans on such a hub -------------------------------------------------------------------
+# Where a hub has a liquid cooler the fans go by its coolant, and this PC's own fan number
+# (`fan_percent`) does not reach them. Where no hub has one there is no coolant to read: the
+# fans turn at this PC's own fan number, never under the 20 % no fan is ever set under, and
+# are never made loud (70 %) for a reading that does not exist.
+
+[[feature]]
+id = "own-hub-fans-by-coolant"
+pc = "hubs"
+needs = "/v1/own"
+needs_field = "own.fans"
+name = "A PC with a hub of its own and a cooler on it: the fans go by the coolant, whatever this PC's fan number says"
+how = "PUT fan_percent 80, and look at what the hub's fans were told"
+steps = [
+  { expect = "api", path = "/v1/own", field = "own.fans.by", equals = "coolant", within_s = 3, fail = "the API does not say the fans go by the coolant: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { fan_percent = 80 }, status = 202 },
+  { expect = "state", path = "fan_percent", equals = 80, within_s = 2 },
+  { do = "pause", s = 3, why = "a number that reached these fans would have by now" },
+  { expect = "own-hub", mode = "the app", taken = 1, fans = 35, pump = 70, never = 80, fail = "this PC's fan number reached the fans of a hub with a cooler, or moved its pump: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.fans.by", equals = "coolant" },
+]
+
+[[feature]]
+id = "own-hub-fans-by-number"
+pc = "hubs-fans"
+needs = "/v1/own"
+needs_field = "own.fans"
+name = "A PC with a hub of fans alone, no cooler: the fans turn at this PC's own fan number, and are never made loud for a coolant that is not there"
+how = "the whole app on a PC whose hub has five fans and no cooler; then PUT fan_percent 80, then 10"
+steps = [
+  { expect = "own-hub", mode = "the app", taken = 1, fans = 50, never = 70, within_s = 12, fail = "the fans were not set to this PC's own number, 50, or were made loud first: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.fans.by", equals = "number", within_s = 3, fail = "the API does not say the fans turn at this PC's own number: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.fans.percent", equals = 50, fail = "the API does not say the number the fans turn at: {saw}" },
+  { expect = "moving", light = "own-hub", frames = 30, within_s = 4, fail = "the hub's lights stand still: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { fan_percent = 80 }, status = 202 },
+  { expect = "own-hub", fans = 80, never = 70, within_s = 4, fail = "a change of this PC's fan number did not reach the hub's fans, or went by way of 70: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.fans.percent", equals = 80, within_s = 2 },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { fan_percent = 10 }, status = 202 },
+  { expect = "own-hub", fans = 20, never = 70, within_s = 4, fail = "a number under the least a fan is set to did not put the fans at that least, 20: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.fans.percent", equals = 20, within_s = 2 },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
+  { expect = "theme", theme = "ember", from = "beads", light = "own-hub", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
+  { expect = "own-hub", mode = "the app", taken = 1, fans = 20, never = 70, fail = "a change of theme moved the fans, or the hub was let go: {saw}" },
+]

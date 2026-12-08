@@ -1,0 +1,7 @@
+# The check gate's mode, read by the commit-msg hook from HEAD (never from the
+# working tree): off, observe or enforce. See tools/verify/stamp.py.
+#
+# observe: every commit gets its Verified line and nothing is
+# stopped; what would have been stopped is written to .git/verify/gate.log. Read
+# that log for false stops before this becomes enforce.
+observe

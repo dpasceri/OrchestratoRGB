@@ -1,0 +1,243 @@
+# The Python test files a run on Windows leaves out, each with why
+# (tools/verify/windows_tests.py reads this; the tests' job on GitHub runs that).
+#
+# What is known of Windows is what one Windows PC saw, in its last whole run that is
+# written down (`seen` below): `python -m unittest discover -s tests`, Python 3.14.10,
+# no Node.js. Every file that run found a fault in is
+# left out here whole, though most of its tests pass there; so is the one file that fails
+# there now and then, and each file added since, which nobody has run on Windows.
+#
+# kind: "fails" (that run), "now-and-then" (passes in some runs there and not in others),
+# "not-run" (added after that run). The numbers are that run's failures and errors in the
+# file. The reasons are the Windows notes' own (docs/windows/setup.md, "What still fails,
+# by reason", and keeper.md); "not looked into" where they give none.
+#
+# A file comes off this list when it has been seen to pass on Windows, by a run that is
+# written down. No test is changed, skipped or deleted to get there.
+
+seen = "2026-11-17"
+
+[[left_out]]
+file = "tests/test_numpad.py"
+kind = "fails"
+why = "33: the fonts are named by their Linux paths, Python on Windows has no socket.AF_UNIX and no fcntl (the typist's tests never start)"
+
+[[left_out]]
+file = "tests/test_display_link.py"
+kind = "fails"
+why = "15: its copy of Linux's /sys has colons in its folder names, which Windows allows in no name"
+
+[[left_out]]
+file = "tests/test_fan_dial.py"
+kind = "fails"
+why = "10: the gauge's pictures want a font Windows does not have (the fonts are named by their Linux paths)"
+
+[[left_out]]
+file = "tests/test_beatlink.py"
+kind = "fails"
+why = "9, from two tests of the key's file: each is refused one check early, because Windows keeps no file modes; its other tests pass or skip there"
+
+[[left_out]]
+file = "tests/test_gauges.py"
+kind = "fails"
+why = "6: the fonts are named by their Linux paths"
+
+[[left_out]]
+file = "tests/test_icon_cache.py"
+kind = "fails"
+why = "5: Python on Windows has no os.confstr, which names a kept picture"
+
+[[left_out]]
+file = "tests/test_deck_view.py"
+kind = "fails"
+why = "4: the fonts are named by their Linux paths, and one test that follows from it"
+
+[[left_out]]
+file = "tests/test_app.py"
+kind = "fails"
+why = "3; the notes give for this file: no socket.AF_UNIX, a file made for its owner alone is not so on Windows (mode 666 where 600 is asked), and the keyboard is looked for under /dev"
+
+[[left_out]]
+file = "tests/test_screensaver.py"
+kind = "fails"
+why = "2; the notes give for this file: no socket.AF_UNIX, and the screen saver's lock uses fcntl"
+
+[[left_out]]
+file = "tests/test_device_sync.py"
+kind = "fails"
+why = "1: the test wants error 110, and Windows numbers the same error 10060"
+
+[[left_out]]
+file = "tests/test_fan_map.py"
+kind = "fails"
+why = "1: a file made for its owner alone is not so on Windows (the fans' layout)"
+
+[[left_out]]
+file = "tests/test_leading.py"
+kind = "fails"
+why = "1: not looked into; the notes count it among the things only Linux has"
+
+[[left_out]]
+file = "tests/test_map_order.py"
+kind = "fails"
+why = "1; its test_no_one_else_may_order failed in two earlier runs and passed in a third, and why was not looked into"
+
+[[left_out]]
+file = "tests/test_warp_page.py"
+kind = "fails"
+why = "1: the fonts are named by their Linux paths"
+
+[[left_out]]
+file = "tests/test_e2e_tool.py"
+kind = "fails"
+why = "12: no module pwd, a library ctypes cannot load, the test of SIGTERM and SIGHUP, no socket.AF_UNIX, no /proc"
+
+[[left_out]]
+file = "tests/test_regress.py"
+kind = "fails"
+why = "8: no home folder found, no os.killpg, and paths as Windows writes them where the test names /dev/null and /run"
+
+[[left_out]]
+file = "tests/test_stamp.py"
+kind = "fails"
+why = "6: git's hooks did not run for the test's repository there"
+
+[[left_out]]
+file = "tests/test_tornado_show.py"
+kind = "fails"
+why = "6: a font Windows does not have; one of the six was not looked into"
+
+[[left_out]]
+file = "tests/test_live_tool.py"
+kind = "fails"
+why = "4: no os.makedev, a file's mode, and two lists of commands that differ"
+
+[[left_out]]
+file = "tests/test_tornado.py"
+kind = "fails"
+why = "3 of its 42: the three that draw the screen want a font Windows does not have"
+
+[[left_out]]
+file = "tests/test_prop_pictures.py"
+kind = "fails"
+why = "3: a font Windows does not have"
+
+[[left_out]]
+file = "tests/test_docclaims.py"
+kind = "fails"
+why = "2: a made-up clone's read-only file cannot be taken away, and one finding where none is asked"
+
+[[left_out]]
+file = "tests/test_packaging.py"
+kind = "fails"
+why = "1: the folders of code are listed with Windows' backslash and then not found among the packages"
+
+[[left_out]]
+file = "tests/test_page_tool.py"
+kind = "fails"
+why = "1: it looks for the display card where Linux lists it (/sys)"
+
+[[left_out]]
+file = "tests/test_prop_screens.py"
+kind = "fails"
+why = "1: a font Windows does not have"
+
+[[left_out]]
+file = "tests/test_keeper.py"
+kind = "now-and-then"
+why = "one test at a time and not the same one, in two of four runs of the file alone: two of its tests wait on real threads while a made-up clock runs on. It passed whole in both whole runs"
+
+[[left_out]]
+file = "tests/test_config.py"
+kind = "not-run"
+why = "added 2026-12-02; one of its tests asks Linux's own list of users (pwd, grp)"
+
+[[left_out]]
+file = "tests/test_funfacts.py"
+kind = "not-run"
+why = "added 2026-11-17 at 15:27, after that run"
+
+[[left_out]]
+file = "tests/test_sweep.py"
+kind = "not-run"
+why = "added 2026-12-02"
+
+[[left_out]]
+file = "tests/test_clean_start.py"
+kind = "not-run"
+why = "added 2026-12-02; its tests skip off POSIX, where no file has a 'may be run' mark"
+
+[[left_out]]
+file = "tests/test_windows_tests.py"
+kind = "not-run"
+why = "added 2026-12-02: the test of this list and of the program that reads it"
+
+[[left_out]]
+file = "tests/test_workflow.py"
+kind = "not-run"
+why = "added 2026-12-02: it reads the tests' job on GitHub as text"
+
+[[left_out]]
+file = "tests/test_ownshow.py"
+kind = "not-run"
+why = "added 2026-12-02: a PC that plays its own settings on its own hubs"
+
+[[left_out]]
+file = "tests/test_drawings.py"
+kind = "not-run"
+why = "added 2026-12-04: the page draws what a PC has"
+
+[[left_out]]
+file = "tests/test_fan_map_own.py"
+kind = "not-run"
+why = "added 2026-12-04: what the viewer tells the page of a PC's own hubs"
+
+[[left_out]]
+file = "tests/test_found_drawn.py"
+kind = "not-run"
+why = "added 2026-12-04: the second look of `python3 -m ledlab.found`, at what the page only draws"
+
+[[left_out]]
+file = "tests/test_install.py"
+kind = "not-run"
+why = "added 2026-12-04: the user services' install, which is Linux's"
+
+[[left_out]]
+file = "tests/test_install_hardware.py"
+kind = "not-run"
+why = "added 2026-12-04: its tests skip off POSIX, the script being bash, for Linux"
+
+[[left_out]]
+file = "tests/test_own_map.py"
+kind = "not-run"
+why = "added 2026-12-04: the mapper's orders for the PC it runs on"
+
+[[left_out]]
+file = "tests/test_walk.py"
+kind = "not-run"
+why = "added 2026-12-04: the made-up PC that SETUP.md is walked on"
+
+[[left_out]]
+file = "tests/test_known.py"
+kind = "not-run"
+why = "added 2026-12-06: the list of every device the project knows by name"
+
+[[left_out]]
+file = "tests/test_mm700.py"
+kind = "not-run"
+why = "added 2026-12-06: the mousepad lit by the app itself, by Linux's own nodes and locks"
+
+[[left_out]]
+file = "tests/test_nightsword.py"
+kind = "not-run"
+why = "added 2026-12-06: the mouse lit by the app itself, by Linux's own nodes and locks"
+
+[[left_out]]
+file = "tests/test_stage.py"
+kind = "not-run"
+why = "added 2026-12-06: the twelve fans' hub between the engine and the keeper"
+
+[[left_out]]
+file = "tests/test_remove_hub_service.py"
+kind = "not-run"
+why = "added 2026-12-06: its tests skip off POSIX, the script being bash, for Linux"

@@ -1,0 +1,37 @@
+# The iCUE LINK System Hub (1b1c:0c3f) on a PC that has NO hub service, for the user who is
+# signed in at it.
+#
+# The app itself speaks to the hub (ledlab/linkhub.py, LinuxDoor), as that user, so that
+# user must be able to open the hub's node without being root.
+#
+# When this is the right file: the PC has such a hub and deploy/install-hardware.sh has not
+# been run on it. That script's rule (99-rgb-app.rules) lets the app's group open the hub
+# from the PC's start on, also before anybody has signed in, and where it is in place this
+# file is not needed. While another program holds the hub or will (a hub service that runs
+# or is set to start), the app takes no hub whatever a rule allows.
+#
+# What it does: it tags the node of the hub's control interface (interface 0, the one that
+# takes commands and gives replies) `uaccess`. The system then lets whoever is signed in at
+# the PC open that node, for as long as they are, and nobody else. The node's owner, group
+# and mode stay as the system sets them, the hub's other interface stays root's alone, and
+# nothing else of the PC is opened up. No user's name is written here: a node given to a
+# person's own user or group by name is a way udev has said it will stop taking
+# (`udevadm verify`, systemd 259).
+# A program that runs while nobody is signed in at the PC does not get the node this way.
+#
+# The file's number matters: the tag must be on the node before the system's own
+# 73-seat-late.rules, which is what hands a tagged node to the user at the PC.
+#
+# Nothing puts this file in place: deploy/install.sh and deploy/install-hardware.sh do not
+# know it, and nobody has tried it on a PC yet. By hand, as root: copy it to
+# /etc/udev/rules.d/70-rgb-hub.rules, then
+#   udevadm control --reload-rules
+#   udevadm trigger --action=change --subsystem-match=hidraw
+# Taking it off again: remove that copy, run the first of those lines, and restart the PC.
+# The system looks only at a node that carries the tag, so without the tag it would leave
+# on the node what the user was given, until the node is made anew.
+#
+# Which of the hub's two nodes is which is told by the USB interface's number. Where the
+# system has not already written it on the node, it is asked for here.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0c3f", ENV{ID_USB_INTERFACE_NUM}=="", IMPORT{builtin}="usb_id"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0c3f", ENV{ID_USB_INTERFACE_NUM}=="00", TAG+="uaccess"

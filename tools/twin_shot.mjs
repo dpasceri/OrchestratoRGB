@@ -1,0 +1,78 @@
+// The pictures of tools/twin.py: the 3D page at `origin`, drawn by headless Chromium on
+// the real graphics card, one picture of each view whenever a line arrives on stdin.
+//
+//   node tools/twin_shot.mjs http://127.0.0.1:PORT OUT_DIR desk,second
+//
+// It says "ready" when the page stands, then for each line it is given (a picture's
+// first name, like f003) it takes OUT_DIR/f003-<view>.png for every view and says
+// "done". Views are the page's own tabs (the slave's is `second`). How Chromium
+// is started, and why a blank page is drawn first, is in AGENTS.md, "Checking". Where
+// Chromium and playwright-core are on this PC can be said with TWIN_CHROMIUM and
+// TWIN_PLAYWRIGHT. The screen saver is looked at about once a second while the page is
+// drawn (`systemctl --user is-active rgb-screensaver`, or TWIN_SAVER_CHECK, a shell
+// command that succeeds while it shows): when it shows, this says "saver" and ends, and
+// tools/twin.py stops. Nothing is drawn beside it.
+import { createRequire } from 'node:module';
+import { createInterface } from 'node:readline';
+import { readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+
+const [,, origin, out, viewList = 'desk,second'] = process.argv;
+const views = viewList.split(',').filter(Boolean);
+const require = createRequire(process.env.TWIN_PLAYWRIGHT || `${homedir()}/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/`);
+const { chromium } = require('playwright-core');
+const cache = `${homedir()}/.cache/ms-playwright`;
+const executablePath = process.env.TWIN_CHROMIUM || `${cache}/${readdirSync(cache).find(name => name.startsWith('chromium-'))}/chrome-linux64/chrome`;
+const SIZE = {width: 1600, height: 900};
+
+function saverShows() {
+  const [command, ...args] = process.env.TWIN_SAVER_CHECK ? ['sh', '-c', process.env.TWIN_SAVER_CHECK]
+    : ['systemctl', '--user', 'is-active', '--quiet', 'rgb-screensaver'];
+  try {execFileSync(command, args, {stdio: 'ignore', timeout: 10000}); return true;} catch (_) {return false;}
+}
+let browser = null;
+async function stopIfSaver() {
+  if (!saverShows()) return;
+  console.log('saver');
+  if (browser) await browser.close();
+  process.exit(3);
+}
+async function pause(page, ms) {                // a wait in slices of a second, the screen saver looked at before each
+  for (let left = ms; left > 0; left -= 1000) {
+    await stopIfSaver();
+    await page.waitForTimeout(Math.min(1000, left));
+  }
+}
+
+await stopIfSaver();
+browser = await chromium.launch({executablePath,
+  args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface']});
+let page = null;
+for (let attempt = 0; attempt < 5 && !page; attempt++) {
+  await stopIfSaver();
+  const context = await browser.newContext({viewport: SIZE, deviceScaleFactor: 2, reducedMotion: 'reduce'});
+  const trying = await context.newPage();
+  await trying.goto('about:blank');
+  await trying.evaluate(() => {const c = document.createElement('canvas'); document.body.append(c); const gl = c.getContext('webgl2'); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.finish();});
+  await pause(trying, 1200);
+  await trying.goto(origin + '/case', {waitUntil: 'domcontentloaded'});
+  await pause(trying, 8000);
+  if (await trying.evaluate(() => document.documentElement.classList.contains('failed'))) {await context.close(); continue;}
+  page = trying;
+}
+if (!page) {console.log('failed'); await browser.close(); process.exit(1);}
+console.log('ready');
+let shown = null;
+for await (const line of createInterface({input: process.stdin})) {
+  const name = line.trim();
+  if (!/^[a-z0-9-]{1,40}$/.test(name)) continue;
+  for (const view of views) {
+    await stopIfSaver();
+    if (view !== shown) {await page.click(`[data-view="${view}"]`); await pause(page, 1500); shown = view;}
+    await pause(page, 250);
+    await page.screenshot({path: `${out}/${name}-${view}.png`});
+  }
+  console.log('done');
+}
+await browser.close();

@@ -1,0 +1,49 @@
+// Once: where the glints sit (glint.vert). Charred wood that is blown on shows a scatter
+// of glowing pinpoints, grains of char that catch before the rest does. Each is put on a
+// point of the bed the picture really shows, the best of a few tried at random: where the
+// lens is sharp (a pinpoint spread into a wide disc is nothing), and on the dark char beside
+// a crack that glows, where the heat gets at it first: they gather along the cracks and
+// thin out across the open faces, as they do on real wood.
+#include "lib/hash.glsl"
+#include "lib/color.glsl"
+layout(local_size_x = 64) in;
+struct Glint {
+    vec4 at;            // where on the bake (0..1), its distance from the lens, its size (1 = the usual)
+    vec4 rnd;           // four random numbers
+};
+layout(std430, binding = 0) buffer Glints { Glint glints[]; };
+uniform int uCount;
+uniform sampler2D uPos;         // b: 1 on the bed, a: its distance
+uniform sampler3D uBasis;       // the bed's baked pictures
+uniform float uLayer;           // the one of them that is the bed at rest
+uniform float uHotLayer;        // ... and the bed in a roar
+uniform vec2 uSpan;             // the bake's width and height, picture heights
+uniform vec3 uLens;             // blur at infinity (picture heights), focus distance, widest blur
+uniform float uSeed;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uint(uCount)) return;
+    uint seed = i * 2654435761u + uint(uSeed) * 40503u;
+    float best = -1.0, depth = 0.0;
+    vec2 at = vec2(0.0);
+    for (uint n = 0u; n < 14u; n++) {
+        vec3 r = hash3u(seed + n * 7919u);
+        vec2 uvb = vec2(0.01 + 0.98 * r.x, 0.03 + 0.60 * r.y);
+        vec4 where = textureLod(uPos, uvb, 0.0);
+        if (where.b < 0.98 || where.a > 9.0) continue;
+        float blur = uLens.x * abs(1.0 - uLens.y / where.a) / 0.0035;
+        float dark = 1.0 - smoothstep(0.02, 0.20, luma(textureLod(uBasis, vec3(uvb, uLayer), 0.0).rgb));
+        float near = 0.0;                                         // how much glows within a few thousandths of a picture height
+        for (int k = 0; k < 6; k++) {
+            float a = 1.0472 * float(k) + 6.2832 * r.z;
+            vec2 o = (k % 2 == 0 ? 0.0035 : 0.008) * vec2(cos(a), sin(a)) / uSpan;
+            near += luma(textureLod(uBasis, vec3(uvb + o, uHotLayer), 0.0).rgb);
+        }
+        float score = dark * (0.06 + smoothstep(0.15, 1.2, near / 6.0)) / (1.0 + blur * blur) + 0.004 * r.z;
+        if (score > best) { best = score; at = uvb; depth = where.a; }
+    }
+    vec3 q = hash3u(seed + 77u), r = hash3u(seed + 131u);
+    glints[i].at = vec4(at, best > 0.0 ? depth : -1.0, 0.5 + 2.0 * q.x * q.x * q.x * q.x);
+    glints[i].rnd = vec4(q.y, q.z, r.x, r.y);
+}

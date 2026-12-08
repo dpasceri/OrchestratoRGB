@@ -1,0 +1,15 @@
+# The door to the number pad's typist (deploy/numpad/rgb_numpad.py): only the
+# RGB app's user may write to it. Installed by deploy/install-numpad.sh.
+[Unit]
+Description=RGB number pad typist (door)
+
+[Socket]
+ListenDatagram=/run/rgb-numpad.sock
+SocketUser=@USER@
+SocketGroup=root
+SocketMode=0600
+RemoveOnStop=yes
+ReceiveBuffer=16K
+
+[Install]
+WantedBy=sockets.target

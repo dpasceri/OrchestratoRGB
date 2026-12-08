@@ -1,0 +1,46 @@
+# The number pad's typist: types 0 to 9 and the full stop for the RGB app's deck
+# page, and can do nothing else. Started by rgb-numpad.socket when the app first
+# asks. systemd opens the two things it needs and hands them over; the program
+# itself runs as a user of its own with no group, no devices, no network and no
+# disk it can write. Installed by deploy/install-numpad.sh.
+[Unit]
+Description=RGB number pad typist (types only 0-9 and the full stop)
+Requires=rgb-numpad.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /usr/local/lib/rgb-numpad/rgb_numpad.py
+# The kernel's door for making a keyboard, opened by systemd as root and handed
+# over; the program could not open it, or any real keyboard, by itself.
+OpenFile=/dev/uinput:uinput
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+# No device node can be opened but that one: no real keyboard, ever.
+DevicePolicy=closed
+DeviceAllow=/dev/uinput rw
+PrivateNetwork=yes
+PrivateIPC=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077
+Restart=no

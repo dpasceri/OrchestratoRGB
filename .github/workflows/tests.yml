@@ -1,0 +1,104 @@
+# The tests: on Linux at every change, on Windows when the job is started by hand.
+#
+# It reads the repository and runs its tests. It holds no secret, sends nothing anywhere
+# and puts nothing live; its one permission is to read the files. Each action is named
+# by the commit it is, with its version beside it.
+#
+# Linux runs what is run before every commit: tools/verify/check.py, which is every
+# Python and node test file in a sandbox of its own, the project's rules
+# (tools/verify/rules.py) and the sweep for the personal (AGENTS.md, "Checking"). It has
+# passed in a repository of one commit, with an empty home, no device and no graphics
+# card; the tests that want a graphics card or the project's history skip on such a
+# machine, each saying so.
+#
+# Windows runs tools/verify/windows_tests.py: the Python tests in one Python, as a
+# Windows PC runs them, without the files tools/verify/windows.toml leaves out, each
+# with its reason there. check.py is Linux's own and is not run on Windows.
+#
+# The Windows job does not pass on GitHub's Windows machine yet, so it does not run at
+# every change: it runs when this file is started by hand (workflow_dispatch). What it
+# runs passed on a Windows PC at an earlier version, and the tests have changed since.
+# What fails there: tests that lay out a made-up /sys, whose folder names have a colon,
+# which Windows allows in no name; files whose line ends git changed on the way in; a
+# new file on that machine not counting as its maker's alone; paths said with a
+# backslash where a test looks for a slash.
+
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: 'Linux: every check'
+    runs-on: ubuntu-26.04    # the Ubuntu the tests have passed on
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          persist-credentials: false
+      # 3.14: no other Python has run these tests.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0    # v7.1.0
+        with:
+          python-version: '3.14'
+      # 24 is the node the tests have passed on.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce    # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      # The deck's pictures are drawn with these, named by their paths on Ubuntu
+      # (ledlab/gauges.py, ledlab/key_icons/terminal.py). Without Ubuntu Sans 4 tests
+      # fail, without any font 39.
+      - name: The fonts the pictures are drawn with
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends fonts-ubuntu fonts-dejavu-core fonts-dejavu-mono
+      - name: What pyproject.toml asks for
+        run: |
+          python -c "import subprocess, sys, tomllib; sys.exit(subprocess.call([sys.executable, '-m', 'pip', 'install', *tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']]))"
+      # The sandbox gives each test a PC of its own where the machine lets a plain
+      # program make one, and Ubuntu does not until this is set (with it at 1 the
+      # sandbox's own probe says a plain program gets none). With not even a network of
+      # its own, ten tests of tests/test_e2e_tool.py
+      # are stopped by the sandbox's guard. This machine is thrown away after the run.
+      - name: Let a test have a PC of its own
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Every check
+        run: |
+          python tools/verify/check.py --no-stamp
+
+  windows:
+    if: github.event_name == 'workflow_dispatch'    # by hand only, until it passes there (see the top of this file)
+    name: 'Windows: the tests known to hold there'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      # As docs/windows/setup.md has git on Windows: it turns line ends into Windows'
+      # own as it checks files out.
+      - name: Line ends as on Windows
+        run: |
+          git config --system core.autocrlf true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1    # v7.0.1
+        with:
+          persist-credentials: false
+      # 3.14, as on Linux.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0    # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: What pyproject.toml asks for
+        run: |
+          python -c "import subprocess, sys, tomllib; sys.exit(subprocess.call([sys.executable, '-m', 'pip', 'install', *tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies']]))"
+      # No node is set up: no node test has run on Windows.
+      - name: The tests known to hold on Windows
+        run: |
+          python tools/verify/windows_tests.py

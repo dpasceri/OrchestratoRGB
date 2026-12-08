@@ -1,0 +1,391 @@
+// Where every drip's liquid is, this frame. One invocation per drip.
+//
+// A drip lives in rounds. A round begins the moment a bead lets go (the snap) and
+// lasts until the next one does. All through it new liquid gathers overhead: first
+// what the snapped thread left springs back, then a round-tipped finger comes down
+// out of the dark and fattens, and in the last seconds its tip sags into a pear
+// whose neck thins to a long thread. Meanwhile the bead that let go falls, wobbling,
+// its pointed cap whipping down into it; what the thread leaves draws itself into
+// one, two or three pearls that follow and hop on the pool before it takes them; the
+// pool sends rings out and answers a bead with a column of its own that (under a
+// great bead) throws a pearl back up.
+// Some drips let go rows of small pearls instead (see main).
+//
+// Every number is a closed function of the round's age, counted in whole ticks, so
+// the picture is the same however the clock was stepped and after any number of hours.
+#include "lib/hash.glsl"
+layout(local_size_x = 16) in;
+
+struct Site {
+    vec4 a;        // x, z, its greatest bead's radius, its colour's place on the fade
+    ivec4 b;       // a round's length in ticks, where in a round it starts, its own random number, -
+};
+layout(std430, binding = 0) readonly buffer Sites { Site sites[]; };
+layout(rgba32f, binding = 0) uniform writeonly image2D uPoseOut;
+layout(rgba32f, binding = 1) uniform writeonly image2D uEventOut;
+uniform int uCount;
+uniform int uTicks;           // the scene's clock in whole ticks
+uniform float uTickFrac;      // ... and the part of a tick on top
+uniform float uHair;          // the thinnest a thread is drawn, per unit of depth from the eye (about a pixel)
+uniform vec3 uCam;
+
+const float PI = 3.14159265;
+const float T_RECOIL = 0.9;   // seconds the ceiling takes to draw the snapped thread back in
+const float T_PINCH = 0.30;   // seconds after the snap the thread parts a second time, near the ceiling
+const float T_CAP = 0.45;     // seconds a freed bead's pointed cap takes to whip down into it
+const float KEEP = 0.30;      // the share of the thread that stays with the ceiling when pearls form
+const float CUT = 0.8;        // how far past its middle a pear's round part reaches before the neck begins
+const float FOOT = 0.90;      // the height of the trumpet over a thread, in the bead's radii
+const float SEED = 0.42;      // a new drop's radius when the old thread has sprung back, as a share of the bead it will be
+const float COL_T0 = 0.7, COL_T1 = 2.6;   // seconds after a landing the pool's column rises and is gone
+
+vec4 partA[MSEG], partB[MSEG];
+int nPart;
+float gMid = 1e9;             // when set: the height a free body hangs its colours from, instead of its own middle
+
+float ease(float x) { x = clamp(x, 0.0, 1.0); return x * x * x * (x * (6.0 * x - 15.0) + 10.0); }
+float spring(float x) { return 1.0 - pow(1.0 - clamp(x, 0.0, 1.0), 2.4); }
+float rnd(uint seed, uint round_, uint k) { return hash1u(seed + round_ * 0x9E3779B9u + k * 0x85EBCA6Bu); }
+
+// one round part, cut off at the two sheets
+void put(float ya, float yb, float A, float B, float C, float yc, float r) {
+    if (ya < Y_POOL) { float e = Y_POOL - ya; C += B * e + A * e * e; B += 2.0 * A * e; ya = Y_POOL; }
+    yb = min(yb, Y_CEIL);
+    if (nPart >= MSEG || yb - ya < 1e-6) return;
+    partA[nPart] = vec4(ya, yb, A, B);
+    partB[nPart] = vec4(C, 0.0, yc, r);
+    nPart++;
+}
+// the parts since `first` are one body
+void seal(int first) {
+    for (int j = first; j < nPart; j++) partB[j].y = float(first + 16 * nPart);
+}
+
+// A drop on a sheet: hanging from the ceiling (up = 1; its tip is its lowest point) or standing on
+// the pool (up = -1). From the tip: a round cap of radius R that reaches `del` of R past its middle
+// (del < 0: it stops short of it, a shallow cap); past the middle the outline turns inward to a neck
+// (the further past, the thinner: none at 0, a hair at CUT); a thread of length len that widens by
+// k2; then it flares into the sheet in two steps (height, how fast it widens): a gentle one and a
+// short wide lip, so it meets the sheet almost flat. Returns the tip's height.
+const float K1 = CUT * CUT / (1.0 - CUT * CUT);     // how fast a pear's shoulder turns into its neck
+float chainFrom(float up, float sheet, float S1, float S1p, float k2, float len, vec4 flare, float rcol) {
+    float u1 = 0.5 * (-S1p + sqrt(S1p * S1p + 4.0 * S1)), R = 0.5 * S1p + u1;
+    float ua[5], ub[5], pa[5], pb[5], pc[5];
+    int n = 1;
+    ua[0] = 0.0; ub[0] = u1; pa[0] = -1.0; pb[0] = 2.0 * R; pc[0] = 0.0;
+    float us = u1, Ss = S1, Ssp = S1p;
+    if (S1p < -1e-6) {
+        float un = u1 - S1p / (2.0 * K1);
+        ua[n] = u1; ub[n] = un; pa[n] = K1; pb[n] = S1p; pc[n] = S1; n++;
+        us = un; Ss = max(S1 - S1p * S1p / (4.0 * K1), 1e-9); Ssp = 0.0;
+    }
+    if (len > 1e-5) {
+        ua[n] = us; ub[n] = us + len; pa[n] = k2; pb[n] = Ssp; pc[n] = Ss; n++;
+        Ss += Ssp * len + k2 * len * len; Ssp += 2.0 * k2 * len; us += len;
+    }
+    for (int i = 0; i < 2; i++) {
+        float fh = i == 0 ? flare.x : flare.z, k = i == 0 ? flare.y : flare.w;
+        if (fh < 1e-5) continue;
+        ua[n] = us; ub[n] = us + fh; pa[n] = k; pb[n] = Ssp; pc[n] = Ss; n++;
+        Ss += Ssp * fh + k * fh * fh; Ssp += 2.0 * k * fh; us += fh;
+    }
+    float tip = sheet - up * us, yc = tip + up * R;
+    int first = nPart;
+    for (int i = 0; i < n; i++) {
+        float L = ub[i] - ua[i];
+        if (up > 0.0) put(tip + ua[i], tip + ub[i], pa[i], pb[i], pc[i], yc, rcol);
+        else put(tip - ub[i], tip - ua[i], pa[i], -pb[i] - 2.0 * pa[i] * L, pc[i] + pb[i] * L + pa[i] * L * L, yc, rcol);
+    }
+    seal(first);
+    return tip;
+}
+// the height of a pear's neck part (shoulder to its thinnest), for a cap (R, del)
+float neckHeight(float R, float del) { return del > 0.0 ? R * del / K1 : 0.0; }
+// how a hanging drop widens up into the dark: a gathering finger of radius R, and the trumpet over a thread
+vec4 finger(float R) { return vec4(0.10 + 0.6 * R, 0.35, 0.0, 0.0); }
+vec4 trumpet(float r) { return vec4(FOOT * r, 1.6, 0.0, 0.0); }
+// how far past its middle a pear's round part reaches when its neck is nu of its radius thick
+float past(float nu) { return CUT * sqrt(max(1.0 - nu * nu, 0.0)); }
+
+// a free body: a ball squashed to half-height b and half-width a, its middle at yc; a pointed cap on top
+// while del < 1 (del: how far past its middle the round part reaches)
+void ball(float yc, float a, float b, float del, float rcol) {
+    int first = nPart;
+    float q = a * a / (b * b), bot = yc - b, mid = gMid < 1e8 ? gMid : yc;
+    if (del < 0.9995) {
+        float u1 = b * (1.0 + del), S1 = q * b * b * (1.0 - del * del), S1p = -2.0 * q * b * del;
+        put(bot, bot + u1, -q, 2.0 * q * b, 0.0, mid, rcol);
+        put(bot + u1, bot + u1 + b * (1.0 - del * del) / del, q * del * del / (1.0 - del * del), S1p, S1, mid, rcol);
+    } else put(bot, bot + 2.0 * b, -q, 2.0 * q * b, 0.0, mid, rcol);
+    seal(first);
+}
+
+// the same, its pointed cap underneath
+void ballDown(float yc, float a, float b, float del, float rcol) {
+    int first = nPart;
+    float q = a * a / (b * b), top = yc + b, mid = gMid < 1e8 ? gMid : yc;
+    if (del < 0.9995) {
+        float u1 = b * (1.0 + del), S1 = q * b * b * (1.0 - del * del), S1p = -2.0 * q * b * del;
+        float k = q * del * del / (1.0 - del * del), L2 = b * (1.0 - del * del) / del;
+        put(top - u1, top, -q, 2.0 * q * b * del, S1, mid, rcol);
+        put(top - u1 - L2, top - u1, k, -S1p - 2.0 * k * L2, max(S1 + S1p * L2 + k * L2 * L2, 0.0), mid, rcol);
+    } else put(yc - b, yc + b, -q, 2.0 * q * b, 0.0, mid, rcol);
+    seal(first);
+}
+// Two balls closing into one: a small one (middle ca, radius ra) under a big one (cb, rb), joined by a
+// waist whose thinnest is sqrt(Sm) thick. The caller keeps them the right distance apart for the waist
+// to meet both balls smoothly: cb - ca = (sqrt(ra^2 - Sm) + sqrt(rb^2 - Sm)) / CUT.
+void joined(float ca, float ra, float cb, float rb, float Sm, float ycol, float rcol) {
+    int first = nPart;
+    float d1 = sqrt(max(ra * ra - Sm, 0.0)) / CUT, d2 = sqrt(max(rb * rb - Sm, 0.0)) / CUT;
+    float ym = ca + d1, y1 = ca + CUT * CUT * d1, y2 = cb - CUT * CUT * d2;
+    put(ca - ra, y1, -1.0, 2.0 * ra, 0.0, ycol, rcol);
+    put(y1, y2, K1, 2.0 * K1 * (y1 - ym), Sm + K1 * (y1 - ym) * (y1 - ym), ycol, rcol);
+    put(y2, cb + rb, -1.0, -2.0 * (y2 - cb), rb * rb - (y2 - cb) * (y2 - cb), ycol, rcol);
+    seal(first);
+}
+
+float beadRadius(float rsite, uint seed, uint round_) { return rsite * (0.76 + 0.24 * rnd(seed, round_, 1u)); }
+int pearlCount(uint seed, uint round_) {
+    float h = rnd(seed, round_, 2u);
+    return h < 0.18 ? 0 : h < 0.58 ? 1 : h < 0.84 ? 2 : 3;
+}
+float threadLength(float r) { return 0.9 * r + 0.09; }
+
+// a body that has touched the pool: it goes under, spreading
+float sunk(float r, float speed, float since) { return 2.4 * r * (1.0 - exp(-speed * since / (2.4 * r))); }
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= uint(uCount)) return;
+    Site s = sites[id];
+    float rsite = s.a.z;
+    uint period = uint(s.b.x), seed = uint(s.b.z);
+    uint tk = uint(uTicks) + uint(s.b.y), round_ = tk / period;
+    float age = (float(tk - round_ * period) + uTickFrac) / float(TPS);      // seconds since this round's snap
+    float P = float(period) / float(TPS);
+    float hair = max(0.0011, uHair * (s.a.y - uCam.z));
+    float r0 = beadRadius(rsite, seed, round_), r1 = beadRadius(rsite, seed, round_ + 1u);   // the bead that fell, the one gathering
+    int pearls = pearlCount(seed, round_);
+    float lmax0 = threadLength(r0), lmax1 = threadLength(r1);
+    float k20 = pow(0.13 * r0 / lmax0, 2.0), k21 = pow(0.13 * r1 / lmax1, 2.0);
+    float events[NEV * 4];
+    for (int i = 0; i < NEV * 4; i++) events[i] = -1.0;
+    nPart = 0;
+
+    float hangTip = Y_CEIL;
+    int nHang = 0;
+    if (s.b.w == 1) {
+        // ---- a row of pearls ------------------------------------------------------------------------
+        // Here the dark overhead lets go of small pearls, and they come down slowly, each as fast as it
+        // is heavy. They come in pairs: a small one, and behind it a bigger one that catches it up. As
+        // they near, each reaches a point toward the other; the points meet, the waist between them
+        // opens, the small one is drawn up into the big one, and the point it leaves whips back while
+        // the new pearl rings (tall, wide, tall). Heavier now, it gathers speed and goes into the pool.
+        // Three pairs follow one another, a third of a round apart. Nothing joins them: no thread.
+        float H = Y_CEIL - Y_POOL;
+        const float T_OPEN = 0.30, T_IN = 0.40, T_BACK = 0.45, T_GAIN = 0.7;
+        for (int j = 0; j < 3; j++) {
+            uint tj = tk + uint(j) * (period / 3u), mj = tj / period;
+            float a = (float(tj - mj * period) + uTickFrac) / float(TPS);
+            uint key = mj * 3u + uint(j);
+            float ra = rsite * (0.26 + 0.14 * rnd(seed, key, 1u)), rb = rsite * (0.40 + 0.20 * rnd(seed, key, 2u));
+            float ma = ra * ra * ra, mb = rb * rb * rb, M = ma + mb, rm = pow(M, 1.0 / 3.0);
+            float touch = P * (0.42 + 0.13 * rnd(seed, key, 3u)), land = P * (0.80 + 0.12 * rnd(seed, key, 4u));
+            float deep = H * (0.28 + 0.17 * rnd(seed, key, 5u));         // how far down the small one is when the points meet
+            float va = deep / touch, vb = va * (1.7 + 0.5 * rnd(seed, key, 6u));
+            float D0 = (ra + rb) / CUT;                                   // their middles' distance as the points meet
+            float gap = (touch * (vb - va) + D0) / vb;                    // the big one sets out this much later
+            float s = a - touch;
+            if (s < 0.0) {
+                float ya = Y_CEIL - va * a, yb = Y_CEIL - vb * (a - gap);
+                float x = a > gap ? clamp((1.25 * D0 - (yb - ya)) / (0.25 * D0), 0.0, 1.0) : 0.0, del = 1.0 - (1.0 - CUT) * x * x;   // (only at the last do they reach)
+                // (as they near they come to hang their colours from one place, so the one pearl they make has the colours both had)
+                float near_ = a > gap ? smoothstep(2.5 * D0, 1.25 * D0, yb - ya) : 0.0;
+                gMid = ya + near_ * (yb - ya) * mb / M; ball(ya, ra, ra, del, mix(ra, 1.6 * rm, near_));
+                if (a > gap) { gMid = yb - near_ * (yb - ya) * ma / M; ballDown(yb, rb, rb, del, mix(rb, 1.6 * rm, near_)); }
+                gMid = 1e9;
+            } else {
+                // the two as one weight: it keeps the pace they had, then gathers the pace of a heavier pearl
+                float v0 = (ma * va + mb * vb) / M, y0 = Y_CEIL - deep + D0 * mb / M, span = land - touch;
+                float vm = v0 + max(y0 - rm - Y_POOL - v0 * span, 0.0) / (span - T_GAIN * (1.0 - exp(-span / T_GAIN)));
+                float yc = y0 - v0 * s - (vm - v0) * (s - T_GAIN * (1.0 - exp(-s / T_GAIN)));
+                if (s < T_OPEN) {
+                    float open = s / T_OPEN, Sm = ra * ra * open * open;
+                    float D = (sqrt(ra * ra - Sm) + sqrt(rb * rb - Sm)) / CUT;
+                    joined(yc - D * mb / M, ra, yc + D * ma / M, rb, Sm, yc, 1.6 * rm);
+                } else if (s < T_OPEN + T_IN) {
+                    float left = ra * (1.0 - ease((s - T_OPEN) / T_IN)), ml = left * left * left, big = pow(M - ml, 1.0 / 3.0);
+                    float D = sqrt(max(big * big - left * left, 0.0)) / CUT;
+                    joined(yc - D * (M - ml) / M, left, yc + D * ml / M, big, left * left, yc, 1.6 * rm);
+                } else {
+                    float since = s - T_OPEN - T_IN;
+                    float wob = 0.16 * exp(-since / 0.7) * sin(2.0 * PI * 1.5 * since);
+                    float b = rm * (1.0 + wob), w = rm / sqrt(1.0 + wob);
+                    if (a > land) {
+                        float under = a - land, flat_ = ease(under / 0.6);
+                        yc = Y_POOL + rm - sunk(rm, max(vm, 0.14), under); b *= mix(1.0, 0.5, flat_); w *= mix(1.0, 1.3, flat_);
+                    }
+                    if (yc + b > Y_POOL + 1e-4) ballDown(yc, w, b, mix(CUT, 1.0, spring(since / T_BACK)), rm * mix(1.6, 1.0, ease(since / 2.0)));
+                }
+                events[4 * j] = a - land; events[4 * j + 1] = rm; events[4 * j + 2] = vm;
+            }
+            if (a < land && mj > 0u) {
+                // the rings of the pair before this one are still running
+                uint was = key - 3u;
+                float qa = rsite * (0.26 + 0.14 * rnd(seed, was, 1u)), qb = rsite * (0.40 + 0.20 * rnd(seed, was, 2u));
+                events[4 * j] = a + P * (0.20 - 0.12 * rnd(seed, was, 4u)); events[4 * j + 1] = pow(qa * qa * qa + qb * qb * qb, 1.0 / 3.0);
+                events[4 * j + 2] = 0.05;
+            }
+        }
+    } else {
+        // ---- the liquid gathering overhead -------------------------------------------------------
+        float q = clamp((age - (P - T_NECK)) / T_NECK, 0.0, 1.0);
+        float S1, S1p, len = 0.0, k2 = k21;
+        vec4 flare;
+        if (q <= 0.0) {
+            // a round-tipped finger of liquid comes down out of the dark and fattens to the bead it will be ...
+            float g = pow(clamp(age / (P - T_NECK), 0.0, 1.0), 0.6);
+            float R = r1 * mix(SEED, 1.0, g);
+            // (the snap leaves it ringing: longer, rounder, longer)
+            float del = 0.16 * exp(-age / 1.6) * sin(2.0 * PI * 0.8 * (age - T_RECOIL)) * smoothstep(0.5 * T_RECOIL, T_RECOIL, age);
+            S1 = R * R * (1.0 - del * del); S1p = -2.0 * R * del;
+            // ... after the stub of the old thread has sprung back into it
+            float keep = pearls > 0 ? KEEP : 1.0, xp = lmax0 * (1.0 - keep);
+            float w = spring(age / T_RECOIL), w2 = w * w;
+            S1 = mix(hair * hair + k20 * xp * xp, S1, w2); S1p = mix(2.0 * k20 * xp, S1p, w2);
+            len = lmax0 * keep * (1.0 - w); k2 = mix(k20, k21, w);
+            flare = mix(trumpet(r0), finger(R), ease(age / 2.5));   // the old thread's trumpet settles into the new finger
+        } else {
+            // the tip sags into a pear, slowly, then faster; its neck thins to a thread, a hair where it meets the bead
+            float nuh = hair / r1, nu = nuh + (1.0 - nuh) * pow(max(1.0 - q * q, 0.0), 0.8), del = past(nu);
+            S1 = r1 * r1 * (1.0 - del * del); S1p = -2.0 * r1 * del;
+            len = lmax1 * (exp(BETA * q) - 1.0) / (exp(BETA) - 1.0);
+            flare = mix(finger(r1), trumpet(r1), ease(q / 0.5));
+        }
+        hangTip = chainFrom(1.0, Y_CEIL, S1, S1p, k2, len, flare, r1);
+        nHang = nPart;
+
+        // ---- the bead that let go --------------------------------------------------------------------
+        // (where the pear was at its snap, and how fast it was going)
+        float del0 = past(hair / r0);
+        float une = r0 * (1.0 + del0) + neckHeight(r0, del0);         // tip to the hair, at the snap
+        float tip0 = Y_CEIL - (une + lmax0 + FOOT * r0);
+        float v0 = lmax0 * BETA * exp(BETA) / (exp(BETA) - 1.0) / T_NECK;
+        float tLand = (-v0 + sqrt(v0 * v0 + 2.0 * GRAVITY * (tip0 - Y_POOL))) / GRAVITY, vLand = v0 + GRAVITY * tLand;
+        float tau = age - tLand;                                   // seconds since it touched the pool
+        {
+            float wob = 0.15 * exp(-age / 2.0) * sin(2.0 * PI * 0.55 * pow(0.07 / r0, 1.5) * age);   // tall, wide, tall
+            float b = r0 * (1.0 + wob), a = r0 / sqrt(1.0 + wob);
+            float yc = tip0 + r0 - v0 * age - 0.5 * GRAVITY * age * age;
+            if (tau > 0.0) {
+                float flat_ = ease(tau / 0.9);
+                yc = Y_POOL + r0 - sunk(r0, vLand, tau); b *= mix(1.0, 0.5, flat_); a *= mix(1.0, 1.3, flat_);
+            }
+            if (yc + b > Y_POOL + 1e-4) ball(yc, a, b, mix(del0, 1.0, spring(age / T_CAP)), r0);
+            events[0] = tau; events[1] = r0; events[2] = vLand;
+            // the light a falling bead gathers onto the pool: its middle's height over it
+            events[4 * NRING] = tau < 0.0 ? yc - Y_POOL : -1.0; events[4 * NRING + 1] = r0; events[4 * NRING + 2] = yc;
+        }
+
+        // ---- the pearls the thread leaves ---------------------------------------------------------------
+        float ye0 = tip0 + une, yp2 = ye0 + (1.0 - KEEP) * lmax0;
+        for (int i = 0; i < pearls; i++) {
+            float f0 = float(i) / float(pearls), f1 = float(i + 1) / float(pearls);
+            float lo = mix(ye0, yp2, f0), hi = mix(ye0, yp2, f1);
+            float ra = sqrt(hair * hair + k20 * (lo - ye0) * (lo - ye0)), rb = sqrt(hair * hair + k20 * (hi - ye0) * (hi - ye0));
+            float sq = ra * ra + ra * rb + rb * rb;
+            float rp = pow(0.25 * (hi - lo) * sq, 1.0 / 3.0);                     // the ball that stretch of thread makes
+            float ys = lo + (hi - lo) * (ra * ra + 2.0 * ra * rb + 3.0 * rb * rb) / (4.0 * sq);   // ... and where it gathers
+            float tlo = i > 0 ? T_PINCH * (0.45 + 0.55 * f0) : 0.0, thi = T_PINCH * (0.45 + 0.55 * f1);   // its two ends come free
+            float vs = 0.02 - 0.6 * v0 * (1.0 - 0.5 * (f0 + f1));                // the lower ones were on their way down already
+            float fall = (vs + sqrt(vs * vs + 2.0 * GRAVITY * (ys - rp - Y_POOL))) / GRAVITY, land = thi + fall;
+            float form = ease((age - tlo) / (thi + 0.55 - tlo));
+            float b = mix(0.5 * (hi - lo), rp, form), yc = mix(0.5 * (lo + hi), ys, form);
+            float since = age - thi;
+            if (since > 0.0) yc += vs * since - 0.5 * GRAVITY * since * since;
+            float a = sqrt(rp * rp * rp / b);
+            if (age > land) {
+                // a pearl is light: the pool throws it back a time or three before it takes it
+                float under = age - land, speed = GRAVITY * fall - vs;
+                int hops = int(rnd(seed, round_, 10u + uint(i)) * 3.99);
+                bool up_ = false;
+                for (int h = 0; h < hops; h++) {
+                    speed *= h == 0 ? 0.32 : 0.55;
+                    float air = 2.0 * speed / GRAVITY;
+                    if (under < air) { up_ = true; break; }
+                    under -= air;
+                }
+                if (up_) {
+                    yc = Y_POOL + rp + speed * under - 0.5 * GRAVITY * under * under;
+                    float squash = 0.22 * exp(-under / 0.25) * cos(2.0 * PI * 3.0 * under);
+                    b = rp * (1.0 - squash); a = rp / sqrt(1.0 - squash);
+                } else {
+                    float flat_ = ease(under / 0.6);
+                    yc = Y_POOL + rp - sunk(rp, speed, under); b *= mix(1.0, 0.5, flat_); a *= mix(1.0, 1.3, flat_);
+                }
+            }
+            if (yc + b > Y_POOL + 1e-4) ball(yc, a, b, 1.0, rp);
+            events[4 * (1 + i)] = age - land; events[4 * (1 + i) + 1] = rp; events[4 * (1 + i) + 2] = GRAVITY * fall - vs;
+        }
+
+        // ---- the pool's answer: a column, and under a great bead a pearl thrown back up -------------------
+        if (tau > COL_T0) {
+            bool great = r0 >= 0.06;
+            float span = COL_T1 - COL_T0, ph = (tau - COL_T0) / span;
+            float top = (great ? 2.1 : 1.2) * r0;                                  // how high it stands at its tallest
+            float Rb = 0.30 * r0;                                                  // its round head
+            float phNeck = 0.22, phSnap = 0.42;                                    // a great one's head necks, and is thrown
+            float del = -0.12, lost = 0.0;                                         // lost: what the column is shorter by once its head is gone
+            float cS1 = Rb * Rb * (1.0 - del * del), cS1p = -2.0 * Rb * del;
+            if (great && ph > phNeck && ph <= phSnap) {
+                float qn = (ph - phNeck) / (phSnap - phNeck), nuh = hair / Rb;
+                del = mix(del, past(nuh + (1.0 - nuh) * pow(max(1.0 - qn * qn, 0.0), 0.8)), smoothstep(0.0, 0.25, qn));
+                cS1 = Rb * Rb * (1.0 - del * del); cS1p = -2.0 * Rb * del;
+            } else if (great && ph > phSnap) {
+                float w = spring((ph - phSnap) / 0.12), w2 = w * w;
+                cS1 = mix(hair * hair, cS1, w2); cS1p = mix(0.0, cS1p, w2);
+                lost = Rb * (1.0 + CUT) + neckHeight(Rb, CUT);
+                del = -1.0;
+            }
+            if (ph < 1.0) {
+                float h = top * sin(PI * ph) - lost;
+                float u1 = 0.5 * (-cS1p + sqrt(cS1p * cS1p + 4.0 * cS1));
+                vec4 foot = vec4(0.45 * r0, 1.2, 0.05 * r0, 80.0);
+                float body = h - u1 - neckHeight(Rb, del) - foot.x - foot.z;
+                if (h > 0.002)
+                    chainFrom(-1.0, Y_POOL + min(body, 0.0), cS1, cS1p, pow(0.30 * r0 / top, 2.0), max(body, 0.0), foot, Rb);
+            }
+            if (great && ph > phSnap) {
+                // the thrown pearl: up, over, and back into the pool
+                float since = (ph - phSnap) * span;
+                float y0 = Y_POOL + top * sin(PI * phSnap) - Rb, vy = top * PI * cos(PI * phSnap) / span + 0.11;
+                float fall = (vy + sqrt(vy * vy + 2.0 * GRAVITY * (y0 - Rb - Y_POOL))) / GRAVITY;
+                float yc = y0 + vy * since - 0.5 * GRAVITY * since * since, b = Rb, a = Rb;
+                float wob = 0.2 * exp(-since / 0.8) * cos(2.0 * PI * 2.2 * since);
+                b *= 1.0 + wob; a /= sqrt(1.0 + wob);
+                if (since > fall) {
+                    float under = since - fall, flat_ = ease(under / 0.6);
+                    yc = Y_POOL + Rb - sunk(Rb, GRAVITY * fall - vy, under); b *= mix(1.0, 0.5, flat_); a *= mix(1.0, 1.3, flat_);
+                }
+                if (yc + b > Y_POOL + 1e-4) ball(yc, a, b, 1.0, Rb);
+                events[4 * 4] = since - fall; events[4 * 4 + 1] = Rb; events[4 * 4 + 2] = GRAVITY * fall - vy;
+            }
+        }
+
+    }
+
+    // ---- hand it over ---------------------------------------------------------------------------------
+    float lowest = 1e9, highest = -1e9;
+    for (int j = nHang; j < nPart; j++) { lowest = min(lowest, partA[j].x); highest = max(highest, partA[j].y); }
+    ivec2 at = ivec2(int(id), 0);
+    imageStore(uPoseOut, at, vec4(s.a.x, s.a.y, BASE * rsite + PAD, hangTip));
+    imageStore(uPoseOut, at + ivec2(0, 1), vec4(float(nPart), float(nHang), lowest, highest));
+    imageStore(uPoseOut, at + ivec2(0, 2), vec4(s.a.w, rsite, r0, r1));
+    for (int j = 0; j < nPart; j++) {
+        imageStore(uPoseOut, at + ivec2(0, HEAD + 2 * j), partA[j]);
+        imageStore(uPoseOut, at + ivec2(0, HEAD + 2 * j + 1), partB[j]);
+    }
+    for (int k = 0; k < NEV; k++)
+        imageStore(uEventOut, ivec2(int(id), k), vec4(events[4 * k], events[4 * k + 1], events[4 * k + 2], events[4 * k + 3]));
+}

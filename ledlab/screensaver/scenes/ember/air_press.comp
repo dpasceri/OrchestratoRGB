@@ -1,0 +1,27 @@
+// Every frame: air does not squeeze. The pressure that keeps the moved air (air_move.frag)
+// from bunching up or thinning out is found a little more closely each time this runs:
+// one half of the grid's cells (a chessboard's black or white squares) is set from the
+// other half, a step past the plain average so it settles fast. It starts from the last
+// frame's answer, which is nearly right already. Open to the sides and above; the
+// picture's foot is closed.
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(r32f, binding = 0) uniform image2D uPress;
+uniform sampler2D uVel;         // r: the flow through each cell's left side, g: through its foot
+uniform int uHalf;              // 0, 1: which squares
+uniform float uOver;            // how far past the average (1 = to it; under 2)
+
+void main() {
+    ivec2 size = imageSize(uPress);
+    ivec2 g = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 c = ivec2(g.x * 2 + ((g.y + uHalf) & 1), g.y);
+    if (c.x >= size.x || c.y >= size.y) return;
+    ivec2 top = size - 1;
+    vec2 in_ = texelFetch(uVel, c, 0).rg;                         // what comes in through the left side and the foot
+    float out_ = texelFetch(uVel, min(c + ivec2(1, 0), top), 0).r + texelFetch(uVel, min(c + ivec2(0, 1), top), 0).g;
+    float here = imageLoad(uPress, c).r;
+    float left = c.x > 0 ? imageLoad(uPress, c - ivec2(1, 0)).r : 0.0;
+    float right = c.x < top.x ? imageLoad(uPress, c + ivec2(1, 0)).r : 0.0;
+    float above = c.y < top.y ? imageLoad(uPress, c + ivec2(0, 1)).r : 0.0;
+    float below = c.y > 0 ? imageLoad(uPress, c - ivec2(0, 1)).r : here;
+    imageStore(uPress, c, vec4(mix(here, 0.25 * (left + right + above + below - (out_ - in_.r - in_.g)), uOver)));
+}

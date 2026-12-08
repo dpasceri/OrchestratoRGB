@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orchestratorgb"
+version = "1.0.0"
+description = "This PC's lighting, fan controls and telemetry behind one local API"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "THANKS.md", "ledlab/vendor/three/LICENSE"]
+dependencies = ["Pillow>=10,<13"]
+
+[project.scripts]
+rgb-app = "ledlab.app:main"
+
+[tool.setuptools]
+packages = ["ledlab", "ledlab.backdrops", "ledlab.key_icons", "ledlab.pad_keys", "ledlab.screensaver",
+            "ledlab.screensaver.scenes", "ledlab.screensaver.scenes.example",
+            "ledlab.screensaver.scenes.ember", "ledlab.screensaver.scenes.beads",
+            "ledlab.screensaver.scenes.firefly", "ledlab.screensaver.scenes.hdrcheck"]
+
+[tool.setuptools.package-data]
+ledlab = ["galleon-keymap.json", "sample-build.json", "*.html", "*.js", "vendor/three/*",
+          "cooler_screens/*.jpg", "cooler_screens/*/*.jpg", "cooler_screens/*/*.json"]
+"ledlab.screensaver" = ["README.md", "glsl/*/*.glsl", "glsl/*/*.frag"]
+"ledlab.screensaver.scenes.example" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"ledlab.screensaver.scenes.ember" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"ledlab.screensaver.scenes.beads" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"ledlab.screensaver.scenes.firefly" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"ledlab.screensaver.scenes.hdrcheck" = ["*.frag", "*.vert", "*.comp", "*.glsl"]

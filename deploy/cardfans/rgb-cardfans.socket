@@ -1,0 +1,15 @@
+# The door to the graphics cards' fans for Tornado Mode (deploy/cardfans/rgb_cardfans.py):
+# only the RGB app's user may write to it. Installed by deploy/install-cardfans.sh.
+[Unit]
+Description=RGB graphics card fans (door)
+
+[Socket]
+ListenDatagram=/run/rgb-cardfans.sock
+SocketUser=@USER@
+SocketGroup=root
+SocketMode=0600
+RemoveOnStop=yes
+ReceiveBuffer=16K
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,23 @@
+[Unit]
+Description=RGB hardware API and engine
+
+[Service]
+WorkingDirectory=@PROJECT_ROOT@
+ExecStart=/usr/bin/python3 -m ledlab
+Environment=PYTHONUNBUFFERED=1
+# Compiled modules are kept outside the checkout, so a start after an unchanged
+# tree loads them instead of compiling every module again (about 0.12 s of a
+# 0.23 s start to the API answering).
+Environment=PYTHONPYCACHEPREFIX=%h/.cache/rgb/pycache
+EnvironmentFile=-%h/.config/rgb/environment
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+UMask=0077
+# The frame loop gets twice the default CPU share when the machine is busy.
+CPUWeight=200
+
+[Install]
+WantedBy=default.target

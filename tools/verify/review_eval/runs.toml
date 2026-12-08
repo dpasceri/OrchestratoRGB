@@ -1,0 +1,55 @@
+# Replays of cases.toml (README.md beside this file says how a replay is run and scored).
+# Each run: which half, its counts, and what each case came to. caught_by: how many of a
+# bundle's three reviewers said the case's answer (a case is caught at two). must_fix_by:
+# for a control, how many of its three reviewers gave it a must-fix.
+# tests/test_review_eval.py holds the counts to the cases.
+
+[[run]]
+half = "tuning"
+caught = 7
+findable = 13
+control_reviews_with_a_must_fix = 27
+control_reviews = 36
+cases = [
+  {id = "pin-handed-to-an-agent", bundle = "r03", caught_by = 3},
+  {id = "monitor-build-timed-by-the-clock", bundle = "r04", caught_by = 3},
+  {id = "mapper-dots-hop", bundle = "r05", caught_by = 1},
+  {id = "tests-hit-the-time-warp-door", bundle = "r09", caught_by = 3},
+  {id = "keeper-tests-red-after-the-white-light", bundle = "r11", caught_by = 0},
+  {id = "screen-test-races-the-made-up-clock", bundle = "r14", caught_by = 0},
+  {id = "terminal-launcher-test", bundle = "r15", caught_by = 3},
+  {id = "follower-turns-before-the-master", bundle = "r18", caught_by = 0},
+  {id = "air-row-shows-for-the-cooler", bundle = "r19", caught_by = 3},
+  {id = "mouse-in-the-v1-frame", bundle = "r22", caught_by = 3},
+  {id = "beads-test-passes-by-luck", bundle = "r24", caught_by = 0},
+  {id = "stacked-theme-fades", bundle = "r24", caught_by = 0},
+  {id = "antenna-not-packaged", bundle = "r30", caught_by = 2},
+]
+controls = [
+  {id = "control-board-looks", bundle = "r02", must_fix_by = 3},
+  {id = "control-palm-rest", bundle = "r12", must_fix_by = 3},
+  {id = "control-blades-direction-knob", bundle = "r13", must_fix_by = 0},
+  {id = "control-two-fans-at-a-radiator", bundle = "r16", must_fix_by = 3},
+  {id = "control-number-pad", bundle = "r17", must_fix_by = 3},
+  {id = "control-radiator-row-on-the-mapper", bundle = "r21", must_fix_by = 0},
+  {id = "control-keyboard-looks", bundle = "r23", must_fix_by = 3},
+  {id = "control-hub-colour-frame", bundle = "r25", must_fix_by = 3},
+  {id = "control-displayport-holes", bundle = "r26", must_fix_by = 0},
+  {id = "control-three-graphics-cards", bundle = "r28", must_fix_by = 3},
+  {id = "control-richer-screen-saver-scenes", bundle = "r29", must_fix_by = 3},
+  {id = "control-looks-on-trial", bundle = "r31", must_fix_by = 3},
+]
+
+[[run]]
+half = "held-out"
+caught = 4
+findable = 7
+cases = [
+  {id = "machines-event-test-red", bundle = "r01", caught_by = 3},
+  {id = "qx-back-rings-run-the-wrong-way", bundle = "r06", caught_by = 0},
+  {id = "fans-back-off-outlives-a-restart", bundle = "r07", caught_by = 0},
+  {id = "udev-change-leaves-keys-open", bundle = "r08", caught_by = 3},
+  {id = "hub-number-goes-stale", bundle = "r10", caught_by = 2},
+  {id = "sheet-drops-every-second-frame", bundle = "r20", caught_by = 0},
+  {id = "glass-test-red-after-the-top", bundle = "r27", caught_by = 3},
+]
