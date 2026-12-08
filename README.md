@@ -7,6 +7,10 @@ commands to.
 It is made to be set up, and changed, by an agent, with the person whose PC
 it is answering the agent's questions.
 
+The project in two minutes, as a film:
+
+https://github.com/user-attachments/assets/34d8cf53-5d3e-450d-9f3c-5a35fa4f735c
+
 ## How it gets onto a PC
 
 Point an agent at this repository. It starts from [SETUP.md](SETUP.md).
@@ -29,6 +33,41 @@ Point an agent at this repository. It starts from [SETUP.md](SETUP.md).
 What is true of one PC is kept on that PC and never in this repository
 ([AGENTS.md](AGENTS.md), "What goes in the repository, and what stays on the
 PC").
+
+## The agent sees what it makes
+
+The 3D page is a copy of the PC and its desk, lit as the real lights are
+lit. A person looks at it in a browser. An agent looks at it the same way:
+
+- **It looks.** `python3 tools/verify/page.py shoot` loads the page as a
+  person would, presses each of its tabs and gives back a picture of each,
+  and says whether each one drew.
+- **It paints.** `python3 tools/twin.py map` says where every light is, as
+  the code has it at that moment. `python3 tools/twin.py look` shows any
+  lights the agent likes on the drawn PC (one fan red, a theme at its twelfth
+  second) and gives back pictures of it from each view. No real light
+  changes for it.
+
+So an agent can design a theme or change one, look at what it made and
+change it again, before the person sees anything. Then the theme plays on the
+real PC, the person says what they see, and the agent goes round again.
+[AGENTS.md](AGENTS.md), "The lights and the engine", has the rule this comes
+from: whoever designs a theme is shown the whole render first.
+
+## What a person makes of it
+
+The project fixes none of this:
+
+- **Themes** are files in the project. Three are there. A person's agent
+  changes them, or writes as many more as the person wants
+  ([docs/ADDING.md](docs/ADDING.md), "A theme").
+- **The remote** is wherever the person wants it. Picking a theme, setting
+  the brightness and setting the fans' speed is one call to the local API
+  (below). The remote that is already made is a Stream Deck's keys and
+  dials; a key, a page or a button in a home automation system makes the
+  same call.
+- **The parts** are whatever the PC has. One that is not made yet is made the
+  way the others were ([docs/ADDING.md](docs/ADDING.md)).
 
 ## The tools
 

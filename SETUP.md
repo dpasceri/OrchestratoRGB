@@ -935,6 +935,36 @@ What each theme is, in a line, for the person who picks one:
 A hub's fans show a theme's own look once they have their places (step 10),
 and a plain picture in the theme's colours until then.
 
+**Looking at it yourself, and changing a theme.** You can see the 3D page as
+the person does:
+
+    python3 tools/verify/page.py shoot --url http://127.0.0.1:27602/case --out DIR
+
+presses every tab of the live page and writes a picture of each into DIR,
+with whether it drew. `python3 tools/twin.py map` says where every light is,
+and `python3 tools/twin.py look PAINT.json --out DIR` lights what you like on
+a copy of the page and gives pictures back, with no real light changed. So a
+theme can be designed or changed, looked at and changed again before the
+person sees it, and then seen by the person on the real PC
+([AGENTS.md](AGENTS.md), "The lights and the engine": what a designer is owed
+first; [docs/ADDING.md](docs/ADDING.md), "A theme": where a theme's files
+are). The three themes are a start, not a limit.
+
+*Not tried* on a PC other than the ones the project was built on, and two
+things to know first. The pictures need node, playwright-core and a Chromium
+on the PC: say where they are with `PAGE_PLAYWRIGHT` and `PAGE_CHROMIUM` for
+the first tool, `TWIN_PLAYWRIGHT` and `TWIN_CHROMIUM` for the second (the
+top of `tools/verify/page_shot.mjs` and of `tools/twin_shot.mjs` says where
+each looks otherwise); installing them is the person's yes. And
+`tools/twin.py` paints on this PC's lights as the app lists them by name and
+on a slave's map: it does not read the map of a PC whose own hubs the app
+drives, so there the theme is played and the live page is looked at.
+
+**The remote is the person's to place.** The line at the top of this step is
+all a remote does: a theme, the brightness, and with `fan_percent` the fans'
+speed. A deck is one that is already made. A key, a page or a button in a
+home automation system that makes that call on this PC is another.
+
 **Nothing dims a hub's lights by the clock.** The config's `night` (step 3)
 dims a case strip and the memory sticks, and those two only. A hub's lights,
 a keyboard and the rest go by `brightness_percent`, one number, which the

@@ -235,6 +235,33 @@ the two alike).
 project's own agents with a person at the PC. Nobody has made a third by
 this page.
 
+## A theme
+
+Three themes are there. A person may want one changed, or more of them, and
+nothing limits how many.
+
+- **Whoever designs one sees the whole picture first**, and checks its own
+  work by pictures ([AGENTS.md](../AGENTS.md), "The lights and the engine"):
+  `python3 tools/twin.py map` is the map asked fresh, and
+  `python3 tools/twin.py look` is the drawn PC to paint on, which gives
+  pictures back and changes no real light. Then the person sees it on the
+  real PC and says what they see.
+- **Its look for a mapped PC** is `ledlab/rig_<theme>.py`: a class `Look`,
+  handed every light with its place in that PC's map (the table below; the
+  top of `ledlab/rig.py` is the whole agreement). Its name goes into `THEMES`
+  in `ledlab/rig.py`: only a name in that table is ever loaded. Where PCs
+  keep time together, each PC's checkout has the file and the name.
+- **Its scene for the lights the engine paints itself** is a class in
+  `SCENES` in `ledlab/anims.py`, which the API picks by name.
+- **What else shows a theme** keeps the theme's name in a list of its own:
+  the deck's key pictures, the keyboard's looks, the backdrops, the screen
+  saver's scenes, a cooler screen's pictures ([PARTS.md](PARTS.md), "Themes
+  and looks"). A new theme is in as many of them as the person wants it
+  shown on.
+
+**How far this has been tried:** nobody has added a fourth theme by this
+page.
+
 ## A drawing of a part
 
 A drawing is a module like a driver, and is made the same way: in the
