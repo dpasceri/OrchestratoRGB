@@ -5,9 +5,7 @@ its desk, and one local JSON API that other programs read and send small
 commands to.
 
 It is made to be set up, and changed, by an agent, with the person whose PC
-it is answering the agent's questions.
-
-The project in two minutes, as a film:
+it is answering the agent's questions. We assume future agents are better than the current frontier (Fable 5.2)
 
 https://github.com/user-attachments/assets/34d8cf53-5d3e-450d-9f3c-5a35fa4f735c
 
@@ -15,7 +13,7 @@ https://github.com/user-attachments/assets/34d8cf53-5d3e-450d-9f3c-5a35fa4f735c
 
 Point an agent at this repository. It starts from [SETUP.md](SETUP.md).
 
-1. It reads what it can off the PC, without touching a device.
+1. It reads what devices it can identify, without touching a device.
 2. It asks the person the rest, one question at a time: which case the PC is
    in, which fans are in it and where each one sits, what stands on the desk,
    whether other PCs keep time with this one.
