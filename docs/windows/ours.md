@@ -160,8 +160,7 @@ parts:
   `Hub.light()`: a frame with nothing behind it.
 
 Held by `tests/test_beat_test.py`, on the made-up hubs with a made-up clock
-for the show time, one of them a real caller and listener on one machine
-alone. Anything new on a real hub is tried on one hub alone first.
+for the show time. Anything new on a real hub is tried on one hub alone first.
 
 ```
 .venv\Scripts\python.exe -u tools\windows\beat_test.py --seconds 300 --out <a file outside the repository> --frames <another>

@@ -147,7 +147,7 @@ RULES = {
 # not code. The same files' removed lines, over the history, say what the code named once.
 CODE_EXTENSIONS = {'.py', '.js', '.mjs', '.html', '.go', '.sh', '.ps1', '.service', '.socket', '.rules',
                    '.conf', '.toml', '.json', '.frag', '.vert', '.comp', '.glsl', '.desktop', '.txt'}
-NOT_CODE = ('ledlab/vendor/', 'docs/', 'tools/verify/docclaims.py', 'tests/test_docclaims.py',
+NOT_CODE = ('ledlab/vendor/', 'docs/', 'tools/verify/docclaims.py',
             'tools/verify/checklist.toml', 'tools/verify/review_eval/cases.toml')
 # Folders that are never the tree, whether it is listed by git or walked on the disk: these
 # names anywhere, and the agents' worktrees (whole copies of the repository).

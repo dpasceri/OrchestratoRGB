@@ -456,12 +456,12 @@ class ViewerDoorTests(unittest.TestCase):
             with patch('ledlab.fan_map.urlopen', side_effect=broken):
                 self.assertEqual(get(), (200, {'machines': []}))
 
-    # A slave's map as an app held it (its rear QX is a QX140, as its owner said), shortened.
+    # A slave's map as an app holds it, made up: two fans and a cooler, each in a place.
     TOLD = {'machines': [{'machine': '1', 'live': False, 'behind': False, 'map': {
-        'case': '7000d', 'test': '', 'test_device': '', 'age': 645.6, 'devices': [
-            {'name': 'AB12-1', 'kind': 'qx', 'lights': 34, 'place': 'rear-1', 'facing': 'in', 'turn': 165, 'layer': 'outer', 'air': 'exhaust'},
-            {'name': 'AB12-2', 'kind': 'rx', 'lights': 8, 'place': 'top-3', 'facing': 'in', 'turn': 45, 'layer': 'outer', 'air': 'exhaust'},
-            {'name': '34CD-13', 'kind': 'titan', 'lights': 20, 'place': 'cpu', 'facing': 'out', 'turn': 342, 'layer': 'outer', 'air': None}]}}]}
+        'case': 'plain', 'test': '', 'test_device': '', 'age': 30.0, 'devices': [
+            {'name': 'AB12-1', 'kind': 'qx', 'lights': 34, 'place': 'front-1', 'facing': 'out', 'turn': 135, 'layer': 'outer', 'air': 'intake'},
+            {'name': 'AB12-2', 'kind': 'rx', 'lights': 8, 'place': 'top-2', 'facing': 'in', 'turn': 90, 'layer': 'outer', 'air': 'exhaust'},
+            {'name': '34CD-13', 'kind': 'titan', 'lights': 20, 'place': 'cpu', 'facing': 'out', 'turn': 36, 'layer': 'outer', 'air': None}]}}]}
 
     def app_that_tells(self, sent):
         """The app as the viewer reads it, saying TOLD; every request is kept in `sent`, and anything
@@ -730,7 +730,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("machine.drawn.kinds?.[d.kind] ?? {turn: 0, step: 30, mark: 180, meet: false}", self.code)
         self.assertIn("turn: placeOf(d) ? d.turn : sortOf(d).turn", self.code)        # a new one starts upright, as the slave lights it
         # The facing's button sends the other facing and leaves the turn: the white light stays at the
-        # bottom and the tail goes across (tests/test_machine.py).
+        # bottom and the tail goes across.
         self.assertIn("const flipped = d => ({facing: d.facing === 'out' ? 'in' : 'out'});", self.code)
         self.assertNotIn('d.turn + 180', self.code)
         # The drawn fan is a sign that stands still: nothing of it is drawn from an entry's turn or

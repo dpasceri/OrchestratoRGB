@@ -37,25 +37,6 @@ function brightestWay(mesh) {
 }
 const near = (got, want, what) => assert.ok(got.reduce((sum, n, i) => sum + n * want[i], 0) > Math.cos(12 * Math.PI / 180), `${what}: ${got.map(n => n.toFixed(2))} against ${want}`);
 
-test('the cooler stands, and each of its two groups of lights has a painter', () => {
-  assert.deepEqual(cooler.faults, []);
-  assert.deepEqual({...COOLER_GROUPS}, {titan: 'cooler', cap: 'cap'});
-  const painters = createCoolerPainters(T, cooler.pump, cooler.root);
-  assert.deepEqual(Object.keys(painters).sort(), ['cap', 'titan']);
-  for (const group of ['cooler', 'cap']) {
-    const mesh = meshOf(group);
-    assert.ok(mesh.geometry.attributes.uv, `${group}: its mesh has a u to paint along`);
-    assert.equal(mesh.material.emissiveMap.image.width, COOLER_TEXELS);
-    assert.equal(mesh.material.emissiveIntensity, COOLER_GLOW);
-    assert.ok([...mesh.material.emissiveMap.image.data].every((n, i) => i % 4 === 3 ? n === 255 : n === 0), `${group}: dark until painted`);
-  }
-  // The cap's frosted top is nobody's: it stays as it was drawn.
-  assert.equal(cooler.pump.lights.find(light => light.group === null).mesh.material.emissiveMap ?? null, null);
-  // A cooler that could not be drawn gives no painters, and nothing throws.
-  assert.deepEqual(createCoolerPainters(T, null, cooler.root), {});
-  assert.deepEqual(createCoolerPainters(T, {lights: 'none'}, cooler.root), {});
-});
-
 test('a light lands where the map says it is: up at 0 degrees, clockwise seen through the glass', () => {
   const painters = createCoolerPainters(T, cooler.pump, cooler.root);
   for (const [kind, group, device, count] of [['cap', 'cap', cap, 24], ['titan', 'cooler', head, 20]]) {
@@ -71,62 +52,4 @@ test('a light lands where the map says it is: up at 0 degrees, clockwise seen th
     painters[kind](device({rings: [[180, 1]]}), only(count, 0));
     near(brightestWay(mesh), [0, -1, 0], `${kind}: at 180 degrees it is at the bottom`);
   }
-});
-
-test('the colours are the lights\' own, dark is dark, and nothing is painted twice', () => {
-  const painters = createCoolerPainters(T, cooler.pump, cooler.root), data = meshOf('cap').material.emissiveMap.image.data;
-  const blue = Array.from({length: 24}, () => [0, 0, 255]);
-  assert.equal(painters.cap(cap(), blue), true);
-  assert.ok([...data].every((n, i) => i % 4 === 2 ? n === 255 : i % 4 === 3 ? n === 255 : n === 0), 'every light blue: blue all the way round');
-  assert.equal(painters.cap(cap(), blue), false);                                 // the same again: nothing to do
-  assert.equal(painters.cap(cap(), null), true);
-  assert.ok([...data].every((n, i) => i % 4 === 3 || n === 0), 'dark');
-  assert.equal(painters.cap(cap(), null), false);
-  for (const not of [[cap(), blue.slice(1)], [cap({lights: 20}), blue], [cap({rings: [[0, 2]]}), blue], [cap({up: [0, 1]}), blue], [cap({rings: [[0, 1], [0, 1]]}), blue]]) {
-    painters.cap(cap(), blue);
-    assert.equal(painters.cap(...not), true);                                      // a count or an entry that does not fit: dark, never a guess
-    assert.ok([...data].every((n, i) => i % 4 === 3 || n === 0));
-  }
-});
-
-test('the two plain parts: where each light points, and a strip that adds up and never runs over', () => {
-  const ways = lightDirections(cap({rings: [[90, 1]]}));
-  assert.equal(ways.length, 24);
-  assert.ok(Math.abs(ways[0][0] - 1) < 1e-9 && Math.abs(ways[0][1]) < 1e-9, 'the first light at 90 degrees points to the right');
-  assert.ok(Math.abs(ways[6][1] + 1) < 1e-9, 'a quarter on, clockwise, it points down');
-  assert.equal(lightDirections({lights: 0, up: [0, 1, 0], lit: [0, 0, 1], rings: [[0, 1]]}), null);
-  assert.equal(lightDirections(null), null);
-  const data = new Uint8Array(4 * 64), places = Array.from({length: 24}, (_, i) => i / 24);
-  fillCoolerStrip(data, places.map((_, i) => i === 12 || i === 13 ? [255, 255, 255] : [0, 0, 0]), places);       // two neighbours lit
-  assert.equal(Math.max(...data), 255);                                             // where they overlap it adds up, and stops at full
-  assert.ok(data[4 * 33] > 200, 'bright between the two');
-  assert.ok(data[0] < 5, 'and nothing on the far side of the ring');
-  // A colour that adds up past full keeps its hue: a ring all gold is drawn gold, not lime.
-  fillCoolerStrip(data, places.map(() => [255, 180, 36]), places);
-  const [r, g, b] = [data[4 * 20], data[4 * 20 + 1], data[4 * 20 + 2]];
-  assert.equal(r, 255);
-  assert.ok(Math.abs(g / r - 180 / 255) < .02 && Math.abs(b / r - 36 / 255) < .02, `gold stays gold: ${[r, g, b]}`);
-});
-
-test('the graphics card\'s five lit parts each take their own colour, and the clear fin catches the top logo\'s', () => {
-  const card = createSecondCard(T), painters = createCardPainters(T, card);
-  assert.deepEqual(Object.keys(painters), ['aorus']);
-  assert.deepEqual(card.lights.map(light => light.part), [1, 2, 3, 4, 5]);
-  const device = {name: '7550-1', kind: 'aorus', lights: 5}, colours = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 255, 255]];
-  const shown = () => card.lights.map(light => [light.mesh.material.emissive.clone().convertLinearToSRGB().toArray().map(n => Math.round(n * 255)), light.mesh.material.emissiveIntensity]);
-  assert.equal(painters.aorus(device, colours), true);
-  assert.deepEqual(shown(), colours.map(colour => [colour, CARD_GLOW]));
-  const fin = card.lights[3].catches[0].mesh;
-  assert.deepEqual([fin.material.emissive.clone().convertLinearToSRGB().toArray().map(n => Math.round(n * 255)), fin.material.emissiveIntensity], [[255, 255, 0], CARD_GLOW * CARD_CATCH]);
-  assert.equal(painters.aorus(device, colours), false);                           // the same again: nothing to do
-  assert.equal(painters.aorus(device, null), true);                               // dark
-  assert.ok(shown().every(([colour]) => colour.every(n => n === 0)));
-  for (const not of [colours.slice(1), [...colours, [1, 2, 3]], colours.map(() => [1, 2]), 'red']) {
-    painters.aorus(device, colours);
-    assert.equal(painters.aorus(device, not), true);                              // a count or a colour that does not fit: dark, never a guess
-    assert.ok(shown().every(([colour]) => colour.every(n => n === 0)));
-  }
-  // A card that could not be drawn gives no painter, and nothing throws.
-  assert.deepEqual(createCardPainters(T, null), {});
-  assert.deepEqual(createCardPainters(T, {lights: [{part: 1}]}), {});
 });

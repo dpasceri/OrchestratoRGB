@@ -1,12 +1,13 @@
 """This PC's build (ledlab/build.py): how one PC is put together, read from the PC's own folder.
 
-What is held here: the sample build is today's values, written out once more as literals; a PC
-with no file has the sample; a file that is right gives what it says and the sample where it
-says nothing; a file that is wrong anywhere gives the whole sample, never a mix, says why, and
-never raises; the limits of a number, of a label and of the file; what the command says, and
-that it touches nothing; that the file loads nothing of the app; that its folder is the one
-every other file of the PC's own is in; and that an app started on another folder reads that
-folder's build.
+What is held here: the tables the program uses are made of the build it holds; a PC with no
+file has the sample; a file that is right gives what it says and the sample where it says
+nothing; a file that is wrong anywhere gives the whole sample, never a mix, says why, and never
+raises; the limits of a number, of a label and of the file; what the command says, and that it
+touches nothing; that the file loads nothing of the app; that its folder is the one every other
+file of the PC's own is in; and that an app started on another folder reads that folder's build.
+The sample is whatever ledlab/sample-build.json holds (build.sample()): what its values are is
+no rule of anyone's.
 
 Every file written here is in a folder made for the test."""
 from contextlib import ExitStack
@@ -22,33 +23,6 @@ from unittest.mock import patch
 from ledlab import build
 
 ROOT = Path(__file__).resolve().parents[1]
-
-# The sample build, as it stood when the tables it holds were taken out of the code: where each
-# fan of the twelve fans' stage has its middle and where the things on the desk are, in case
-# millimetres, and what the power supply and the case strip are called; and, taken out of the
-# 3D page's files: its title, what its two PCs' groups of tabs are called, what two of its cards
-# say, where the things on the desk stand and how each is turned, the lengths other places are
-# worked out from, which graphics card is in which slot, and what stands in the other PC.
-SAMPLE = {
-    'fans': {
-        '1': (-261.0, 392.0, 45.0), '2': (131.0, 117.0, 100.0), '3': (0.0, 55.5, 0.0), '4': (-9.0, 117.0, 100.0),
-        '5': (120.0, 55.5, 0.0), '6': (-149.0, 117.0, 100.0), '13': (156.0, 162.0, -58.5), '14': (239.5, 442.0, 0.0),
-        '15': (156.0, 442.0, -58.5), '16': (239.5, 302.0, 0.0), '17': (239.5, 162.0, 0.0), '18': (156.0, 302.0, -58.5)},
-    'places': {
-        'stand': (510.0, 15.0, 80.0), 'stand-logo': (510.0, 184.0, 27.0), 'mouse': (-611.0, 20.0, 312.0),
-        'pad-right': (-502.0, 0.0, 252.0), 'pad-logo': (-1085.0, 22.0, 245.0), 'pad-edge': (-878.0, 0.0, 1413.0),
-        'keys': (-684.0, 30.0, 461.0), 'rings': (-774.0, 35.0, 453.0)},
-    'names': {'power-supply': 'HX1500i SHIFT', 'case-strip': 'FRAME 5000D front ARGB strip', 'page': 'FRAME 5000D · Live fans',
-              'this-pc': 'This PC', 'other-pc': 'The other PC'},
-    'about': {
-        'antenna': "A Z-Wave radio on a USB cable. A home automation system reaches the home's Z-Wave devices through it.",
-        'second-pc': 'The other PC on the desk, in a Corsair 7000D AIRFLOW full tower with an HX1200i SHIFT power supply.'},
-    'poses': {'stand': (510.0, 80.0, 0.0), 'antenna': (561.0, -80.0, 0.0), 'pad': (-825.0, 805.0, 85.0), 'mouse': (-611.0, 312.0, 155.0)},
-    'distances': {'keyboard': 94.0, 'eyes': 750.0, 'second-pc': 12.0},
-    'cards': {'card-top': 'turbo', 'card-middle': 'turbo', 'card-bottom': 'powercolor'},
-    'second-pc': {'supply': 'hx1200i', 'cable-cover': 'off', 'board': 'b550-tomahawk', 'memory': 'ripjaws-v', 'cooler': 'titan-360',
-                  'head': 'rear', 'tubes': 'front', 'card': 'aorus-9070xt'},
-}
 
 
 class Folder(unittest.TestCase):
@@ -74,7 +48,7 @@ class Folder(unittest.TestCase):
         found = self.read(value)
         said = '\n'.join(found.problems)
         self.assertTrue(found.problems, 'nothing is said to be wrong')
-        self.assertEqual((found.build, found.own, found.path), (SAMPLE, False, self.file), said)
+        self.assertEqual((found.build, found.own, found.path), (build.sample(), False, self.file), said)
         for word in words:
             self.assertIn(word, said)
         self.assertTrue(all(line.isprintable() for line in found.problems), 'a line a terminal or a log would act on')
@@ -82,51 +56,6 @@ class Folder(unittest.TestCase):
 
 
 class SampleTests(unittest.TestCase):
-    def test_the_sample_is_the_values_the_code_held(self):
-        held = build.sample()
-        self.assertEqual(held, SAMPLE)
-        self.assertEqual(repr(held), repr(SAMPLE), 'the same values, of another kind or in another order')
-        self.assertEqual(tuple(held), build.PARTS)
-
-    def test_the_file_in_the_repository_says_exactly_that(self):
-        said = json.loads(build.SAMPLE.read_text(encoding='utf-8'))
-        self.assertEqual(said, {part: {name: list(value) if isinstance(value, tuple) else value for name, value in names.items()}
-                                for part, names in SAMPLE.items()})
-        self.assertEqual(build.SAMPLE, ROOT / 'ledlab' / 'sample-build.json')
-
-    def test_each_asking_gets_a_copy_of_its_own(self):
-        first = build.sample()
-        first['places']['mouse'] = (0.0, 0.0, 0.0)
-        del first['names']['case-strip']
-        self.assertEqual(build.sample(), SAMPLE)
-
-    def test_its_names_are_the_projects_own_and_the_manual_says_what_each_is(self):
-        from ledlab import linkmap, parts
-        self.assertEqual(sorted(int(ch) for ch in SAMPLE['fans']), sorted(linkmap.FANS))
-        self.assertEqual([str(int(ch)) for ch in SAMPLE['fans']], list(SAMPLE['fans']))       # each written as a plain number
-        for name in SAMPLE['names']:
-            self.assertIn(name, (*parts.NAMES, 'page', 'this-pc', 'other-pc'))      # a part of this PC, or a word of the 3D page's own
-        for part in build.PARTS:
-            self.assertRegex(build.__doc__, rf'\n    {part} ')
-        for part in build.PARTS[1:]:                            # the fans go by their channels
-            for name in SAMPLE[part]:
-                self.assertRegex(build.__doc__, rf'\n {{16}}{name} ', f'the manual does not say what {name} of {part} is')
-
-    def test_a_card_and_what_stands_in_the_other_pc_are_names_the_project_has(self):
-        """The names a build may say are kept in this file, which loads nothing of the app: they are the
-        ones the shelf of drawings has (tests/test_case_build.py holds them against the page's own files)."""
-        from ledlab import drawings
-        self.assertEqual(build.CARD_MODELS, tuple(drawings.CARDS))
-        self.assertEqual(tuple(SAMPLE['cards']), tuple(drawings.CARD_SLOTS))
-        for name, model in SAMPLE['cards'].items():
-            self.assertIn(name, drawings.SHELF)
-            self.assertIn(model, build.CARD_MODELS)
-        self.assertEqual(tuple(SAMPLE['second-pc']), tuple(build.SECOND_PC))
-        for place, names in build.SECOND_PC.items():
-            self.assertIn(SAMPLE['second-pc'][place], names)
-            self.assertEqual(len(names), len(set(names)))
-            self.assertTrue(all(type(name) is str and name == name.strip() and name for name in names), place)
-
     def test_the_tables_are_made_of_the_build_this_program_holds(self):
         """Whatever this test's own PC says (in the checks' sandbox, nothing: the sample)."""
         from ledlab import lighting_layout, looks, telemetry
@@ -144,29 +73,31 @@ class SampleTests(unittest.TestCase):
 
 class ReadTests(Folder):
     def test_no_file_is_the_sample_and_nothing_is_wrong(self):
-        self.assertEqual(build.read(self.folder), build.Read(SAMPLE, (), self.file, False))
+        self.assertEqual(build.read(self.folder), build.Read(build.sample(), (), self.file, False))
         self.assertEqual(build.read(self.folder / 'no' / 'such' / 'folder').problems, ())
         self.assertEqual(os.listdir(self.folder), [], 'reading makes nothing')
 
     def test_a_right_file_gives_what_it_says_and_the_sample_for_the_rest(self):
+        sample = build.sample()
         found = self.read({'places': {'mouse': [-600, 20.5, 300]}})
         self.assertEqual((found.problems, found.own, found.path), ((), True, self.file))
-        self.assertEqual(found.build, {**SAMPLE, 'places': {**SAMPLE['places'], 'mouse': (-600.0, 20.5, 300.0)}})
+        self.assertEqual(found.build, {**sample, 'places': {**sample['places'], 'mouse': (-600.0, 20.5, 300.0)}})
         self.assertEqual(repr(found.build['places']['mouse']), '(-600.0, 20.5, 300.0)', 'a whole number is a float there too')
-        self.assertEqual(list(found.build['places']), list(SAMPLE['places']), "the sample's order, whatever the file's")
-        self.assertEqual(build.sample(), SAMPLE, 'the sample itself is as it was')
+        self.assertEqual(list(found.build['places']), list(sample['places']), "the sample's order, whatever the file's")
+        self.assertEqual(build.sample(), sample, 'the sample itself is as it was')
 
     def test_every_part_may_be_said_whole_or_left_out(self):
+        sample = build.sample()
         whole = build.SAMPLE.read_text(encoding='utf-8')
-        self.assertEqual(self.read(whole), build.Read(SAMPLE, (), self.file, True))
-        self.assertEqual(self.read('﻿' + whole).build, SAMPLE)            # with the mark Windows' tools put first
-        self.assertEqual(self.read({}), build.Read(SAMPLE, (), self.file, True))
-        self.assertEqual(self.read({'fans': {}, 'names': {}}).build, SAMPLE)
+        self.assertEqual(self.read(whole), build.Read(sample, (), self.file, True))
+        self.assertEqual(self.read('﻿' + whole).build, sample)            # with the mark Windows' tools put first
+        self.assertEqual(self.read({}), build.Read(sample, (), self.file, True))
+        self.assertEqual(self.read({'fans': {}, 'names': {}}).build, sample)
         found = self.read({'names': {'case-strip': 'A strip'}, 'fans': {'18': [1, 2, 3], '1': [0.5, 0, -0.5]}})
-        self.assertEqual(found.build, {**SAMPLE, 'fans': {**SAMPLE['fans'], '1': (0.5, 0.0, -0.5), '18': (1.0, 2.0, 3.0)},
-                                       'names': {**SAMPLE['names'], 'case-strip': 'A strip'}})
-        self.assertEqual(self.read({part: {} for part in build.PARTS}).build, SAMPLE)
-        self.assertEqual(list(found.build['fans']), list(SAMPLE['fans']))
+        self.assertEqual(found.build, {**sample, 'fans': {**sample['fans'], '1': (0.5, 0.0, -0.5), '18': (1.0, 2.0, 3.0)},
+                                       'names': {**sample['names'], 'case-strip': 'A strip'}})
+        self.assertEqual(self.read({part: {} for part in build.PARTS}).build, sample)
+        self.assertEqual(list(found.build['fans']), list(sample['fans']))
 
     def test_a_file_that_is_no_build_at_all(self):
         self.wrong('{', 'cannot be read as JSON')
@@ -226,7 +157,7 @@ class ReadTests(Folder):
     def test_a_cards_line_is_checked_as_a_label_and_may_be_longer(self):
         most = 'n' * build.LINE
         self.assertEqual(self.read({'about': {'antenna': most}}).build['about']['antenna'], most)
-        self.assertEqual((build.LINE, len(SAMPLE['about']['antenna']) <= build.LINE), (200, True))
+        self.assertEqual((build.LINE, len(build.sample()['about']['antenna']) <= build.LINE), (200, True))
         for line in ('The radio of this home, <b>bold</b> & "quoted".', 'Größe 電源 №7', 'x'):
             with self.subTest(line=line):
                 self.assertEqual(self.read({'about': {'second-pc': line}}).build['about']['second-pc'], line)
@@ -240,7 +171,7 @@ class ReadTests(Folder):
 
     def test_a_pose_is_a_spot_on_the_desk_and_a_turn(self):
         found = self.read({'poses': {'pad': [-900, 700.5, -90]}})
-        self.assertEqual((found.problems, found.build['poses']), ((), {**SAMPLE['poses'], 'pad': (-900.0, 700.5, -90.0)}))
+        self.assertEqual((found.problems, found.build['poses']), ((), {**build.sample()['poses'], 'pad': (-900.0, 700.5, -90.0)}))
         self.assertEqual(repr(found.build['poses']['pad']), '(-900.0, 700.5, -90.0)', 'a whole number is a float there too')
         for at in ([build.DESK_REACH, -build.DESK_REACH, build.TURN], [0, 0.0, -build.TURN]):
             self.assertEqual(self.read({'poses': {'stand': at}}).build['poses']['stand'], tuple(float(n) for n in at))     # as far as it may be
@@ -265,8 +196,8 @@ class ReadTests(Folder):
 
     def test_a_card_is_one_the_page_has_a_model_of(self):
         found = self.read({'cards': {'card-top': 'powercolor', 'card-bottom': 'turbo'}})
-        self.assertEqual((found.problems, found.build['cards']), ((), {'card-top': 'powercolor', 'card-middle': 'turbo', 'card-bottom': 'turbo'}))
-        self.assertEqual(list(found.build['cards']), list(SAMPLE['cards']), 'top to bottom, whatever the order said')
+        self.assertEqual((found.problems, found.build['cards']), ((), {**build.sample()['cards'], 'card-top': 'powercolor', 'card-bottom': 'turbo'}))
+        self.assertEqual(list(found.build['cards']), list(build.sample()['cards']), 'top to bottom, whatever the order said')
         for value in ('Turbo', 'turbo ', 'a card nobody has drawn', 'none', '', '__proto__', 'constructor', 7, None, True, ['turbo'], {'model': 'turbo'}):
             with self.subTest(value=value):
                 self.wrong({'cards': {'card-top': value}}, 'cards: "card-top" is one of turbo, powercolor')
@@ -276,7 +207,7 @@ class ReadTests(Folder):
     def test_what_stands_in_the_other_pc_is_a_name_its_place_has(self):
         found = self.read({'second-pc': {'cooler': 'none', 'cable-cover': 'on', 'head': 'front'}})
         self.assertEqual((found.problems, found.build['second-pc']),
-                         ((), {**SAMPLE['second-pc'], 'cooler': 'none', 'cable-cover': 'on', 'head': 'front'}))
+                         ((), {**build.sample()['second-pc'], 'cooler': 'none', 'cable-cover': 'on', 'head': 'front'}))
         nothing = {place: names[-1] for place, names in build.SECOND_PC.items()}
         self.assertEqual(self.read({'second-pc': nothing}).build['second-pc'], nothing)
         self.assertEqual({place: nothing[place] for place in ('supply', 'cable-cover', 'board', 'memory', 'cooler', 'card')},
@@ -301,7 +232,7 @@ class ReadTests(Folder):
     def test_many_faults_are_counted_not_listed(self):
         found = self.read({'places': {f'place-{n}': [0, 0, 0] for n in range(50)}})
         self.assertEqual((len(found.problems), found.problems[-1]), (build.MOST + 1, f'and {50 - build.MOST} more'))
-        self.assertEqual(found.build, SAMPLE)
+        self.assertEqual(found.build, build.sample())
 
     def test_a_file_too_large_is_not_read(self):
         whole = json.dumps({'places': {'mouse': [1, 2, 3]}})
@@ -316,7 +247,7 @@ class ReadTests(Folder):
                 self.wrong('{"names": {"case-strip": %s}}' % ('[' * depth + ']' * depth))
 
     def test_what_is_not_a_plain_file_is_not_opened(self):
-        refused = build.Read(SAMPLE, ('it is not a plain file',), self.file, False)
+        refused = build.Read(build.sample(), ('it is not a plain file',), self.file, False)
         self.file.mkdir()
         with patch('os.open', side_effect=AssertionError('it was opened')):
             self.assertEqual(build.read(self.folder), refused)
@@ -414,25 +345,20 @@ class CommandTests(Folder):
         return code, said
 
     def test_no_file_says_the_sample_stands_and_shows_it(self):
+        sample = build.sample()
+        spot = lambda at: ', '.join(f'{n:g}' for n in at)
+        shown = ['  fan 1: ' + spot(sample['fans']['1']), '  pad-edge: ' + spot(sample['places']['pad-edge']),
+                 *(f'  {name}: {label}' for name, label in sample['names'].items()), f"  second-pc: {sample['about']['second-pc']}",
+                 '  pad: at {:g}, {:g}, turned {:g}'.format(*sample['poses']['pad']), f"  keyboard: {sample['distances']['keyboard']:g}",
+                 f"  card-bottom: {sample['cards']['card-bottom']}", f"  cable-cover: {sample['second-pc']['cable-cover']}"]
         for words in ((), ('check',)):
             code, said = self.run_it(*words)
             self.assertEqual(code, 0)
             self.assertTrue(said[0].startswith(f'{self.file}: no file, which is fine: the sample build stands'), said[0])
             self.assertIn('python3 -m ledlab.build sample', said[0])
-            self.assertIn('  fan 1: -261, 392, 45', said)
-            self.assertIn('  pad-edge: -878, 0, 1413', said)
-            self.assertIn('  power-supply: HX1500i SHIFT', said)
-            self.assertIn('  case-strip: FRAME 5000D front ARGB strip', said)
-            self.assertIn('  page: FRAME 5000D · Live fans', said)
-            self.assertIn('  this-pc: This PC', said)
-            self.assertIn('  other-pc: The other PC', said)
-            self.assertIn('  second-pc: The other PC on the desk, in a Corsair 7000D AIRFLOW full tower with an HX1200i SHIFT power supply.', said)
-            self.assertIn('  pad: at -825, 805, turned 85', said)
-            self.assertIn('  keyboard: 94', said)
-            self.assertIn('  card-bottom: powercolor', said)
-            self.assertIn('  cable-cover: off', said)
-            self.assertEqual(len(said), 1 + len(build.PARTS) + sum(len(names) for names in SAMPLE.values()))
-            self.assertEqual(len(said), 1 + 8 + 12 + 8 + 5 + 2 + 4 + 3 + 3 + 8)
+            for line in shown:
+                self.assertIn(line, said)
+            self.assertEqual(len(said), 1 + len(build.PARTS) + sum(len(names) for names in sample.values()))
         self.assertFalse(self.file.exists(), 'it made the file')
 
     def test_a_right_file_is_said_whole_with_what_it_says(self):
@@ -444,10 +370,11 @@ class CommandTests(Folder):
         self.assertTrue(said[0].startswith(f'{self.file}: whole.'), said[0])
         self.assertIn('  mouse: -600, 20.5, 300', said)
         self.assertIn('  power-supply: A made-up supply', said)
+        sample = build.sample()
         for line in ('  mouse: at -600, 300, turned 90', '  eyes: 600.5', '  card-middle: powercolor', '  card: none', '  antenna: A radio.',
-                     '  card-top: turbo', '  cooler: titan-360'):
+                     f"  card-top: {sample['cards']['card-top']}", f"  cooler: {sample['second-pc']['cooler']}"):
             self.assertIn(line, said)
-        self.assertIn('  stand: 510, 15, 80', said)                 # where the file says nothing, the sample's
+        self.assertIn('  stand: ' + ', '.join(f'{n:g}' for n in sample['places']['stand']), said)     # where the file says nothing, the sample's
 
     def test_a_wrong_file_is_said_wrong_with_why_and_ends_1(self):
         self.write({'places': {'mouse': [1, 2, 3], 'sofa': [1, 2, 3]}})
@@ -456,13 +383,14 @@ class CommandTests(Folder):
             self.assertEqual(code, 1)
             self.assertTrue(said[0].startswith(f'{self.file}: wrong, so nothing of it is used and the whole sample build stands'), said[0])
             self.assertIn('  places: "sofa" is none of stand, stand-logo, mouse, pad-right, pad-logo, pad-edge, keys, rings', said)
-            self.assertIn('  mouse: -611, 20, 312', said)           # the sample's, not the file's
+            self.assertIn('  mouse: ' + ', '.join(f'{n:g}' for n in build.sample()['places']['mouse']), said)     # the sample's, not the file's
+            self.assertNotIn('  mouse: 1, 2, 3', said)
 
     def test_sample_prints_the_sample_as_a_file_a_pc_can_start_from(self):
         code, said = self.run_it('sample')
         self.assertEqual(code, 0)
         self.assertEqual('\n'.join(said) + '\n', build.SAMPLE.read_text(encoding='utf-8'))
-        self.assertEqual(self.read('\n'.join(said)), build.Read(SAMPLE, (), self.file, True))
+        self.assertEqual(self.read('\n'.join(said)), build.Read(build.sample(), (), self.file, True))
 
     def test_any_other_word_gets_the_manual(self):
         code, said = self.run_it('write')
@@ -540,11 +468,12 @@ class LoadTests(Folder):
     def test_a_wrong_build_stops_no_file_from_loading_and_the_tables_are_the_samples(self):
         own, folder = self.own_folder({'places': {'mouse': [4, 5, 6], 'sofa': [1, 2, 3]}})
         mouse, path, is_own, problems = json.loads(fresh(self.STARTED, **own))
-        self.assertEqual((mouse, path, is_own), (list(SAMPLE['places']['mouse']), str(folder / 'build.json'), False))
+        self.assertEqual((mouse, path, is_own), (list(build.sample()['places']['mouse']), str(folder / 'build.json'), False))
+        self.assertNotEqual(mouse, [4.0, 5.0, 6.0], "the wrong file's own")
         self.assertEqual(len(problems), 1)
         self.assertIn('places: "sofa" is none of', problems[0])
         (folder / 'build.json').write_bytes(b'\x00\xff not a build at all')
-        self.assertEqual(json.loads(fresh(self.STARTED, **own))[:3], [list(SAMPLE['places']['mouse']), str(folder / 'build.json'), False])
+        self.assertEqual(json.loads(fresh(self.STARTED, **own))[:3], [list(build.sample()['places']['mouse']), str(folder / 'build.json'), False])
 
 
 if __name__ == '__main__':

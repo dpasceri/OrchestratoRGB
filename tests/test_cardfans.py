@@ -21,7 +21,7 @@ from ledlab.state import State
 
 ROOT = Path(__file__).resolve().parents[1]
 S = 1_000_000_000
-LINUX = sys.platform.startswith('linux')        # the helper and its door are this PC's: Linux and systemd
+LINUX = sys.platform.startswith('linux')        # the helper and its door are Linux's and systemd's
 
 
 def helper():
@@ -191,10 +191,10 @@ class HelperTests(unittest.TestCase):
         made = mock.Mock()                      # no descriptor of this test's own is ever wrapped
         self.h.socket = mock.Mock(socket=made)
         with mock.patch.dict(os.environ, {'LISTEN_PID': str(os.getpid()), 'LISTEN_FDS': '3',
-                                          'LISTEN_FDNAMES': 'card-0000-06-00.0:rgb-cardfans.socket:card-0000-0f-00.0'}):
+                                          'LISTEN_FDNAMES': 'card-0000-0c-00.0:rgb-cardfans.socket:card-0000-2a-00.0'}):
             sock, cards = self.h.handed()
         made.assert_called_once_with(fileno=4)
-        self.assertEqual((sock, cards), (made.return_value, {'card-0000-06-00.0': 3, 'card-0000-0f-00.0': 5}))
+        self.assertEqual((sock, cards), (made.return_value, {'card-0000-0c-00.0': 3, 'card-0000-2a-00.0': 5}))
         made.reset_mock()
         for env in ({'LISTEN_PID': '1', 'LISTEN_FDS': '2', 'LISTEN_FDNAMES': 'card-a:door'},        # not for this process
                     {'LISTEN_PID': str(os.getpid()), 'LISTEN_FDS': '2', 'LISTEN_FDNAMES': 'card-a:card-b'},     # no socket

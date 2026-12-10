@@ -105,7 +105,7 @@ engines show the same picture); the kept beads' is a function of the time
 too, but each engine hands it its own time since it started, so two would
 show it out of step; with the kept ember and firefly it also reads the
 scene's own state, which rolls dice at each start, so there two engines
-would differ (`tests/test_prop_looks.py`).
+would differ.
 
 How a moment is found from the time alone, from the keyboard's beads look:
 
@@ -437,13 +437,11 @@ and `leading.settings_of` (its show time), `beat.hold` and `beatlink`
 (the line), `follow.picture` (the lights), `keeper.py` (the hubs),
 `fan_map.py` (the page).
 
-How it is held: `tests/test_keeper.py`, "a real master holds the theme's
-picture over a real line", goes the whole way from what the engine says it
-plays, over a real sealed line, to the keeper on made-up hubs. The made-up
-hubs' QX and LX go into Time Warp on the keeper's own picture of the very
-frame the master took, made up, byte for byte the same until Off; the RX,
-the cooler and its cap go on moving; nothing comes back on the line. Not
-seen on a slave's real fans.
+How it is held: `tests/test_beatlink.py` (`HoldTests`) holds the message over
+a real sealed line on this machine, one way like all the rest. On a slave, a QX
+and an LX go into Time Warp on the keeper's own picture of the very frame the
+master took, byte for byte the same until Off; an RX, a cooler and its cap go
+on moving; nothing comes back on the line. Not seen on a slave's real fans.
 
 ### Tornado Mode
 
@@ -725,12 +723,10 @@ and each runs clockwise seen on its own face, from half past four on its own
 face. So, seen from one side, the back rings run the other way, mirrored
 across the fan's own upright (`kinds.py`: `datum`, `ring_turns`).
 `machine.lights`, the split picture and the page's drawing all use it, so
-both faces' rings are lit on the same side. `tests/test_machine.py` holds
-both rules against the numbers of a photograph of a real QX: with every
-ring taken to run the same way round, the picture comes out as the
-photograph showed it, the lit part of the ring on the far face the mirror
-of the near one's and two white lights side by side; with the back rings
-mirrored, both faces show the same. A fan new to the map starts as one
+both faces' rings are lit on the same side: with every ring taken to run
+the same way round, the lit part of the ring on the far face would show as
+the mirror of the near one's, two white lights side by side; with the back
+rings mirrored, both faces show the same. A fan new to the map starts as one
 screwed on upright (a QX at 135 degrees), and the turn steps from there, so
 a square-mounted QX's four true turns can all be reached. Seen on a real QX,
 for its two outer rings: where the first light is, and that the two faces
@@ -890,7 +886,7 @@ aside, where the two stand apart, each stays in its own middle. A fan under
 the radiator as wide as its ring hides the free ring above it from the top:
 that ring is clicked from a slanted view, such as the corner the page opens
 on. `tests/test_machine_map.mjs` runs the page's own code headless and holds
-this.
+that a click takes what is drawn on top.
 
 ### The map over the line
 

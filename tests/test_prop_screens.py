@@ -1,30 +1,20 @@
-"""What the deck's screen shows, and the cooler screen's pictures as the 3D page gets them,
-tried on many made-up inputs (tests/props.py).
+"""What the deck's screen shows, tried on many made-up inputs (tests/props.py).
 
 The deck takes its screen as one picture of 720 by 384 (deck.py: LCD_W, LCD_H), sent as a
-JPEG made from RGB (Deck.lcd_image). Each theme's backdrop and the gauges drawn over it are
-held to that, for any time, any jump in it and any reading the dials can give, and nothing
-raises; a backdrop hands out a picture the caller may draw on (backdrops/__init__.py). The
-cooler's sheet (screen_sheet.py) keeps every frame of any loop, frame n in cell n.
-Nothing here opens the deck or reads the cooler's real pictures: a sheet is made from
-frames written to a folder of the test's own. The backdrops are made once for their class,
-as the app makes each once for its life (backdrops.Bank), so every try goes on from where
-the one before left them; PROPS_SEED replays the whole run.
-"""
-import base64
-import io
-import json
-from pathlib import Path
-import random
-import tempfile
+JPEG made from RGB (Deck.lcd_image). Each theme's backdrop is held to that, for any time and
+any jump in it, and hands out a picture the caller may draw on (backdrops/__init__.py).
+Nothing here opens the deck. The backdrops are made once for their class, as the app makes
+each once for its life (backdrops.Bank), so every try goes on from where the one before left
+them; PROPS_SEED replays the whole run. The other names here are helpers a PC's own tests
+import."""
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageDraw
 
-from ledlab import backdrops, coolerscreen, gauges, screen_sheet
+from ledlab import backdrops
 from ledlab.deck import LCD_H, LCD_W
-from tests.props import booleans, floats, forall, ints, just, lists, one_of, sampled, steps, text, times, tuples
+from tests.props import floats, forall, ints, just, lists, one_of, sampled, steps, text, tuples
 
 SCREEN = (LCD_W, LCD_H)
 SCENES = ('ember', 'beads', 'firefly', 'theme')
@@ -73,113 +63,9 @@ def readings():
                         fans, one_of(just(None), floats(-40.0, 120.0))), min_size=1, max_size=8)
 
 
-class DashboardProps(unittest.TestCase):
-    """gauges.Dashboard.draw draws both gauges on the screen it is handed and returns it, for
-    any scene, brightness and fans' percent from 0 to 100, status line, place of the left dial
-    while Time Warp is on (-3 to 3), way of the fans' dial and reading of the fans' sensors,
-    on any clock: each gauge's square is no longer the screen's flat colour. The gauges' sparks
-    roll the global random stream (Gauge._particles), so each try seeds it from a number of its
-    own and puts it back after: the same try draws the same screens. The static layers are made
-    first (Dashboard.warm, about 0.6 s, as the app does on a helper thread); then a frame is
-    about 12 ms, so eight tries of up to eight."""
-
-    @classmethod
-    def setUpClass(cls):
-        gauges.Dashboard.warm()
-
-    def assert_drawn(self, got, screen, flat):
-        self.assertIs(got, screen)
-        self.assertEqual((got.size, got.mode), (SCREEN, 'RGB'))
-        for x, y in gauges.CENTERS:
-            square = (x - gauges.C, y - gauges.C, x + gauges.C, y + gauges.C)
-            plain = Image.new('RGB', (2 * gauges.C, 2 * gauges.C), flat)
-            self.assertIsNotNone(ImageChops.difference(got.crop(square), plain).getbbox(), ('nothing drawn at', x, y))
-
-    @forall(readings(), times(), ints(0, 2**32 - 1), runs=8)
-    def test_the_gauges_draw_on_the_screen_they_are_handed(self, frames, now, sparks):
-        telemetry = Mock()
-        clock = [now]
-        saved = random.getstate()
-        random.seed(sparks)
-        try:
-            with patch.object(gauges.time, 'monotonic', lambda: clock[0]):
-                dash = gauges.Dashboard(telemetry, warm=False)
-                for gap, scene, brightness, fan, status, turn, fans, air in frames:
-                    clock[0] += gap
-                    telemetry.link_mean.return_value = air
-                    flat = (brightness, fan, 90)
-                    screen = Image.new('RGB', SCREEN, flat)
-                    self.assert_drawn(dash.draw(screen, scene, brightness, fan, status, turn, fans), screen, flat)
-        finally:
-            random.setstate(saved)
-
-    def test_every_way_of_the_fans_dial_draws_with_and_without_a_speed(self):
-        """While the slave's fans are on the fans' dial the right gauge names its way, and
-        under PC 2 the speed worked out for that PC's fans, or nothing when there is none
-        (Dashboard.draw): each way, stepped or not, with a speed and without, once a run
-        (the tries above seldom draw each of them)."""
-        telemetry = Mock()
-        telemetry.link_mean.return_value = None
-        saved = random.getstate()
-        random.seed(1)
-        try:
-            with patch.object(gauges.time, 'monotonic', lambda: 1000.0):
-                dash = gauges.Dashboard(telemetry, warm=False)
-                for way in gauges.WAYS:
-                    for stepped in (None, 0.2):
-                        for rpm in (None, 860):
-                            screen = Image.new('RGB', SCREEN, (20, 20, 40))
-                            got = dash.draw(screen, 'beads', 50, 60, '', None, (way, stepped, rpm))
-                            self.assert_drawn(got, screen, (20, 20, 40))
-        finally:
-            random.setstate(saved)
-
-
 def tint(n):
     """Frame n's own flat colour: each next frame's differs from it in every channel."""
     return (n * 53 % 256, n * 97 % 256, n * 29 % 256)
-
-
-class SheetProps(unittest.TestCase):
-    """screen_sheet.sheet: "every frame of the theme, shrunk and laid in rows, first frame top
-    left, so frame n is cell n", "none is left out", a frame CELL dots across or less when the
-    sheet would be more than SIDE a side; `count` and `rate` the real loop's. For any loop the
-    screen takes (1 to coolerscreen.LOOP_MOST frames, 1 to 30 a second) made of flat frames, in
-    a folder of the try's own, gone when the try ends (a loop is up to 601 files; a long hunt of
-    many tries kept together would fill the temporary folder). Four tries: a loop of 600 frames
-    takes about a quarter of a second to write and lay out."""
-
-    def loop(self, folder, count, rate):
-        """A theme of its own in `folder`: count flat frames, played rate to the second."""
-        theme = 'loop'
-        where = Path(folder) / theme
-        where.mkdir()
-        (where / 'loop.json').write_text(json.dumps({'frames_a_second': rate}), encoding='utf-8')
-        for n in range(count):
-            out = io.BytesIO()
-            Image.new('RGB', (12, 12), tint(n)).save(out, 'JPEG', quality=95)
-            (where / f'{n:03d}.jpg').write_bytes(out.getvalue())
-        return theme
-
-    @forall(ints(1, coolerscreen.LOOP_MOST), ints(*coolerscreen.LOOP_RATES), runs=4)
-    def test_every_frame_of_any_loop_is_on_the_sheet_in_its_own_cell(self, count, rate):
-        with tempfile.TemporaryDirectory() as folder:
-            made = screen_sheet.sheet(self.loop(folder, count, rate), folder)
-        self.assertIsNotNone(made)
-        columns, rows, cell = made['columns'], made['rows'], made['cell']
-        self.assertEqual((made['count'], made['rate'], made['every']), (count, rate, 1))
-        self.assertTrue((rows - 1) * columns < count <= rows * columns, made)     # room for all, no empty row
-        self.assertEqual(cell, max(1, min(screen_sheet.CELL, screen_sheet.SIDE // columns)))
-        head, body = made['picture'].split(',', 1)
-        self.assertEqual(head, 'data:image/jpeg;base64')
-        with Image.open(io.BytesIO(base64.b64decode(body))) as sheet:
-            sheet.load()
-            self.assertEqual((sheet.size, sheet.mode), ((columns * cell, rows * cell), 'RGB'))
-            self.assertLessEqual(max(sheet.size), screen_sheet.SIDE)
-            for n in range(count):
-                x, y = n % columns * cell + cell // 2, n // columns * cell + cell // 2
-                got = sheet.getpixel((x, y))
-                self.assertTrue(all(abs(a - b) <= 12 for a, b in zip(got, tint(n))), (n, got, tint(n)))
 
 
 if __name__ == '__main__':

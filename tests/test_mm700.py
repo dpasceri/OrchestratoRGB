@@ -18,8 +18,13 @@ account of what runs on a PC, linkhub.LinuxDoor's SYS, PROC and UNITS):
 
 On a real pad the driver has been seen in part (docs/HARDWARE.md, "What a first real try
 of the mousepad must see").
+
+What stays here: the pad found by its ids, and what keeps a PC safe with it: taken over its
+lighting interface alone and never its input interface, no way in the file to read a node,
+an interface 1 that is not a maker's own page never opened, nothing opened while another
+program holds it, and handed back (also by the engine, for `onboard` and as the app stops).
+MadeUpPC, OnAMadeUpPC and the reports written out here are shared with other files.
 """
-import errno
 import os
 from pathlib import Path
 import re
@@ -30,9 +35,7 @@ import unittest
 from unittest import mock
 
 from ledlab import engine, linkhub, mm700
-from ledlab.state import LIGHTS
-from tests.props import forall, lists
-from tests.test_prop_wire import Clock, float_colours, levels, plain_pack
+from tests.test_prop_wire import Clock
 
 LINUX = sys.platform.startswith('linux')
 ONLY_LINUX = 'the made-up node is a named pipe and the lock on it is a file lock: Linux has both'
@@ -165,7 +168,7 @@ class OnAMadeUpPC(unittest.TestCase):
 @unittest.skipUnless(LINUX, ONLY_LINUX)
 class FindingTests(OnAMadeUpPC):
     def test_the_lighting_interface_is_interface_1_of_the_pads_two_ids_and_no_other_node(self):
-        self.pc.plug(3, product='1b5c', interfaces=((0, A_MOUSE), (1, OWN_PAGE)), at='1-6.4.3')     # the mouse on the pad's hub
+        self.pc.plug(3, product='1b5c', interfaces=((0, A_MOUSE), (1, OWN_PAGE)), at='1-6.4.3')     # a mouse, the same maker's, on the pad's own hub
         self.pc.plug(5, vendor='1b1d', at='1-2')                                                    # the pad's product, another maker
         self.assertIsNone(mm700.MM700.find())
         self.pc.plug(7)
@@ -174,19 +177,6 @@ class FindingTests(OnAMadeUpPC):
         self.assertEqual(Path(described).parent.name, '1-6.4.1:1.1')
         self.assertEqual(Path(usb).name, '1-6.4.1')
         self.assertEqual([(number, node) for number, node, _, _ in mm700.MM700.nodes()], [(0, 'hidraw7'), (1, 'hidraw8')])
-
-    def test_with_no_pad_it_says_so_and_opens_nothing(self):
-        with self.assertRaisesRegex(OSError, 'MM700 RGB mousepad not plugged in'):
-            mm700.MM700()
-        self.pc.plug(interfaces=((0, A_KEYBOARD),))          # a pad that shows no interface 1
-        with self.assertRaisesRegex(OSError, 'not plugged in'):
-            mm700.MM700()
-        self.assertEqual(self.opened, [])
-
-    def test_where_there_is_no_sys_it_says_that(self):
-        with mock.patch.object(mm700.MM700, 'SYS', str(self.pc.sys / 'nowhere')), self.assertRaisesRegex(OSError, 'no .* on this system'):
-            mm700.MM700()
-        self.assertEqual(self.opened, [])
 
     def test_an_interface_1_that_is_not_a_makers_own_page_is_never_opened(self):
         # a mouse, a keyboard or a media control starts with a standard page: whatever sits at
@@ -211,16 +201,6 @@ class TakingTests(OnAMadeUpPC):
         self.assertEqual(self.clock.now, 1000.0 + 0.05 + 0.05)       # written out: a change to the pauses fails here
         self.assertEqual(pad.path, str(self.pc.dev / lights))
 
-    def test_the_handle_it_holds_cannot_read(self):
-        import fcntl
-        _, lights = self.pc.plug()
-        pad = self.pad()
-        self.assertEqual(fcntl.fcntl(pad.fd, fcntl.F_GETFL) & os.O_ACCMODE, os.O_WRONLY)
-        os.write(self.pc.readers[lights], b'a report the pad sent')
-        with self.assertRaises(OSError) as refused:
-            os.read(pad.fd, 64)
-        self.assertEqual(refused.exception.errno, errno.EBADF)
-
     def test_the_file_has_no_way_to_read_a_node(self):
         # read as text: nothing in it reads a node, asks one a control call or waits on one
         source = (ROOT / 'ledlab' / 'mm700.py').read_text()
@@ -231,70 +211,6 @@ class TakingTests(OnAMadeUpPC):
         self.assertEqual(re.findall(r'os\.open\(([^)]*)\)', code), ['node, os.O_WRONLY'])
         opens = [line.strip() for line in code.splitlines() if re.search(r'(?<![\w.])open\(', line)]
         self.assertEqual(opens, ["with open(os.path.join(described, 'report_descriptor'), 'rb') as file:"])
-
-    @forall(lists(float_colours(), min_size=3, max_size=3), levels())
-    def test_three_colours_go_in_one_report_every_red_then_every_green_then_every_blue(self, lights, k):
-        with tempfile.TemporaryDirectory() as folder:
-            pc = MadeUpPC(folder)
-            try:
-                _, node = pc.plug()
-                with mock.patch.object(mm700.MM700, 'SYS', str(pc.sys)), mock.patch.object(mm700.MM700, 'DEV', str(pc.dev)), \
-                        mock.patch.object(linkhub.LinuxDoor, 'PROC', str(pc.proc)), mock.patch.object(linkhub.LinuxDoor, 'SYS', str(pc.sys)), \
-                        mock.patch.object(linkhub.LinuxDoor, 'UNITS', (str(pc.units),)):
-                    pad = mm700.MM700()
-                    pc.written(node)
-                    pad.send(engine.pack_colors(lights, k))             # as engine.run packs frame.pad
-                    pad.close(restore=False)
-                rgb = plain_pack(lights, k)
-                self.assertEqual(pc.written(node), [colours(rgb[0:3], rgb[3:6], rgb[6:9])])
-            finally:
-                pc.close()
-
-    def test_each_light_is_the_one_seen_on_a_real_pad(self):
-        # seen by eye on a real pad, one bright red at a time: the long edge run, the right end, the logo
-        self.assertEqual((mm700.EDGE, mm700.RIGHT, mm700.LOGO), (0, 1, 2))
-        self.assertEqual(mm700.LED_NAMES, ('edge', 'right-end', 'logo'))
-        self.assertEqual(LIGHTS['mousepad'], mm700.LED_COUNT)
-        _, node = self.pc.plug()
-        pad = self.pad()
-        self.pc.written(node)
-        for light, at in ((mm700.EDGE, 8), (mm700.RIGHT, 9), (mm700.LOGO, 10)):
-            frame = [(0, 0, 0)] * 3
-            frame[light] = (255, 0, 0)
-            pad.send(bytes(part for colour in frame for part in colour))
-            report, = self.pc.written(node)
-            self.assertEqual([n for n, byte in enumerate(report) if byte == 255], [at])
-
-    def test_a_frame_that_is_not_three_colours_is_not_written(self):
-        _, node = self.pc.plug()
-        pad = self.pad()
-        self.pc.written(node)
-        for size in (0, 8, 10, 18):
-            with self.assertRaises(ValueError):
-                pad.send(bytes(size))
-        self.assertEqual(self.pc.written(node), [])
-
-    def test_a_keep_alive_follows_a_frame_once_fifteen_seconds_have_passed_and_no_sooner(self):
-        # 15 s is written out here, not read from mm700.KEEPALIVE_S: a change to it fails this test
-        _, node = self.pc.plug()
-        pad = self.pad()
-        self.pc.written(node)
-        alive = [self.clock.now]
-        for step in range(225):                              # a frame every 0.4 s for a minute and a half
-            self.clock.now += 0.4
-            before = self.clock.now
-            pad.send(bytes(9))
-            sent = self.pc.written(node)
-            self.assertEqual(sent[0], colours((0, 0, 0), (0, 0, 0), (0, 0, 0)))
-            if len(sent) == 2:
-                self.assertEqual(sent[1], KEEPALIVE)
-                self.assertEqual(round(self.clock.now - before, 6), 0.005)      # the gap between the frame and it
-                alive.append(before)
-            else:
-                self.assertEqual((len(sent), self.clock.now), (1, before))
-            self.assertLess(before - alive[-1], 15.0 + 0.4 + 0.01)              # never later than the first frame past 15 s
-        self.assertEqual(len(alive), 6)                      # five in the minute and a half
-        self.assertTrue(all(after - before > 15.0 for before, after in zip(alive, alive[1:])))
 
     def test_handed_back_it_is_told_to_light_itself_and_closed_and_only_when_asked(self):
         _, node = self.pc.plug()
@@ -384,37 +300,6 @@ class RefusingTests(OnAMadeUpPC):
 
 
 @unittest.skipUnless(LINUX, ONLY_LINUX)
-class UnpluggedTests(OnAMadeUpPC):
-    def test_once_unplugged_or_plugged_again_the_old_handle_writes_nothing_more(self):
-        _, node = self.pc.plug()
-        pad = self.pad()
-        pad.send(bytes(9))
-        self.pc.written(node)
-        usb = self.pc.sys / 'devices' / 'usb1' / '1-6.4.1'
-        (usb / 'devnum').write_text('12\n')                  # the same socket, plugged again: a new plug-in
-        with self.assertRaisesRegex(OSError, 'mousepad unplugged'):
-            pad.send(bytes(9))
-        with self.assertRaisesRegex(OSError, 'mousepad unplugged'):
-            pad.close(restore=True)                          # no hand-back through a stale handle either
-        self.assertIsNone(pad.fd)
-        self.assertEqual(self.pc.written(node), [])
-        self.pc.unplug()
-        gone = mm700.MM700.__new__(mm700.MM700)
-        gone.usb, gone.devnum, gone.fd = str(usb), '9', None
-        with self.assertRaisesRegex(OSError, 'mousepad unplugged'):
-            gone._plugged()
-
-    def test_a_write_the_system_refuses_is_an_error_in_words(self):
-        _, node = self.pc.plug()
-        pad = self.pad()
-        with mock.patch.object(mm700.os, 'write', side_effect=OSError(errno.ENODEV, 'No such device')), \
-                self.assertRaisesRegex(OSError, r'writing to the MM700 RGB failed \(No such device\)'):
-            pad.send(bytes(9))
-        with mock.patch.object(mm700.os, 'write', return_value=64), self.assertRaisesRegex(OSError, 'took 64 bytes of a report of 65'):
-            pad.send(bytes(9))
-
-
-@unittest.skipUnless(LINUX, ONLY_LINUX)
 class EngineTests(OnAMadeUpPC):
     """The engine's own seam (engine.Peripheral) on the made-up pad: taken, lit, handed back
     for `onboard`, taken again, and taken again after it was pulled and plugged back."""
@@ -492,67 +377,6 @@ class EngineTests(OnAMadeUpPC):
         telemetry = mock.Mock(light_outputs=lambda devices: [(True, None)] * len(devices))
         self.assertEqual(engine.light_frame((('mousepad', 3),), payloads, telemetry), (b'\x01', sent))
         self.assertEqual(engine.light_frame((('mousepad', 3),), engine.FramePayloads(None, None, None, None), telemetry), (b'\x00', bytes(9)))
-
-
-@unittest.skipUnless(LINUX, ONLY_LINUX)
-class FrontTests(OnAMadeUpPC):
-    def said(self, *argv, sleep=lambda seconds: None):
-        lines = []
-        return mm700.main(list(argv), lines.append, sleep), '\n'.join(lines)
-
-    def test_the_look_says_what_the_pc_says_and_opens_nothing(self):
-        code, said = self.said()
-        self.assertEqual(code, 1)
-        self.assertIn("No MM700 RGB's lighting interface is on this PC", said)
-        keys, lights = self.pc.plug()
-        code, said = self.said()
-        self.assertEqual(code, 0)
-        self.assertIn(f"its lighting interface is {self.pc.dev / lights} (interface 1; its description starts 06 42 ff 09 01)", said)
-        self.assertIn(f'Its interface 0 is {self.pc.dev / keys} (starts 05 01 09 06 a1)', said)
-        self.assertIn('The app never opens it.', said)
-        self.assertIn('Nobody else holds it.', said)
-        self.assertTrue(said.endswith('The app would light it. Nothing was opened and nothing was sent.'))
-        self.pc.run(4242, 'OpenLinkHub')
-        code, said = self.said()
-        self.assertEqual(code, 2)
-        self.assertIn("It is another program's, and the app leaves it alone while that stands: the hub service runs here", said)
-        self.assertTrue(said.endswith('The app would not light it. Nothing was opened and nothing was sent.'))
-        self.assertEqual(self.opened, [])
-        self.assertEqual(self.pc.written(lights) + self.pc.written(keys), [])
-
-    def test_a_node_the_user_may_not_open_is_said_with_what_lets_them(self):
-        _, lights = self.pc.plug()
-        with mock.patch.object(mm700.os, 'access', return_value=False):
-            code, said = self.said()
-        self.assertEqual(code, 2)
-        self.assertIn('This user may not open it yet: sudo bash deploy/install-hardware.sh "$USER" lets them.', said)
-        self.assertEqual(self.opened, [])
-
-    def test_show_lights_the_three_in_the_colours_named_and_hands_back(self):
-        _, node = self.pc.plug()
-        code, said = self.said('show', '255,0,0', '0,255,0', '0,0,255', '--seconds', '0.3')
-        self.assertEqual(code, 0)
-        frame = colours((255, 0, 0), (0, 255, 0), (0, 0, 255))
-        self.assertEqual(self.pc.written(node), [SOFTWARE, OPEN_LIGHTS, frame, frame, frame, HARDWARE])
-        self.assertIn('Lit: edge 255,0,0, right-end 0,255,0, logo 0,0,255.', said)
-        self.assertTrue(said.endswith('Handed back to its own lighting.'))
-
-    def test_show_stopped_by_hand_still_hands_back(self):
-        _, node = self.pc.plug()
-
-        def stopped(seconds):
-            raise KeyboardInterrupt
-        code, said = self.said('show', '9,9,9', '0,0,0', '0,0,0', sleep=stopped)
-        self.assertEqual(code, 0)
-        self.assertEqual(self.pc.written(node), [SOFTWARE, OPEN_LIGHTS, colours((9, 9, 9), (0, 0, 0), (0, 0, 0)), HARDWARE])
-
-    def test_show_where_another_program_holds_the_pad_says_who_and_sends_nothing(self):
-        _, node = self.pc.plug()
-        self.pc.run(4242, 'OpenLinkHub')
-        code, said = self.said('show', '9,9,9', '0,0,0', '0,0,0')
-        self.assertEqual(code, 2)
-        self.assertIn('the hub service runs here', said)
-        self.assertEqual(self.pc.written(node), [])
 
 
 if __name__ == '__main__':

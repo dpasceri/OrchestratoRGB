@@ -97,7 +97,7 @@ calibrate_s = 3.0
 out_of_reach = [
   "Both PCs turning together on a theme key: nothing is paired here, so the slave's half of a theme change goes nowhere; that the beat stays silent is checked (the-beat-is-silent).",
   "The fans' dial reaching a slave's fans (its way PC 2): the slave's side is not here. Its three ways are driven with a stand-in for 'a slave's fans are on the dial', and checked by what this PC keeps and sends to its own fans.",
-  "How soon a press of the fans' knob sets 50 (at once while no slave's fans are on the dial, 0.4 s later while they are) is a timing claim, not checked here, where the machine may be busy: tests/test_fan_dial.py holds it. Here a press is checked to set 50 both ways, within a second and a half.",
+  "How soon a press of the fans' knob sets 50 (at once while no slave's fans are on the dial, 0.4 s later while they are) is a timing claim, not checked here, where the machine may be busy: tests/test_fan_dial.py holds that with no slave's fans on the dial a press sets 50 at once. Here a press is checked to set 50 both ways, within a second and a half.",
   "The 3D page's own press code (case-view.html's key and knob buttons with their data-turn, case-view.js's sendPress) is not run: the drawn deck is driven here by POSTs to the viewer's /api/press made from this map, and page.py only takes pictures of the page.",
   "The deck screen's gauges and the fans' way row (gauges.WayRow) are pictures: checked here only as drawn and sent; tools/gaugeview.py is where they are judged.",
   "The screen saver itself and the monitor's real power: the fakes get the calls the app makes; nothing is drawn or switched.",

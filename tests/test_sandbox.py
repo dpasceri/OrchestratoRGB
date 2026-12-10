@@ -86,6 +86,18 @@ class FileRules(unittest.TestCase):
         self.assertIn('into the checkout', self.p.open('/src/rgb/ledlab/fan-layout.js', os.O_WRONLY | os.O_TRUNC))
         self.assertIsNone(self.p.open('/src/rgb/ledlab/__pycache__/x.cpython-314.pyc', os.O_WRONLY | os.O_CREAT))
 
+    def test_the_checkout_a_pcs_own_tests_run_in_is_read_and_not_written_but_for_byte_code(self):
+        """Its names are links into the checkout beside a copy of the PC's own tests
+        (sandbox.Run.mirror_of): a write there would land in the checkout, or change the tests
+        under the next one, wherever the guard alone keeps it."""
+        own = policy(mirror='/tmp/rgb-verify-x/pc')
+        self.assertIsNone(own.open('/tmp/rgb-verify-x/pc/ledlab/engine.py'))
+        self.assertIsNone(own.open('/tmp/rgb-verify-x/pc/tests/test_x_here.py'))
+        for path in ('/tmp/rgb-verify-x/pc/ledlab/engine.py', '/tmp/rgb-verify-x/pc/tests/made.txt'):
+            with self.subTest(path=path):
+                self.assertIn("into the checkout a PC's own tests run in", own.open(path, os.O_WRONLY | os.O_CREAT))
+        self.assertIsNone(own.open('/tmp/rgb-verify-x/pc/tests/__pycache__/x.pyc', os.O_WRONLY | os.O_CREAT))
+
     def test_a_checkout_and_folders_under_dev_shm_keep_their_rules(self):
         shm = policy(tree='/dev/shm/x/rgb', own='/dev/shm/x/run/t-1')
         self.assertIn('into the checkout', shm.open('/dev/shm/x/rgb/ledlab/state.py', os.O_WRONLY | os.O_TRUNC))
@@ -446,6 +458,69 @@ class TestFiles(unittest.TestCase):
                 self.assertFalse(check.failed(job), (job.crash, job.stops, job.output[-800:]))
         self.assertEqual(sorted(str(p.relative_to(root)) for p in root.rglob('*')), before)
         self.assertEqual((root / 'README.md').read_text(), 'the readme\n')
+
+    def test_a_pcs_own_tests_run_as_the_checkouts_in_a_checkout_of_their_own_that_takes_no_write(self):
+        """A PC's own tests (sandbox.own_tests(), which a test never sees where they lie) run in
+        a checkout made for them (Run.mirror_of): they import the code and what the tests use
+        by the names a test of the checkout does, in check.py and by hand alike, and neither
+        that checkout nor the checkout itself takes a write from them. A name the checkout's
+        tests/ has is refused for one of them, saying which. In a tree made for this test."""
+        mine = ('import errno, os, unittest\nfrom pathlib import Path\n\nfrom helper import HELPED\n'
+                'from ledlab.thing import VALUE\n\nHERE = Path(__file__).resolve().parent\n\n\n'
+                'class T(unittest.TestCase):\n'
+                '    def test_it_finds_the_code_and_what_the_tests_use(self):\n'
+                '        self.assertEqual((HELPED, VALUE), (True, 7))\n'
+                "        self.assertEqual((HERE.parent / 'ledlab' / 'thing.py').read_text(), 'VALUE = 7\\n')\n\n"
+                '    def test_its_checkout_takes_no_write(self):\n'
+                "        for made in (HERE.parent / 'ledlab' / 'made', HERE / 'made'):\n"
+                '            with self.assertRaises(OSError) as caught:\n'
+                '                os.mkdir(made)\n'
+                '            self.assertEqual(caught.exception.errno, errno.EROFS)\n')
+        mine_js = ("import test from 'node:test';\nimport assert from 'node:assert/strict';\n"
+                   "import { mkdirSync, readFileSync } from 'node:fs';\nimport { helped } from './helper.mjs';\n"
+                   "test('it finds the code and what the tests use', () => {\n"
+                   '  assert.equal(helped, true);\n'
+                   "  assert.equal(readFileSync(new URL('../ledlab/thing.py', import.meta.url), 'utf8'), 'VALUE = 7\\n');\n"
+                   '});\n'
+                   "test('its checkout takes no write', () => {\n"
+                   "  assert.throws(() => mkdirSync(new URL('../ledlab/made', import.meta.url)), { code: 'EROFS' });\n"
+                   "  assert.throws(() => mkdirSync(new URL('./made', import.meta.url)), { code: 'EROFS' });\n"
+                   '});\n')
+        root = self.tree({'ledlab/__init__.py': '', 'ledlab/thing.py': 'VALUE = 7\n', 'tests/helper.py': 'HELPED = True\n',
+                          'tests/helper.mjs': 'export const helped = true;\n', 'tests/test_repo.py': OK_FILE},
+                         sandbox_copy=True)
+        own = Path(tempfile.mkdtemp(prefix='sandbox-own-'))
+        self.addCleanup(shutil.rmtree, own, True)
+        (own / 'test_mine_here.py').write_text(mine)
+        paths = ['tests/test_mine_here.py']
+        if shutil.which('node'):
+            (own / 'test_mine_here.mjs').write_text(mine_js)
+            paths.append('tests/test_mine_here.mjs')
+        seen = lambda folder: sorted(str(p.relative_to(folder)) for p in folder.rglob('*') if '__pycache__' not in p.parts)
+        before, theirs = seen(root), seen(own)
+        run = sandbox.Run(root)
+        self.addCleanup(run.close)
+        if run.mode != 'full':
+            self.skipTest("this machine gives a test no PC of its own: the guard alone holds Python's open()")
+        mirror = run.mirror_of(own)
+        self.assertIn(str(mirror), run.read_only())
+        for path in paths:
+            with self.subTest(path=path):
+                job = check.run_job(check.Job(path, own=mirror), root, run, 120, check.Stopping())
+                self.assertFalse(check.failed(job), (job.crash, job.stops, job.output[-800:]))
+                self.assertEqual(len(job.tests), 2, job.output[-800:])
+        done = self.by_hand(root, str(own / 'test_mine_here.py'))
+        self.assertEqual(done.returncode, 0, done.stderr[-800:])
+        self.assertEqual((seen(root), seen(own)), (before, theirs))
+        (own / 'test_repo.py').write_text(OK_FILE)
+        again = sandbox.Run(root)
+        self.addCleanup(again.close)
+        with self.assertRaises(OSError) as caught:
+            again.mirror_of(own)
+        self.assertIn('test_repo.py', str(caught.exception))
+        done = self.by_hand(root, str(own / 'test_mine_here.py'))
+        self.assertEqual(done.returncode, 2, done.stderr[-800:])
+        self.assertIn('test_repo.py', done.stderr)
 
     def test_a_command_writes_nothing_into_the_checkout_by_a_name_from_its_working_folder(self):
         """A command starts in the checkout, the folder it was given before its PC of its own
@@ -833,6 +908,15 @@ class FolderRules(unittest.TestCase):
                     self.assertEqual(run.caches, run.folder / 'caches')
                     self.assertEqual(run.read_only(), [str(root), str(sandbox.HERE), str(home)])
                     self.assertEqual(os.listdir(temporary), [])
+
+    def test_a_pcs_own_tests_are_kept_in_the_folder_the_app_keeps_as_its_own(self):
+        """sandbox.own_tests() writes ledlab/state.state_dir()'s rule out again, so that the
+        checks load nothing of the code they judge: the two name one folder."""
+        from ledlab import state
+        for env in ({'HOME': '/home/owner'}, {'HOME': '/home/owner', 'XDG_STATE_HOME': '/var/owner-state'}):
+            with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(sandbox.own_tests(), state.state_dir() / 'tests')
+                self.assertEqual(sandbox.own_tests(env), state.state_dir() / 'tests')
 
     def test_a_tests_folder_keeps_to_folder_most_with_as_much_of_its_name_as_fits(self):
         """Each test's folders are named after it, cut so that the whole keeps to FOLDER_MOST

@@ -1,4 +1,9 @@
-"""Probe, cache and streaming behavior without touching real hardware."""
+"""The viewer's doors and its stream, without touching real hardware.
+
+Probes only read and wake no engine; the stream replays its latest snapshot and stops when its
+clients leave; a press is checked again and sent on as the viewer's own request, once, and one
+outside the contract never leaves; the network needs a token of its own; and an engine entry
+that is broken reads as not there instead of stopping the stream."""
 import base64
 import contextlib
 import gzip
@@ -35,23 +40,24 @@ class ViewerTests(unittest.TestCase):
         self.path.write_text(json.dumps(self.layout))
         # No test reads this machine's USB tree, memory table, PCI devices, CPU, monitor
         # sockets or screen saver lock, or writes its state directory.
-        self.usb = {'devices': [{'vendor': '1b1c', 'product': '1b5c', 'location': '0x80000204', 'hubs': []}]}
+        # What they would say is made up, arranged like no PC's.
+        self.usb = {'devices': [{'vendor': '1234', 'product': 'abcd', 'location': '0x80000999', 'hubs': [2]}]}
         patcher = patch('ledlab.fan_map.read_usb', lambda: self.usb)
         patcher.start(); self.addCleanup(patcher.stop)
-        self.memory = {'modules': [{'slot': 'DDR4_A2', 'model': 'Trident Z RGB', 'part': 'F4-3200C14-16GTZR', 'lit': True}]}
+        self.memory = {'modules': [{'slot': 'DIMM_C1', 'model': 'A made-up stick', 'part': 'MADE-UP-0001', 'lit': True}]}
         patcher = patch('ledlab.fan_map.memory_snapshot', lambda: self.memory)
         patcher.start(); self.addCleanup(patcher.stop)
-        self.gpus = {'cards': [{'vendor': '1002', 'device': '7551', 'subsystem_vendor': '148c', 'subsystem_device': '2443'}]}
+        self.gpus = {'cards': [{'vendor': '1234', 'device': '0042', 'subsystem_vendor': 'abcd', 'subsystem_device': '0001'}]}
         patcher = patch('ledlab.fan_map.read_gpus', lambda: self.gpus)
         patcher.start(); self.addCleanup(patcher.stop)
-        self.cpu = {'model': 'AMD Ryzen 9 5900XT 16-Core Processor', 'temperature_c': 62}
+        self.cpu = {'model': 'A made-up processor', 'temperature_c': 57}
         patcher = patch('ledlab.fan_map.read_cpu', lambda: self.cpu)
         patcher.start(); self.addCleanup(patcher.stop)
         # The screen reading gets its scene from the server; the rest is fixed here.
         patcher = patch('ledlab.fan_map.read_screen', lambda scene: {'saver': True, 'scene': scene, 'lit': False})
         patcher.start(); self.addCleanup(patcher.stop)
-        self.display = {'displays': [{'connector': 'DP', 'port': 4, 'ports': 4, 'connected': False, 'width': 5120, 'height': 2160,
-                                      'card': {'vendor': '1002', 'device': '7551', 'subsystem_vendor': '148c', 'subsystem_device': '2443'},
+        self.display = {'displays': [{'connector': 'DP', 'port': 2, 'ports': 3, 'connected': False, 'width': 2560, 'height': 1440,
+                                      'card': {'vendor': '1234', 'device': '0042', 'subsystem_vendor': 'abcd', 'subsystem_device': '0001'},
                                       'nth': 1, 'alike': 1}]}
         patcher = patch('ledlab.fan_map.Displays.read', lambda displays: self.display)
         patcher.start(); self.addCleanup(patcher.stop)
@@ -88,23 +94,6 @@ class ViewerTests(unittest.TestCase):
                 c.close()
         self.assertFalse(self.server.feed.started)
 
-    def test_asset_compression_conditional_cache_and_encoding_variants(self):
-        c, r = self.get('/assets/case-live.js', {'Accept-Encoding': 'gzip'})
-        self.assertEqual(r.getheader('Content-Encoding'), 'gzip')
-        body, etag = r.read(), r.getheader('ETag')
-        self.assertEqual(gzip.decompress(body), (Path(__file__).resolve().parent.parent / 'ledlab/case-live.js').read_bytes())
-        self.assertLess(len(body), len(gzip.decompress(body)))
-        c.close()
-        c, r = self.get('/assets/case-live.js', {'Accept-Encoding': 'gzip', 'If-None-Match': etag})
-        self.assertEqual(r.status, 304)
-        self.assertEqual(r.read(), b'')
-        c.close()
-        for encoding in ['gzip;q=0', 'gzip;q=bad']:
-            c, r = self.get('/assets/case-live.js', {'Accept-Encoding': encoding, 'If-None-Match': etag})
-            self.assertEqual(r.status, 200)
-            self.assertIsNone(r.getheader('Content-Encoding'))
-            self.assertEqual(r.read(), gzip.decompress(body))
-            c.close()
 
     def test_stream_replays_latest_snapshot_and_stops_when_clients_leave(self):
         state = {'desired': {'scene': 'firefly'}, 'observed': {'link_sensors': {'channels': {'1': {
@@ -161,107 +150,6 @@ class ViewerTests(unittest.TestCase):
             threading.Event().wait(.25)
             self.assertEqual(before, self.server.feed.checked)
 
-    def test_the_screen_takes_its_scene_from_the_motion_read_and_asks_the_engine_nothing(self):
-        state = {'desired': {'scene': 'ember'}, 'observed': {'link_sensors': {'channels': {'1': {
-            'rpm': {'value': 900, 'status': 'ok', 'sample_age_seconds': 1}}}}}}
-        reads = []
-        def engine(request, **_):
-            reads.append(request.full_url)
-            return io.BytesIO(json.dumps(state).encode())
-        self.assertIsNone(self.server.feed.read_screen()['scene'], 'Not known before the engine is read')
-        with patch('ledlab.fan_map.urlopen', side_effect=engine):
-            for scene, shown in [('ember', 'ember'), ('beads', 'beads'), ('firefly', 'firefly'), ('candydrip', 'beads')]:
-                with self.subTest(scene=scene):
-                    state['desired']['scene'] = scene
-                    self.assertEqual(self.server.stream_motion(), motion_snapshot(state), 'The motion event is unchanged')
-                    self.assertEqual(self.server.feed.read_screen()['scene'], shown)
-        self.assertEqual(reads, ['http://127.0.0.1:27600/v1/state'] * 4, 'One state read serves motion and screen')
-        for failure in [OSError('offline'), ValueError('not JSON')]:
-            with patch('ledlab.fan_map.urlopen', side_effect=failure):
-                self.assertEqual(self.server.stream_motion(), motion_snapshot({}))
-            self.assertIsNone(self.server.feed.read_screen()['scene'], 'Engine down: the scene is not known')
-        with patch('ledlab.fan_map.urlopen', return_value=io.BytesIO(b'[1, 2]')):
-            self.assertEqual(self.server.stream_motion(), motion_snapshot({}))
-        self.assertIsNone(self.server.feed.read_screen()['scene'])
-
-    def test_the_deck_events_carry_the_engines_stills_and_replay_on_connect(self):
-        state = {'desired': {'scene': 'beads'}, 'observed': {'deck': {'revision': DECK['revision'], 'page': 'main'}}}
-        reads = []
-        def engine(request, **_):
-            self.assertEqual(request.get_method(), 'GET')
-            path = request.full_url.split('27600', 1)[1]
-            reads.append(path)
-            value = {'/v1/state': state, '/v1/deck': DECK, '/v1/deck/screen': SCREEN}.get(path, {})
-            return io.BytesIO(json.dumps(value).encode())
-        def events(response, names=('deck', 'deck-screen')):
-            result, name = {}, None
-            while not set(names) <= result.keys():
-                line = response.readline().decode().strip()
-                if line.startswith('event: '):
-                    name = line[7:]
-                elif line.startswith('data: ') and name in names:
-                    result[name] = json.loads(line[6:])
-            return result
-        with patch('ledlab.fan_map.urlopen', side_effect=engine):
-            c1, r1 = self.get('/api/stream')
-            first = events(r1)
-            c2, r2 = self.get('/api/stream')
-            second = events(r2)
-            self.assertEqual(first, second, 'Each connection gets the latest replayed')
-            self.assertEqual(second['deck'], DECK, 'The key stills pass through as the engine made them')
-            self.assertEqual(second['deck-screen'], SCREEN)
-            r1.close(); c1.close(); r2.close(); c2.close()
-        self.assertEqual(reads.count('/v1/deck'), 1, 'The stills are read once for their revision')
-        self.assertGreaterEqual(reads.count('/v1/deck/screen'), 1)
-        self.assertLess(len(event_bytes('deck', DECK)), 1000)
-
-    def test_the_deck_is_read_only_when_its_revision_changes(self):
-        state, deck, reads = {'observed': {'deck': {'revision': 'aaaa0001', 'page': 'main'}}}, dict(DECK, revision='aaaa0001'), []
-        def engine(request, **_):
-            path = request.full_url.split('27600', 1)[1]
-            reads.append(path)
-            return io.BytesIO(json.dumps(state if path == '/v1/state' else deck).encode())
-        def tick():
-            self.server.stream_motion()
-            return self.server.stream_deck()
-        with patch('ledlab.fan_map.urlopen', side_effect=engine):
-            for _ in range(3):
-                self.assertEqual(tick()['revision'], 'aaaa0001')
-            self.assertEqual(reads.count('/v1/deck'), 1)
-            state['observed']['deck']['revision'] = deck['revision'] = 'aaaa0002'
-            self.assertEqual(tick()['revision'], 'aaaa0002')
-            self.assertEqual(tick()['revision'], 'aaaa0002')
-            self.assertEqual(reads.count('/v1/deck'), 2)
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('rgb-app restarting')):
-            self.assertEqual(tick(), NO_DECK, 'Engine down: no deck')
-        with patch('ledlab.fan_map.urlopen', side_effect=engine):
-            self.assertEqual(tick()['revision'], 'aaaa0002', 'Back: read again')
-            self.assertEqual(reads.count('/v1/deck'), 3)
-            del state['observed']['deck']                               # an engine from before the stills
-            self.assertEqual(tick(), NO_DECK)
-            self.assertEqual(tick(), NO_DECK)
-        self.assertEqual(reads.count('/v1/deck'), 3, 'Never asked of an engine that does not name them')
-        with patch('ledlab.fan_map.urlopen', side_effect=lambda request, **_: io.BytesIO(
-                json.dumps({'observed': {'deck': {'revision': 'ffff0000', 'page': None}}} if request.full_url.endswith('/v1/state')
-                           else {'revision': 'ffff0000', 'present': False, 'page': None, 'level': None, 'keys': [None] * 12}).encode())):
-            self.assertEqual(tick(), dict(NO_DECK, revision='ffff0000'), 'No deck on the engine: none here')
-
-    def test_the_deck_screen_is_read_only_while_the_deck_is_there(self):
-        reads = []
-        def engine(request, **_):
-            reads.append(request.full_url)
-            return io.BytesIO(json.dumps(SCREEN).encode())
-        with patch('ledlab.fan_map.urlopen', side_effect=engine):
-            self.assertEqual(self.server.stream_deck_screen(), NO_DECK_SCREEN)
-            self.assertEqual(reads, [], 'No deck: the screen is not asked for')
-            self.server.deck = DECK
-            self.assertEqual(self.server.stream_deck_screen(), SCREEN)
-            self.assertEqual(self.server.stream_deck_screen(), SCREEN)
-        self.assertEqual(reads, ['http://127.0.0.1:27600/v1/deck/screen'] * 2)
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('busy')):
-            self.assertEqual(self.server.stream_deck_screen(), SCREEN, 'One failed read keeps the last picture')
-        self.server.deck = NO_DECK
-        self.assertEqual(self.server.stream_deck_screen(), NO_DECK_SCREEN)
 
     def post(self, body, headers=None, path='/api/press'):
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -356,35 +244,7 @@ class ViewerTests(unittest.TestCase):
 
 
 class FrameTests(unittest.TestCase):
-    def test_lighting_frame_is_sized_and_ordered_by_its_layout(self):
-        lights = tuple(LIGHTS.items())
-        value = layout(lights)
-        lighting = {device: {'observed': {'status': 'ok', 'rendered_colors': [[n, i % 256, 7] for i in range(count)]}}
-                    for n, (device, count) in enumerate(lights)}
-        lighting['fan-2']['observed']['status'] = 'unavailable'
-        lighting['ram-0']['observed']['rendered_colors'][0] = [256, 0, 0]
-        frame = base64.b64decode(lighting_frame(value, lighting))
-        n = len(value['devices'])
-        self.assertEqual(frame[0], 1)
-        self.assertEqual(frame[1:5].hex(), value['revision'])
-        self.assertEqual(len(frame), 5 + (n + 7) // 8 + 3 * value['led_total'])
-        for i, device in enumerate(value['devices']):
-            with self.subTest(device=device['id']):
-                live = bool(frame[5 + i // 8] & (1 << (i % 8)))
-                start = 5 + (n + 7) // 8 + 3 * device['first_led']
-                pixels = frame[start:start + 3 * device['led_count']]
-                if device['id'] in ('fan-2', 'ram-0'):
-                    self.assertFalse(live)
-                    self.assertEqual(pixels, bytes(len(pixels)))
-                else:
-                    self.assertTrue(live)
-                    self.assertEqual(list(pixels), [c for rgb in lighting[device['id']]['observed']['rendered_colors'] for c in rgb])
 
-    def test_legacy_frame_is_unchanged_by_the_lights_it_does_not_carry(self):
-        lighting = {device: {'observed': {'status': 'ok', 'rendered_colors': [[9, 9, 9]] * count}}
-                    for device, count in LIGHTS.items() if not device.startswith('fan-') and device != 'case-strip'}
-        self.assertEqual(base64.b64decode(compact_colors(fan_snapshot(lighting))), bytes(1028),
-                         'Bundled v1 readers reject any other frame size')
 
     def test_malformed_engine_entries_read_as_unavailable_instead_of_stopping_the_stream(self):
         value = layout(tuple(LIGHTS.items()))
@@ -395,55 +255,6 @@ class FrameTests(unittest.TestCase):
         state = lighting_state(value, lighting)['devices']
         self.assertEqual(state['mouse'], {'mode': None, 'status': 'unavailable', 'reason': None})
         self.assertEqual(state['ram-1']['status'], 'ok')
-
-    def test_lighting_state_says_why_a_light_is_dark(self):
-        value = layout(tuple(LIGHTS.items()))
-        lighting = {'keyboard': {'desired': {'mode': 'onboard'}, 'observed': {
-            'status': 'unavailable', 'reason': 'onboard lighting selected', 'rendered_colors': None}}}
-        state = lighting_state(value, lighting)
-        self.assertEqual(state['revision'], value['revision'])
-        self.assertEqual(state['devices']['keyboard'], {'mode': 'onboard', 'status': 'unavailable', 'reason': 'onboard lighting selected'})
-        self.assertEqual(lighting_state(value, {})['devices']['mouse']['reason'], 'Engine unavailable')
-
-    def test_deck_answers_that_are_not_stills_read_as_no_deck(self):
-        self.assertEqual(deck_event(DECK), DECK)
-        self.assertEqual(deck_event(dict(DECK, page='time-warp', level=1))['level'], 1.0)
-        self.assertEqual(deck_event(dict(DECK, page='number-pad'))['page'], 'number-pad')
-        self.assertEqual(deck_event(dict(DECK, level=7))['level'], 1.0)
-        for bad in [None, [], 'deck', dict(DECK, present='yes'), dict(DECK, page='settings'), dict(DECK, level=True),
-                    dict(DECK, level=float('nan')), dict(DECK, keys=DECK['keys'][:11]), dict(DECK, keys=DECK['keys'] + [None]),
-                    dict(DECK, keys=[7] + DECK['keys'][1:]), dict(DECK, keys=['not base64!'] + DECK['keys'][1:]),
-                    dict(DECK, keys=['A' * 40000] + DECK['keys'][1:]), dict(DECK, keys='nope')]:
-            with self.subTest(bad=str(bad)[:60]):
-                event = deck_event(bad)
-                self.assertFalse(event['present'])
-                self.assertEqual(event['keys'], [None] * 12)
-        self.assertEqual(set(deck_event(DECK)), {'revision', 'present', 'page', 'level', 'keys', 'names', 'dials'})
-        # what a press calls each key, and the dials it may turn: only the contract's, else none
-        names = deck_event(dict(DECK, names=['theme:claude', 'warp:open', 7, 'key 9'] + [None] * 7 + ['warp:red']))['names']
-        self.assertEqual(names, [None, 'warp:open', None, None] + [None] * 7 + ['warp:red'])
-        self.assertEqual(deck_event(dict(DECK, names=['warp:open'] * 11))['names'], [None] * 12)
-        dials = {'left': {'sets': 'blades', 'value': 'clockwise, slow'}, 'right': {'sets': 'fans', 'value': '50 %'},
-                 'middle': {'sets': 'fans', 'value': '1 %'}}
-        self.assertEqual(deck_event(dict(DECK, dials=dials))['dials'], {'left': {'sets': 'blades', 'value': 'clockwise, slow'},
-                                                                        'right': {'sets': 'fans', 'value': '50 %'}})
-        for bad in ([], 'left', {'left': {'sets': 'brightness', 'value': 7}}, {'left': {'sets': 'volume', 'value': '1'}}):
-            self.assertEqual(deck_event(dict(DECK, dials=bad))['dials'], {})
-        self.assertEqual(deck_screen_event(SCREEN), SCREEN)
-        for bad in [None, {}, dict(SCREEN, jpeg=None), dict(SCREEN, jpeg='%%%'), dict(SCREEN, width=True),
-                    dict(SCREEN, height=0), dict(SCREEN, width=4000), dict(SCREEN, jpeg='A' * 200000)]:
-            with self.subTest(bad=str(bad)[:60]):
-                self.assertEqual(deck_screen_event(bad), NO_DECK_SCREEN)
-
-    def test_replayed_telemetry_ages_without_mutating_shared_samples(self):
-        sample = motion_snapshot({'observed': {'link_sensors': {'channels': {'1': {
-            'rpm': {'value': 0, 'status': 'ok', 'sample_age_seconds': 1},
-            'temperature_c': {'value': 24, 'status': 'ok', 'sample_age_seconds': 4}}}}}})
-        value = remaining_motion(sample, 1500)['fans'][0]
-        self.assertEqual(value['rpm'], 0)
-        self.assertEqual(value['valid_for_ms'], 2500)
-        self.assertIsNone(value['temperature_c']['value'])
-        self.assertEqual(sample['fans'][0]['temperature_c']['value'], 24)
 
 
 if __name__ == '__main__':

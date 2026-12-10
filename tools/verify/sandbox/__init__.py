@@ -64,7 +64,14 @@ so those tests skip while it shows instead of drawing beside it, and writing
 where this user may write outside the home, the checkout and this folder: /tmp
 (where that turn lock lives, and other sessions' files with it) and /var/tmp.
 A test writes in its own folders all the same; in a PC of its own /dev/shm is a
-fresh one, empty but for the run's own folders."""
+fresh one, empty but for the run's own folders.
+
+A PC's own tests (what is true of one PC is tested on that PC and never kept in the
+repository: AGENTS.md, "Checking") lie in `tests` in the PC's own folder (own_tests()),
+which a test never sees: hidden() covers it. A run that is given them makes them a
+checkout of their own in its folder (Run.mirror_of): a copy of them as its tests/, and a
+link to everything else of the checkout. They run there as the checkout's tests do, in the
+same PC of its own, and that copy is read-only to them as the checkout is."""
 import json
 import os
 from pathlib import Path
@@ -133,6 +140,22 @@ NAME_LEAST = 8                          # bytes of a test's name its folder keep
 NO_TESTS = ('no test ran in it: nothing in it is a test (a test_ method of a unittest.TestCase; in node, '
             'a test(), or the file itself run as a script when it has no test() and no describe())')
 LEFT_RUNNING = 'it left processes running when it ended: they were stopped (a test stops what it starts)'
+# What a PC's own test file is called: any name of the checkout's tests/ is refused for it
+# (Run.mirror_of), and this ending keeps one from ever meeting a name the checkout takes later.
+OWN_ENDING = '_here'
+
+
+def own_tests(env=None):
+    """The folder a PC's own tests are kept in: `tests` in the folder that holds everything
+    that is the PC's own and never in git, by the rule of ledlab/state.state_dir() (on Linux
+    $XDG_STATE_HOME/rgb, or ~/.local/state/rgb where that is not set; on Windows
+    %LOCALAPPDATA%\\rgb-hardware), written out here so that the checks load nothing of the code
+    they judge (tests/test_sandbox.py holds the two alike)."""
+    env = os.environ if env is None else env
+    home = Path(env['HOME']) if env.get('HOME') else Path.home()
+    if os.name == 'nt':
+        return Path(env.get('LOCALAPPDATA') or home) / 'rgb-hardware' / 'tests'
+    return Path(env.get('XDG_STATE_HOME') or home / '.local' / 'state') / 'rgb' / 'tests'
 
 
 def real_places(env=None):
@@ -330,6 +353,7 @@ class Run:
         for name in ('pycache', 'mesa'):
             (self.caches / name).mkdir(parents=True, exist_ok=True)
         self.cards = display_cards()
+        self.mirror = None                      # where a PC's own tests run, once mirror_of() has made it
         self.mode = mode or self.probe()
         if self.mode == 'full':
             try:                                    # a folder of the run that a fresh /dev would hide for good
@@ -401,13 +425,44 @@ class Run:
 
     def read_only(self):
         """The folders a test sees read-only in its PC of its own, all they hold with them:
-        the checkout, these checks and the owner's home (whose private folders hidden()
-        covers as well). What a test writes, the run's folder and its caches, lies outside
-        them all (made_in(), and the caches in __init__); a home that holds one even so (a
-        home of /) is left writable, or the run could not go on."""
+        the checkout, these checks, the checkout a PC's own tests run in (mirror_of) and the
+        owner's home (whose private folders hidden() covers as well). What a test writes, the
+        run's folder and its caches, lies outside them all (made_in(), and the caches in
+        __init__); a home that holds one even so (a home of /) is left writable, or the run
+        could not go on."""
         home = self.real['home']
         mine = [self.folder, self.caches]
-        return [str(self.root), str(HERE)] + ([str(home)] if not any(_under(p, [home]) for p in mine) else [])
+        mirror = [str(self.mirror)] if self.mirror else []
+        return [str(self.root), str(HERE)] + mirror + ([str(home)] if not any(_under(p, [home]) for p in mine) else [])
+
+    def mirror_of(self, folder):
+        """A checkout for a PC's own tests to run in, made once in the run's folder: its tests/
+        is a copy of `folder` (the PC's own tests, where a test never sees them: hidden()
+        covers the owner's state), beside a link to every other name of the checkout's tests/
+        (what the tests use: sample.py, props.py, the made-up hubs), and every other name in it
+        is a link to the checkout's own. So a test of the PC's own finds the code and what the
+        tests use by the names a test of the checkout does, an import and a '../ledlab/' alike.
+        It is read-only to every test as the checkout is (read_only(), and Python's guard by
+        RGB_SANDBOX_MIRROR); links are copied as links, so one into the owner's folders leads
+        where a test finds them covered. A name the checkout's tests/ has too is refused, for
+        one of the two would hide the other. OSError, saying why, when it cannot be made."""
+        folder = Path(folder)
+        theirs = self.root / 'tests'
+        names = {p.name for p in theirs.iterdir()} - {'__pycache__'} if theirs.is_dir() else set()
+        clashes = sorted(p.name for p in folder.iterdir() if p.name in names)
+        if clashes:
+            raise OSError(f"the PC's own tests in {folder} hold {', '.join(clashes)}, which the checkout's tests/ "
+                          f"holds too, and one would hide the other: rename the PC's own (test_<what>{OWN_ENDING}.py "
+                          "is the custom)")
+        mirror = self.folder / 'pc'
+        shutil.copytree(folder, mirror / 'tests', symlinks=True, ignore=shutil.ignore_patterns('__pycache__'))
+        for name in sorted(names):
+            (mirror / 'tests' / name).symlink_to(theirs / name)
+        for entry in sorted(self.root.iterdir()):
+            if entry.name not in ('tests', '.git'):
+                (mirror / entry.name).symlink_to(entry)
+        self.mirror = mirror
+        return mirror
 
     def spec(self, folder, mode=None):
         lock = None
@@ -507,6 +562,8 @@ class Run:
             'RGB_SANDBOX_PORTS': json.dumps({str(k): v for k, v in LIVE_PORTS.items()}),
             'RGB_SANDBOX_PROGRAMS': json.dumps(PROGRAMS),
         })
+        if self.mirror:
+            env['RGB_SANDBOX_MIRROR'] = str(self.mirror)
         env.update(extra or {})
         return env
 

@@ -42,6 +42,22 @@ says what it holds, and `python3 -m ledlab.build` what a PC's file says). So a n
 name that is true of one PC does not go into the code: it goes into that PC's build or its
 config, and the code reads it from there.
 
+Tests are split the same way. A test is a rule, and the repository keeps only the rules
+that are true for almost anyone who has the project: what keeps a PC safe (writing to the
+memory sticks' light chip, a fan hub taken over and handed back, the pump's and the fans'
+floors, the line between two PCs, the typist, every device handed back), the sandbox's
+guard and the proof that no test opens a real device, the checks of a PC's own config and
+build, what other programs rely on (the API, the lighting stream, the page in Home
+Assistant's frame), and one short test for each driver, drawing, theme or tool that says it
+does its one job, with nothing in it about how any one PC is put together. A test about one
+PC (its layout, its hubs, what its themes show on its fans, its desk, what was once seen on
+it) is that PC's own, and is kept in `tests` in the PC's own folder
+(`~/.local/state/rgb/tests`; on Windows `%LOCALAPPDATA%\rgb-hardware\tests`), each file
+named for what it holds with `_here` before its ending, never in the repository. Nobody writes rules ahead of time
+for a PC they have not seen. You are free to write tests for your own change as you see
+fit: one that holds for anyone goes in the repository's `tests/`, one about the PC you work
+on goes in its folder, and both run with every check ("Checking").
+
 Nobody can list every case ahead of time, so use judgement: would someone with other
 parts on another desk need the line? What you learn that holds for every unit of a device
 (how it is spoken to, what it does when asked) is for everyone, and is said without the
@@ -263,8 +279,8 @@ shows from that before it has a map. What holds for new work:
   between frames. The three `rig_<theme>.py` looks keep it (the keyboard's
   too, drawn from the show time). The kept ember and firefly do not:
   `kb_looks.py` reads their scene's own state, which rolls its dice at each
-  start, so two engines would show two keyboards (`tests/test_prop_looks.py`
-  shows it). One engine draws the one keyboard, so nothing shows it; a look
+  start, so two engines would show two keyboards. One engine draws the one
+  keyboard, so nothing shows it; a look
   written for more than one PC must not lean on a kept scene's state.
 - Themes are written after every machine and device is set up and mapped:
   that order matters in the flow. Before a machine's looks are designed, the
@@ -314,11 +330,10 @@ shows from that before it has a map. What holds for new work:
   one real build. Every part is modelled from the real thing's details and
   dimensions, looked up. Each was traced from the maker's own pictures and
   laid over them; each file's top comment says what is traced and what is
-  an estimate. Two things to know before tracing from Corsair's renders
+  an estimate. One thing to know before tracing from Corsair's renders
   again: they are not flat pictures (each is taken square on from over a
-  meter away, so a part set back shows smaller), and each side of the 7000D
-  has its own test file (`tests/test_case_7000d*.mjs`). What holds for the
-  parts in it:
+  meter away, so a part set back shows smaller). What holds for the parts in
+  it:
   - What goes to the real cooler and card is two files' work:
     `ledlab/coolerscreen.py` (our own pictures on the screen, a JPEG of 480
     by 480 at a time) and `ledlab/cardlights.py` (a still colour for each
@@ -365,7 +380,8 @@ in the chat. What holds for anyone changing the project:
   `pictures/` there holds the picture tools' two programs, playwright-core
   at the one version `ledlab/pictures.py` names and its Chromium: the tools
   take them from there and nowhere else, and `python3 -m ledlab.pictures
-  install` puts them there (it downloads them: the person's yes).
+  install` puts them there (it downloads them: the person's yes). `tests/`
+  there holds the PC's own tests ("Checking").
 - **The app starts, opens, lights and lists what the config's `parts` names,
   and nothing else.** `ledlab/parts.py` is the shelf: every part the project
   can drive, by name, with the lights it brings. `app.py` starts each worker
@@ -447,9 +463,7 @@ in the chat. What holds for anyone changing the project:
   (`Keeper.play`). What holds for anyone changing it:
   - The colours are the engine's, byte for byte: nothing between
     `engine.pack_colors` and the hub changes one (`tools/verify/regress.py`'s
-    `engine` holds each of the 328 lights, frame for frame;
-    `tests/test_stage.py` holds that linkmap's strand is the hub's own order
-    and that no picture of these fans reaches a port's budget).
+    `engine` holds each of the 328 lights, frame for frame).
   - One thread writes to a hub. Frames, speeds, readings and Time Warp all go
     through `Keeper.play`; nothing else opens the hub, and no second class
     holds one with a fan rule of its own.
@@ -719,8 +733,8 @@ in the chat. What holds for anyone changing the project:
       mapped kind, so each of the three works their places out, in its own
       file: a fan's middle and turn from the page's saved layout
       (`fan-layout.json`, with a copy to fall back on), a light's angle
-      round its ring from `linkmap.py`, on all twelve fans.
-      `tests/test_rig.py` (`OneRoomTests`) holds the three to one answer.
+      round its ring from `linkmap.py`, on all twelve fans. The three come
+      to one answer.
       Mending a theme to the page's drawing instead is wrong on the real
       fans, because the page has only fan-2, fan-15 and fan-18 set by eye
       (`fan-layout.js`, `LED_FACE_DATUM`) and draws the other nine with
@@ -1455,17 +1469,13 @@ Read `ledlab/tornado.py`'s header before touching it.
     show.
 - No two views of one PC look from within 60° of each other on any page
   (`APART` in `case-views.js`): today's stand at least 87° apart.
-  `tests/test_case_views.mjs` holds that, that PC sees the floor fans over
-  the low row, and that 7000D looks along the line of sight from the chair.
 - A tab's camera is never typed in. `case-views.js` gives each tab a direction
   and the things it must show, as boxes read from the models' own sizes and
   places (`THINGS`); `frameView` then puts them whole in the middle of the part
   of the page the bars leave free, as large as they fit, for the page's shape.
   The slave's two directions are turned with it (`SECOND_PC_POSE`). Fixed
-  looks at the middle of the case cut the things on the desk off.
-  `tests/test_case_views.mjs` builds the models and fails when one outgrows
-  its box, so a view cannot go stale unnoticed. A new thing on the desk gets
-  a box there and joins Desk's list.
+  looks at the middle of the case cut the things on the desk off. A new
+  thing on the desk gets a box there and joins Desk's list.
 - Do not add a tab without asking: nine is two rows on a phone, and the page
   is not to become a wall of buttons. The three groups are three pills. On a
   phone the slave's shares the first row with this PC's and the status pill,
@@ -1484,7 +1494,6 @@ Read `ledlab/tornado.py`'s header before touching it.
   left out there: its front under the bottom bar, the rest off the page. At
   1.125 the same shapes of page take it in as without the rest, to within
   2 px of width; a desktop window (1.18) leaves it out.
-  `tests/test_case_views.mjs` holds it whole on an iPad both ways.
 - A tab that stands far back (Desk on a phone is 9.5 m away) pushes the floor's
   fade behind the last thing it shows (`setFog` in `case-view.js`); the PCs'
   tabs keep the fade where it was (PC on a phone moves it 6 cm). The tabs'
@@ -1579,7 +1588,7 @@ Read `ledlab/tornado.py`'s header before touching it.
     `SECOND_PC_GAP` in that file). Its card says only what is drawn
     (`secondPcStatus`).
     This PC's tabs and the keyboard's and the mouse's draw the same pixels as
-    without it; `tests/test_case_second_pc.mjs` holds its place. Known and not
+    without it. Known and not
     mended, since mending changes looks: the key light's shadow map is
     redrawn by whichever picture is drawn first after something moves, and
     when that is the floor's mirror the parts on other layers cast no shadow
@@ -1641,6 +1650,18 @@ holds:
   One file again, judged the same way: `python3 tools/verify/sandbox/run.py
   tests/<file>` (Ctrl-C, `timeout` or a closed terminal stop the file and all
   it started). Never keep a hand list of test files: the tools find them.
+- **A PC's own tests run with the repository's.** check.py also runs the test
+  files in `tests` in the PC's own folder (`~/.local/state/rgb/tests`), in the
+  same sandbox, and counts them apart: a failing one fails the check like any
+  other. `--pc-tests DIR` names another folder and `--no-pc-tests` leaves them
+  out; a PC without that folder (a stranger's, GitHub's) runs the repository's
+  alone. They run in a copy of the checkout the check makes for them, read-only
+  as the checkout is: they import `ledlab`, the repository's test helpers
+  (`tests/sample.py`, `tests/props.py`, the made-up hubs of
+  `tests/test_linkhub.py`) and `../ledlab/` by the names a test in the checkout
+  uses, and a name the repository's `tests/` has is refused for one of them.
+  One by hand: `python3 tools/verify/sandbox/run.py
+  ~/.local/state/rgb/tests/test_x_here.py`.
 - **Then, by what the change touches:**
   - old against new, surface by surface: `python3 tools/verify/regress.py`
     (`--expect <surfaces>` when a change means to change one; `--list` says

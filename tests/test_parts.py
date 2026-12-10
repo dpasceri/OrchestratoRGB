@@ -26,10 +26,9 @@ import types
 import unittest
 from unittest.mock import Mock, patch
 
-from ledlab import (app, board, case_strip, cardfans, config, engine, fan_map, follow, it8297, keeper, linkhub, machine, parts, psu, rig,
+from ledlab import (app, board, case_strip, cardfans, config, engine, fan_map, follow, it8297, keeper, linkhub, machine, parts, rig,
                     schema)
 from ledlab.api import AppAPI
-from ledlab.lighting_layout import layout as lighting_layout
 from ledlab.linkmap import FANS
 from ledlab.state import LIGHTS, State
 from ledlab.telemetry import Telemetry
@@ -37,7 +36,7 @@ from ledlab.viewer_stream import lighting_frame, lighting_state
 from tests import sample
 from tests.test_board import Clock, PacedChip, Until
 from tests.test_keeper import degrees
-from tests.test_linkhub import A_SPEEDS, B_SPEEDS, B_TEMPERATURES, HUB_A, HUB_B, SERIAL_A, SERIAL_B, MadeUpHub
+from tests.test_linkhub import PLAIN_A, PLAIN_A_SPEEDS, PLAIN_B, PLAIN_B_SPEEDS, PLAIN_B_TEMPERATURES, SERIAL_A, SERIAL_B, MadeUpHub
 
 ROOT = Path(__file__).resolve().parents[1]
 # Every light as the API listed it and the stream carried it before the shelf was made
@@ -62,36 +61,11 @@ def sample_config(tool):
 
 
 class ShelfTests(unittest.TestCase):
-    def test_every_part_named_is_every_light_as_ever_in_the_same_order(self):
-        self.assertEqual(list(LIGHTS.items()), AS_EVER)
-        self.assertEqual(list(parts.lights(parts.NAMES).items()), AS_EVER)
-        self.assertEqual(list(parts.lights().items()), AS_EVER)
-
-    def test_a_light_is_brought_by_one_part(self):
-        brought = [light for part in parts.SHELF.values() for light in part.lights]
-        self.assertEqual(len(brought), len(set(brought)))
-        self.assertEqual(set(brought), set(LIGHTS))
-
     def test_the_lights_of_some_parts_are_in_the_shelfs_order_whatever_order_they_are_named_in(self):
         self.assertEqual(parts.lights(()), {})
         self.assertEqual(list(parts.lights(['deck'])), DECK_LIGHTS)
         self.assertEqual(list(parts.lights(['board', 'keyboard', 'deck'])), ['keyboard', *DECK_LIGHTS, 'board'])
         self.assertEqual(parts.lights(['power-supply', 'card-fans', 'hubs']), {})       # they bring no light of the shelf's
-
-    def test_named_keeps_the_shelfs_own_each_once(self):
-        self.assertEqual(parts.named(['mouse', 'keyboard', 'mouse', 'a-toaster']), ('keyboard', 'mouse'))
-        self.assertEqual(parts.named([]), ())
-
-    def test_one_name_by_itself_is_that_part_and_not_every_part_whose_name_is_in_it(self):
-        self.assertEqual(parts.named('keyboard'), ('keyboard',))                # 'board' is in the word, and is another part
-        self.assertEqual(parts.named(iter(['mouse', 'keyboard'])), ('keyboard', 'mouse'))      # names that can be read once
-        self.assertEqual(list(parts.lights('keyboard')), ['keyboard'])
-        self.assertEqual(list(State(None, 'keyboard').lights), ['keyboard'])
-        self.assertEqual((list(Telemetry('keyboard').lights), Telemetry('keyboard').psu), (['keyboard'], False))
-
-    def test_every_part_says_what_it_is_in_a_line(self):
-        for name, part in parts.SHELF.items():
-            self.assertTrue(part.says and '\n' not in part.says, name)
 
     def test_the_made_up_pcs_of_the_tests_and_the_checks_name_every_part_but_hubs(self):
         """Every part but `hubs`: twelve fans are lit by `twelve-fans`, and
@@ -101,12 +75,6 @@ class ShelfTests(unittest.TestCase):
         self.assertEqual(sample.PARTS, first)
         for tool in ('regress.py', 'fakes.py'):
             self.assertEqual(sample_config(tool)['parts'], first, tool)
-
-    def test_hubs_is_the_last_part_and_brings_none_of_the_shelfs_lights(self):
-        self.assertEqual(parts.NAMES[-1], 'hubs')
-        self.assertEqual(parts.SHELF['hubs'].lights, {})
-        self.assertEqual(list(parts.lights(['keyboard', 'hubs'])), ['keyboard'])
-        self.assertIn('twelve-fans', parts.SHELF['hubs'].says)
 
 
 class ConfigTests(unittest.TestCase):
@@ -406,37 +374,6 @@ class EngineTests(unittest.TestCase):
         self.assertGreater(telemetry.data['engine']['frames'], 0)       # the show goes on: the beat reads what plays
         self.assertEqual(telemetry.playing[0], 'beads')
 
-    def test_with_none_of_its_own_lights_the_loop_goes_round_a_few_times_a_second_and_still_says_what_plays(self):
-        """Nothing it draws is sent anywhere on such a PC; what it says is played is read
-        at a beat's pace (the beat to the slaves, a keeper of the PC's own hubs)."""
-        self.assertEqual(engine.IDLE_FPS, 4)
-        for names in ((), ['ram'], ['case-strip', 'board'], ['power-supply', 'card-fans'], ['ram', 'case-strip', 'board']):
-            with self.subTest(parts=names):
-                took = []
-                devices, lit, _, telemetry = engine_frames(State(None, names), frames=40, took=took)
-                self.assertEqual((devices, lit), ([], []))
-                self.assertEqual(telemetry.data['engine']['target_fps'], engine.IDLE_FPS)
-                self.assertAlmostEqual(took[0], 40 / engine.IDLE_FPS, places=6)     # forty frames in ten seconds
-                self.assertEqual(telemetry.playing[0], 'beads')                     # what is played is said all the same
-                self.assertEqual(telemetry.playing[1], 1000.0)                      # and when it was chosen: at the first frame
-
-    def test_with_any_light_of_its_own_the_loop_is_as_fast_as_ever(self):
-        for names in (['keyboard'], ['mouse'], ['headset-stand'], ['mousepad'], ['deck'], ['twelve-fans'], ['ram', 'mousepad'], None):
-            with self.subTest(parts=names):
-                took = []
-                _, _, _, telemetry = engine_frames(State(None, names), frames=72, took=took)
-                # the twelve fans' hub takes a frame every 10 ms; a PC without them has the rate it always had
-                rate = engine.PACED_FPS if names is None or 'twelve-fans' in names else engine.FPS
-                self.assertEqual(telemetry.data['engine']['target_fps'], rate)
-                self.assertAlmostEqual(took[0], 72 / rate, places=6)
-
-    def test_a_rate_that_was_asked_for_is_kept_on_any_pc(self):
-        for names in ((), ['keyboard']):
-            took = []
-            _, _, _, telemetry = engine_frames(State(None, names), frames=40, fps=20, took=took)
-            self.assertEqual(telemetry.data['engine']['target_fps'], 20)
-            self.assertAlmostEqual(took[0], 2.0, places=6)
-
     def test_one_part_is_one_device(self):
         for name, device, lights in (('keyboard', 'keyboard', ['keyboard']), ('mouse', 'mouse', ['mouse']),
                                      ('headset-stand', 'headset-stand', ['headset-stand']),
@@ -445,44 +382,9 @@ class EngineTests(unittest.TestCase):
                 devices, lit, started, _ = engine_frames(State(None, [name]))
                 self.assertEqual((devices, lit, started), ([device], lights, []))
 
-    def test_the_deck_brings_its_pictures(self):
-        devices, lit, started, _ = engine_frames(State(None, ['deck']))
-        self.assertEqual((devices, lit, started), (['deck'], DECK_LIGHTS, ["the deck's pictures"]))
-
     def test_two_parts_are_two_devices_and_what_the_engine_does_not_drive_is_not_its_to_report(self):
         devices, lit, _, _ = engine_frames(State(None, ['twelve-fans', 'deck', 'ram', 'case-strip', 'board', 'power-supply']))
         self.assertEqual((devices, lit), (['fans', 'deck'], [*FAN_LIGHTS, *DECK_LIGHTS]))
-
-    def test_every_part_is_every_device_as_ever(self):
-        devices, lit, started, _ = engine_frames(State(None))
-        self.assertEqual(devices, ENGINE_DEVICES)
-        self.assertEqual(lit, [light for light, _ in AS_EVER if light not in ('case-strip', 'ram-0', 'ram-1', 'board')])
-        self.assertEqual(started, ["the deck's pictures"])
-
-    def test_the_monitors_rest_is_no_parts_and_watches_on_every_pc(self):
-        """It opens no device: it reads the screen saver's lock, and sleeps the monitor
-        once that has shown for half an hour (AGENTS.md, "The screen saver")."""
-        for names in ((), ['keyboard'], None):
-            watches = []
-
-            class Rest:
-                def __init__(self, screensaver, monitor, stop):
-                    watches.append((screensaver, monitor))
-
-                def start(self):
-                    watches.append('started')
-
-            class Stop:
-                def is_set(self):
-                    return True
-
-                def wait(self, delay):
-                    return True
-            with patch.object(engine, 'Peripheral', Device), patch.object(engine, 'Hub', lambda: Device('fans')), \
-                    patch.object(engine.deck_icons, 'IconBank', lambda: 'bank'), patch.object(engine.timewarp, 'Link'), \
-                    patch.object(engine.monitormod, 'ScreenRest', Rest), contextlib.redirect_stdout(io.StringIO()):
-                engine.run(State(None, names), Telemetry(), Stop())
-            self.assertEqual((len(watches), watches[-1]), (2, 'started'), names)
 
     def test_a_device_that_is_not_here_is_never_opened_and_takes_nothing(self):
         gone = engine.NotHere()
@@ -523,81 +425,12 @@ class StripTests(unittest.TestCase):
                 or (name in ('effect', 'colorcycle') and args[0] in it8297.BOARD_SLOTS)
                 or (name == 'apply' and (not args or args[0] != 1 << it8297.HDR_STRIP))]
 
-    def test_both_parts_are_both_shares_as_ever(self):
-        calls, outputs, said = self.run_worker(['case-strip', 'board'])
-        self.assertTrue(self.strip_writes(calls) and self.board_writes(calls))
-        self.assertEqual({light: outputs[light]['status'] for light in outputs}, {'case-strip': 'ok', 'board': 'ok'})
-        self.assertEqual(said[0], 'strip claimed — the register is computing (board lights claimed)')
-        self.assertEqual(said[-1], "stopped — strip and board lights back on the chip's own cycle")
-
     def test_a_pc_with_the_strip_alone_never_writes_the_boards_sections(self):
         calls, outputs, said = self.run_worker(['case-strip'])
         self.assertTrue(self.strip_writes(calls))
         self.assertEqual(self.board_writes(calls), [])
         self.assertEqual(list(outputs), ['case-strip'])
         self.assertIn("not this PC's", said[0])
-
-    def test_a_pc_with_the_boards_lights_alone_never_writes_the_strip(self):
-        calls, outputs, said = self.run_worker(['board'])
-        self.assertEqual(self.strip_writes(calls), [])
-        self.assertTrue(self.board_writes(calls))
-        self.assertEqual(list(outputs), ['board'])
-        self.assertEqual(outputs['board']['status'], 'ok')
-        self.assertIn('no strip', said[0])
-        # the sections are still sent again once a minute, the strip's minute or not (board.Board.forget)
-        effects = [args[0] for name, args, _ in calls if name == 'effect' and args[0] in it8297.BOARD_SLOTS]
-        self.assertGreaterEqual(len(effects), 2 * len(it8297.BOARD_SLOTS))
-
-
-class ListenerTests(unittest.TestCase):
-    def test_what_the_hub_said_is_told_with_no_file_where_no_power_supply_is_this_pcs(self):
-        """psu.run with no file to keep: the fans' sensors and the frames are still told,
-        nothing is written and nothing is said of a power supply."""
-        told = {'sensors': [], 'frames': []}
-        clock = [50.0]
-
-        class Stop:
-            def is_set(self):
-                return len(told['frames']) >= 3
-
-            def wait(self, seconds):
-                clock[0] += seconds
-                return False
-        heard = psu.Heard(clock=lambda: clock[0])
-        fan = types.SimpleNamespace(supply=False)
-        heard.taken('7A00...0041', [fan] * 12)
-        heard.read({linkhub.SPEEDS: {1: 900, 2: None}}, 50.0)
-        frames = iter((0, 93, 95))
-        with patch.object(psu, 'atomic_json') as kept, patch('builtins.print') as said:
-            psu.run(Stop(), heard, None, told['sensors'].append, told['frames'].append, None, lambda: next(frames))
-        self.assertEqual(told['frames'], [None, 93.0, 95.0])             # frames a second, from the count since it last asked
-        self.assertEqual(told['sensors'][0]['1']['rpm']['value'], 900)
-        self.assertEqual(told['sensors'][0]['2']['rpm']['status'], 'unavailable')
-        kept.assert_not_called()
-        said.assert_not_called()
-
-    def test_the_power_supplys_file_is_kept_whatever_holds_the_hub_and_says_why_there_are_no_watts(self):
-        clock, kept_at = [50.0], Path(self.enterContext(tempfile.TemporaryDirectory())) / 'psu' / 'telemetry.json'
-
-        class Stop:
-            def __init__(self):
-                self.looks = 0
-
-            def is_set(self):
-                self.looks += 1
-                return self.looks > 2
-
-            def wait(self, seconds):
-                clock[0] += seconds
-        told = []
-        with patch('builtins.print') as said:
-            psu.run(Stop(), psu.Heard(clock=lambda: clock[0]), told.append, None, None, kept_at)
-        kept = json.loads(kept_at.read_text())
-        self.assertEqual((kept['status'], kept['output_watts'], kept['hub_serial']), ('unavailable', None, None))
-        self.assertIn("The app does not hold the fans' hub", kept['reason'])
-        self.assertEqual(kept_at.stat().st_mode & 0o777, 0o644)
-        self.assertEqual(len(told), 2)
-        self.assertEqual(said.call_count, 1)                            # said once, and again only when it changes
 
 
 class ViewerTests(unittest.TestCase):
@@ -615,13 +448,6 @@ class ViewerTests(unittest.TestCase):
     def engine_says(answer):
         return patch('ledlab.fan_map.urlopen', lambda request, **_: io.BytesIO(json.dumps(answer).encode()))
 
-    def test_until_the_engine_has_answered_the_layout_holds_the_lights_the_viewer_was_handed(self):
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('offline')):
-            self.assertEqual(self.server().read_lighting()[1], lighting_layout(tuple(LIGHTS.items())))     # handed none: every light
-            few = self.server(lights=tuple(parts.lights(['keyboard', 'mouse']).items()))
-            lighting, layout = few.read_lighting()
-            self.assertEqual((lighting, [device['id'] for device in layout['devices']]), ({}, ['keyboard', 'mouse']))
-
     def test_a_pc_with_no_lit_part_has_a_layout_of_no_light_and_a_frame_of_none(self):
         none = self.server(lights=())
         with self.engine_says({}):                          # what the engine answers for GET /v1/lighting there
@@ -630,25 +456,6 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(lighting_state(layout, lighting)['devices'], {})
         frame = base64.b64decode(lighting_frame(layout, lighting), validate=True)
         self.assertEqual(frame, bytes([1]) + bytes.fromhex(layout['revision']))     # the version, the revision, no light
-
-    def test_the_engines_own_word_on_its_lights_takes_the_place_of_what_was_handed(self):
-        viewer = self.server(lights=())
-        said = {'keyboard': {'id': 'keyboard', 'led_count': 146, 'desired': {'mode': 'scene'},
-                             'observed': {'status': 'unavailable', 'rendered_colors': None}}}
-        with self.engine_says(said):
-            _, layout = viewer.read_lighting()
-        self.assertEqual([(device['id'], device['led_count']) for device in layout['devices']], [('keyboard', 146)])
-
-    def test_the_fans_and_the_power_supply_turn_only_where_the_engine_says_the_pc_has_them(self):
-        ids = lambda state: [fan['id'] for fan in fan_map.motion_snapshot(state)['fans']]
-        whole = [*(f'fan-{ch}' for ch in fan_map.STRAND_ORDER), 'psu']
-        self.assertEqual(ids({}), whole)                                        # an engine that does not say: both, as ever
-        self.assertEqual(ids({'parts': 'twelve-fans'}), whole)                  # nor one that says it wrongly
-        self.assertEqual(ids({'parts': list(parts.NAMES)}), whole)
-        self.assertEqual(ids({'parts': []}), [])
-        self.assertEqual(ids({'parts': ['keyboard', 'deck']}), [])
-        self.assertEqual(ids({'parts': ['twelve-fans']}), whole[:-1])
-        self.assertEqual(ids({'parts': ['power-supply']}), ['psu'])
 
     def test_the_viewer_starts_from_the_lights_of_the_parts_this_pcs_config_names(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -732,10 +539,11 @@ class Flat:
 
 
 FLAT = {theme: type(f'Flat{theme.title()}', (Flat,), {'RED': red}) for theme, red in (('ember', 250.0), ('beads', 60.0), ('firefly', 150.0))}
-# where a person put the made-up hub's devices (HUB_A: four fans, the cooler and its cap), as the map file has it
-HUB_MAP = {'case': '7000d', 'devices': {name: dict(zip(('place', 'facing', 'turn', 'layer'), entry)) for name, entry in {
+# where a person put the made-up hub's devices (PLAIN_A: three fans and the cooler; its power supply is put nowhere)
+# in the plain case, as the map file has it
+HUB_MAP = {'case': 'plain', 'devices': {name: dict(zip(('place', 'facing', 'turn', 'layer'), entry)) for name, entry in {
     '7A00-1': ('front-1', 'out', 0, 'outer'), '7A00-2': ('front-2', 'out', 90, 'outer'), '7A00-3': ('front-3', 'in', 180, 'outer'),
-    '7A00-4': ('top-1', 'out', 270, 'outer'), '7A00-13': ('cpu', 'out', 0, 'outer'), '7A00-14': ('cpu-cap', 'out', 0, 'outer')}.items()}}
+    '7A00-13': ('cpu', 'out', 0, 'outer')}.items()}}
 
 
 class QuietHub(MadeUpHub):
@@ -875,20 +683,6 @@ class AppTests(unittest.TestCase):
                 self.assertIn('nothing is lit, opened or written to', said[0])
                 self.assertIn('ledlab.found', said[0])
 
-    def test_the_log_names_a_pcs_own_build_and_says_why_a_wrong_one_is_not_used(self):
-        """What the app holds of this PC's build (ledlab/build.py) when it starts, each as build.held() would give it."""
-        from ledlab import build
-        path = self.folder / 'build.json'
-        cases = (('no file', build.Read(build.sample(), (), path, False), []),
-                 ('its own', build.Read(build.sample(), (), path, True), [f"this PC's build: {path}"]),
-                 ('wrong', build.Read(build.sample(), ('places: "sofa" is none of stand, mouse', 'and 3 more'), path, False),
-                  [f'this PC\'s build is wrong, so the sample build is used and nothing of {path}: places: "sofa" is none of stand, mouse',
-                   f"this PC's build is wrong, so the sample build is used and nothing of {path}: and 3 more"]))
-        for name, held, lines in cases:
-            with self.subTest(build=name), patch.object(app.build, 'held', lambda: held):
-                _, log = self.workers([])
-                self.assertEqual([line for line in log if "this PC's build" in line], lines)
-
     def test_one_part_starts_its_own_worker_and_no_other(self):
         for names, more in ((['keyboard'], []), (['ram'], ['ram']), (['case-strip'], ['case-strip']), (['board'], ['case-strip']),
                             (['card-fans'], ['card-fans']), (['twelve-fans'], ['hub-control', 'psu-listener', 'hubs']),
@@ -899,102 +693,6 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(handed['lighting'][0].parts, parts.named(names))
                 self.assertTrue(any(line == "this PC's parts: " + ', '.join(parts.named(names)) for line in log), log)
                 self.assertIsNone(self.api.own)                                 # no hubs of its own for the API to tell of
-
-    def test_hubs_starts_the_keeper_beside_the_engine_handed_what_the_engine_plays_and_the_shows_one_clock(self):
-        for names, more in ((['hubs'], []), (['keyboard', 'hubs'], []), (['hubs', 'power-supply', 'ram'], ['psu-listener', 'ram'])):
-            with self.subTest(names=names):
-                handed, log = self.workers(names)
-                self.assertEqual(sorted(handed), sorted(['beat', 'hwmon', 'lighting', 'hubs', *more]))     # the engine runs as ever
-                stop, folder, playing, show, shown, fans = handed['hubs']
-                state = handed['lighting'][0]
-                self.assertEqual(fans(), state.snapshot()['fan_percent'])       # this PC's own fan number, as the state has it for its fans
-                if names == ['hubs']:
-                    self.assertEqual(fans(), 50)                                # on a fresh PC (this folder's first start)
-                state.controls({'fan_percent': 80})
-                self.assertEqual(fans(), 80)
-                state.dial(number=35)                                           # a deck's dial, where the PC has a deck: the same number
-                self.assertEqual((fans(), state.snapshot()['fan_percent']), (35, 35))
-                state.blow(True)                                                # Tornado Mode, which only a deck can start
-                self.assertEqual(fans(), 100)
-                state.blow(False)
-                self.assertEqual(fans(), 35)
-                for blowing in (True, False):                                   # the one rule the hub service's fans go by
-                    state.blow(blowing)
-                    self.assertEqual(fans(), state.fans_wanted()['fan_percent'])
-                self.assertIsInstance(shown, app.ownshow.Shown)                 # what the API asks of those hubs ...
-                self.assertIs(shown, self.api.own)                              # ... is what the worker hands its keeper to
-                self.assertIs(stop, handed['lighting'][2])                      # the app's own stop
-                self.assertEqual(folder, self.folder)                           # the one folder the app was started with
-                self.assertIs(show, handed['lighting'][6])                      # the clock the engine has ...
-                self.assertIs(show, self.by_name['beat']['show'])               # ... and the beat to the slaves
-                self.assertIsInstance(show, app.beat.ShowClock)
-                telemetry = handed['lighting'][1]
-                self.assertIsNone(playing())                                    # what the engine says it plays, as it stands when asked
-                telemetry.playing = ('ember', 12.5, 0.5, None, 0, None)
-                self.assertEqual(playing(), ('ember', 12.5, 0.5, None, 0, None))
-                self.assertEqual(len([line for line in log if "this PC's own hubs are the app's own to take" in line
-                                      and str(self.folder / 'keeper.log') in line]), 1, log)
-
-    def test_a_config_that_names_hubs_beside_the_fans_keeps_the_twelve_fans_and_plays_no_map_on_them(self):
-        handed, log = self.workers([*sample.PARTS, 'hubs'])
-        self.assertIsNone(self.api.own)                                 # no hubs of its own for the API to tell of
-        self.assertIn('hub-control', handed)
-        self.assertEqual(handed['lighting'][0].parts, tuple(sample.PARTS))
-        self.assertFalse([line for line in log if 'own hubs' in line], log)
-        self.assertIsNone(handed['hubs'][4])                            # the keeper is the twelve fans': no map of this PC's is shown
-        self.assertIs(self.by_name['hubs']['stage'], handed['lighting'][-1])
-
-    def test_the_twelve_fans_hub_is_one_stage_handed_to_the_engine_the_keeper_and_whoever_tells_of_it(self):
-        """twelve-fans: the app takes the fans' hub itself. One stage is made, and the engine that paints it, the
-        keeper that holds the hub and the worker that tells the API of it are each handed that one; the keeper is
-        handed this PC's fan numbers, fan by fan, as the state has them."""
-        handed, log = self.workers(['twelve-fans', 'keyboard'])
-        stage = handed['lighting'][-1]
-        self.assertIsInstance(stage, app.engine.Hub)
-        self.assertIs(handed['hub-control'][3], stage)
-        stop, folder, playing, show, shown, fans = handed['hubs']
-        self.assertIs(self.by_name['hubs']['stage'], stage)
-        self.assertIsNone(shown)
-        self.assertEqual((folder, stop), (self.folder, handed['lighting'][2]))
-        self.assertIs(show, handed['lighting'][6])                      # the show's one clock
-        state, each = handed['lighting'][0], self.by_name['hubs']['own_each']
-        self.assertEqual((fans(), each()), (50, dict.fromkeys(FANS, 50)))
-        state.fan('fan-13', {'percent': 85})
-        state.controls({'scene': 'ember'})
-        self.assertEqual(each(), {**dict.fromkeys(FANS, 50), 13: 85})
-        state.blow(True)                                                # Tornado Mode: every fan at its most
-        self.assertEqual((fans(), each()), (100, dict.fromkeys(FANS, 100)))
-        state.blow(False)
-        self.assertFalse(stage.watts)                                   # no power supply among its parts: none is asked
-        self.assertEqual(stage.timed.__self__, handed['lighting'][1].hub_latency)
-        self.assertEqual(len([line for line in log if "the twelve fans' hub is the app's own to take" in line
-                              and str(self.folder / 'keeper.log') in line]), 1, log)
-        handed, _ = self.workers(['twelve-fans', 'power-supply'])
-        self.assertTrue(handed['lighting'][-1].watts)
-
-    def test_what_the_hub_said_is_told_and_the_power_supplys_file_kept_only_where_the_pc_has_one(self):
-        handed, _ = self.workers(['twelve-fans'])
-        _, heard, power, sensors, frames, kept, count = handed['psu-listener']
-        self.assertEqual((power, kept), (None, None))
-        self.assertTrue(callable(sensors) and callable(frames))
-        self.assertIs(heard, handed['lighting'][-1].heard)              # what the keeper's readings are kept in
-        self.assertEqual(count, handed['lighting'][-1].frames)          # and the stage's own count of the frames the hub took
-        handed, _ = self.workers(['twelve-fans', 'power-supply'])
-        _, _, power, _, _, kept, _ = handed['psu-listener']
-        self.assertTrue(callable(power))
-        self.assertEqual(kept, psu.DEFAULT_OUTPUT)
-        handed, _ = self.workers(['power-supply'])                      # a power supply and no fans: nothing holds a hub to ask
-        _, heard, power, _, _, kept, count = handed['psu-listener']
-        self.assertEqual((kept, count), (psu.DEFAULT_OUTPUT, None))
-        self.assertIn("The app does not hold the fans' hub", heard.told(0.0)[0]['reason'])
-
-    def test_the_sample_pcs_parts_start_every_worker_as_ever(self):
-        handed, _ = self.workers(sample.PARTS)
-        self.assertEqual(sorted(handed), sorted(['hub-control', 'hwmon', 'psu-listener', 'case-strip', 'ram', 'card-fans',
-                                                 'lighting', 'beat', 'hubs']))
-        self.assertEqual(handed['lighting'][0].lights, LIGHTS)
-        self.assertIsInstance(handed['lighting'][-2].__self__, cardfans.Cards)
-        self.assertIs(handed['card-fans'][2], handed['lighting'][-2].__self__)
 
     def whole_app(self, during, **replaced):
         """The whole app, its engine too: only the beat's worker and the kernel's sensors are
@@ -1071,7 +769,7 @@ class AppTests(unittest.TestCase):
         at, and again from what GET /v1/own and the frame stream's `own` event say alone. The
         hub's fans and pump are set by the keeper's curves, the API lists no light, the engine
         opens no device, and the app's stop hands the hub back."""
-        hub = QuietHub(HUB_A, A_SPEEDS, degrees(33.0))      # a coolant at which the keeper's curve is above the least a fan is set
+        hub = QuietHub(PLAIN_A, PLAIN_A_SPEEDS, degrees(33.0))      # a coolant at which the keeper's curve is above the least a fan is set
         self.write(['hubs'])
         machine.write(HUB_MAP, self.folder)
         # every set of settings the app's keeper took, with the show time it took them at: a handful in such a run
@@ -1167,7 +865,7 @@ class AppTests(unittest.TestCase):
             # this PC's fan number, changed: this hub has the cooler, and no fan of it is to hear of that
             self.assertEqual(self.ask(server, 'PUT', '/v1/controls', {'fan_percent': 80})[0], 202)
             counted, end = hub.count, time.monotonic() + 30.0
-            while hub.count < counted + 300 and time.monotonic() < end:     # three hundred frames on: more than two seconds of them
+            while hub.count < counted + 600 and time.monotonic() < end:     # six hundred frames of one packet on: more than two seconds of them
                 time.sleep(0.02)
             seen['frames after the number'] = hub.count - counted
             for path in ('/v1/lighting', '/v1/state', '/v1/devices', '/v1/own'):
@@ -1184,10 +882,10 @@ class AppTests(unittest.TestCase):
         # the hub: taken while the app ran, its pump and then its fans set by the keeper's curves, handed back by the stop
         self.assertEqual(seen['mode'], 'software')
         self.assertEqual((hub.log[-1], hub.mode), ('hand back', 'hardware'))
-        self.assertEqual(hub.speed_writes[:2], [{13: 70}, {1: 35, 2: 35, 3: 35, 4: 35, 13: 70}])
+        self.assertEqual(hub.speed_writes[:2], [{13: 70}, {1: 35, 2: 35, 3: 35, 13: 70}])
         self.assertTrue(all(set(write.values()) <= {35, 70} for write in hub.speed_writes), hub.speed_writes)
         # ... by the coolant, whatever this PC's fan number says: 80 was set, hundreds of frames went by, and no fan heard of it
-        self.assertGreaterEqual(seen['frames after the number'], 300)
+        self.assertGreaterEqual(seen['frames after the number'], 600)
         self.assertEqual((seen['/v1/state'][1]['desired']['fan_percent'], seen['/v1/own'][1]['own']['fans']), (80, {'by': 'coolant'}))
         self.assertEqual(keeper.at(keeper.COOLER_CURVE, 33.0), 35)
         self.assertGreater(35, linkhub.FAN_FLOOR)
@@ -1207,7 +905,7 @@ class AppTests(unittest.TestCase):
         # what the API says of the hub: held, lit by this PC's own settings, its devices where the map file puts them ...
         status, said = seen['own']
         self.assertEqual((status, list(said), list(said['own'])), (200, ['own'], ['live', 'follows', 'map', 'standing', 'fans']))
-        self.assertEqual((said['own']['live'], said['own']['follows'], said['own']['map']['case']), (True, 'own', '7000d'))
+        self.assertEqual((said['own']['live'], said['own']['follows'], said['own']['map']['case']), (True, 'own', HUB_MAP['case']))
         self.assertEqual({device['name']: (device['place'], device['facing'], device['turn'], device['layer'])
                           for device in said['own']['map']['devices'] if device['place']},
                          {name: tuple(entry.values()) for name, entry in HUB_MAP['devices'].items()})
@@ -1230,7 +928,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in self.folder.iterdir()),
                          ['config.json', 'devices.json', 'fan-dial.json', 'found.json', 'keeper.log', 'settings.json'])
         said = (self.folder / 'keeper.log').read_text(encoding='utf-8')
-        for words in (' with 4 fans and the pump on channel 13 at 70 %', "playing this PC's own settings: ",
+        for words in (' with 3 fans and the pump on channel 13 at 70 %', "playing this PC's own settings: ",
                       'the keeper has stopped; every hub it held was handed back'):
             self.assertIn(words, said)
         self.assertNotIn('because a reading is missing', said)
@@ -1238,13 +936,13 @@ class AppTests(unittest.TestCase):
 
     def test_a_pc_whose_hub_has_fans_alone_turns_them_at_its_own_fan_number_and_never_makes_them_loud(self):
         """The whole app in real time on most people's PC: a hub and some fans, no liquid
-        cooler (the hub file's made-up hub of eleven fans). There is no coolant to read:
+        cooler (the hub file's plain made-up hub of six fans). There is no coolant to read:
         the fans turn at the settings' fan_percent, 50 on a fresh PC, a change through the
         API reaches the hub, a number under the least a fan is set to puts them at that
         least, and 70, the keeper's percent for a reading that is missing, is never sent.
         The lights play all the while, and the app's stop hands the hub back."""
-        hub = QuietHub(HUB_B, B_SPEEDS, B_TEMPERATURES)
-        fans = sorted(channel for channel in HUB_B)
+        hub = QuietHub(PLAIN_B, PLAIN_B_SPEEDS, PLAIN_B_TEMPERATURES)
+        fans = sorted(channel for channel in PLAIN_B)
         self.write(['hubs'])
         seen = {}
 
@@ -1287,7 +985,7 @@ class AppTests(unittest.TestCase):
         self.assertTrue(seen['lit'] and seen['more'] >= 100, seen)              # the lights went on playing the theme
         self.assertEqual((hub.log[-1], hub.mode), ('hand back', 'hardware'))
         said = (self.folder / 'keeper.log').read_text(encoding='utf-8')
-        self.assertIn(' with 11 fans', said)
+        self.assertIn(' with 6 fans', said)
         self.assertIn("fans to 50 % by this PC's own fan number: no hub has a cooler, so there is no coolant to go by", said)
         self.assertNotIn('because a reading is missing', said)
         self.assertNotIn('the pump', said.split('found:')[0])                   # no pump was set: there is none

@@ -4,16 +4,12 @@
 // map (fan_map.Server.read_machines, the code that answers it, on a made-up app). A click
 // is put where a point of the drawing shows on the screen through the page's own camera,
 // and what the page does with it is read off what it sends to POST /api/map. These pin that
-// a click takes what is drawn on top where it lands, that both rings of a place with a
-// radiator can be clicked from the top, that the names drawn there never print over each
-// other, and that a row this page has no words for is offered by its own name; and for a
-// PC in a case nobody has drawn (the plain case): that it stands in the plain
-// box with a ring at every one of its places, that the same rules hold there, that its
-// floor can be looked at from below, that the drawn fan never turns, and that a case
-// name nothing knows draws the box and breaks nothing. And for the PC the page runs on:
-// where the viewer says `own`, that PC's own hubs' devices are listed and
-// mapped by the same clicks and rules, each order naming the machine `own`; with a slave
-// as well two buttons say which is mapped; and a PC with no hubs of its own maps its slave alone.
+// in the plain case a click takes what is drawn on top where it lands; and, where the viewer
+// says `own` for the PC the page runs on, that with a slave as well two buttons say which PC
+// is mapped and each order names the PC it is for, a click's second order too; that what the
+// page shows of that PC's map is what the app says, never what the page sent; and that what
+// stands between a person and the map is said in the page's status, a PC with no hubs of its
+// own seeing the page as it was. The other PC is a made-up one, in the 7000D or the plain case.
 // No browser, network, device or household data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,14 +53,12 @@ class Thing {                           // as much of a page's element as the pa
   prepend(...nodes) {this.children.unshift(...nodes);}
 }
 
-// What a slave's hubs report (tools/map_trial.py), as the app tells a map's devices: none placed.
-const FOUND = [['34CD-1', 'qx', 34], ['34CD-2', 'qx', 34], ['34CD-3', 'qx', 34], ['34CD-4', 'qx', 34], ['34CD-13', 'titan', 20],
-  ['34CD-14', 'cap', 24], ['AB12-1', 'qx', 34], ['AB12-2', 'rx', 8], ['AB12-3', 'lx', 18], ['AB12-4', 'rx', 8], ['AB12-5', 'lx', 18],
-  ['AB12-6', 'lx', 18], ['AB12-7', 'rx', 8], ['AB12-13', 'lx', 18], ['AB12-14', 'lx', 18], ['AB12-15', 'lx', 18], ['AB12-16', 'lx', 18]];
-// The top as a real map has it (tools/verify/regress.py, SLAVE_MAP): an RX above
-// the radiator and an LX under it, in each of the three places.
-const WHOLE_TOP = {'AB12-4': ['top-1', 'in', 45, 'outer'], 'AB12-6': ['top-1', 'out', 240, 'inner'], 'AB12-7': ['top-2', 'in', 45, 'outer'],
-  'AB12-5': ['top-2', 'in', 240, 'inner'], 'AB12-2': ['top-3', 'in', 45, 'outer'], 'AB12-3': ['top-3', 'out', 240, 'inner']};
+// What a made-up slave's one hub reports, as the app tells a map's devices: none placed. Kinds the project
+// ships (kinds.KINDS), arranged like no PC's: a QX, four LX, an RX, and a TITAN cooler with its screen cap.
+const FOUND = [['BEEF-1', 'qx', 34], ['BEEF-2', 'lx', 18], ['BEEF-3', 'lx', 18], ['BEEF-4', 'rx', 8], ['BEEF-5', 'lx', 18],
+  ['BEEF-6', 'lx', 18], ['BEEF-13', 'titan', 20], ['BEEF-14', 'cap', 24]];
+// Three of its fans placed in the 7000D (a case the project draws), as no PC has them; nothing on its front.
+const OTHER_FANS = {'BEEF-1': ['tray-3', 'in', 45, 'outer'], 'BEEF-4': ['rear-1', 'out', 30, 'outer'], 'BEEF-5': ['tray-1', 'out', 0, 'outer']};
 
 // The viewer's answer to GET /api/machines for one paired slave whose map has these entries.
 // `places`: a kind of case of its own, put into kinds.CASES first, as a new one would be.
@@ -201,94 +195,6 @@ const picked = orders => orders.map(({machine, order, device, place, layer}) => 
 const chosen = device => [{machine: '1', order: 'test', device}];
 const overlap = (a, b) => a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3];
 
-// The top with each of its states once: top-1 both rings free; top-2 an LX under the radiator and
-// the place above it free; top-3 an RX above the radiator and the place under it free.
-const mixed = viewerAnswer({'AB12-5': WHOLE_TOP['AB12-5'], 'AB12-2': WHOLE_TOP['AB12-2']});
-
-test('seen from the top, a click on a fan under the radiator chooses that fan and puts nothing into the place above it', async () => {
-  const page = await openPage(mixed);
-  assert.deepEqual(picked(page.choose('AB12-6')), chosen('AB12-6'));
-  page.view('top');
-  // The LX under the radiator is drawn over the free ring above it: the click chooses it.
-  assert.deepEqual(picked(page.click(middleOf(page, 'AB12-5'))), chosen('AB12-5'));
-  // Chosen, a click on it again leaves it where it is.
-  assert.deepEqual(picked(page.click(middleOf(page, 'AB12-5'))), chosen('AB12-5'));
-  // And the RX above the radiator likewise.
-  assert.deepEqual(picked(page.click(middleOf(page, 'AB12-2'))), chosen('AB12-2'));
-});
-
-test('seen from the top, both rings of a free place can be clicked: the inner one inside the outer one', async () => {
-  const page = await openPage(mixed);
-  page.choose('AB12-6');
-  page.view('top');
-  assert.deepEqual(picked(page.click(spot(page, 'top-1', 'inner').toArray())), [entry('AB12-6', 'top-1', 'inner')]);
-  assert.deepEqual(picked(page.click(toward(page, 'top-1', 'outer', 'up', 50))), [entry('AB12-6', 'top-1', 'outer')]);
-  assert.deepEqual(picked(page.click(toward(page, 'top-1', 'outer', 'side', -50))), [entry('AB12-6', 'top-1', 'outer')]);
-  // Under an RX above the radiator, the free ring under it shows round it and takes the click there.
-  assert.deepEqual(picked(page.click(toward(page, 'top-3', 'inner', 'up', 35))), [entry('AB12-6', 'top-3', 'inner')]);
-  // From the corner, where the two stand apart, each is clicked where it is drawn, as before.
-  page.view('corner');
-  assert.deepEqual(picked(page.click(spot(page, 'top-1', 'outer').toArray())), [entry('AB12-6', 'top-1', 'outer')]);
-  assert.deepEqual(picked(page.click(spot(page, 'top-1', 'inner').toArray())), [entry('AB12-6', 'top-1', 'inner')]);
-  assert.deepEqual(picked(page.click(spot(page, 'top-2', 'outer').toArray())), [entry('AB12-6', 'top-2', 'outer')]);
-  assert.deepEqual(picked(page.click(middleOf(page, 'AB12-5'))), chosen('AB12-5'));
-});
-
-test('seen from the top, the names at a place with a radiator never print over each other; seen from aside each stands in its own middle', async () => {
-  for (const answer of [mixed, viewerAnswer(WHOLE_TOP)]) {
-    const page = await openPage(answer);
-    // A place's two names, each with the middle of what it names: its ring's, or its device's.
-    const named = (drawn, name) => {
-      const devices = page.machine.map.devices.filter(d => d.place === name);
-      const middles = new Map([[name, spot(page, name, 'outer')], [`${name} inner`, spot(page, name, 'inner')],
-        ...devices.map(d => [d.name, new T.Vector3(...middleOf(page, d.name))])]);
-      const names = drawn.filter(mark => middles.has(mark.text)).map(mark => ({...mark, middle: middles.get(mark.text)}));
-      assert.equal(names.length, 2, `${name}: two names, its outer one's and its inner one's (${names.map(mark => mark.text)})`);
-      return names;
-    };
-    page.view('top');
-    for (const name of ['top-1', 'top-2', 'top-3']) {
-      const names = named(page.labels(), name);
-      assert.ok(!overlap(...names), `${name}: ${names.map(mark => mark.text).join(' and ')} print over each other`);
-    }
-    // From the corner, where the page opens, the two stand apart, and each name in its own middle.
-    page.view('corner');
-    for (const name of ['top-1', 'top-2', 'top-3']) {
-      for (const mark of named(page.labels(), name)) assert.ok(mark.at.distanceTo(mark.middle) < 1e-6, `${name}: ${mark.text} stands in its middle`);
-    }
-  }
-});
-
-test('a whole top, seen from the top: each fan is chosen where it shows', async () => {
-  const page = await openPage(viewerAnswer(WHOLE_TOP));
-  page.choose('AB12-13');
-  page.view('top');
-  for (const [outer, inner, name] of [['AB12-4', 'AB12-6', 'top-1'], ['AB12-7', 'AB12-5', 'top-2'], ['AB12-2', 'AB12-3', 'top-3']]) {
-    assert.deepEqual(picked(page.click(middleOf(page, outer))), chosen(outer), `${name}: the RX above the radiator, drawn in front`);
-    assert.deepEqual(picked(page.click(toward(page, name, 'inner', 'up', 45))), chosen(inner), `${name}: the LX under it, round the RX`);
-  }
-});
-
-test('a row of places this page has no words for is offered by its own name, and the cooler\'s places by none', async () => {
-  const seven = await openPage(mixed);
-  assert.deepEqual(seven.byId('deep').children.map(button => [button.textContent, button.getAttribute('aria-pressed')]),
-    [['Front', 'false'], ['Top', 'true'], ['Back', 'false'], ['Board side', 'false']]);
-  // A new kind of case with a row of its own beside the board (a made-up one, put into kinds.CASES).
-  const places = {'side-1': [[0, 400, -90], [0, 0, -1]], 'side-2': [[0, 280, -90], [0, 0, -1]], 'top-1': [[0, 520, 0], [0, 1, 0]],
-    cpu: [[-110, 390, -10], [0, 0, 1]], 'cpu-cap': [[-110, 390, 4], [0, 0, 1]]};
-  const page = await openPage(viewerAnswer({}, {kind: 'made-up', places}));
-  const buttons = page.byId('deep').children;
-  assert.deepEqual(buttons.map(button => button.textContent), ['side', 'Top']);
-  assert.match(buttons[0].title, /at the side:/);
-  const inner = () => page.page.scene.getObjectsByProperty('isMesh', true).filter(o => o.userData.layer === 'inner' && o.geometry.type === 'TorusGeometry')
-    .map(o => o.userData.place).sort();
-  assert.deepEqual(inner(), ['top-1']);
-  buttons[0].dispatch('click');
-  assert.deepEqual(inner(), ['side-1', 'side-2', 'top-1']);
-  // A case the page has no drawing of stands in the plain box, its rings where its own places are.
-  assert.deepEqual(caseDrawn(page), ['A plain case']);
-  assert.deepEqual(caseDrawn(seven), ['Corsair 7000D AIRFLOW']);
-});
 
 // ---- a PC in a case nobody has drawn: the plain case ------------------------------------------
 // The page's three groups, in the order it adds them: the case, the rings, the placed devices.
@@ -298,101 +204,34 @@ const ringsDrawn = page => page.page.scene.getObjectsByProperty('isMesh', true).
   .map(o => `${o.userData.place}${o.userData.layer === 'inner' ? ' inner' : ''}`);
 const PLAIN_PLACES = ['front', 'top', 'rear', 'bottom', 'glass', 'tray'].flatMap(row => [1, 2, 3, 4].slice(0, row === 'rear' ? 2 : 4).map(n => `${row}-${n}`));
 // A fan on each of four sides, the floor and the glass side among them.
-const PLAIN_FANS = {'AB12-3': ['front-2', 'in', 0, 'outer'], 'AB12-5': ['bottom-2', 'in', 0, 'outer'], 'AB12-13': ['glass-2', 'out', 0, 'outer'],
-  '34CD-1': ['tray-2', 'in', 135, 'outer']};
+const PLAIN_FANS = {'BEEF-2': ['front-2', 'in', 0, 'outer'], 'BEEF-3': ['bottom-2', 'in', 0, 'outer'], 'BEEF-5': ['glass-2', 'out', 0, 'outer'],
+  'BEEF-1': ['tray-2', 'in', 135, 'outer']};
 // A point in a place's ring a little off its middle (a ring's disc is a fan of triangles about its
 // middle, and a click on that very point can fall between them all).
 const inRing = (page, place, layer = 'outer') => toward(page, place, layer, 'up', 6);
 
-test('a PC in the plain case stands in the plain box with a ring at every place, and its floor can be looked at from below', async () => {
-  const page = await openPage(viewerAnswer({}, {kind: 'plain'}));
-  assert.deepEqual(caseDrawn(page), ['A plain case']);
-  assert.equal(page.byId('scene-error').textContent, '');
-  assert.equal(page.byId('status').textContent, 'The other PC is on the line: 0 of 17 placed.');
-  // A ring at each of its twenty-two places for a fan, the cooler's two, and a second one at the top's four, where a radiator most often is.
-  assert.deepEqual(ringsDrawn(page).sort(), [...PLAIN_PLACES, 'cpu', 'cpu-cap', 'top-1 inner', 'top-2 inner', 'top-3 inner', 'top-4 inner'].sort());
-  assert.deepEqual(page.byId('deep').children.map(button => [button.textContent, button.getAttribute('aria-pressed')]),
-    [['Front', 'false'], ['Top', 'true'], ['Back', 'false'], ['Floor', 'false'], ['Glass side', 'false'], ['Board side', 'false']]);
-  // Its floor has places: the view from below is offered. The 7000D has none there, and its page offers no view from below.
-  assert.equal(page.byId('view-below').hidden, false);
-  const seven = await openPage(mixed);
-  assert.equal(seven.byId('view-below').hidden, true);
-  assert.deepEqual(caseDrawn(seven), ['Corsair 7000D AIRFLOW']);
-});
-
 test('in the plain case a click takes what is drawn on top: a ring on the side looked at, a placed fan before any ring, the floor from below', async () => {
   const page = await openPage(viewerAnswer(PLAIN_FANS, {kind: 'plain'}));
-  assert.equal(page.byId('status').textContent, 'The other PC is on the line: 4 of 17 placed.');
-  page.choose('AB12-6');
+  assert.equal(page.byId('status').textContent, 'The other PC is on the line: 4 of 8 placed.');
+  page.choose('BEEF-6');
   // Each side from its own view: the ring there takes the chosen fan.
   for (const [view, place] of [['glass', 'glass-1'], ['glass', 'glass-4'], ['tray', 'tray-1'], ['front', 'front-1'], ['back', 'rear-2'], ['corner', 'top-3']]) {
     page.view(view);
-    assert.deepEqual(picked(page.click(inRing(page, place))), [entry('AB12-6', place, 'outer')], `${place} from the ${view}`);
+    assert.deepEqual(picked(page.click(inRing(page, place))), [entry('BEEF-6', place, 'outer')], `${place} from the ${view}`);
   }
   // A placed fan is drawn over every ring: a click on it chooses it, on the glass side and on the floor alike.
   page.view('glass');
-  assert.deepEqual(picked(page.click(middleOf(page, 'AB12-13'))), chosen('AB12-13'));
-  page.choose('AB12-6');
+  assert.deepEqual(picked(page.click(middleOf(page, 'BEEF-5'))), chosen('BEEF-5'));
+  page.choose('BEEF-6');
   // From the top the top's rings lie over the floor's: a click there is the top's, the inner ring inside the outer one.
   page.view('top');
-  assert.deepEqual(picked(page.click(inRing(page, 'top-2', 'inner'))), [entry('AB12-6', 'top-2', 'inner')]);
-  assert.deepEqual(picked(page.click(toward(page, 'top-2', 'outer', 'up', 50))), [entry('AB12-6', 'top-2', 'outer')]);
+  assert.deepEqual(picked(page.click(inRing(page, 'top-2', 'inner'))), [entry('BEEF-6', 'top-2', 'inner')]);
+  assert.deepEqual(picked(page.click(toward(page, 'top-2', 'outer', 'up', 50))), [entry('BEEF-6', 'top-2', 'outer')]);
   // From below the floor's rings are on top, each where it shows, and the fan on the floor is chosen where it shows.
   page.view('below');
   for (const place of ['bottom-1', 'bottom-3', 'bottom-4'])
-    assert.deepEqual(picked(page.click(inRing(page, place))), [entry('AB12-6', place, 'outer')], `${place} from below`);
-  assert.deepEqual(picked(page.click(middleOf(page, 'AB12-5'))), chosen('AB12-5'));
-});
-
-test('in the plain case the drawn fan never turns: its sign is the same whatever the turn and the facing of its entry', async () => {
-  // Every mesh of the placed devices: what it is, its colour, and every number of where it is, how it
-  // is turned and its shape.
-  const sign = async entries => {
-    const page = await openPage(viewerAnswer(entries, {kind: 'plain'}));
-    page.frame();
-    const drawn = [];
-    groups(page)[2].traverse(object => {
-      if (object.isMesh) drawn.push({what: `${object.geometry.type} ${object.material.color.getHexString()}`,
-        numbers: [...object.position.toArray(), ...object.quaternion.toArray(), ...object.geometry.attributes.position.array]});
-    });
-    return drawn;
-  };
-  // To a hundredth of a millimetre: the viewer tells a light's place to a thousandth, and the sign's rim is
-  // drawn a little outside its furthest light, so its size wavers by under a thousandth with the turn.
-  const most = (one, other) => one.reduce((far, n, i) => Math.max(far, Math.abs(n - other[i])), 0);
-  for (const [device, place] of [['AB12-3', 'bottom-2'], ['AB12-1', 'glass-3'], ['34CD-1', 'tray-1'], ['AB12-2', 'top-4'], ['34CD-13', 'cpu']]) {
-    const still = await sign({[device]: [place, 'out', 0, 'outer']});
-    assert.ok(still.length >= 5, `${device} in ${place} is drawn as a sign of ${still.length} pieces`);
-    for (const [facing, turn] of [['in', 0], ['out', 90], ['in', 215]]) {
-      const now = await sign({[device]: [place, facing, turn, 'outer']}), said = `${device} in ${place}, facing ${facing}, turned ${turn}`;
-      assert.deepEqual(now.map(piece => [piece.what, piece.numbers.length]), still.map(piece => [piece.what, piece.numbers.length]), said);
-      now.forEach((piece, i) => assert.ok(most(piece.numbers, still[i].numbers) < .01, `${said}: its ${piece.what} moved by ${most(piece.numbers, still[i].numbers)}`));
-    }
-  }
-});
-
-test('a case name nothing here knows draws the plain box and no ring, says so, and breaks nothing', async () => {
-  const page = await openPage(viewerAnswer({'AB12-3': ['front-2', 'out', 0, 'outer']}, {kind: 'a-case-of-2031'}));
-  assert.equal(page.machine.drawn, null);
-  assert.deepEqual(caseDrawn(page), ['A plain case']);
-  assert.equal(page.byId('scene-error').textContent, '');
-  assert.equal(page.byId('status').textContent,
-    'The other PC is in a case this PC knows no places of (a-case-of-2031): it is drawn as a plain box, and nothing can be placed in it.');
-  assert.equal(page.byId('status').dataset.state, 'bad');
-  assert.deepEqual(ringsDrawn(page), []);
-  assert.deepEqual(page.byId('deep').children, []);
-  assert.equal(page.byId('view-below').hidden, true);
-  // Its devices are listed, none with a place; one can still be lit, and a click in the drawing places nothing.
-  assert.equal(page.byId('devices').children.length, 17);
-  assert.deepEqual(picked(page.choose('AB12-3')), chosen('AB12-3'));
-  for (const view of ['corner', 'front', 'top', 'below']) {
-    page.view(view);
-    assert.deepEqual(page.click([0, 300, 0]), [], `a click in the middle, from the ${view}`);
-  }
-  // A map that names no case at all: nothing is drawn.
-  const none = await openPage(viewerAnswer({}, {kind: ''}));
-  assert.deepEqual(caseDrawn(none), []);
-  assert.equal(none.byId('status').textContent, 'The map of the other PC does not say which case it is in.');
+    assert.deepEqual(picked(page.click(inRing(page, place))), [entry('BEEF-6', place, 'outer')], `${place} from below`);
+  assert.deepEqual(picked(page.click(middleOf(page, 'BEEF-3'))), chosen('BEEF-3'));
 });
 
 // ---- the PC the page runs on: its own hubs ----------------------------------------------------
@@ -406,76 +245,8 @@ print(json.dumps([map_order.parse(json.dumps(order).encode(), own=True) == order
 `, JSON.stringify(orders)], {cwd: root, encoding: 'utf8'}));
 const press = (page, id) => {page.byId(id).dispatch('click'); return page.sent.splice(0);};
 
-test('a PC on its own with hubs: its own devices are listed alone and mapped by the same clicks, every order for the machine own', async () => {
-  const page = await openPage(viewerAnswer({}, {own: {kind: 'plain'}, slave: false})), all = [];
-  assert.deepEqual([Object.keys(page.answer).sort(), page.answer.machines, page.answer.own.machine], [['machines', 'own'], [], 'own']);
-  // The page says which PC it maps, in every place it named the other one, and offers no choice where there is one PC.
-  assert.deepEqual(['heading', 'steps-pc', 'has'].map(id => page.byId(id).textContent), ['Map this PC\'s lights', 'this PC', 'What is on this PC\'s fan hubs']);
-  assert.equal(page.doc.title, 'Map this PC\'s lights');
-  assert.deepEqual([page.byId('machines').hidden, page.byId('machines').children.length], [true, 0]);
-  assert.deepEqual([page.byId('status').textContent, page.byId('status').dataset.state], ['This PC\'s fan hub is held: 0 of 5 placed.', 'ok']);
-  assert.deepEqual(caseDrawn(page), ['A plain case']);
-  assert.equal(page.byId('devices').children.length, 5);
-  // A click on a row lights that device alone on this PC; a click on a ring puts it there, turned as one screwed on upright.
-  const chose = page.choose('C0DE-1'); all.push(...chose);
-  assert.deepEqual(chose, [{machine: 'own', order: 'test', picture: 'split', device: 'C0DE-1', minutes: 10}]);
-  assert.equal(page.byId('match').textContent, 'It is lit on this PC now. Click the ring where you see it.');
-  page.view('front');
-  const put = page.click(inRing(page, 'front-2')); all.push(...put);
-  assert.deepEqual(put, [{machine: 'own', order: 'entry', device: 'C0DE-1', place: 'front-2', facing: page.machine.drawn.places['front-2'].clockwise, turn: 135, layer: 'outer'}]);
-  // The same rules: of a place's two rings the inner one is inside the outer one; the cooler and its cap each go to the one place they have.
-  page.view('top');
-  assert.deepEqual(picked(page.click(inRing(page, 'top-2', 'inner'))), [{machine: 'own', order: 'entry', device: 'C0DE-1', place: 'top-2', layer: 'inner'}]);
-  assert.deepEqual(picked(page.click(toward(page, 'top-2', 'outer', 'up', 50))), [{machine: 'own', order: 'entry', device: 'C0DE-1', place: 'top-2', layer: 'outer'}]);
-  all.push(...page.choose('C0DE-14'));
-  page.view('glass');
-  const capped = page.click(inRing(page, 'cpu')); all.push(...capped);
-  assert.deepEqual(picked(capped), [{machine: 'own', order: 'entry', device: 'C0DE-14', place: 'cpu-cap', layer: 'outer'}], 'a click on the cooler\'s ring with its cap chosen puts the cap into the cap\'s own place');
-  // Every fan lit, and back to the theme: this PC's own, both.
-  const [on] = press(page, 'all-on'), [off] = press(page, 'all-off'); all.push(on, off);
-  assert.deepEqual([on, off], [{machine: 'own', order: 'test', picture: 'split', device: '', minutes: 10}, {machine: 'own', order: 'test', picture: 'off', device: '', minutes: 1}]);
-  assert.deepEqual(contractTakes(all), all.map(() => true));
-  assert.ok(all.every(order => order.machine === 'own'), 'no order of this page names a slave');
-});
-
-test('a placed device of this PC is turned, turned over, said and taken out by the page\'s buttons, and the drawn fan never turns', async () => {
-  const page = await openPage(viewerAnswer({}, {own: {kind: 'plain', entries: OWN_FANS}, slave: false})), all = [];
-  assert.equal(page.byId('status').textContent, 'This PC\'s fan hub is held: 2 of 5 placed.');
-  page.view('front');
-  // A click on the drawn fan chooses it, as a click on its row does.
-  const chose = page.click(middleOf(page, 'C0DE-1')); all.push(...chose);
-  assert.deepEqual(chose, [{machine: 'own', order: 'test', picture: 'split', device: 'C0DE-1', minutes: 10}]);
-  const entry = {machine: 'own', order: 'entry', device: 'C0DE-1', place: 'front-2', facing: 'out', turn: 135, layer: 'outer'};
-  // Turn: one light on, the entry's turn alone; the other button the other way; the tail's button the other facing and the turn as it is.
-  const [right] = press(page, 'turn-right'), [left] = press(page, 'turn-left'), [flipped] = press(page, 'flip'); all.push(right, left, flipped);
-  assert.deepEqual([{...right, turn: 0}, {...left, turn: 0}], [{...entry, turn: 0}, {...entry, turn: 0}]);
-  assert.deepEqual([right.turn, left.turn].sort((a, b) => a - b), [105, 165], 'a QX\'s ring has twelve lights: thirty degrees a light, either way');
-  assert.deepEqual(flipped, {...entry, facing: 'in'});
-  // Its owner's words: which way it blows, how big it is; the other layer; and out of its place.
-  const blows = press(page, 'intake'), [layer] = press(page, 'layer'), [gone] = press(page, 'forget'); all.push(...blows, layer, gone);
-  assert.deepEqual(blows, [{machine: 'own', order: 'air', device: 'C0DE-1', air: 'intake'}]);
-  assert.deepEqual([layer, gone], [{...entry, layer: 'inner'}, {machine: 'own', order: 'forget', device: 'C0DE-1'}]);
-  page.doc.querySelectorAll('[data-size]').find(button => button.dataset.size === '140').dispatch('click');
-  const [size] = page.sent.splice(0); all.push(size);
-  assert.deepEqual(size, {machine: 'own', order: 'size', device: 'C0DE-1', size: 140});
-  assert.deepEqual(contractTakes(all), all.map(() => true));
-  // The drawn fan is a sign that stands still: the same pieces at the same places whatever its entry's turn and facing.
-  const sign = async entries => {
-    const other = await openPage(viewerAnswer({}, {own: {kind: 'plain', entries}, slave: false}));
-    other.frame();
-    const drawn = [];
-    groups(other)[2].traverse(object => {
-      if (object.isMesh) drawn.push({what: `${object.geometry.type} ${object.material.color.getHexString()}`, numbers: [...object.position.toArray(), ...object.quaternion.toArray(), ...object.geometry.attributes.position.array]});
-    });
-    return drawn;
-  };
-  const still = await sign({'C0DE-1': ['front-2', 'out', 135, 'outer']}), turned = await sign({'C0DE-1': ['front-2', 'in', 15, 'outer']});
-  assert.deepEqual(turned.map(piece => [piece.what, piece.numbers.length]), still.map(piece => [piece.what, piece.numbers.length]));
-  assert.ok(turned.every((piece, i) => piece.numbers.every((n, k) => Math.abs(n - still[i].numbers[k]) < .01)), 'no piece of the sign moved');
-});
-
 test('a master with hubs of its own and a slave maps either: two buttons say which, and each order names the PC it is for', async () => {
-  const page = await openPage(viewerAnswer(WHOLE_TOP, {own: {kind: 'plain', entries: OWN_FANS}}));
+  const page = await openPage(viewerAnswer(OTHER_FANS, {own: {kind: 'plain', entries: OWN_FANS}}));
   const buttons = () => page.byId('machines').children.map(button => [button.textContent, button.getAttribute('aria-pressed')]);
   // It opens on the PC it runs on.
   assert.deepEqual([page.byId('machines').hidden, buttons()], [false, [['This PC', 'true'], ['The other PC', 'false']]]);
@@ -485,12 +256,12 @@ test('a master with hubs of its own and a slave maps either: two buttons say whi
   page.byId('machines').children[1].dispatch('click');
   assert.deepEqual(buttons(), [['This PC', 'false'], ['The other PC', 'true']]);
   assert.deepEqual(['heading', 'steps-pc', 'has', 'status'].map(id => page.byId(id).textContent),
-    ['Map the other PC\'s lights', 'the other PC', 'What the other PC has', 'The other PC is on the line: 6 of 17 placed.']);
-  assert.deepEqual([caseDrawn(page), page.byId('devices').children.length, page.byId('chosen').textContent], [['Corsair 7000D AIRFLOW'], 17, 'None yet: click one below.']);
-  assert.deepEqual(page.choose('AB12-13'), [{machine: '1', order: 'test', picture: 'split', device: 'AB12-13', minutes: 10}]);
+    ['Map the other PC\'s lights', 'the other PC', 'What the other PC has', 'The other PC is on the line: 3 of 8 placed.']);
+  assert.deepEqual([caseDrawn(page), page.byId('devices').children.length, page.byId('chosen').textContent], [['Corsair 7000D AIRFLOW'], 8, 'None yet: click one below.']);
+  assert.deepEqual(page.choose('BEEF-2'), [{machine: '1', order: 'test', picture: 'split', device: 'BEEF-2', minutes: 10}]);
   page.view('front');
   const slave = page.answer.machines[0], at = new T.Vector3(...slave.drawn.places['front-1'].at).addScaledVector(new T.Vector3(...slave.drawn.places['front-1'].up), 6).toArray();
-  assert.deepEqual(picked(page.click(at)), [{machine: '1', order: 'entry', device: 'AB12-13', place: 'front-1', layer: 'outer'}]);
+  assert.deepEqual(picked(page.click(at)), [{machine: '1', order: 'entry', device: 'BEEF-2', place: 'front-1', layer: 'outer'}]);
   assert.equal(page.byId('match').textContent, 'It is lit on the other PC now. Click the ring where you see it.');
   // And back: nothing of the other PC's choice comes along.
   page.byId('machines').children[0].dispatch('click');
@@ -522,7 +293,7 @@ test('what the page shows of this PC\'s map is what the app says at its next loo
 });
 
 test('a click\'s second order goes to the PC the click was for, though the other PC is chosen before the first is answered', async () => {
-  const page = await openPage(viewerAnswer(WHOLE_TOP, {own: {kind: 'plain', entries: OWN_FANS}}));
+  const page = await openPage(viewerAnswer(OTHER_FANS, {own: {kind: 'plain', entries: OWN_FANS}}));
   page.view('front');
   page.click(middleOf(page, 'C0DE-1'));
   // Exhaust, for a fan that faces out: its owner's word first and, once that is answered, its facing for the lights.
@@ -532,26 +303,12 @@ test('a click\'s second order goes to the PC the click was for, though the other
   for (let turn = 0; turn < 5; turn++) await new Promise(done => setImmediate(done));
   assert.deepEqual(page.sent.splice(0), [{machine: 'own', order: 'entry', device: 'C0DE-1', place: 'front-2', facing: 'in', turn: 135, layer: 'outer'}]);
   // ... and the other PC's page is as it was: no order of its own, its own status.
-  assert.equal(page.byId('status').textContent, 'The other PC is on the line: 6 of 17 placed.');
-  assert.deepEqual(page.choose('AB12-13'), [{machine: '1', order: 'test', picture: 'split', device: 'AB12-13', minutes: 10}]);
+  assert.equal(page.byId('status').textContent, 'The other PC is on the line: 3 of 8 placed.');
+  assert.deepEqual(page.choose('BEEF-2'), [{machine: '1', order: 'test', picture: 'split', device: 'BEEF-2', minutes: 10}]);
   // The buttons show the PC as the newest look has it: after a look that placed a fan of this PC's, choosing this PC shows it placed.
-  await page.look(viewerAnswer(WHOLE_TOP, {own: {kind: 'plain', entries: {...OWN_FANS, 'C0DE-3': ['rear-1', 'out', 0, 'outer']}}}));
+  await page.look(viewerAnswer(OTHER_FANS, {own: {kind: 'plain', entries: {...OWN_FANS, 'C0DE-3': ['rear-1', 'out', 0, 'outer']}}}));
   page.byId('machines').children[0].dispatch('click');
   assert.deepEqual([page.byId('heading').textContent, page.byId('status').textContent], ['Map this PC\'s lights', 'This PC\'s fan hub is held: 3 of 5 placed.']);
-});
-
-test('this PC\'s own 7000D is drawn as a case alone, with no power supply its map does not name; the other PC\'s is drawn as it was', async () => {
-  // (the power supply is the one part of the case's drawing with a name of its own: counted by that name)
-  const supplies = page => groups(page)[0].children.reduce((count, drawn) => count + drawn.children.filter(part => part.name === 'Corsair HX1200i SHIFT').length, 0);
-  const page = await openPage(viewerAnswer(WHOLE_TOP, {own: {kind: '7000d', entries: OWN_FANS}}));
-  assert.deepEqual([page.byId('heading').textContent, caseDrawn(page), supplies(page)], ['Map this PC\'s lights', ['Corsair 7000D AIRFLOW'], 0]);
-  page.byId('machines').children[1].dispatch('click');
-  assert.deepEqual([page.byId('heading').textContent, caseDrawn(page), supplies(page)], ['Map the other PC\'s lights', ['Corsair 7000D AIRFLOW'], 1]);
-  page.byId('machines').children[0].dispatch('click');
-  assert.deepEqual([caseDrawn(page), supplies(page)], [['Corsair 7000D AIRFLOW'], 0]);
-  // A master with no hubs of its own draws its slave's case with its power supply.
-  const plain = await openPage(viewerAnswer(WHOLE_TOP));
-  assert.deepEqual([caseDrawn(plain), supplies(plain)], [['Corsair 7000D AIRFLOW'], 1]);
 });
 
 test('what stands between a person and this PC\'s map is said in the page\'s status, and a PC with no hubs of its own sees the page as it was', async () => {
@@ -568,14 +325,14 @@ test('what stands between a person and this PC\'s map is said in the page\'s sta
     ['This PC\'s map does not say which case it is in. Say it on this PC first: python3 -m ledlab.machine case NAME.', [], 5]);
   assert.deepEqual(caseless.choose('C0DE-1'), [{machine: 'own', order: 'test', picture: 'split', device: 'C0DE-1', minutes: 10}], 'a device can still be lit alone');
   // The app does not say, and a slave is paired: the slave is mapped, as on any master.
-  assert.deepEqual((await status(viewerAnswer({}, {own: null}))).slice(0, 2), ['Map the other PC\'s lights', 'The other PC is on the line: 0 of 17 placed.']);
+  assert.deepEqual((await status(viewerAnswer({}, {own: null}))).slice(0, 2), ['Map the other PC\'s lights', 'The other PC is on the line: 0 of 8 placed.']);
   // A PC with no hubs of its own: the viewer says no `own`, and the page speaks of the other PC alone, word for word.
   const plain = await openPage(viewerAnswer({}));
   assert.deepEqual([Object.keys(plain.answer), plain.byId('machines').hidden, plain.byId('machines').children.length], [['machines'], true, 0]);
   assert.deepEqual(['heading', 'steps-pc', 'has', 'status'].map(id => plain.byId(id).textContent),
-    ['Map the other PC\'s lights', 'the other PC', 'What the other PC has', 'The other PC is on the line: 0 of 17 placed.']);
+    ['Map the other PC\'s lights', 'the other PC', 'What the other PC has', 'The other PC is on the line: 0 of 8 placed.']);
   assert.equal(plain.doc.title, 'Map the other PC\'s lights');
-  assert.deepEqual(plain.choose('AB12-3'), [{machine: '1', order: 'test', picture: 'split', device: 'AB12-3', minutes: 10}]);
+  assert.deepEqual(plain.choose('BEEF-3'), [{machine: '1', order: 'test', picture: 'split', device: 'BEEF-3', minutes: 10}]);
   // ... and those words are the ones the page's own file has, so a page whose script has not run yet says the same.
   const html = readFileSync(new URL('machine-map.html', ledlab), 'utf8');
   for (const words of ['<h1 id="heading">Map the other PC\'s lights</h1>', '<span id="steps-pc">the other PC</span>', '<h2 id="has">What the other PC has</h2>',

@@ -51,10 +51,14 @@ class Policy:
     TYPIST = '/run/rgb-numpad.sock'
 
     def __init__(self, own=(), tree=None, home=None, runtime=None, ports=None, programs=None, cards=(),
-                 own_net=False, nodename='', here=None):
+                 own_net=False, nodename='', here=None, mirror=None):
         clean = lambda p: os.path.normpath(str(p)).rstrip('/') if p else None
         self.own = tuple(clean(p) + '/' for p in own if p)
         self.tree = clean(tree)
+        # The checkout a PC's own tests run in (sandbox.Run.mirror_of): links into the checkout
+        # beside a copy of those tests, so a write there would land in the checkout. Read as it
+        # is, written never, as the checkout is.
+        self.mirror = clean(mirror)
         self.home = clean(home)
         self.runtime = clean(runtime)
         # The sandbox's own folder (unit.py, the guards, the reporter): where this file lies, one up.
@@ -77,6 +81,7 @@ class Policy:
     @classmethod
     def from_environment(cls):
         return cls(own=_list('RGB_SANDBOX_OWN') or (), tree=os.environ.get('RGB_SANDBOX_TREE'),
+                   mirror=os.environ.get('RGB_SANDBOX_MIRROR'),
                    home=os.environ.get('RGB_SANDBOX_HOME'), runtime=os.environ.get('RGB_SANDBOX_RUNTIME'),
                    ports=_list('RGB_SANDBOX_PORTS') or {}, programs=_list('RGB_SANDBOX_PROGRAMS') or {},
                    cards=_list('RGB_SANDBOX_CARDS') or (), own_net=os.environ.get('RGB_SANDBOX_NET') == 'own',
@@ -123,6 +128,11 @@ class Policy:
         if self._mine(path):
             if writes and path in self.locks:
                 return "take the screen saver's lock, which the real screen saver holds while it shows"
+            return None
+        if self.mirror and (path == self.mirror or path.startswith(self.mirror + '/')):
+            if writes and '/__pycache__/' not in path:
+                return (f"write {os.path.relpath(path, self.mirror)} into the checkout a PC's own tests run in "
+                        '(a test writes in its own folders)')
             return None
         if self.tree and (path == self.tree or path.startswith(self.tree + '/')):
             if writes and '/__pycache__/' not in path:

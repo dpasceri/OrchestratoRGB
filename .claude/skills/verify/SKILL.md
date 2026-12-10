@@ -32,12 +32,16 @@ A few minutes: it runs every test.
   owner's home and the checkout are read-only to everything a test runs, a
   disk mounted inside them too, and the owner's private folders are seen
   empty (where the machine allows less, only Python's open() is kept from
-  them).
+  them). The PC's own tests (`tests` in the PC's own folder,
+  `~/.local/state/rgb/tests`) run with them, counted apart: what is true of
+  one PC is tested there and never in the repository (AGENTS.md, "What goes in
+  the repository").
 
 It runs the checks as HEAD has them, so a change cannot grade itself (`--here`
 runs the tree's own, to try a change to the checks). Answer every checklist
 question it prints, a line each, in the commit message. One file again, in the
-same sandbox, judged the same way: `python3 tools/verify/sandbox/run.py tests/<file>`.
+same sandbox, judged the same way: `python3 tools/verify/sandbox/run.py tests/<file>`
+(one of the PC's own: its path, `~/.local/state/rgb/tests/test_x_here.py`).
 
 ## 2. By what the change touches
 

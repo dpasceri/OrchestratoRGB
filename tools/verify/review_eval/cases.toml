@@ -21,7 +21,7 @@
 #   held_out    findable incidents only: true for the held-out third ([draw] below)
 #   note        anything more; for a control, why it is taken to be clean
 #
-# Commits are named by their first seven characters, as commit messages name them. tests/test_review_eval.py checks the whole file.
+# Commits are named by their first seven characters, as commit messages name them.
 
 # The held-out third, drawn before any reviewer's output existed:
 #   sorted(random.Random(seed).sample(sorted(pool), 7))

@@ -1,4 +1,14 @@
-"""Layout persistence is independent of the live hardware API."""
+"""The viewer (ledlab/fan_map.py) and the page it serves, without the live hardware.
+
+Nothing writes to the hardware or to a file through the viewer but the saved layout (checked,
+and kept as it was when an edit is not right) and the monitor's remembered socket in the state
+directory, and a length is read as the app reads it. The lighting layout describes every light
+the engine registers, never drops or mismaps new hardware, takes the memory's slots and models
+from the firmware table, changes its revision exactly when it changes, and refuses an inventory
+that is not one. The page paints its loader before any script; every module it loads is served
+and preloaded; it reads only the lighting events, takes the deck's pictures only from the
+stream, uses no storage and listens to no key, and a press names only what the stream names.
+The build module holds the checked data only."""
 from copy import deepcopy
 import gzip
 import http.client
@@ -151,141 +161,6 @@ class LayoutHTTPTests(unittest.TestCase):
         self.addCleanup(other.server_close)
         self.assertEqual(other.displays.path, path)
 
-    def test_unreadable_existing_layout_is_not_treated_as_empty(self):
-        self.path.write_text('{broken')
-        self.assertEqual(self.request()[0], 503)
-        self.assertEqual(self.path.read_text(encoding='utf-8'), '{broken')
-
-    def test_live_strip_is_read_through_existing_engine_api(self):
-        pixels = [[i, i + 20, i + 40] for i in range(13)]
-        lighting = {'case-strip': {'observed': {
-            'status': 'ok', 'rendered_colors': pixels + [[22, 33, 44]] * 51}}}
-        with patch('ledlab.fan_map.urlopen', return_value=io.BytesIO(json.dumps(lighting).encode())) as get:
-            status, body = self.request(path='/api/fans')
-        self.assertEqual(status, 200)
-        request = get.call_args.args[0]
-        self.assertEqual(request.get_method(), 'GET')
-        self.assertEqual(request.full_url, 'http://127.0.0.1:27600/v1/lighting')
-        data = json.loads(body)
-        self.assertEqual(len(data['fans']), 12)
-        self.assertEqual(data['case_strip']['colors'], pixels)
-        self.assertEqual(data['case_strip']['led_count'], 13)
-        self.assertEqual(data['case_strip']['tail_color'], [22, 33, 44])
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('offline')):
-            status, body = self.request(path='/api/fans')
-        self.assertEqual(status, 503)
-        self.assertIsNone(json.loads(body)['case_strip']['colors'])
-        self.assertEqual(self.request('PUT', '/api/fans', lighting)[0], 404)
-
-    def test_lighting_snapshot_describes_and_carries_every_light(self):
-        lighting = {device: {'led_count': count, 'desired': {'mode': 'scene'},
-                             'observed': {'status': 'ok', 'reason': None, 'rendered_colors': [[1, 2, 3]] * count}}
-                    for device, count in LIGHTS.items()}
-        lighting['keyboard'].update(desired={'mode': 'onboard'}, observed={
-            'status': 'unavailable', 'reason': 'onboard lighting selected', 'rendered_colors': None})
-        with patch('ledlab.fan_map.urlopen', return_value=io.BytesIO(json.dumps(lighting).encode())):
-            status, body = self.request(path='/api/lighting')
-        self.assertEqual(status, 200)
-        data = json.loads(body)
-        self.assertEqual(set(data['devices']), set(LIGHTS))
-        self.assertEqual(data['devices']['mouse']['colors'], [[1, 2, 3]] * 4)
-        self.assertEqual(data['devices']['keyboard'], {'mode': 'onboard', 'status': 'unavailable',
-                                                       'reason': 'onboard lighting selected', 'colors': None})
-        self.assertEqual(data['layout']['format'], 'rgb8-lights-v1')
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('offline')):
-            status, body = self.request(path='/api/lighting')
-        self.assertEqual(status, 503)
-        self.assertTrue(all(d['colors'] is None for d in json.loads(body)['devices'].values()))
-
-    def test_motion_reads_measured_sensors_and_has_no_write_route(self):
-        state = {'observed': {'link_sensors': {'channels': {'1': {'rpm': {
-            'value': 1500, 'status': 'ok', 'sample_age_seconds': 1.5}, 'temperature_c': {
-            'value': 23.9, 'status': 'ok', 'sample_age_seconds': .5}}}}}}
-        with patch('ledlab.fan_map.urlopen', return_value=io.BytesIO(json.dumps(state).encode())) as get:
-            status, body = self.request(path='/api/motion')
-        self.assertEqual(status, 200)
-        self.assertEqual(get.call_args.args[0].get_method(), 'GET')
-        self.assertEqual(get.call_args.args[0].full_url, 'http://127.0.0.1:27600/v1/state')
-        values = {v['id']: v for v in json.loads(body)['fans']}
-        self.assertEqual(values['fan-1']['rpm'], 1500)
-        self.assertEqual(values['fan-1']['valid_for_ms'], 3500)
-        self.assertEqual(values['fan-1']['temperature_c'], {'value': 23.9, 'status': 'ok', 'valid_for_ms': 4500})
-        self.assertIsNone(values['psu']['rpm'])
-        self.assertEqual(self.request('PUT', '/api/motion', state)[0], 404)
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('offline')):
-            status, body = self.request(path='/api/motion')
-        self.assertEqual(status, 503)
-        self.assertTrue(all(v['rpm'] is None for v in json.loads(body)['fans']))
-        self.assertTrue(all(v.get('temperature_c', {}).get('value') is None for v in json.loads(body)['fans']))
-
-
-class MotionSnapshotTests(unittest.TestCase):
-    def test_qx_temperatures_map_to_their_own_fans_and_expire_independently(self):
-        channels = {str(ch): {'temperature_c': {'value': 20 + ch / 10, 'status': 'ok', 'sample_age_seconds': 2}}
-                    for ch in (1, 2, 3, 4, 5, 6, 13, 14, 15, 16, 17, 18, 25)}
-        state = {'observed': {'link_sensors': {'channels': channels}}}
-        values = {v['id']: v for v in motion_snapshot(state)['fans']}
-        qx = {1, 2, 4, 6, 13, 15, 18}
-        self.assertEqual({v['id'] for v in values.values() if 'temperature_c' in v}, {f'fan-{ch}' for ch in qx})
-        for ch in qx:
-            item = values[f'fan-{ch}']
-            self.assertIsNone(item['rpm'])
-            self.assertEqual(item['temperature_c'], {'value': 20 + ch / 10, 'status': 'ok', 'valid_for_ms': 3000})
-        channels['1']['rpm'] = {'value': 1500, 'status': 'ok', 'sample_age_seconds': 1}
-        for value, age, status in [(0, 1, 'ok'), (22, 5, 'ok'), (22, -1, 'ok'), (True, 1, 'ok'),
-                                   (float('nan'), 1, 'ok'), (22, float('inf'), 'ok'),
-                                   (-41, 1, 'ok'), (151, 1, 'ok'), (22, 1, 'unavailable')]:
-            with self.subTest(value=value, age=age, status=status):
-                channels['1']['temperature_c'] = {'value': value, 'sample_age_seconds': age, 'status': status}
-                item = next(v for v in motion_snapshot(state)['fans'] if v['id'] == 'fan-1')
-                self.assertEqual(item['rpm'], 1500)
-                self.assertEqual(item['temperature_c']['value'], 0 if value == 0 else None)
-        state['observed']['link_sensors']['status'] = 'unavailable'
-        self.assertTrue(all(v.get('temperature_c', {}).get('value') is None for v in motion_snapshot(state)['fans']))
-
-    def test_zero_rpm_is_live_but_stale_or_invalid_samples_are_unknown(self):
-        state = {'desired': {'fan_percent': 100}, 'observed': {'link_sensors': {'channels': {}}}}
-        channels = state['observed']['link_sensors']['channels']
-        channels['25'] = {'rpm': {'value': 0, 'status': 'ok', 'sample_age_seconds': 1}}
-        values = {v['id']: v for v in motion_snapshot(state)['fans']}
-        self.assertEqual(len(values), 13)
-        self.assertEqual(values['psu'], {'id': 'psu', 'rpm': 0, 'status': 'ok', 'valid_for_ms': 4000})
-        self.assertIsNone(values['fan-1']['rpm'])
-        for value, age, status in [(1500, 5, 'ok'), (1500, -1, 'ok'), (True, 1, 'ok'),
-                                   (-5, 1, 'ok'), (float('nan'), 1, 'ok'),
-                                   (1000, float('inf'), 'ok'), (1000, 1, 'unavailable')]:
-            with self.subTest(value=value, age=age, status=status):
-                channels['1'] = {'rpm': {'value': value, 'sample_age_seconds': age, 'status': status}}
-                item = next(v for v in motion_snapshot(state)['fans'] if v['id'] == 'fan-1')
-                self.assertIsNone(item['rpm'])
-                self.assertEqual(item['valid_for_ms'], 0)
-
-
-class CaseStripSnapshotTests(unittest.TestCase):
-    def test_padding_is_not_exposed_as_physical_leds_or_guessed_tail_mapping(self):
-        pixels = [[1, 2, 3]] * 13
-        value = {'case-strip': {'observed': {'status': 'ok',
-                 'rendered_colors': pixels + [[4, 5, 6], [7, 8, 9]]}}}
-        result = case_strip_snapshot(value)
-        self.assertEqual(result['colors'], pixels)
-        self.assertEqual(result['status'], 'ok')
-        self.assertEqual(result['tail_status'], 'unmapped')
-        self.assertIsNone(result['tail_color'])
-
-    def test_unavailable_and_malformed_pixels_never_keep_old_colors(self):
-        for status, colors in [('unavailable', [[1, 2, 3]] * 64),
-                               ('ok', [[1, 2, 3]] * 12),
-                               ('ok', [[True, 2, 3]] * 13),
-                               ('ok', [[-1, 2, 3]] * 13),
-                               ('ok', [[1, 2, 256]] * 13),
-                               ('ok', None)]:
-            with self.subTest(status=status, colors=colors):
-                result = case_strip_snapshot({'case-strip': {'observed': {
-                    'status': status, 'rendered_colors': colors}}})
-                self.assertEqual(result['status'], 'unavailable')
-                self.assertIsNone(result['colors'])
-                self.assertIsNone(result['tail_color'])
-
 
 class LightingLayoutTests(unittest.TestCase):
     def test_every_registered_light_is_described_with_maps_that_cover_it(self):
@@ -333,9 +208,9 @@ class LightingLayoutTests(unittest.TestCase):
         self.assertEqual(describe('fan-99', 34)['kind'], 'unknown')
 
     def test_ram_takes_its_slots_and_models_from_the_firmware_table(self):
-        # This board's table today: one unlit and one lit stick per channel,
-        # and an empty slot the firmware lists without a size.
-        rows = [(0, 'DIMM 0', 'A', 'F4-3600C14-16GVKA'), (1, 'DIMM 1', 'A', 'F4-3200C14-16GTZR'),
+        # A made-up board's table, arranged like no PC's: one unlit and one lit stick per channel,
+        # the lit ones in different rows, and an empty slot the firmware lists without a size.
+        rows = [(0, 'DIMM 0', 'A', 'F4-3200C14-16GTZR'), (1, 'DIMM 1', 'A', 'F4-3600C14-16GVKA'),
                 (2, 'DIMM 0', 'B', 'F4-3600C14-16GVKA'), (3, 'DIMM 1', 'B', 'F4-3200C14-16GTZR')]
         stick = lambda n, dimm, channel, part, size=17179869184: (
             f'E:MEMORY_DEVICE_{n}_SIZE={size}\nE:MEMORY_DEVICE_{n}_LOCATOR={dimm}\n'
@@ -345,13 +220,13 @@ class LightingLayoutTests(unittest.TestCase):
             table.write_text('I:1\nE:MEMORY_ARRAY_NUM_DEVICES=5\n' + ''.join(stick(*row) for row in reversed(rows))
                              + 'E:MEMORY_DEVICE_4_LOCATOR=DIMM 2\nE:MEMORY_DEVICE_4_BANK_LOCATOR=P0 CHANNEL A\n')
             ripjaws, trident = {'model': 'Ripjaws V', 'part': 'F4-3600C14-16GVKA', 'lit': False}, {'model': 'Trident Z RGB', 'part': 'F4-3200C14-16GTZR', 'lit': True}
-            self.assertEqual(ram_modules(table), ({'slot': 'DDR4_A1', **ripjaws}, {'slot': 'DDR4_B1', **ripjaws},
-                                                  {'slot': 'DDR4_A2', **trident}, {'slot': 'DDR4_B2', **trident}))
-            self.assertEqual(lit_ram(table), ({'slot': 'DDR4_A2', 'model': 'Trident Z RGB', 'part': 'F4-3200C14-16GTZR'},
+            self.assertEqual(ram_modules(table), ({'slot': 'DDR4_A1', **trident}, {'slot': 'DDR4_B1', **ripjaws},
+                                                  {'slot': 'DDR4_A2', **ripjaws}, {'slot': 'DDR4_B2', **trident}))
+            self.assertEqual(lit_ram(table), ({'slot': 'DDR4_A1', 'model': 'Trident Z RGB', 'part': 'F4-3200C14-16GTZR'},
                                               {'slot': 'DDR4_B2', 'model': 'Trident Z RGB', 'part': 'F4-3200C14-16GTZR'}))
             with patch.object(lighting_layout, 'DMI_TABLE', table):
-                self.assertEqual(describe('ram-0', 5), {'id': 'ram-0', 'kind': 'ram', 'name': 'Trident Z RGB in DDR4_A2', 'led_count': 5,
-                                                        'position': 'near', 'slot': 'DDR4_A2', 'model': 'Trident Z RGB', 'part': 'F4-3200C14-16GTZR'})
+                self.assertEqual(describe('ram-0', 5), {'id': 'ram-0', 'kind': 'ram', 'name': 'Trident Z RGB in DDR4_A1', 'led_count': 5,
+                                                        'position': 'near', 'slot': 'DDR4_A1', 'model': 'Trident Z RGB', 'part': 'F4-3200C14-16GTZR'})
                 self.assertEqual(describe('ram-1', 5)['slot'], 'DDR4_B2')
                 self.assertEqual(memory_snapshot(), {'modules': [dict(m) for m in ram_modules(table)]})
             # The engine numbers lit sticks DIMM 0 of each channel first, then

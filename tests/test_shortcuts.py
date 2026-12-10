@@ -1,12 +1,8 @@
 import threading
-import time
 import unittest
-import zlib
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
-from PIL import Image
-
-from ledlab import deck_icons, engine, key_icons
+from ledlab import key_icons
 from ledlab.controls import Controls
 from ledlab import shortcuts as shortcutsmod
 from ledlab.shortcuts import Shortcuts, launch_keys, paint_shortcut_keys
@@ -43,7 +39,7 @@ class ShortcutTests(unittest.TestCase):
         cmd = calls[0]
         self.assertEqual(cmd[:2], ['systemd-run', '--user'])     # outlives this service
         self.assertIn('ExitType=cgroup', cmd)
-        self.assertEqual(cmd[cmd.index('--') + 1:], ['ptyxis', '--new-window'])
+        self.assertEqual(cmd[cmd.index('--') + 1:], ['made-up-launcher', 'second', '--new-window'])
 
     def test_a_double_press_opens_it_once(self):
         shortcuts = launcher(Mock(return_value=Mock(returncode=0)))
@@ -92,45 +88,6 @@ class ShortcutTests(unittest.TestCase):
         paint_shortcut_keys(keys, LAUNCHERS)
         self.assertTrue(all(keys[k] != (0, 0, 0) for k in LAUNCHERS))
         self.assertEqual(keys[0], (0, 0, 0))
-
-
-class ShortcutPictureTests(unittest.TestCase):
-    def bank(self, names):
-        bank = deck_icons.IconBank(start=False)
-        bank.frames = {name: [zlib.compress(Image.new('RGB', (160, 160), (i, 50, 90)).tobytes())
-                              for i in range(36)] for name in names}
-        bank.ready.set()
-        return bank
-
-    def test_ready_icons_cover_their_keys_others_keep_colors(self):
-        calls = []
-        fake = Mock()
-        fake.events.side_effect = lambda timeout: time.sleep(timeout) or ()   # no dial input
-        # True as the real deck says when it sent (deck.Deck.key_color): a None counted every key as
-        # unchanged, and the pass's heal then sent key 1 again whenever the pass took 0.1 s (under load)
-        fake.key_color.side_effect = lambda k, *rgb, force=False: calls.append(('color', k)) or True
-        fake.key_jpeg.side_effect = lambda k, jpeg: calls.append(('picture', k))
-        state = State(None)
-        controls = Controls(state, Mock(), launchers=LAUNCHERS)
-        bank = self.bank(list(key_icons.THEMES) + ['claude', 'terminal'])   # chatgpt not ready
-        with patch.object(engine.deckmod, 'Deck', return_value=fake):
-            deck = engine.Deck(controls, bank)
-        try:
-            deck.send(([(10, 20, 30)] * 12, 1.0, state.view(), 'beads', 0.0))
-            pictures = sorted(k for kind, k in calls if kind == 'picture')
-            colors = sorted(k for kind, k in calls if kind == 'color')
-            self.assertEqual(pictures, [0, 3, 4, 8, 9, 10, 11])      # 0 and 8: the number pad and Time Warp keys, always drawn
-            self.assertEqual(colors, [1, 2, 5, 6, 7])
-        finally:
-            deck.close(restore=False)
-
-    def test_a_pressed_shortcut_flashes_then_settles(self):
-        keys = deck_icons.ShortcutKeys(self.bank(['claude']), {3: 'claude'})
-        self.assertEqual(set(keys.pictures(0.0, 1.0, 100.0, {})), {3})
-        self.assertEqual(keys.pictures(0.0, 1.0, 100.01, {}), {})       # same frame: nothing new
-        flashing = keys.pictures(0.0, 1.0, 100.1, {3: 100.0})
-        self.assertEqual(set(flashing), {3})                            # live while pressed
-        self.assertEqual(set(keys.pictures(0.0, 1.0, 101.0, {3: 100.0})), {3})   # back to steady
 
 
 if __name__ == '__main__':

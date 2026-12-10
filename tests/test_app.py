@@ -1,11 +1,16 @@
+"""The app as a whole, with the hardware off: what it keeps (the power supply's channel never
+written, settings kept apart and private), one folder for a PC, readings never made up, the
+fans' floor as the API says it, one engine owning the hardware, the keyboard given its whole
+frame and only its command interface opened, devices handed back, the stand's reports, and
+the API's access rules (the token, the origin and the host, and nothing claimed that the
+hardware did not do)."""
 import concurrent.futures
-from contextlib import ExitStack, redirect_stdout
+from contextlib import ExitStack
 import http.client
 import io
 import json
 import os
 from pathlib import Path, PurePosixPath
-import socket
 import struct
 import subprocess
 import sys
@@ -17,7 +22,7 @@ from unittest.mock import patch, Mock
 
 from ledlab.api import AppAPI, Server
 from ledlab.app import StopEvent, lock_instance
-from ledlab.engine import FPS, IDLE_FPS, LCD_HZ, MAX_FPS, MOUSE_HZ, PACED_FPS, Hub, Output, Peripheral, frame_rate, rate_tick
+from ledlab.engine import Hub, Peripheral
 from ledlab import galleon, st100
 from ledlab.galleon import Galleon, MAX_DATA
 from ledlab.linkmap import STRAND_ORDER
@@ -31,27 +36,6 @@ class StateTests(unittest.TestCase):
     def setUp(self):
         self.state = State(None)
 
-    def test_invalid_batch_is_atomic(self):
-        before = self.state.snapshot()
-        with self.assertRaises(ValueError):
-            self.state.lighting({'fan-1': {'mode': 'solid', 'color': [1, 2, 3]},
-                                 'keyboard': {'mode': 'pixels', 'pixels': [[0, 0, 0]] * 147}})
-        self.assertEqual(self.state.snapshot(), before)
-
-    def test_validation_rejects_coercion_and_unsafe_ranges(self):
-        for value in (True, -1, 101, 0.1, '50', None):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                self.state.controls({'brightness_percent': value})
-        for value in (0, 9, 101, False, 50.0):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                self.state.fan('fan-1', {'percent': value})
-        for setting in ({'mode': 'solid', 'color': [1, 2, 256]},
-                        {'mode': 'solid', 'color': [True, 0, 0]},
-                        {'mode': 'scene', 'color': [0, 0, 0]},
-                        {'mode': 'shell', 'command': 'anything'}):
-            with self.assertRaises(ValueError):
-                self.state.lighting({'keyboard': setting})
-
     def test_onboard_mode_is_keyboard_mouse_stand_and_pad_only(self):
         self.state.lighting({'keyboard': {'mode': 'onboard'}, 'mouse': {'mode': 'onboard'},
                              'headset-stand': {'mode': 'onboard'}, 'mousepad': {'mode': 'onboard'}})
@@ -62,31 +46,6 @@ class StateTests(unittest.TestCase):
                 self.state.lighting({device: {'mode': 'onboard'}})
         with self.assertRaises(ValueError):
             self.state.lighting({'keyboard': {'mode': 'onboard', 'color': [1, 2, 3]}})
-
-    def test_persistence_failure_does_not_accept_setting(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'settings.json'
-            state = State(path)
-            before = state.snapshot()
-            with patch('ledlab.state.atomic_json', side_effect=OSError('disk full')):
-                with self.assertRaises(OSError):
-                    state.controls({'fan_percent': 30})
-            self.assertEqual(state.snapshot(), before)
-            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), State.kept(before))
-            self.assertEqual(json.loads(path.with_name('fan-dial.json').read_text(encoding='utf-8')), before['fan_dial'])
-            # The same when only the settings' file cannot be written, the dial's having gone through:
-            # after a restart the number that was not accepted is not there.
-            real = __import__('ledlab.state', fromlist=['atomic_json']).atomic_json
-
-            def settings_fail(target, value, *more):
-                if Path(target).name == 'settings.json':
-                    raise OSError('disk full')
-                return real(target, value, *more)
-            with patch('ledlab.state.atomic_json', side_effect=settings_fail):
-                with self.assertRaises(OSError):
-                    state.controls({'fan_percent': 30})
-            self.assertEqual(state.snapshot(), before)
-            self.assertEqual(State(path).snapshot(), before)
 
     def test_telemetry_remains_readable_while_settings_are_private(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -278,48 +237,6 @@ class FanTests(unittest.TestCase):
             self.state.changed = kept
         return (said[0], looks) if not then else (said, looks)
 
-    def numbers(self, **own):
-        return {**{ch: 50 for ch in STRAND_ORDER}, **{int(name[4:]): percent for name, percent in own.items()}}
-
-    def test_while_no_hub_is_held_it_says_why(self):
-        self.stage.lost("hub 7A00...0041 is another program's on this PC, and nothing of it was opened: the hub service runs here")
-        observed, _ = self.told()
-        self.assertEqual(observed['fan_control']['status'], 'unavailable')
-        self.assertIn('the hub service runs here', observed['fan_control']['reason'])
-        self.assertEqual(observed['hub']['status'], 'unavailable')
-        self.assertIn('the hub service runs here', self.telemetry.fan_error())
-
-    def test_the_hub_is_told_by_its_two_ends_with_what_is_plugged_in(self):
-        found = [linkhub.Device(1, 1, 0, '0100MADEUPSERIALOFAFAN00001', 'iCUE LINK QX RGB', 34, 'fan', True),
-                 linkhub.Device(25, 11, 2, '0B00MADEUPSERIALOFTHEPOWERSUPPLY25', 'HX1500i', 0, 'supply', True)]
-        self.stage.taken(SERIAL, found, '4.1.656')
-        observed, _ = self.told()
-        self.assertEqual(observed['hub']['device'], {'serial': '7A00...0041', 'firmware': '4.1.656', 'devices': {
-            '1': {'deviceId': '0100...0001', 'name': 'iCUE LINK QX RGB', 'profile': None},
-            '25': {'deviceId': '0B00...LY25', 'name': 'HX1500i', 'profile': None}}})
-        self.assertNotIn(SERIAL, str(observed))
-        self.assertNotIn('0100MADEUPSERIALOFAFAN00001', str(observed))
-
-    def test_a_command_is_acknowledged_only_once_the_hub_has_taken_its_speeds(self):
-        self.stage.taken(SERIAL, [])
-        observed, _ = self.told()
-        self.assertEqual(observed['fan_control']['status'], 'unavailable')      # held, and no speed has been taken yet
-        self.assertIn('not taken', observed['fan_control']['reason'])
-        self.stage.fans(self.numbers())
-        observed, looks = self.told()
-        self.assertEqual((observed['fan_control']['status'], observed['fan_control']['acknowledged']), ('ok', {'fan_percent': 50, 'fans': {}}))
-        self.assertEqual(looks, [1])                                            # nothing owed: it looks again in a second
-
-    def test_a_new_command_is_pending_until_the_hub_holds_it(self):
-        self.stage.taken(SERIAL, [])
-        self.stage.fans(self.numbers())
-        said, looks = self.told(lambda: self.state.fan('fan-13', {'percent': 85}),
-                                lambda: self.stage.fans(self.numbers(**{'fan-13': 85})))
-        self.assertEqual([observed['fan_control']['status'] for observed in said], ['ok', 'pending', 'ok'])
-        self.assertEqual(said[1]['fan_control']['acknowledged'], {'fan_percent': 50, 'fans': {}})     # the hub still holds the command before
-        self.assertEqual(said[2]['fan_control']['acknowledged'], {'fan_percent': 50, 'fans': {'fan-13': {'percent': 85}}})
-        self.assertEqual(looks, [1, 0.1, 1])                                    # while something is owed it looks again at once
-
     def test_a_number_under_the_floor_is_acknowledged_at_the_floor(self):
         self.state.controls({'fan_percent': 10})
         self.stage.taken(SERIAL, [])
@@ -327,44 +244,9 @@ class FanTests(unittest.TestCase):
         observed, _ = self.told()
         self.assertEqual((observed['fan_control']['status'], observed['fan_control']['acknowledged']['fan_percent']), ('ok', 10))
 
-    def test_tornado_mode_is_said_once_every_fan_is_at_its_most(self):
-        self.stage.taken(SERIAL, [])
-        self.state.blow(True)
-        self.stage.fans(self.numbers())
-        self.assertEqual(self.told()[0]['fan_control']['status'], 'unavailable')
-        self.stage.fans(dict.fromkeys(STRAND_ORDER, 100))
-        observed, _ = self.told()
-        self.assertEqual((observed['fan_control']['status'], observed['fan_control'].get('tornado')), ('ok', True))
-        self.assertEqual(observed['fan_control']['acknowledged'], {'fan_percent': 100, 'fans': {}})
-
-    def test_fans_held_loud_for_a_missing_reading_are_said_with_the_reason(self):
-        self.stage.taken(SERIAL, [])
-        self.stage.fans(dict.fromkeys(STRAND_ORDER, 70), 'a reading of the hub is missing, so every fan is held at 70 % or more')
-        observed, _ = self.told()
-        self.assertEqual(observed['fan_control']['status'], 'unavailable')
-        self.assertIn('a reading of the hub is missing', self.telemetry.fan_error())
-
-    def test_a_hub_that_went_takes_the_acknowledgement_with_it(self):
-        self.stage.taken(SERIAL, [])
-        self.stage.fans(self.numbers())
-        said, _ = self.told(lambda: self.stage.lost('no answer to command 0x06'), lambda: self.stage.taken(SERIAL, []),
-                            lambda: self.stage.fans(self.numbers()))
-        self.assertEqual([observed['fan_control']['status'] for observed in said], ['ok', 'unavailable', 'unavailable', 'ok'])
-        self.assertIn('no answer to command 0x06', said[1]['fan_control']['reason'])
-        self.assertIn('not taken', said[2]['fan_control']['reason'])            # taken again: its speeds are not known to be set
-
 
 
 class OwnershipTests(unittest.TestCase):
-    def test_unexpected_output_failure_is_visible_to_hotplug_owner(self):
-        def send(_):
-            raise RuntimeError('device encoder failed')
-        output = Output('failed-device', send)
-        output.submit(b'frame')
-        output.join(2)
-        self.assertFalse(output.is_alive())
-        self.assertIsInstance(output.error, RuntimeError)
-        output.stop()
 
     def test_second_owner_is_rejected_and_lock_is_released(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', {'XDG_RUNTIME_DIR': directory}):
@@ -412,35 +294,6 @@ class OwnershipTests(unittest.TestCase):
             keyboard.write_raw(bytes(MAX_DATA + 3))
         keyboard.transfer.assert_not_called()
 
-    def test_keyboard_counts_agree(self):
-        self.assertEqual(LIGHTS['keyboard'], galleon.LED_COUNT)
-        self.assertLessEqual(galleon.LED_COUNT * 3, MAX_DATA)
-        self.assertEqual(len(galleon.BAR_SLOTS), 7)
-        self.assertLess(max(galleon.BAR_SLOTS), galleon.LED_COUNT)
-        self.assertFalse(set(galleon.BAR_SLOTS) & set(galleon.KEY_INDEX.values()))
-
-    def test_keyboard_speaks_the_firmware_2_form(self):
-        # The reply is the one a real keyboard gave (firmware 2.3.88).
-        ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-        self.addCleanup(ours.close)
-        self.addCleanup(theirs.close)
-        keyboard = Galleon.__new__(Galleon)
-        keyboard.fd, keyboard.timeout, keyboard.firmware = ours.fileno(), 2.0, None
-        asked = []
-
-        def answer():
-            asked.append(theirs.recv(200))
-            theirs.send(bytes([0, 0, 0, 0x12]) + bytes(124))      # a late answer to an earlier command
-            theirs.send(bytes([0, 0, 0, 0x02, 0, 2, 3, 0x58, 0]) + bytes(119))
-
-        keyboard_side = threading.Thread(target=answer)
-        keyboard_side.start()
-        self.assertEqual(keyboard.get_firmware(), '2.3.88')
-        keyboard_side.join()
-        self.assertEqual(len(asked[0]), 129)
-        self.assertEqual(asked[0][:6], bytes([0x00, 0x00, 0x01, 0x00, 0x02, 0x13]))
-        self.assertFalse(any(asked[0][6:]))
-
     def test_keyboard_colours_fit_the_packets(self):
         keyboard = Galleon.__new__(Galleon)
         keyboard.transfer = Mock()
@@ -466,17 +319,6 @@ class OwnershipTests(unittest.TestCase):
         self.assertEqual(sent, struct.pack('<H', MAX_DATA) + bytes(2) + galleon.DATA_SET_COLOR
                          + colours + bytes(MAX_DATA - len(colours)))
 
-    def test_keyboard_login_comes_before_anything_else(self):
-        keyboard = Galleon.__new__(Galleon)
-        keyboard.transfer = Mock(return_value=bytes(128))
-        keyboard.firmware = None
-        with patch('ledlab.galleon.time.sleep'):
-            keyboard.begin()
-        first, token = keyboard.transfer.call_args_list[0].args
-        self.assertEqual(first, galleon.CMD_LOGIN)
-        self.assertEqual(len(token), 4)
-        self.assertEqual(keyboard.transfer.call_args_list[1].args[0], galleon.CMD_SOFTWARE_MODE)
-
     def test_keyboard_opens_only_its_command_interface(self):
         # Interface 0 is the one the PC types through: a node that describes itself as a
         # keyboard must be refused even if the numbering says it is interface 1.
@@ -484,7 +326,7 @@ class OwnershipTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             node = Path(directory, 'device')
             node.mkdir()
-            (node / 'uevent').write_text('HID_ID=0003:00001B1C:00002B0C\nHID_PHYS=usb-0000:0a:00.1-3.1/input1\n')
+            (node / 'uevent').write_text('HID_ID=0003:00001B1C:00002B0C\nHID_PHYS=usb-0000:2b:00.3-2/input1\n')
             (node / 'report_descriptor').write_bytes(typing)
             with patch('ledlab.galleon.glob.glob', return_value=[str(node / 'uevent')]):
                 with self.assertRaisesRegex(OSError, 'not its command interface'):
@@ -506,13 +348,6 @@ class OwnershipTests(unittest.TestCase):
         if thread is not None:
             thread.join(2)
 
-    def test_peripheral_reports_why_it_is_absent(self):
-        peripheral = Peripheral('keyboard', Mock(side_effect=TimeoutError('Keyboard did not acknowledge the command')))
-        with patch('builtins.print'):
-            self.assertFalse(peripheral.poll(0))
-            self.settle(peripheral)
-        self.assertEqual(peripheral.reason, 'Keyboard did not acknowledge the command')
-
     def test_onboard_peripheral_is_never_opened(self):
         opener = Mock()
         peripheral = Peripheral('keyboard', opener)
@@ -531,93 +366,6 @@ class OwnershipTests(unittest.TestCase):
         self.assertFalse(peripheral.poll(1, wanted=False))
         device.close.assert_called_once_with(True)
         self.assertIsNone(peripheral.dev)
-
-    def test_invalid_fps_is_rejected(self):
-        for value in (0, -1, MAX_FPS + 1, float('nan'), float('inf')):
-            with self.assertRaises(ValueError):
-                frame_rate(value)
-        self.assertEqual(frame_rate(PACED_FPS), PACED_FPS)
-
-    def frames_sent(self, parts, fps=None, seconds=4.0):
-        """engine.run() on a virtual clock on a PC with `parts`, every device there: when each frame was handed
-        to the fans' hub and to the keyboard, in seconds."""
-        import types
-        from ledlab import engine
-        clock, sends = [1000.0], {'fans': [], 'keyboard': []}
-
-        class Device:
-            def __init__(self, name, opener=None):
-                self.name, self.opening, self.reason = name, None, None
-                self.client, self.connections = object(), 1
-
-            def poll(self, now, wanted=True):
-                return self.name in sends
-
-            def send(self, payload):
-                sends[self.name].append(clock[0] - 1000.0)
-
-            submit = send
-
-            def healthy(self):
-                return False
-
-            def close(self, restore):
-                pass
-
-        class Stop:
-            def is_set(self):
-                return clock[0] - 1000.0 >= seconds
-
-            def wait(self, delay):
-                clock[0] += delay
-                return False
-
-        fake_time = types.SimpleNamespace(monotonic=lambda: clock[0], perf_counter=lambda: clock[0],
-                                          time=lambda: clock[0], sleep=lambda s: None)
-        with patch.object(engine, 'time', fake_time), patch.object(engine, 'Peripheral', Device), \
-                patch.object(engine, 'Hub', lambda: Device('fans')), \
-                patch.object(engine.deck_icons, 'IconBank', lambda: None), \
-                patch.object(engine.timewarp, 'Link'), patch.object(engine.monitormod, 'ScreenRest'), \
-                redirect_stdout(io.StringIO()) as said:
-            engine.run(State(None, parts), Mock(), Stop(), fps)
-        self.assertNotIn('pacing', said.getvalue())
-        return {name: len(times) / seconds for name, times in sends.items()}
-
-    def test_a_pc_with_the_twelve_fans_runs_at_the_hubs_rate_and_one_without_at_its_own(self):
-        """No rate is found by trying: the hub takes every frame the app's own keeper sends it, the newest first."""
-        self.assertAlmostEqual(self.frames_sent(['twelve-fans', 'keyboard'])['fans'], PACED_FPS, delta=1)
-        self.assertAlmostEqual(self.frames_sent(['twelve-fans', 'keyboard'])['keyboard'], PACED_FPS, delta=1)
-        alone = self.frames_sent(['keyboard'])
-        self.assertEqual(alone['fans'], 0)                              # not its part: never sent to
-        self.assertAlmostEqual(alone['keyboard'], FPS, delta=1)
-        self.assertEqual((FPS, PACED_FPS, IDLE_FPS), (36, 95, 4))
-
-    def test_a_fixed_rate_is_kept_whatever_the_pc_has(self):
-        self.assertAlmostEqual(self.frames_sent(['twelve-fans'], fps=50)['fans'], 50, delta=1)
-        self.assertAlmostEqual(self.frames_sent(['keyboard'], fps=50)['keyboard'], 50, delta=1)
-        with self.assertRaises(ValueError):
-            self.frames_sent(['twelve-fans'], fps=MAX_FPS + 1)
-
-    def test_lcd_and_mouse_keep_their_rates_at_any_frame_rate(self):
-        for fps, hz in ((FPS, LCD_HZ), (PACED_FPS, LCD_HZ), (50, LCD_HZ),
-                        (PACED_FPS, MOUSE_HZ), (50, MOUSE_HZ)):
-            with self.subTest(fps=fps, hz=hz):
-                period, due, sent = 1 / fps, 0.0, []
-                for n in range(fps * 10):
-                    now = n * period + (0.002 if n % 3 == 0 else -0.001)    # timing jitter
-                    want, due = rate_tick(now, due, period, hz)
-                    if want:
-                        sent.append(now)
-                self.assertAlmostEqual(len(sent) / 10, hz, delta=0.5)
-                # never more than one tick plus one frame (and the jitter) apart
-                self.assertLess(max(b - a for a, b in zip(sent, sent[1:])), 1 / hz + period + 0.004)
-
-    def test_mouse_gets_every_frame_when_frames_are_slower_than_its_rate(self):
-        period, due, sent = 1 / FPS, 0.0, 0
-        for n in range(FPS * 10):
-            want, due = rate_tick(n * period, due, period, MOUSE_HZ)
-            sent += want
-        self.assertEqual(sent, FPS * 10)
 
     def stand(self):
         os = Mock()
@@ -654,22 +402,6 @@ class OwnershipTests(unittest.TestCase):
         self.assertEqual(os.write.call_count, 1)
         os.close.assert_called_once_with(7)
 
-    def test_stand_led_names_follow_the_probe(self):
-        self.assertEqual(len(st100.LED_NAMES), st100.LED_COUNT)
-        self.assertEqual(LIGHTS['headset-stand'], st100.LED_COUNT)
-        self.assertEqual(st100.LED_NAMES[st100.LOGO], 'logo')
-        self.assertEqual(sorted(st100.BAND + (st100.LOGO,)), list(range(st100.LED_COUNT)))
-        self.assertEqual([st100.ANGLE[led] for led in (st100.BACK, st100.RIGHT, st100.FRONT, st100.LEFT)],
-                         [0.0, 0.25, 0.5, 0.75])
-
-    def test_hub_frame_rate_expires(self):
-        telemetry = Telemetry()
-        self.assertIsNone(telemetry.hub_frames())
-        telemetry.put('hub_frames', {'updated_unix': time.time(), 'per_s': 84.0})
-        self.assertEqual(telemetry.hub_frames(), 84.0)
-        telemetry.put('hub_frames', {'updated_unix': time.time() - 3, 'per_s': 84.0})
-        self.assertIsNone(telemetry.hub_frames())
-
 
 class HTTPTests(unittest.TestCase):
     def setUp(self):
@@ -705,16 +437,16 @@ class HTTPTests(unittest.TestCase):
         self.assertIsNone(value['observed']['psu']['output_watts'])
 
     def test_gpu_and_psu_fans_are_discoverable_but_not_writable(self):
-        self.telemetry.put('sensors', [{'id': 'sensor-1', 'chip': 'amdgpu', 'device_path': '/sys/devices/0000:06:00.0',
+        self.telemetry.put('sensors', [{'id': 'sensor-1', 'chip': 'amdgpu', 'device_path': '/sys/devices/0000:2a:00.0',
                                        'name': 'fan1', 'unit': 'rpm', 'value': 991, 'status': 'ok', 'updated_unix': time.time()}])
         status, result = self.request('GET', '/v1/fans')
         by_id = {d['id']: d for d in result['devices']}
         self.assertIn('psu', by_id)
-        gpu = by_id['gpu-0000:06:00.0']
+        gpu = by_id['gpu-0000:2a:00.0']
         self.assertEqual(gpu['rpm'], 991)
         self.assertNotIn('fan_speed', gpu['capabilities'])
-        self.assertEqual(self.request('GET', '/v1/devices/gpu-0000:06:00.0')[1]['rpm'], 991)
-        self.assertEqual(self.request('PUT', '/v1/fans/gpu-0000:06:00.0', {'percent': 50})[0], 404)
+        self.assertEqual(self.request('GET', '/v1/devices/gpu-0000:2a:00.0')[1]['rpm'], 991)
+        self.assertEqual(self.request('PUT', '/v1/fans/gpu-0000:2a:00.0', {'percent': 50})[0], 404)
 
     def test_remote_bind_requires_token(self):
         with self.assertRaises(ValueError):
@@ -727,15 +459,6 @@ class HTTPTests(unittest.TestCase):
         self.server.token = 'x' * 32
         self.assertEqual(self.request('GET', '/v1/state')[0], 401)
         self.assertEqual(self.request('GET', '/v1/state', headers={'Authorization': 'Bearer ' + 'x' * 32})[0], 200)
-
-    def test_invalid_requests_and_unknown_devices(self):
-        for body in ('{"brightness_percent":NaN}', '[1]', '{', '{"brightness_percent":true}'):
-            self.assertEqual(self.request('PUT', '/v1/controls', body, {'Content-Type': 'application/json'})[0], 422)
-        self.assertEqual(self.request('PUT', '/v1/controls', 'x' * 65537, {'Content-Type': 'application/json'})[0], 413)
-        self.assertEqual(self.request('PUT', '/v1/controls', '{}')[0], 415)
-        self.assertEqual(self.request('GET', '/v1/lighting/missing')[0], 404)
-        self.assertEqual(self.request('POST', '/v1/controls', {})[0], 405)
-        self.assertEqual(self.state.snapshot()['fan_percent'], 50)
 
     def test_all_declared_get_endpoints_respond(self):
         status, document = self.request('GET', '/openapi.json')

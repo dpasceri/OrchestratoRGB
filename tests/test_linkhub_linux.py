@@ -29,7 +29,7 @@ import unittest
 from unittest import mock
 
 from ledlab import keeper, linkhub
-from test_linkhub import A_SPEEDS, A_TEMPERATURES, B_SPEEDS, B_TEMPERATURES, HUB_A, HUB_B, QUESTIONS, SERIAL_A, SERIAL_B, MadeUpHub
+from test_linkhub import PLAIN_B_FANS, QUESTIONS, SERIAL_A, SERIAL_B, made_up_plain_a, made_up_plain_b
 
 LINUX = sys.platform.startswith('linux')
 ONLY_LINUX = "the Linux way to a hub uses what only Linux has: poll, a lock on a file, sockets that keep a write whole"
@@ -42,7 +42,6 @@ SECOND_DESCRIPTION = bytes.fromhex('0642ff0902a10109011580257f750895208102c0')
 # BUILT: a device whose reports carry a number, 8 bytes in under number 1 and 32 out under number 2.
 NUMBERED = bytes.fromhex('05010906a101' '8501' '7508' '9508' '8102' '8502' '7508' '9520' '9102' 'c0')
 TCP_HEAD = '  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n'
-A_FANS, B_FANS = [1, 2, 3, 4], [1, 2, 3, 4, 5, 6, 7, 13, 14, 15, 16]
 
 
 class MadeUpPC:
@@ -225,10 +224,10 @@ class OnAMadeUpPC(unittest.TestCase):
         return self.nodes[path]
 
     def hub_a(self, **more):
-        return self.plug(4, SERIAL_A, MadeUpHub(HUB_A, A_SPEEDS, A_TEMPERATURES), **more)
+        return self.plug(4, SERIAL_A, made_up_plain_a(), **more)
 
     def hub_b(self, **more):
-        return self.plug(8, SERIAL_B, MadeUpHub(HUB_B, B_SPEEDS, B_TEMPERATURES), **more)
+        return self.plug(8, SERIAL_B, made_up_plain_b(), **more)
 
     def hub_at(self, serial, **more):
         """A Hub over the Linux door that does not wait: no listening first, no settling."""
@@ -460,7 +459,7 @@ class LockTests(OnAMadeUpPC):
 
     def test_a_node_that_cannot_be_locked_is_not_driven(self):
         import fcntl
-        node = self.plug(4, SERIAL_A, MadeUpHub(HUB_A, A_SPEEDS, A_TEMPERATURES))
+        node = self.plug(4, SERIAL_A, made_up_plain_a())
         with mock.patch.object(fcntl, 'flock', side_effect=OSError(37, 'No locks available')):
             with self.assertRaises(OSError) as refusal:
                 linkhub.LinuxDoor('7A')
@@ -513,12 +512,12 @@ class OverTheDoorTests(OnAMadeUpPC):
         node = self.hub_a()
         with self.hub_at('7A', pump=70) as hub:
             found = hub.start()
-            self.assertEqual([device.channel for device in found], [1, 2, 3, 4, 13, 14, 25])
-            self.assertEqual(linkhub.lights(found), 180)
+            self.assertEqual([device.channel for device in found], [1, 2, 3, 13, 25])
+            self.assertEqual(linkhub.lights(found), 106)
             self.assertEqual(hub.set_speeds({1: 40, 2: 5}), {1: 40, 2: 20, 13: 70})
             self.assertTrue(hub.paint((255, 0, 0)))
             self.assertTrue(hub.paint({13: (0, 0, 255)}))
-            self.assertEqual(hub.table(linkhub.SPEEDS)[13], 2040)
+            self.assertEqual(hub.table(linkhub.SPEEDS)[13], 2100)
         node.done()
         made_up = node.hub
         self.assertEqual(node.strange, [])                  # every write was 513 bytes with a zero in front
@@ -528,7 +527,7 @@ class OverTheDoorTests(OnAMadeUpPC):
         self.assertLess(log.index('take over'), log.index('speeds'))
         self.assertLess(log.index('speeds'), log.index('open colours'))
         self.assertEqual(made_up.speed_writes, [{13: 70}, {1: 40, 2: 20, 13: 70}])       # the pump first, and in every write
-        self.assertEqual(made_up.frames, [bytes((255, 0, 0)) * 180, bytes(408) + bytes((0, 0, 255)) * 44])
+        self.assertEqual(made_up.frames, [bytes((255, 0, 0)) * 106, bytes(258) + bytes((0, 0, 255)) * 20])
         self.assertEqual((log[-1], made_up.mode), ('hand back', 'hardware'))
         self.assertFalse(hub.took or hub.driving)
         with self.assertRaises(OSError):
@@ -540,7 +539,7 @@ class OverTheDoorTests(OnAMadeUpPC):
             answers = hub.ask()
         node.done()
         self.assertEqual(answers['firmware'], '4.1.656')
-        self.assertEqual((answers['rpm'][13], answers['temperature_c'][13]), (2040, 27.0))
+        self.assertEqual((answers['rpm'][13], answers['temperature_c'][13]), (2100, 28.5))
         self.assertLessEqual(set(node.hub.log), QUESTIONS)
         self.assertEqual(node.hub.mode, 'hardware')
 
@@ -548,14 +547,14 @@ class OverTheDoorTests(OnAMadeUpPC):
         a, b = self.hub_a(), self.hub_b()
         said = []
         self.assertEqual(linkhub.main(['ask', '--listen', '0'], say=said.append, sleep=lambda seconds: None), 0)
-        for expected in ('7A00...0041', 'B400...00D6', 'firmware 4.1.656', 'iCUE LINK TITAN 360', 'a pump', '2040 rpm'):
+        for expected in ('7A00...0041', 'B400...00D6', 'firmware 4.1.656', 'iCUE LINK H150i', 'a pump', '2100 rpm'):
             self.assertIn(expected, '\n'.join(said))
         code = linkhub.main(['colour', '--hub', 'B4', '--rgb', '0,255,0', '--seconds', '0.05', '--listen', '0'],
                             say=said.append, sleep=lambda seconds: None)
         a.done()
         b.done()
         self.assertEqual(code, 0)
-        self.assertEqual(set(b.hub.frames), {bytes((0, 255, 0)) * 184})
+        self.assertEqual(set(b.hub.frames), {bytes((0, 255, 0)) * 120})
         self.assertEqual((b.hub.log[-1], b.hub.mode), ('hand back', 'hardware'))
         self.assertLessEqual(set(a.hub.log), QUESTIONS)     # hub A was asked, and never taken
 
@@ -590,7 +589,7 @@ class OverTheDoorTests(OnAMadeUpPC):
         for ending in (ZeroDivisionError, KeyboardInterrupt):
             with self.subTest(ending=ending.__name__):
                 node = self.plug(40 if ending is ZeroDivisionError else 44, f'E{ending.__name__[:3].upper()}MADEUP',
-                                 MadeUpHub(HUB_B, B_SPEEDS, B_TEMPERATURES))
+                                 made_up_plain_b())
                 with self.assertRaises(ending):
                     with self.hub_at(f'E{ending.__name__[:3]}') as hub:
                         hub.start()
@@ -744,7 +743,7 @@ class WrongGuessTests(OnAMadeUpPC):
         self.assertIn('take over', node.hub.log)
         self.assertEqual((node.hub.log[-1], node.hub.mode), ('hand back', 'hardware'))
 
-        quiet = self.plug(48, 'F900MADEUPGOESQUIET', MadeUpHub(HUB_B, B_SPEEDS, B_TEMPERATURES))
+        quiet = self.plug(48, 'F900MADEUPGOESQUIET', made_up_plain_b())
         with self.assertRaises(linkhub.Silent):
             with self.hub_at('F9') as hub:
                 hub.start()
@@ -760,7 +759,7 @@ class LeavingTests(unittest.TestCase):
     def test_a_closed_terminal_leaves_the_front_through_the_hand_back(self):
         before = {name: signal.getsignal(getattr(signal, name)) for name in ('SIGTERM', 'SIGHUP')}
         self.addCleanup(lambda: [signal.signal(getattr(signal, name), handler) for name, handler in before.items()])
-        door, said = MadeUpHub(HUB_B, B_SPEEDS, B_TEMPERATURES), []
+        door, said = made_up_plain_b(), []
 
         def hung_up(seconds):
             if door.frames:
@@ -794,17 +793,17 @@ class KeeperOnLinuxTests(OnAMadeUpPC):
         self.b.done()
         a, b = self.a.hub, self.b.hub
         self.assertEqual(a.speed_writes[0], {13: 70})                       # the pump first
-        self.assertEqual(a.speed_writes[-1], {1: 20, 2: 20, 3: 20, 4: 20, 13: 70})
-        self.assertEqual(b.speed_writes[-1], dict.fromkeys(B_FANS, 55))
-        self.assertEqual(set(a.frames), {bytes(keeper.SOFT_WHITE) * 180})
-        self.assertEqual(set(b.frames), {bytes(keeper.SOFT_WHITE) * 184})
+        self.assertEqual(a.speed_writes[-1], {1: 20, 2: 20, 3: 20, 13: 70})
+        self.assertEqual(b.speed_writes[-1], dict.fromkeys(PLAIN_B_FANS, 66))       # the case curve at the coolant's 28.5 C
+        self.assertEqual(set(a.frames), {bytes(keeper.SOFT_WHITE) * 106})
+        self.assertEqual(set(b.frames), {bytes(keeper.SOFT_WHITE) * 120})
         self.assertEqual((a.log[-1], a.mode, b.log[-1], b.mode), ('hand back', 'hardware', 'hand back', 'hardware'))
         self.assertEqual((self.a.strange, self.b.strange), ([], []))
         self.assertEqual(sorted(self.opened), [(str(self.pc.dev / 'hidraw4'), os.O_RDWR | os.O_NONBLOCK),
                                                (str(self.pc.dev / 'hidraw8'), os.O_RDWR | os.O_NONBLOCK)])
         found = json.loads((self.where / 'found.json').read_text(encoding='utf-8'))
         self.assertEqual([hub['hub'] for hub in found['hubs']], ['7A00', 'B400'])
-        self.assertIn('taken: 7A00...0041 with 4 fans and the pump on channel 13 at 70 %; B400...00D6 with 11 fans', self.log())
+        self.assertIn('taken: 7A00...0041 with 3 fans and the pump on channel 13 at 70 %; B400...00D6 with 6 fans', self.log())
         self.assertIn('every hub it held was handed back', self.log())
 
     def test_on_a_pc_where_the_hub_service_runs_it_leaves_every_hub_alone_and_opens_none(self):

@@ -1,17 +1,16 @@
 """The graphics card's lights (ledlab/cardlights.py) and the cooler's screen
-(ledlab/coolerscreen.py): what goes to each, byte for byte, with made-up devices. Runs on
-any PC; the two Windows ways (Line, Screen) are not opened here."""
+(ledlab/coolerscreen.py), byte for byte, with made-up devices: the card's colours go by
+their words, and what keeps a card safe: never a word that makes it keep a colour, and its
+controller looked for only where it is known to be; a picture cut into the screen's
+reports. Runs on any PC; the two Windows ways (Line, Screen) are not opened here.
+jpeg_size, Wire, Shown and TOOLS are shared with other files."""
 from pathlib import Path
 import struct
-import sys
 import unittest
 
 from ledlab import cardlights, coolerscreen
 
 TOOLS = Path(__file__).resolve().parents[1] / 'tools' / 'windows'
-sys.path.insert(0, str(TOOLS))
-import card_lights_try      # noqa: E402
-import screen_try      # noqa: E402
 
 
 def jpeg_size(data):
@@ -42,19 +41,6 @@ class Wire:
 
 
 class CardLightsTests(unittest.TestCase):
-    def test_a_still_colour_for_every_zone_is_two_words_a_zone(self):
-        got = cardlights.words([(1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12)])
-        self.assertEqual([word.hex(' ') for word in got], [
-            '88 01 00 63 00 01 00 00', 'b0 01 01 02 03 04 05 06',
-            '88 01 00 63 00 02 00 00', 'b0 01 01 02 03 04 05 06',
-            '88 01 00 63 00 03 00 00', 'b1 01 07 08 09 00 00 00',
-            '88 01 00 63 00 04 00 00', '40 0a 0b 0c 04 00 00 00'])
-        self.assertEqual(cardlights.words([(0, 0, 0)] * 5)[-1].hex(' '), '40 00 00 00 05 00 00 00')      # a fifth zone, like the fourth
-        # The card has five parts (seen by eye on a real one), and is one more row of lights in a machine's map.
-        self.assertEqual((cardlights.ZONES, len(cardlights.PARTS), cardlights.MAP_ROW), (5, 5, ('7550-1', 'aorus', 5)))
-        from ledlab import beat
-        self.assertEqual(beat.device(' '.join(str(part) for part in cardlights.MAP_ROW))[:3], cardlights.MAP_ROW)
-
     def test_colours_alone_change_by_the_colour_words(self):
         colours = [(1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12), (13, 14, 15)]
         self.assertEqual([word.hex(' ') for word in cardlights.colour_words(colours)], [
@@ -100,20 +86,6 @@ class CardLightsTests(unittest.TestCase):
         code = (Path(cardlights.__file__).read_text() + (TOOLS / 'card_lights_try.py').read_text()).lower()
         self.assertNotIn('0xaa', code)
 
-    def test_the_trial_walks_the_colours_and_the_parts(self):
-        wire, said = Wire(), []
-        now = [0.0]
-
-        def clock():
-            now[0] += 0.5
-            return now[0]
-        self.assertEqual(card_lights_try.main(['--seconds', '0', '--leave', '1,2,3'], say=said.append, open_line=lambda: wire,
-                                              wait=lambda seconds: None, clock=clock), 0)
-        self.assertIn('answers at 0x73', said[0])
-        self.assertEqual([line for line in said if 'alone' in line], [f'part {n} alone in white, the others dark' for n in (1, 2, 3, 4, 5)])
-        self.assertEqual(wire.written[-1][1].hex(' '), '40 01 02 03 05 00 00 00')
-        self.assertIn('nothing was saved', said[-1])
-
 
 class Shown:
     def __init__(self):
@@ -143,77 +115,6 @@ class CoolerScreenTests(unittest.TestCase):
         for bad in (b'', b'not a picture', b'\xff\xd8 cut short', b'\xff\xd8' + bytes(256 * 1016) + b'\xff\xd9'):
             with self.assertRaises(ValueError):
                 coolerscreen.packets(bad)
-
-    def test_the_settings_and_letting_go(self):
-        self.assertEqual(coolerscreen.brightness(40), bytes((0x03, 0x0B, 40, 0x01)) + bytes(28))
-        self.assertEqual(coolerscreen.brightness(900)[2], 100)
-        self.assertEqual([report[:4].hex(' ') for report in coolerscreen.letting_go()], ['03 1e 01 01', '03 1d 00 01', '03 0b 64 01'])
-        self.assertTrue(all(len(report) == 32 for report in coolerscreen.letting_go()))
-        with self.assertRaises(ValueError):
-            coolerscreen.feature(0x19, 0)                            # not one it is known to take from us
-
-    def test_a_theme_has_a_picture_for_the_screen_or_none(self):
-        for theme in ('ember', 'beads', 'firefly'):
-            picture = coolerscreen.theme_picture(theme)
-            self.assertEqual(jpeg_size(picture), (480, 480), theme)
-            self.assertLess(len(coolerscreen.packets(picture)), 40, theme)
-        for none in ('nosuchtheme', '', None, '../ember', 'Ember', 'ember.jpg', 7):
-            self.assertIsNone(coolerscreen.theme_picture(none), none)
-
-    def test_a_themes_moving_picture_is_its_folder_of_frames_whole_or_not_at_all(self):
-        import json
-        import tempfile
-        from pathlib import Path
-        still = coolerscreen.theme_picture('ember')
-        with tempfile.TemporaryDirectory() as folder:
-            where = Path(folder) / 'ember'
-            where.mkdir()
-            self.assertIsNone(coolerscreen.theme_loop('ember', folder))                 # no frames, no rate
-            for number in range(3):
-                (where / f'{number:03d}.jpg').write_bytes(still + bytes([number]) + b'\xff\xd9')
-            self.assertIsNone(coolerscreen.theme_loop('ember', folder))                 # frames but no rate
-            (where / 'loop.json').write_text(json.dumps({'frames_a_second': 12}))
-            rate, frames = coolerscreen.theme_loop('ember', folder)
-            self.assertEqual((rate, len(frames), frames[2][-3]), (12, 3, 2))
-            (where / 'notes.txt').write_text('anything else in the folder is not a frame')
-            self.assertEqual(len(coolerscreen.theme_loop('ember', folder)[1]), 3)
-            for rate in (0, 31, 12.5, '12', None):
-                (where / 'loop.json').write_text(json.dumps({'frames_a_second': rate}))
-                self.assertIsNone(coolerscreen.theme_loop('ember', folder), rate)
-            (where / 'loop.json').write_text(json.dumps({'frames_a_second': 12}))
-            (where / '004.jpg').write_bytes(still)                                      # a frame missing from the row
-            self.assertIsNone(coolerscreen.theme_loop('ember', folder))
-            (where / '004.jpg').unlink()
-            (where / '001.jpg').write_bytes(b'not a picture')
-            self.assertIsNone(coolerscreen.theme_loop('ember', folder))
-            for none in ('nosuchtheme', '', None, '../ember', 'Ember', 7):
-                self.assertIsNone(coolerscreen.theme_loop(none, folder), none)
-
-    def test_the_proof_pictures_are_whole_and_fit_the_screen(self):
-        pictures = sorted((TOOLS / 'screen-proof').glob('*.jpg'))
-        self.assertEqual([path.name for path in pictures][:3], ['still-beads.jpg', 'still-ember.jpg', 'still-firefly.jpg'])
-        self.assertEqual(len(pictures), 27)
-        for path in pictures:
-            data = path.read_bytes()
-            self.assertEqual(jpeg_size(data), (480, 480), path.name)
-            self.assertLess(len(coolerscreen.packets(data)), 40, path.name)
-
-    def test_the_trial_shows_the_stills_then_the_turn_and_lets_go(self):
-        shown, said = Shown(), []
-        now = [0.0]
-
-        def clock():
-            now[0] += 0.25
-            return now[0]
-        self.assertEqual(screen_try.main(['--seconds', '0', '--turn', '3'], say=said.append, open_screen=lambda: shown,
-                                         wait=lambda seconds: None, clock=clock), 0)
-        self.assertEqual([jpeg_size(picture) for picture in shown.pictures[:3]], [(480, 480)] * 3)
-        self.assertGreater(len(shown.pictures), 4)
-        self.assertEqual(shown.closed, False)                        # let go: its own picture again
-        self.assertIn('a second', said[-2])
-        shown = Shown()
-        screen_try.main(['--seconds', '0', '--turn', '0', '--stay'], say=said.append, open_screen=lambda: shown, wait=lambda seconds: None)
-        self.assertEqual(shown.closed, True)
 
 
 if __name__ == '__main__':

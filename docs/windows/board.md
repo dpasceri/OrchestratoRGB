@@ -106,5 +106,5 @@ differences:
 - The minute line has one more part when the keeper was given the board: "the
   board's light changed colour N times a second".
 
-Tests: `tests/test_boardlight.py` (11) and five more in `tests/test_keeper.py`,
-all with a made-up door; no test opens the real board.
+Tests: `tests/test_boardlight.py`, with a made-up door; no test opens the real
+board.

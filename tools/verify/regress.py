@@ -99,8 +99,8 @@ KEEP_LOG = 4000             # characters of a side's log kept for the report
 
 # -- what both sides are given ---------------------------------------------------------------
 
-# A slave's map as a person makes one on the mapper, as the line tells it
-# (tests/test_rig_ember.py writes the same rows): (name, kind, lights, place, facing, turn, layer).
+# A slave's map as a person makes one on the mapper, as the line tells it: (name, kind, lights,
+# place, facing, turn, layer).
 SLAVE_MAP = (
     ('34CD-1', 'qx', 34, 'tray-1', 'out', 135, 'outer'),
     ('34CD-2', 'qx', 34, 'tray-2', 'out', 135, 'outer'),

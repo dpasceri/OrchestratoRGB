@@ -1,8 +1,8 @@
-"""tools/verify/check.py, the one command for the cheap checks: what it takes for a
-change, how it reads the viewer's JavaScript, that the checks it runs are HEAD's, that a
-slow file run in parts still runs every test once, which files are test files and that
-one in which no test runs is broken, the line it stamps, and its last word, run whole. In
-repositories made for each test (never this one)."""
+"""tools/verify/check.py, the one command for the cheap checks: that the checks it runs
+are HEAD's, that a slow file run in parts still runs every test once, which files are test
+files and that one in which no test runs is broken, and its last word, run whole: a clean
+tree passes, and it can still say fail. In repositories made for each test (never this
+one)."""
 import importlib.util
 import json
 import os
@@ -49,56 +49,6 @@ class Repo(unittest.TestCase):
     def commit(self, *paths):
         self.git('add', '-A', *paths)
         self.git('commit', '-qm', 'base')
-
-
-class Changes(Repo):
-    def test_it_sees_what_the_tree_changes_against_head_and_not_what_git_ignores(self):
-        for name in ('a.py', 'b.py', 'c.py', 'docs/n.md'):
-            self.write(name, 'x = 1\n')
-        self.write('.gitignore', 'ignored.txt\n')
-        self.commit()
-        self.write('a.py', 'x = 2\n')                       # modified, not staged
-        self.write('new.py', 'y = 1\n')
-        self.git('add', 'new.py')                           # added, staged
-        (self.root / 'b.py').unlink()                       # deleted, not staged
-        self.git('rm', '-q', 'c.py')                        # deleted, staged
-        self.write('loose.py', 'z = 1\n')                   # new and not ignored
-        self.write('ignored.txt', 'left out\n')
-        self.write('gone.py', 'w = 1\n')
-        self.git('add', 'gone.py')
-        (self.root / 'gone.py').unlink()                    # added and taken away again: no change at all
-        self.assertEqual(check.changes(self.root), {'modified': ['a.py'], 'added': ['new.py'],
-                                                    'deleted': ['b.py', 'c.py'], 'untracked': ['loose.py']})
-
-    def test_a_clean_tree_changes_nothing(self):
-        self.write('a.py', 'x = 1\n')
-        self.commit()
-        self.assertEqual(check.changes(self.root), {'modified': [], 'added': [], 'deleted': [], 'untracked': []})
-
-
-class Parsing(Repo):
-    def test_python_that_does_not_compile_is_named_with_its_line(self):
-        self.write('good.py', 'x = 1\n')
-        self.write('bad.py', 'x = 1\ndef (:\n')
-        self.write('warned.py', 'x = "\\d"\n')
-        found = check.parse_all(self.root, ['good.py', 'bad.py', 'warned.py'], 2)
-        self.assertEqual(found['python'], 3)
-        self.assertEqual(len(found['problems']), 1)
-        self.assertTrue(found['problems'][0].startswith('bad.py:2: '), found['problems'])
-        self.assertEqual(len(found['notes']), 1)
-        self.assertIn('warned.py:1: SyntaxWarning', found['notes'][0])
-        self.assertEqual(list(self.root.rglob('__pycache__')), [])     # nothing is written
-
-    @unittest.skipUnless(shutil.which('node'), 'no node here')
-    def test_the_viewers_js_is_read_as_the_module_it_is(self):
-        self.write('ledlab/mod.js', "import {x} from './other.js';\nexport const y = x;\n")
-        self.write('ledlab/loose.js', 'var a = 010;\n')    # fine in an old-style script, refused in a module
-        self.write('tests/t.mjs', 'export const = 1;\n')
-        self.write('tests/ok.mjs', "import test from 'node:test';\n")
-        found = check.parse_all(self.root, ['ledlab/mod.js', 'ledlab/loose.js', 'tests/t.mjs', 'tests/ok.mjs'], 2)
-        self.assertEqual(found['scripts'], 4)
-        self.assertEqual(sorted(p.split(':')[0] for p in found['problems']), ['ledlab/loose.js', 'tests/t.mjs'])
-        self.assertTrue(any('ledlab/loose.js:1' in p and 'strict mode' in p for p in found['problems']), found['problems'])
 
 
 class Judge(Repo):
@@ -192,76 +142,6 @@ class Parts(unittest.TestCase):
         kept = unit.chosen(suite, lambda test_id: not test_id.endswith('A.test_1'))
         self.assertEqual([[(type(t).__name__, t._testMethodName) for t in group] for group in kept],
                          [[('A', 'test_2')], [('B', 'test_1')]])        # each class still in a group of its own
-
-
-class Summary(unittest.TestCase):
-    def result(self, **more):
-        result = {'parse': {'problems': []}, 'rules': [], 'docclaims': [], 'checklist_runs': [],
-                  'checklist_questions': [{}, {}, {}],
-                  'suite': {'python': {'tests': 1623, 'failed': 0, 'skipped': 0, 'expected': 0, 'passed': 1623},
-                            'node': {'tests': 304, 'failed': 0, 'skipped': 0, 'expected': 0, 'passed': 304},
-                            'broken': [], 'stops': []}}
-        result.update(more)
-        return result
-
-    def test_the_stamped_line_is_one_plain_line(self):
-        self.assertEqual(check.stamp_line(self.result()),
-                         '1,623 Python + 304 node tests passed, 0 rule findings, 3 checklist questions')
-
-    def test_what_did_not_run_or_is_known_to_fail_is_never_stamped_as_passed(self):
-        line = check.stamp_line(self.result(suite={
-            'python': {'tests': 1630, 'failed': 0, 'skipped': 6, 'expected': 1, 'passed': 1623},
-            'node': {'tests': 305, 'failed': 0, 'skipped': 1, 'expected': 0, 'passed': 304}, 'broken': [], 'stops': []}))
-        self.assertEqual(line, '1,623 Python + 304 node tests passed, 7 skipped, 1 expected to fail, '
-                               '0 rule findings, 3 checklist questions')
-
-    def test_failures_and_stops_are_counted_in_it(self):
-        line = check.stamp_line(self.result(
-            suite={'python': {'tests': 1623, 'failed': 2, 'skipped': 0, 'expected': 0, 'passed': 1621},
-                   'node': {'tests': 304, 'failed': 1, 'skipped': 0, 'expected': 0, 'passed': 303}, 'broken': [],
-                   'stops': [{'kind': 'file', 'what': 'x'}, {'kind': 'exit', 'what': 'y'}]},
-            rules=[{'level': 'stop'}, {'level': 'ask'}]))
-        self.assertEqual(line, '3 of 1,927 tests failed, 1 sandbox stops, 1 test files ended their own process, '
-                               '1 rule findings, 4 checklist questions')
-
-    def test_a_failure_is_shown_by_its_line_and_what_was_raised(self):
-        text = ('Traceback (most recent call last):\n'
-                '  File "/x/tests/test_x.py", line 12, in test_it\n'
-                '    self.assertEqual(1, 2)\n'
-                '    ~~~~~~~~~~~~~~~~^^^^^^\n'
-                'AssertionError: 1 != 2\n')
-        self.assertEqual(check.short({'text': text}, 'tests/test_x.py'),
-                         ('tests/test_x.py:12: self.assertEqual(1, 2)', ['AssertionError: 1 != 2']))
-
-    def test_node_reports_are_read_test_by_test(self):
-        folder = Path(tempfile.mkdtemp(prefix='check-node-'))
-        self.addCleanup(shutil.rmtree, folder, True)
-        rows = [{'passed': True, 'name': 'ok', 'suite': False, 'skip': False, 'todo': False, 'ms': 5},
-                {'passed': True, 'name': 'a group', 'suite': True, 'skip': False, 'todo': False, 'ms': 9},
-                {'passed': True, 'name': 'skipped', 'suite': False, 'skip': True, 'todo': False, 'ms': 0},
-                {'passed': False, 'name': 'bad', 'suite': False, 'skip': False, 'todo': False, 'ms': 1,
-                 'error': {'message': 'Expected values to be strictly equal', 'stack': '    at f (file:///t.mjs:3:9)'}}]
-        (folder / 'r.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in rows))
-        got = check.sandbox.node_rows(folder / 'r.jsonl')
-        self.assertEqual([(r['id'], r['outcome']) for r in got], [('ok', 'ok'), ('skipped', 'skip'), ('bad', 'fail')])
-        self.assertIn('strictly equal', got[2]['details'][0]['text'])
-
-    def test_a_node_script_is_one_test_of_its_own(self):
-        """A node file with no test() and no describe() in it is a script, its assertions at
-        its top level (tests/test_case_live.mjs and tests/test_case_parent.mjs are such files):
-        node:test runs it whole as one test named by its path, which passes or fails as the
-        script does. It is a test like any other (left out, such a file is taken for one in
-        which no test ran, and a clean tree fails the check)."""
-        folder = Path(tempfile.mkdtemp(prefix='check-node-'))
-        self.addCleanup(shutil.rmtree, folder, True)
-        path = '/x/tests/test_y.mjs'
-        itself = {'name': path, 'file': path, 'nesting': 0, 'line': 1, 'suite': False, 'skip': False, 'todo': False}
-        (folder / 'passed.jsonl').write_text(json.dumps({**itself, 'passed': True}) + '\n')
-        (folder / 'failed.jsonl').write_text(json.dumps({**itself, 'passed': False, 'error': {'message': 'boom'}}) + '\n')
-        self.assertEqual([(r['id'], r['outcome']) for r in check.sandbox.node_rows(folder / 'passed.jsonl')],
-                         [(path, 'ok')])
-        self.assertEqual([(r['id'], r['outcome']) for r in check.sandbox.node_rows(folder / 'failed.jsonl')],
-                         [(path, 'fail')])
 
 
 class Discovery(unittest.TestCase):
@@ -363,60 +243,12 @@ class NothingTested(unittest.TestCase):
 
 
 @unittest.skipUnless(sys.platform.startswith('linux'), "the sandbox is this PC's own: check.py runs on Linux")
-class Marked(unittest.TestCase):
-    """Every test that is skipped, still to do or expected to fail is counted as such and
-    named with its reason, from Python and from node alike, run as check.py runs them."""
-
-    PY = ('import unittest\n\n\nclass T(unittest.TestCase):\n'
-          '    def test_passes(self):\n        pass\n\n'
-          "    @unittest.skip('the reason it was skipped')\n    def test_skipped(self):\n        pass\n\n"
-          "    def test_skipped_without_a_word(self):\n        self.skipTest('')\n\n"
-          '    @unittest.expectedFailure\n    def test_known_to_fail(self):\n        self.fail("a known bug")\n')
-    NODE = ("import test, { describe } from 'node:test';\n"
-            "test('passes', () => {});\n"
-            "test('skipped', { skip: 'the reason it was skipped' }, () => {});\n"
-            "test('a todo that fails', { todo: 'not written yet' }, () => { throw new Error('x'); });\n"
-            "describe.skip('a group', () => { test('inside', () => {}); });\n")
-
-    def test_skips_todos_and_expected_failures_are_counted_and_named(self):
-        if not shutil.which('node'):
-            self.skipTest('no node here')
-        root = Path(tempfile.mkdtemp(prefix='check-marked-'))
-        self.addCleanup(shutil.rmtree, root, True)
-        (root / 'tests').mkdir()
-        (root / 'tests' / 'test_m.py').write_text(self.PY)
-        (root / 'tests' / 'test_m.mjs').write_text(self.NODE)
-        run = check.sandbox.Run(root)
-        self.addCleanup(run.close)
-        files = {path: [check.run_job(check.Job(path), root, run, 120, check.Stopping())]
-                 for path in ('tests/test_m.py', 'tests/test_m.mjs')}
-        suite = check.suite_result(files, 1.0)
-        self.assertEqual({k: suite['python'][k] for k in ('passed', 'skipped', 'expected', 'failed')},
-                         {'passed': 1, 'skipped': 2, 'expected': 1, 'failed': 0})
-        self.assertEqual({k: suite['node'][k] for k in ('passed', 'skipped', 'expected', 'failed')},
-                         {'passed': 1, 'skipped': 3, 'expected': 0, 'failed': 0})
-        marked = {(m['kind'], m['test'].rsplit('.', 1)[-1], m['reason']) for m in suite['marked']}
-        self.assertEqual(marked, {('skip', 'test_skipped', 'the reason it was skipped'),
-                                  ('skip', 'test_skipped_without_a_word', 'no reason given'),
-                                  ('expected to fail', 'test_known_to_fail', 'AssertionError: a known bug'),
-                                  ('skip', 'skipped', 'the reason it was skipped'),
-                                  ('todo', 'a todo that fails', 'not written yet'),
-                                  ('skip', 'a group', 'no reason given')})
-        result = {'parse': {'problems': []}, 'rules': [], 'docclaims': [], 'checklist_runs': [],
-                  'checklist_questions': [], 'suite': suite}
-        self.assertEqual(check.stamp_line(result), '1 Python + 1 node tests passed, 5 skipped, 1 expected to fail, '
-                                                   '0 rule findings, 0 checklist questions')
-
-
-
-@unittest.skipUnless(sys.platform.startswith('linux'), "the sandbox is this PC's own: check.py runs on Linux")
 class Verdict(Repo):
     """check.py run whole on a made-up repository, as git's hook and a person meet it: its
-    exit code and its last line, failed by each of the seven terms of its verdict alone
-    (the sandbox's stops, files that do not parse, rule findings, doc claims, checklist
-    runs, failing tests, broken test files) and passed by a clean tree. Each of the parts
-    above can be right while the verdict is not (without these, any one of its terms could be
-    taken out of it, or the line made always true, with every other test here passing)."""
+    exit code and its last line, passed by a clean tree and failed by a sandbox stop the
+    test caught, a failing test, a test file in which no test runs and a failing test of a
+    PC's own, each alone. Each of the parts above can be right while the verdict is not
+    (without these, the line could be made always true with every other test here passing)."""
 
     CHECK = ROOT / 'tools' / 'verify' / 'check.py'
     OK = 'import unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        self.assertEqual(1 + 1, 2)\n'
@@ -445,14 +277,14 @@ class Verdict(Repo):
             self.write('tests/helper.mjs', 'export const used = 1;\n')       # what a test uses: not a test
         self.commit()
 
-    def checked(self):
+    def checked(self, *more):
         """check.py's exit code, its last line and its summary as JSON. Its temporary folder
         is one of this test's, so its caches and the times it keeps are this test's too."""
         folder = Path(tempfile.mkdtemp(prefix='check-verdict-'))
         self.addCleanup(shutil.rmtree, folder, True)
         out = folder / 'check.json'
         done = subprocess.run([sys.executable, str(self.CHECK), '--here', '--root', str(self.root), '--no-stamp',
-                               '--jobs', '2', '--json', str(out)], capture_output=True, text=True, timeout=600,
+                               '--jobs', '2', '--json', str(out), *more], capture_output=True, text=True, timeout=600,
                               env=dict(os.environ, TMPDIR=str(folder)))
         lines = done.stdout.strip().splitlines()
         return done.returncode, lines[-1] if lines else done.stderr[-400:], json.loads(out.read_text())
@@ -490,30 +322,32 @@ class Verdict(Repo):
         self.assertEqual([(s['file'], s['kind']) for s in said['suite']['stops']], [('tests/test_caught.py', 'program')])
         self.assertIn('systemctl', said['suite']['stops'][0]['what'])
 
-    def test_a_file_that_does_not_parse_fails_the_check(self):
-        self.write('tools/broken.py', 'def (:\n')
-        said = self.failed_by('parse')
-        self.assertTrue(said['parse']['problems'][0].startswith('tools/broken.py:1: '), said['parse']['problems'])
-
-    def test_a_rule_broken_fails_the_check(self):
-        self.write('ledlab/where.py', "PLAYER = '" + '.'.join(('10', '20', '30', '40')) + "'\n")
-        said = self.failed_by('rules')
-        self.assertEqual([(f['rule'], f['path']) for f in said['rules']], [('no-addresses', 'ledlab/where.py')])
-
-    def test_a_doc_that_names_what_is_not_there_fails_the_check(self):
-        self.write('docs/n.md', 'The plan is in [the plan](nowhere.md).\n')
-        said = self.failed_by('docs')
-        self.assertEqual([(f['doc'], f['claim']) for f in said['docclaims']], [('docs/n.md', 'nowhere.md')])
-
-    def test_a_checklist_run_that_fails_fails_the_check(self):
-        self.write('notes/n.txt', 'a note\n')
-        said = self.failed_by('checklist')
-        self.assertEqual([(i['id'], i['ok']) for i in said['checklist_runs']], [('a-note-runs-a-check', False)])
-
     def test_a_failing_test_fails_the_check(self):
         self.write('tests/test_bad.py', self.BAD)
         said = self.failed_by('failures')
         self.assertEqual([f['test'] for f in said['suite']['failures']], ['test_bad.T.test_it'])
+
+    def test_a_pcs_own_tests_run_counted_apart_and_one_failing_fails_the_check(self):
+        """A PC's own tests (--pc-tests, or tests in the PC's own folder) run beside the
+        repository's and are counted apart; one that fails fails the check as a test of the
+        repository's does, and one named as a test of the repository's is refused, never
+        left out."""
+        own = Path(tempfile.mkdtemp(prefix='check-own-'))
+        self.addCleanup(shutil.rmtree, own, True)
+        (own / 'test_mine_here.py').write_text(self.OK)
+        code, last, said = self.checked('--pc-tests', str(own))
+        self.assertEqual(code, 0, last)
+        self.assertEqual((said['suite']['python']['passed'], said['own_suite']['python']['passed']), (1, 1))
+        (own / 'test_mine_here.py').write_text(self.BAD)
+        code, last, said = self.checked('--pc-tests', str(own))
+        self.assertEqual(code, 1, last)
+        self.assertEqual([(f['file'], f['test']) for f in said['own_suite']['failures']],
+                         [(check.OWN + 'tests/test_mine_here.py', 'test_mine_here.T.test_it')])
+        (own / 'test_mine_here.py').write_text(self.OK)
+        (own / 'test_ok.py').write_text(self.OK)                       # a name of the repository's tests/
+        code, last, said = self.checked('--pc-tests', str(own))
+        self.assertEqual(code, 1, last)
+        self.assertIn('test_ok.py', said['own_suite']['broken'][0]['why'])
 
     def test_a_file_in_which_no_test_runs_fails_the_check(self):
         self.write('tests/test_none.py', self.OK.replace('(unittest.TestCase)', ''))

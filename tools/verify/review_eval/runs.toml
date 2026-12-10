@@ -2,7 +2,6 @@
 # Each run: which half, its counts, and what each case came to. caught_by: how many of a
 # bundle's three reviewers said the case's answer (a case is caught at two). must_fix_by:
 # for a control, how many of its three reviewers gave it a must-fix.
-# tests/test_review_eval.py holds the counts to the cases.
 
 [[run]]
 half = "tuning"

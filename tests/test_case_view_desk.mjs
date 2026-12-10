@@ -1,10 +1,11 @@
-// The page's own script (ledlab/case-view.js) builds what this PC has and nothing else. It is
+// The page's own script (ledlab/case-view.js) builds what a PC has and nothing else. It is
 // run here whole, headless (tests/case_page.mjs: its own lines and its real modules on a
-// made-up page), for a PC with everything, with nothing, with a keyboard and a mouse only
-// and with the twelve fans only, and for every drawing by itself. Each page is then sent
-// every event of the stream, drawn, tapped all over and its tabs pressed: a thing that does
-// not stand must never be reached for. A handler that throws makes the script give its
-// stream up and open another, which fails the test.
+// made-up page): for every drawing by itself, each page then sent every event of the stream,
+// drawn, tapped all over and its tabs pressed, so that a thing that does not stand is never
+// reached for; for a drawing named without what it stands in, which builds nothing on
+// nothing; and before the viewer has said what the PC has, when nothing is built and the
+// page asks again until it does. A handler that throws makes the script give its stream up
+// and open another, which fails the test.
 //
 // No assertion here is handed a thing of the scene (a mesh, a group, a card with its
 // `root`): only names, numbers and yes or no. A failing assertion prints what it was
@@ -95,115 +96,6 @@ async function exercise(page, parts) {
 }
 const page = async (draws, parts = PARTS, more = {}) => ranPage({desk: {parts, draws}, ...more});
 
-test('a PC with everything: the page builds all of it, as it always did', async () => {
-  const all = await page([...DRAWS]);
-  try {
-    assert.deepEqual(all.stands(), ['Floor', 'FRAME 5000D with HX1500i SHIFT', 'X570 AORUS XTREME', 'Corsair MM700 RGB Extended 3XL', 'MM700 cable',
-      '129 mm NIGHTSWORD RGB mouse', 'NIGHTSWORD cable', 'LG UltraGear evo GX9 39GX950B', 'Monitor cable', 'GALLEON 100 SD', 'GALLEON 100 SD cable',
-      'Home Assistant Connect ZWA-2', 'ZWA-2 cable', 'Corsair ST100 RGB', 'ST100 cable', 'RAM', 'Radeon AI PRO R9700 ×3', 'AMD Ryzen 9 5900XT', 'The other PC', ...FAN_ROOTS],
-    'the same things at the scene\'s top, in the order they were always added');
-    assert.deepEqual(all.tabs(), ['pc', 'front', 'back', 'second', 'second-front', 'desk', 'screen', 'keyboard', 'mouse']);
-    assert.deepEqual(all.pressed(), ['pc']);
-    // Its groups of tabs called as the sample build names the two PCs, and the other PC's first tab by the case that stands in it.
-    assert.deepEqual(all.groups(), ['This PC', 'The other PC', 'The desk']);
-    assert.deepEqual(all.words(), ['PC', 'Front', 'Back', '7000D', 'Front', 'Desk', 'Screen', 'Keyboard', 'Mouse']);
-    assert.equal(all.document.title, 'FRAME 5000D · Live fans');
-    assert.equal(all.el('hint').textContent, 'Tap a fan · drag to turn · pinch to zoom');
-    assert.deepEqual(['nothing-drawn', 'toggles', 'fans-title', 'fan-rows', 'psu'].map(id => all.el(id).hidden), [true, false, false, false, false]);
-    assert.equal(all.el('fan-rows').children.length, 12);
-    for (const cable of ['MM700 cable', 'NIGHTSWORD cable', 'Monitor cable', 'GALLEON 100 SD cable', 'ZWA-2 cable', 'ST100 cable']) assert.equal(named(all, cable).visible, true, cable);
-    assert.ok(named(all, 'GALLEON 100 SD').children.some(child => /palm rest/i.test(child.name)), 'the palm rest lies at the keyboard');
-    await exercise(all, PARTS);
-    assert.equal(all.el('status-text').innerHTML, '12/12 <span class="wide">fans live</span>');
-    assert.equal(named(all, 'RAM').children.length, 4, 'a stick in each slot the board lists one in');
-    assert.equal(all.el('psu').textContent, 'PSU fan 640 rpm');
-    assert.equal(all.el('caption').textContent, 'Saved positions unavailable · showing the last arrangement');
-    assert.deepEqual(all.stands().slice(0, 19), ['Floor', 'FRAME 5000D with HX1500i SHIFT', 'X570 AORUS XTREME', 'Corsair MM700 RGB Extended 3XL', 'MM700 cable',
-      '129 mm NIGHTSWORD RGB mouse', 'NIGHTSWORD cable', 'LG UltraGear evo GX9 39GX950B', 'Monitor cable', 'GALLEON 100 SD', 'GALLEON 100 SD cable',
-      'Home Assistant Connect ZWA-2', 'ZWA-2 cable', 'Corsair ST100 RGB', 'ST100 cable', 'RAM', 'Radeon AI PRO R9700 ×3', 'AMD Ryzen 9 5900XT', 'The other PC']);
-  } finally {all.close();}
-});
-
-test('a PC with nothing: the floor, the list of whatever is lit, and a line that says so where the case would stand', async () => {
-  const bare = await page([], []);
-  try {
-    assert.deepEqual(bare.stands(), ['Floor']);
-    assert.deepEqual([bare.tabs(), bare.pressed()], [[], []]);
-    assert.equal(bare.el('nothing-drawn').hidden, false);
-    assert.deepEqual(['toggles', 'fans-title', 'fan-rows', 'psu'].map(id => bare.el(id).hidden), [true, true, true, true]);
-    assert.equal(bare.el('hint').textContent, 'Drag to turn · pinch to zoom');
-    assert.equal(bare.document.title, 'Live lights');
-    assert.equal(bare.el('fan-rows').children.length, 0);
-    // The line is the page's own, hidden until then, and says how to learn what the PC can name.
-    const line = html.match(/<p id="nothing-drawn"[^>]*hidden>(.*?)<\/p>/)?.[1] ?? '';
-    assert.match(line, /this PC's config names nothing/);
-    assert.match(line, /<code>python3 -m ledlab\.found<\/code>/);
-    await exercise(bare, []);
-    assert.deepEqual(bare.stands(), ['Floor'], 'nothing the stream says builds a thing that was not named');
-    assert.deepEqual([bare.el('status').dataset.state, bare.el('status-text').innerHTML], ['live', 'No lights']);
-    assert.equal(bare.el('caption').textContent, '', 'no saved fans are missed where there are no fans');
-    assert.equal(bare.asked.filter(([, path]) => path === '/api/topology').length, 1);
-  } finally {bare.close();}
-  // A PC that draws nothing and lights everything: every light is in the list, none is dropped, none is drawn.
-  const lit = await page([], PARTS);
-  try {
-    await exercise(lit, PARTS);
-    assert.deepEqual(lit.stands(), ['Floor']);
-    assert.equal(lit.el('light-rows').children.length, lightingOf(PARTS).layout.devices.length, 'the fans too: no fan is drawn, so each is a light of the list');
-    assert.equal(lit.el('status-text').innerHTML, '22/22 <span class="wide">lights live</span>', 'every light but the deck\'s screen, which reports no colours');
-  } finally {lit.close();}
-});
-
-test('a PC with a keyboard and a mouse and nothing else: those two where they stand, and no cable to a case that is not there', async () => {
-  const two = await page(['keyboard', 'mouse'], ['keyboard', 'mouse']);
-  try {
-    assert.deepEqual(two.stands(), ['Floor', '129 mm NIGHTSWORD RGB mouse', 'NIGHTSWORD cable', 'GALLEON 100 SD', 'GALLEON 100 SD cable']);
-    assert.deepEqual([two.tabs(), two.pressed()], [['desk', 'keyboard', 'mouse'], ['desk']]);
-    assert.deepEqual(['nothing-drawn', 'toggles', 'fans-title', 'psu'].map(id => two.el(id).hidden), [true, true, true, true]);
-    assert.equal(two.el('hint').textContent, 'Tap a device · drag to turn · pinch to zoom');
-    assert.ok(!named(two, 'GALLEON 100 SD').children.some(child => /palm rest/i.test(child.name)), 'no palm rest was named');
-    for (const cable of ['NIGHTSWORD cable', 'GALLEON 100 SD cable']) assert.equal(named(two, cable).visible, false, `${cable}: no socket and no case to run under`);
-    // where they stand: the very places the page with everything has them at
-    const all = await page([...DRAWS]);
-    try {
-      for (const name of ['129 mm NIGHTSWORD RGB mouse', 'GALLEON 100 SD'])
-        assert.deepEqual([named(two, name).position.toArray(), named(two, name).quaternion.toArray()], [named(all, name).position.toArray(), named(all, name).quaternion.toArray()], name);
-    } finally {all.close();}
-    await exercise(two, ['keyboard', 'mouse']);
-    assert.deepEqual(two.stands(), ['Floor', '129 mm NIGHTSWORD RGB mouse', 'NIGHTSWORD cable', 'GALLEON 100 SD', 'GALLEON 100 SD cable']);
-    // the stream named the pad's hub and the board's socket: neither stands here, so the cables stay away
-    for (const cable of ['NIGHTSWORD cable', 'GALLEON 100 SD cable']) assert.equal(named(two, cable).visible, false, cable);
-    assert.equal(two.el('status-text').innerHTML, '2/2 <span class="wide">lights live</span>');
-  } finally {two.close();}
-  // With the pad drawn too, the mouse's cable runs to the pad's own hub, which the stream names.
-  const padded = await page(['keyboard', 'mouse', 'mousepad'], ['keyboard', 'mouse', 'mousepad']);
-  try {
-    assert.equal(named(padded, 'NIGHTSWORD cable').visible, false);
-    await exercise(padded, ['keyboard', 'mouse', 'mousepad']);
-    assert.deepEqual(['NIGHTSWORD cable', 'MM700 cable', 'GALLEON 100 SD cable'].map(cable => named(padded, cable).visible), [true, false, false]);
-  } finally {padded.close();}
-});
-
-test('a PC with the twelve fans and nothing else: the case with its fans, empty inside', async () => {
-  const fans = await page(['frame-5000d'], ['twelve-fans']);
-  try {
-    assert.deepEqual(fans.stands(), ['Floor', 'FRAME 5000D', ...FAN_ROOTS]);
-    assert.deepEqual([fans.tabs(), fans.pressed()], [['pc', 'front', 'back', 'desk'], ['pc']]);
-    assert.deepEqual(['nothing-drawn', 'toggles', 'fans-title', 'fan-rows', 'psu'].map(id => fans.el(id).hidden), [true, false, false, false, true]);
-    assert.equal(fans.el('fan-rows').children.length, 12);
-    assert.equal(fans.document.title, 'FRAME 5000D · Live fans');
-    await exercise(fans, ['twelve-fans']);
-    assert.deepEqual(fans.stands(), ['Floor', 'FRAME 5000D', ...FAN_ROOTS], 'no board, stick, card or supply came with the stream');
-    assert.equal(fans.el('status-text').innerHTML, '12/12 <span class="wide">fans live</span>');
-  } finally {fans.close();}
-  // The lit sticks stand in the drawn board's slots: with the board and no memory drawn, the two the lights name and no other.
-  const sticks = await page(['frame-5000d', 'board'], ['twelve-fans', 'ram']);
-  try {
-    await exercise(sticks, ['twelve-fans', 'ram']);
-    assert.deepEqual(named(sticks, 'RAM').children.map(stick => stick.name).sort(), ['Trident Z RGB · DDR4_A2', 'Trident Z RGB · DDR4_B2']);
-  } finally {sticks.close();}
-});
-
 test('each drawing stands by its own name alone, and the page it makes takes everything the stream sends', async () => {
   for (const name of DRAWS) {
     // what a drawing stands in stands with it, as the viewer always says them (ledlab/drawings.py)
@@ -268,61 +160,4 @@ test('nothing is built before the viewer has said what this PC has, and the page
     assert.equal(waiting.asked.filter(([, path]) => path === '/api/topology').length, 4);
     assert.equal(waiting.failed(), null);
   } finally {waiting.close();}
-});
-
-test('a PC with the twelve fans waits for its saved fans too; one without them needs none', async () => {
-  const topology = {fans: structuredClone(FANS), desk: {parts: ['twelve-fans'], draws: ['frame-5000d']}};
-  const answers = [{topology, layout: new Error('503')}, {topology, layout: SAVED_FANS}];
-  const fans = await openPage({answers: asking => answers[Math.min(asking, 1)]});
-  try {
-    await new Promise(resolve => setImmediate(() => setImmediate(resolve)));
-    assert.equal(fans.done, false);
-    assert.equal(fans.el('loader-step').textContent, 'The saved fans cannot be read. Asking again…');
-    assert.deepEqual(fans.stands(), ['Floor']);
-    await fans.wait(); await fans.running;
-    assert.equal(fans.error, null);
-    assert.deepEqual(fans.stands(), ['Floor', 'FRAME 5000D', ...FAN_ROOTS]);
-  } finally {fans.close();}
-  // A map that reads and is not whole is the page's own failure.
-  const incomplete = await openPage({desk: {parts: ['twelve-fans'], draws: ['frame-5000d']}, layout: null});
-  await incomplete.running; incomplete.close();
-  assert.match(String(incomplete.error), /saved fan map/);
-  assert.equal(incomplete.failed(), 'The saved fan map is incomplete.');
-  // No fans, no map: the read may fail and the page stands.
-  const fanless = await ranPage({desk: {parts: ['keyboard'], draws: ['keyboard']}, layout: new Error('503')});
-  try {assert.equal(fanless.failed(), null); assert.deepEqual(fanless.tabs(), ['desk', 'keyboard']);} finally {fanless.close();}
-});
-
-test('the page names no desk before its script has run', () => {
-  assert.doesNotMatch(html.match(/<title>(.*?)<\/title>/)[1] + html.match(/<meta name="description" content="([^"]*)">/)[1], /FRAME|5000D|AORUS|GALLEON|NIGHTSWORD|39GX950B|7000D/);
-  // its tabs and round buttons cannot be reached until what stands is built (a tab pressed before would reach for fans that are not there yet)
-  assert.match(html, /html:not\(\.ready\) #bar,html:not\(\.ready\) #dock\{opacity:0;visibility:hidden\}/);
-});
-
-test('with one of two cards alike drawn, the monitor\'s cable goes into it only when it is the card the monitor is on', async () => {
-  const T = await import(new URL('vendor/three/three.module.min.js', assets));
-  const {createCaseGpus, displayPlace, gpuStatus, fittedCovers, GPUS, FITTED_COVERS} = await import(new URL('case-gpus.js', assets));
-  const on = (card, nth, alike, port = 1) => ({displays: [{connector: 'DP', port, ports: 4, connected: true, width: 5120, height: 2160, card, nth, alike}]});
-  const top = createCaseGpus(T, GPUS.slice(0, 1)).cards, middle = createCaseGpus(T, GPUS.slice(1, 2)).cards, all = createCaseGpus(T).cards;
-  // (a place by its card's id and whether it has a socket: a card holds its drawing, which no assertion is handed)
-  const place = (reading, cards) => {const {card, socket, where} = displayPlace(reading, cards); return {card: card?.id ?? null, socket: socket !== null, where};};
-  // the PC has two ASUS cards and the page draws the top one: a monitor on the second is on a card that is not drawn
-  assert.deepEqual(place(on(ASUS, 2, 2), top), {card: null, socket: false, where: 'In a graphics card that is not drawn'});
-  assert.deepEqual([place(on(ASUS, 1, 2), top).card, place(on(ASUS, 1, 2), top).socket], ['gpu-1', true]);
-  assert.equal(place(on(ASUS, 2, 2), middle).card, 'gpu-2');
-  assert.deepEqual(place(on(ASUS, 1, 2), middle), {card: null, socket: false, where: 'In a graphics card that is not drawn'});
-  // one card of its kind on the PC and one drawn: it is that one, as ever
-  assert.equal(place(on(ASUS, 1, 1), top).card, 'gpu-1');
-  // with every card drawn nothing changed: the same card and socket by the same reading
-  assert.deepEqual([place(on(ASUS, 2, 2, 3), all).card, place(on(ASUS, 2, 2, 3), all).socket], ['gpu-2', true]);
-  assert.equal(place(on(POWERCOLOR, 1, 1, 4), all).card, 'gpu-3');
-  assert.equal(place(on(ASUS, 1, 1), all).card, null, 'two drawn and the PC sees one: neither is named, as before');
-  // a card's own status counts the cards that stand, and the covers left off are those of the cards that stand
-  const seen = {cards: [ASUS, ASUS, POWERCOLOR]};
-  assert.equal(gpuStatus(seen, top[0], top).state, 'connected');
-  assert.equal(gpuStatus({cards: [ASUS]}, all[0]).state, 'unknown');
-  assert.equal(gpuStatus({cards: [ASUS]}, top[0], top).state, 'connected');
-  assert.deepEqual([...FITTED_COVERS], [1, 4]);
-  assert.deepEqual([[...fittedCovers(GPUS)], [...fittedCovers([])], [...fittedCovers(GPUS.slice(0, 1))], [...fittedCovers(GPUS.slice(2))]],
-    [[1, 4], [1, 2, 3, 4, 5, 6, 7, 8], [1, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6]]);
 });

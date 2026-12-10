@@ -2,12 +2,13 @@
 // the viewer writes from the PC's checked build (fan_map.build_module). In the repository
 // that file holds the sample build, so that the page's files load from the folder.
 //
-// Held here: with the sample build the page's files export the sample's numbers; and a
-// build that says otherwise is what they export: where the things on the desk stand, what
-// is worked out from those places, which graphics card is in which slot, what stands in
-// the other PC on the desk, and the words that are one PC's own. Each other build is tried on a copy
-// of the page's files in a folder of the test's own, beside a case-build.js written for it
-// the way the viewer writes one. Nothing here asks a viewer or opens a device.
+// Held here: the file in the repository is the sample build, whole; a build that says
+// otherwise is what the page's files export: where the things on the desk stand, what is
+// worked out from those places, which graphics card is in which slot, what stands in the
+// other PC on the desk, and the words that are one PC's own; and at the edges of what a build
+// may say every place is still a number. Each other build is tried on a copy of the page's
+// files in a folder of the test's own, beside a case-build.js written for it the way the
+// viewer writes one. Nothing here asks a viewer or opens a device.
 //
 // tests/test_case_build.py holds the names of a build against the page's files, and that a
 // build's words reach the page as text; tests/test_fan_map.py what the viewer answers.
@@ -46,38 +47,6 @@ test('the file in the repository is the sample build, whole', () => {
   assert.deepEqual(Object.keys(BUILD), Object.keys(SAMPLE));
   const text = readFileSync(new URL('case-build.js', assets), 'utf8').split('\n');
   assert.equal(text.length, 3); assert.ok(text[0].startsWith('// ') && text[1].startsWith('export const BUILD = {') && text[2] === '');
-});
-
-test('with the sample build the page holds what its files held', async () => {
-  const at = name => import(new URL(name, assets));
-  const {STAND_POSE} = await at('case-stand.js'), {ANTENNA_POSE, ANTENNA_INFO} = await at('case-antenna.js');
-  const {PAD_POSE, PAD_DIMENSIONS} = await at('case-mousepad.js'), {MOUSE_POSE} = await at('case-mouse.js');
-  assert.deepEqual(pose(STAND_POSE), {position: [510, 0, 80], rotationY: 0});
-  assert.deepEqual(pose(ANTENNA_POSE), {position: [561, 0, -80], rotationY: 0});
-  assert.deepEqual(pose(PAD_POSE), {position: [-825, 0, 805], rotationY: 85});
-  assert.deepEqual(pose(MOUSE_POSE), {position: [-611, PAD_DIMENSIONS.height, 312], rotationY: 155});
-  for (const held of [STAND_POSE, ANTENNA_POSE, PAD_POSE, MOUSE_POSE]) assert.ok(Object.isFrozen(held));
-  // What is worked out from the pad's place, to the last digit.
-  const {KEYBOARD_POSE} = await at('case-keyboard.js'), {MONITOR_POSE} = await at('case-monitor.js');
-  assert.deepEqual(pose(KEYBOARD_POSE), {position: [-694.0003972009355, 4, 816.460980171317], rotationY: 85});
-  assert.deepEqual(pose(MONITOR_POSE), {position: [-955.9998610071709, 4, 793.5389972384008], rotationY: 85});
-  const second = await at('case-second-pc.js');
-  assert.deepEqual([second.EYE_DISTANCE, second.SECOND_PC_GAP], [750, 12]);
-  assert.deepEqual(pose(second.SECOND_PC_POSE), {position: [-1092.3254606725395, 0, 1678.8104781861437], rotationY: 133.40354874603713});
-  assert.deepEqual([...second.SECOND_PC_PARTS], ['board', 'memory', 'cooler', 'graphics card']);
-  assert.deepEqual({...second.SECOND_PC_INFO}, {model: 'Corsair 7000D AIRFLOW', kind: 'PC case · Corsair',
-    about: 'The other PC on the desk, in a Corsair 7000D AIRFLOW full tower with an HX1200i SHIFT power supply.'});
-  assert.equal(ANTENNA_INFO.about, 'A Z-Wave radio on a USB cable. A home automation system reaches the home\'s Z-Wave devices through it.');
-  const {SECOND_COOLER_SAID} = await at('case-second-cooler.js');
-  assert.deepEqual({...SECOND_COOLER_SAID}, {head: 'rear', tubesAt: 'front'});
-  const {GROUPS} = await at('case-views.js');
-  assert.deepEqual(GROUPS.map(group => [group.id, group.label]), [['pc', 'This PC'], ['second', 'The other PC'], ['desk', 'The desk']]);
-  const {GPUS, FITTED_COVERS} = await at('case-gpus.js'), {CARD_DRAWS} = await at('case-desk.js');
-  assert.deepEqual(GPUS.map(card => ({...card, covers: [...card.covers]})), [{id: 'gpu-1', model: 'turbo', slot: 'PCIEX16', covers: [2, 3]},
-    {id: 'gpu-2', model: 'turbo', slot: 'PCIEX8', covers: [5, 6]}, {id: 'gpu-3', model: 'powercolor', slot: 'PCIEX4', covers: [7, 8]}]);
-  assert.ok(Object.isFrozen(GPUS) && GPUS.every(card => Object.isFrozen(card) && Object.isFrozen(card.covers)));
-  assert.deepEqual([...FITTED_COVERS], [1, 4]);
-  assert.deepEqual({...CARD_DRAWS}, {PCIEX16: 'card-top', PCIEX8: 'card-middle', PCIEX4: 'card-bottom'});
 });
 
 test('a build that says otherwise is what the page stands on the desk', async () => {

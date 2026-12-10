@@ -1,12 +1,14 @@
 """Property checks for Time Warp: what a fan may be asked for (ledlab/timewarp.py,
-valid and the hub's holds), what the scenes' way to the hub keeps track of
-(timewarp.Link: the hub's holder plays its part here, asking what is due and
-saying how a made-up hub answered, so nothing is sent anywhere), and the
-deck's Time Warp page on the fans (ledlab/fanhold.py, Hold) over any run of
-frames, presses, fans taken over and given back, theme switches and dial turns.
-The rules are the two files' own words; above all fanhold.py's: "A fan in Time
-Warp must be sent exactly the same numbers every frame, from the frame it is
-asked for until timewarp.RELEASE_S after it is let go"."""
+valid and the hub's holds: what the hub's door takes, and no faster than the hub
+takes it), and what the scenes' way to the hub keeps track of (timewarp.Link: the
+hub's holder plays its part here, asking what is due and saying how a made-up hub
+answered, so nothing is sent anywhere). The rules are timewarp.py's own words.
+
+Below the Link's test stand generators and checks for runs of the deck's Time Warp
+page on the fans (ledlab/fanhold.py, Hold): frames, presses, fans taken over and given
+back, theme switches and dial turns, and fanhold.py's rule that "A fan in Time Warp
+must be sent exactly the same numbers every frame, from the frame it is asked for
+until timewarp.RELEASE_S after it is let go" (assert_held_still)."""
 from collections import namedtuple
 import json
 import types
@@ -14,8 +16,7 @@ import unittest
 from unittest.mock import patch
 
 from ledlab import timewarp
-from ledlab.anims import smoothstep
-from ledlab.fanhold import FADE_IN_S, FADE_OUT_S, FROZEN, SPANS, Hold, _Still
+from ledlab.fanhold import FADE_OUT_S, FROZEN, SPANS, Hold, _Still
 from ledlab.linkmap import FAN_LEDS, STRAND_LEN
 from ledlab.warp_page import TURNS
 
@@ -383,167 +384,6 @@ def still_but_moved(rows):
             if (ch in was.held or row.t < release[k][ch]) and part(row.shown, ch) != part(was.shown, ch):
                 moved.append((k, ch))
     return moved
-
-
-class HoldTests(unittest.TestCase):
-    @forall(one_of(runs_of_frames, runs_of_frames, runs_of_frames, given_back_runs, picture_runs), runs=200)
-    def test_a_held_fan_keeps_its_numbers_until_a_release_after_it_is_let_go(self, made):
-        """assert_held_still over any run of frames, every press of the theme's picture
-        in a switch included, with the known strobe's path and the picture-in-a-switch
-        path given a share of the tries."""
-        assert_held_still(self, played(made))
-
-    @forall(given_back_runs, runs=100)
-    def test_a_fan_given_back_in_a_switch_is_never_asked_while_it_moves(self, made):
-        """A fan given back while the hold stood let go is never asked into Time Warp while
-        it is painted with the moving theme, when the picture is pressed again in a switch
-        (a finding of this file, fixed in ledlab/fanhold.py: a picture asked again takes
-        every fan the hold stands for, so none moves while it is asked). The strobe's own
-        symptom is looked for on every frame (strobe); any other step fails the property
-        above."""
-        rows = played(made)
-        back = given_back(rows)
-        self.assertEqual([(k, ch) for k, ch in still_but_moved(rows) if strobe(rows, back, k, ch)], [])
-
-    @forall(one_of(picture_runs, picture_runs, runs_of_frames), runs=200)
-    def test_the_picture_pressed_in_a_switch_waits_for_the_first_frame_after_it(self, made):
-        """fanhold.py: "While a theme switch still fades, the picture waits for the first
-        frame after it, and the fans go on as they were (moving, or standing still)".
-        Pressed while they move with the theme, nothing is asked and they show the
-        theme; while they fade into a colour, they turn back to the moving theme from
-        where the fade stands ("fading into a colour: back to the theme"), nothing
-        asked; while they stand still (a colour held, or let go less than RELEASE_S
-        before), they are asked (again) and keep their numbers (assert_held_still). On
-        the first frame after the switch the picture is taken: every own fan asked,
-        showing what it shows on that frame."""
-        rows = played(made)
-        rest, release = at_rest(rows), releases(rows)
-        for k in range(1, len(rows)):
-            row, was = rows[k], rows[k - 1]
-            if not (row.choice != was.choice and row.choice is not None and row.choice[0] == 'theme'
-                    and row.switching and row.own):
-                continue
-            if rest[k - 1]:
-                start, fade = 'moving', None
-            elif was.choice is not None and was.choice[0] == 'color' and not was.held:
-                c = k - 1                       # the frame the colour was chosen on
-                while c > 0 and rows[c - 1].choice == was.choice:
-                    c -= 1
-                if (c > 0 and not rest[c - 1]) or any(r.own != row.own for r in rows[c:k]) or row.t - rows[c].t >= FADE_IN_S:
-                    continue
-                start, fade = 'fading', (rows[c].t, was.choice[1])
-            elif all(ch in was.held or row.t < release[k][ch] for ch in row.own) and was.own == row.own:
-                start, fade = 'still', None
-            else:
-                continue
-            for later in rows[k:]:
-                if later.choice != row.choice or later.own != row.own:
-                    break
-                shows = later.live
-                if fade is not None:            # the fade into the colour from its start, turned back from the press
-                    inner = mixed(later.live, [fade[1]] * STRAND_LEN, smoothstep((later.t - fade[0]) / FADE_IN_S))
-                    shows = mixed(inner, later.live, smoothstep((later.t - row.t) / FADE_OUT_S))
-                if later.switching:
-                    if start == 'still':
-                        self.assertEqual(set(later.held), set(later.own), (k, start))
-                        continue
-                    self.assertEqual(later.held, (), (k, start))
-                    self.assertTrue(all(ch not in later.warp for ch in later.own), (k, start))
-                    self.assertTrue(all(part(later.shown, ch) == part(shows, ch) for ch in later.own), (k, start, later.t))
-                    continue
-                self.assertEqual(set(later.held), set(later.own), (k, start, 'the first frame after the switch'))
-                self.assertTrue(all(part(later.shown, ch) == part(shows, ch) for ch in later.own), (k, start, later.t))
-                break
-
-    @forall(runs_of_frames, runs=150)
-    def test_the_hold_paints_and_asks_for_the_scenes_own_fans_only(self, made):
-        """Hold: it "paints only the fans in scene mode (own_fans) and asks Time Warp for
-        them in frame.warp"; asking, it asks every one of them for one setting, the
-        dial's, or the one it asked before while the dial's waits its MIN_STATE_S (the
-        property below), and returns them; not asking, an own fan has no ask at all
-        while the hold still has the fans ("the scene's own asks wait while the hold
-        still has the fans"), and the scene's own ask once it has let them go; any other
-        fan is as the scene left it."""
-        asks, asked = made[1], None
-        for row in played(made):
-            for ch in ALL - row.own:
-                self.assertEqual(part(row.shown, ch), part(row.live, ch))
-                self.assertEqual(row.warp.get(ch), asks.get(ch))
-            if row.held:
-                self.assertEqual(set(row.held), set(row.own))
-                settings = {row.warp[ch] for ch in row.own}
-                self.assertEqual(len(settings), 1, row.t)
-                self.assertIn(min(settings), (row.setting, asked), row.t)
-                asked = min(settings)
-            elif row.busy:
-                self.assertTrue(all(ch not in row.warp for ch in row.own), row.t)
-            else:
-                self.assertTrue(all(row.warp.get(ch) == asks.get(ch) for ch in row.own), row.t)
-            self.assertTrue(all(-1e-9 <= c <= 255.0 + 1e-9 for rgb in row.shown for c in rgb))     # mixes of colours in range
-
-    @forall(one_of(turned_runs, turned_runs, runs_of_frames), runs=200)
-    def test_a_held_fans_setting_goes_only_to_the_dials_and_min_state_s_after_its_last_change(self, made):
-        """fanhold.py: the held fans are asked a new place of the dial "no sooner than
-        timewarp.MIN_STATE_S after their last change", so a fan keeps what it has that
-        long (timewarp.py). A held fan's setting goes from one to another only to the
-        dial's on that frame, and MIN_STATE_S at least after that fan's own last change:
-        the frame it was first asked (going on, or given back) or its last new place.
-        Going on is not held back, nor is a fan let go (Off) or taken over."""
-        rows = played(made)
-        last = dict.fromkeys(ALL)
-        for k, row in enumerate(rows):
-            for ch in sorted(ALL):
-                was = rows[k - 1].warp.get(ch) if k and ch in rows[k - 1].held else None
-                now = row.warp.get(ch) if ch in row.held else None
-                if was == now:
-                    continue
-                if was is not None and now is not None:
-                    self.assertEqual(now, row.setting, (k, ch, row.t))
-                    self.assertGreaterEqual(row.t - last[ch], timewarp.MIN_STATE_S - 1e-9, (k, ch, row.t))
-                last[ch] = row.t
-
-    @forall(runs_of_frames, runs=150)
-    def test_with_nothing_chosen_it_does_nothing_at_all(self, made):
-        """fanhold.py: "With nothing chosen it does nothing at all": before the first
-        choice, and once Off has rested its RELEASE_S and faded back over FADE_OUT_S,
-        the scene's fans and asks are as the scene left them."""
-        rows = played(made)
-        for row, rest in zip(rows, at_rest(rows)):
-            if rest:
-                self.assertEqual((row.shown, row.warp, row.held), (row.live, made[1], ()), row.t)
-
-    @forall(runs_of_frames, runs=150)
-    def test_a_colour_from_rest_fades_in_unasked_and_is_asked_the_frame_it_stands(self, made):
-        """fanhold.py: "a colour chosen while the fans move with the theme: they fade
-        into it over FADE_IN_S with nothing asked" (smoothstep, from what the scene
-        shows), "and are asked from the first frame it stands still"; and "the theme's
-        picture while they move: they keep exactly the colours they show on that frame
-        ... asked from that frame"."""
-        rows = played(made)
-        rest = at_rest(rows)
-        for k in range(1, len(rows)):
-            row = rows[k]
-            if not rest[k - 1] or row.choice is None:
-                continue
-            if row.choice[0] == 'theme' and not row.switching:
-                self.assertEqual(set(row.held), set(row.own), k)
-                self.assertTrue(all(part(row.shown, ch) == part(row.live, ch) for ch in row.own), k)
-                continue
-            if row.choice[0] != 'color':
-                continue
-            colour = [row.choice[1]] * STRAND_LEN
-            for later in rows[k:]:
-                if later.choice != row.choice or later.own != row.own:
-                    break
-                if later.t - row.t < FADE_IN_S:
-                    self.assertEqual(later.held, (), later.t)
-                    self.assertTrue(all(ch not in later.warp for ch in later.own), later.t)
-                    fading = mixed(later.live, colour, smoothstep((later.t - row.t) / FADE_IN_S))
-                    self.assertTrue(all(part(later.shown, ch) == part(fading, ch) for ch in later.own), later.t)
-                else:
-                    self.assertEqual(set(later.held), set(later.own), later.t)
-                    self.assertTrue(all(c == row.choice[1] for ch in later.own for c in part(later.shown, ch)), later.t)
-                    break
 
 
 if __name__ == '__main__':

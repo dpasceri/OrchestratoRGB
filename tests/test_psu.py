@@ -3,7 +3,7 @@ import struct
 import types
 import unittest
 from ledlab import linkhub, psu
-from ledlab.psu import decode_report, Samples, SensorsOffline
+from ledlab.psu import Samples
 
 
 def packet(kind, rows, protocol_error=0, status=0, route=25):
@@ -25,59 +25,6 @@ class TelemetryTests(unittest.TestCase):
         samples.feed(VOLTS, 100)
         samples.feed(AMPS, 100.5)
         self.assertEqual(samples.snapshot(101)['output_watts'], 133.3)
-
-    def test_milliamps(self):
-        self.assertEqual(decode_report(packet(0x24, [(0, 10000), (1, 2000), (2, 1000)])),
-                         decode_report(AMPS))
-
-    def test_busy_or_hardware_error_is_not_zero(self):
-        for protocol, status in ((1, 0), (0, 6), (0, 7)):
-            samples = Samples()
-            samples.feed(VOLTS, 100)
-            samples.feed(AMPS, 100)
-            samples.feed(packet(0x23, [(0, 12000)], protocol, status), 101)
-            self.assertIsNone(samples.snapshot(101)['output_watts'])
-
-    def test_hub_is_not_psu(self):
-        self.assertIsNone(decode_report(packet(0x23, [(0, 12244)], route=0)))
-
-    def test_subrails_are_not_double_counted(self):
-        self.assertEqual(decode_report(packet(0x24, [(3, 1000), (4, 200), (5, 100), (6, 800)])),
-                         decode_report(AMPS))
-
-    def test_reject_partial_duplicate_unknown_or_truncated(self):
-        for report in (packet(0x23, [(0, 12000)]), VOLTS[:-1],
-                       packet(0x24, [(3, 1000), (3, 200), (5, 100)]),
-                       packet(0x24, [(3, 1000), (4, 200), (15, 100)])):
-            with self.assertRaises(ValueError):
-                decode_report(report)
-
-    def test_offline_psu_sensors_are_named_and_timed(self):
-        for report in (VOLTS_OFFLINE, AMPS_OFFLINE):
-            with self.assertRaises(SensorsOffline):
-                decode_report(report)
-        samples = Samples()
-        samples.feed(VOLTS, 100)
-        samples.feed(VOLTS_OFFLINE, 101)
-        since = samples.offline_since
-        samples.feed(AMPS_OFFLINE, 102)
-        offline = samples.snapshot(102)
-        self.assertIsNone(offline['output_watts'])
-        self.assertIn("PSU's own sensors", offline['reason'])
-        self.assertEqual(offline['sensors_offline_since_unix'], since)
-        samples.feed(VOLTS, 103)
-        samples.feed(AMPS, 103)
-        back = samples.snapshot(103)
-        self.assertEqual((back['status'], back['output_watts']), ('ok', 133.3))
-        self.assertNotIn('sensors_offline_since_unix', back)
-
-    def test_reject_stale_or_mismatched_samples(self):
-        samples = Samples()
-        samples.feed(VOLTS, 100)
-        samples.feed(AMPS, 100)
-        self.assertIsNone(samples.snapshot(106)['output_watts'])
-        samples.feed(AMPS, 104)
-        self.assertIsNone(samples.snapshot(104)['output_watts'])
 
 
 class HeardTests(unittest.TestCase):

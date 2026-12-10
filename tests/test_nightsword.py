@@ -15,28 +15,31 @@ writes three kinds of report and no other, and never opens or writes interface 0
 
 On a real mouse the driver has been seen in part (docs/HARDWARE.md, "What a first real try
 of the mouse must see").
+
+What stays here: the mouse found by its ids, and what keeps a PC safe with it: interface 1
+alone, found by its number whatever order the nodes come in, one that is not a maker's own
+page never opened, interface 0 never opened or written through a whole life, no way in the
+file to read a node and no report but its three, nothing opened while another program holds
+it, and handed back (also by the engine). OnAMadeUpPC and the reports written out here are
+shared with other files.
 """
-import errno
 import os
 from pathlib import Path
 import re
-import signal
 import sys
 import tempfile
 import time
 import unittest
 from unittest import mock
 
-from ledlab import engine, linkhub, mm700, nightsword
-from ledlab.state import LIGHTS
-from tests.props import forall, lists
+from ledlab import engine, linkhub, nightsword
 from tests.test_mm700 import A_KEYBOARD, A_MOUSE, OWN_PAGE, MadeUpPC
-from tests.test_prop_wire import Clock, float_colours, levels, plain_pack
+from tests.test_prop_wire import Clock
 
 LINUX = sys.platform.startswith('linux')
 ONLY_LINUX = 'the made-up node is a named pipe and the lock on it is a file lock: Linux has both'
 ROOT = Path(__file__).resolve().parents[1]
-AT = '1-6.4.2'                  # where a mouse hangs on a real PC: port 2 of the mousepad's hub
+AT = '1-5'                      # where the made-up mouse hangs: a made-up socket
 
 # The three reports, written out here and never taken from the driver: 65 bytes, the report
 # number 0, then 07 and the command.
@@ -88,7 +91,7 @@ class OnAMadeUpPC(unittest.TestCase):
 @unittest.skipUnless(LINUX, ONLY_LINUX)
 class FindingTests(OnAMadeUpPC):
     def test_the_lighting_interface_is_interface_1_of_the_mouses_two_ids_and_no_other_node(self):
-        self.pc.plug(7)                                                                             # the mousepad it is plugged through
+        self.pc.plug(7)                                                                             # a mousepad: the same maker, another product
         self.pc.plug(9, vendor='1b1d', product='1b5c', interfaces=((0, A_MOUSE), (1, OWN_PAGE)), at='1-2')    # the mouse's product, another maker
         self.assertIsNone(nightsword.Nightsword.find())
         self.plug()
@@ -109,21 +112,6 @@ class FindingTests(OnAMadeUpPC):
         self.assertEqual(self.pc.written(itself), [])
         self.assertEqual(len(self.pc.written(lights)), 3)
 
-    def test_with_no_mouse_it_says_so_and_opens_nothing(self):
-        with self.assertRaisesRegex(OSError, 'NIGHTSWORD RGB mouse not plugged in'):
-            nightsword.Nightsword()
-        itself, = self.plug(interfaces=((0, A_MOUSE),))          # a mouse that shows no interface 1: its interface 0 is never the stand-in
-        with self.assertRaisesRegex(OSError, 'not plugged in'):
-            nightsword.Nightsword()
-        self.assertEqual(self.opened, [])
-        self.assertEqual(self.pc.written(itself), [])
-
-    def test_where_there_is_no_sys_it_says_that(self):
-        with mock.patch.object(nightsword.Nightsword, 'SYS', str(self.pc.sys / 'nowhere')), \
-                self.assertRaisesRegex(OSError, 'no .* on this system'):
-            nightsword.Nightsword()
-        self.assertEqual(self.opened, [])
-
     def test_an_interface_1_that_is_not_a_makers_own_page_is_never_opened(self):
         # a mouse, a keyboard or a media control starts with a standard page: whatever sits at
         # interface 1 of these ids, the app has no way to a button or a key through this file
@@ -138,14 +126,6 @@ class FindingTests(OnAMadeUpPC):
 
 @unittest.skipUnless(LINUX, ONLY_LINUX)
 class TakingTests(OnAMadeUpPC):
-    def test_it_is_taken_with_one_report_and_a_pause_and_the_mouse_itself_is_never_opened(self):
-        itself, lights = self.plug()
-        mouse = self.mouse()
-        self.assertEqual(self.opened, [str(self.pc.dev / lights)])
-        self.assertEqual(self.pc.written(lights), [SOFTWARE])
-        self.assertEqual(self.pc.written(itself), [])
-        self.assertEqual(self.clock.now, 1000.0 + 0.05)              # written out: a change to the pause fails here
-        self.assertEqual(mouse.path, str(self.pc.dev / lights))
 
     def test_through_a_whole_life_interface_0_is_never_opened_and_never_written_and_every_report_is_one_of_three(self):
         itself, lights = self.plug()
@@ -165,16 +145,6 @@ class TakingTests(OnAMadeUpPC):
         self.assertEqual(self.opened, [str(self.pc.dev / lights)] * 3)
         self.assertEqual(self.pc.written(itself), [])
 
-    def test_the_handle_it_holds_cannot_read(self):
-        import fcntl
-        _, lights = self.plug()
-        mouse = self.mouse()
-        self.assertEqual(fcntl.fcntl(mouse.fd, fcntl.F_GETFL) & os.O_ACCMODE, os.O_WRONLY)
-        os.write(self.pc.readers[lights], b'a report the mouse sent')
-        with self.assertRaises(OSError) as refused:
-            os.read(mouse.fd, 64)
-        self.assertEqual(refused.exception.errno, errno.EBADF)
-
     def test_the_file_has_no_way_to_read_a_node_and_names_no_report_but_its_three(self):
         # read as text: nothing in it reads a node, asks one a control call or waits on one,
         # and the only commands it knows are the mode's two and the colours'
@@ -192,67 +162,6 @@ class TakingTests(OnAMadeUpPC):
         self.assertEqual(nightsword.INTERFACE, 1)
         for gone in ('HEADER', 'paced', 'PACED_MARK', 'PACED_COMM'):        # the way through the hub service
             self.assertFalse(hasattr(nightsword, gone), gone)
-
-    @forall(lists(float_colours(), min_size=4, max_size=4), levels())
-    def test_four_colours_go_in_one_report_each_light_by_the_mouses_own_number(self, lights, k):
-        with tempfile.TemporaryDirectory() as folder:
-            pc = MadeUpPC(folder)
-            try:
-                itself, node = pc.plug(3, product='1b5c', interfaces=((0, A_MOUSE), (1, OWN_PAGE)), devnum='11', at=AT)
-                with mock.patch.object(nightsword.Nightsword, 'SYS', str(pc.sys)), mock.patch.object(nightsword.Nightsword, 'DEV', str(pc.dev)), \
-                        mock.patch.object(linkhub.LinuxDoor, 'PROC', str(pc.proc)), mock.patch.object(linkhub.LinuxDoor, 'SYS', str(pc.sys)), \
-                        mock.patch.object(linkhub.LinuxDoor, 'UNITS', (str(pc.units),)), mock.patch.object(nightsword, 'time', Clock()), \
-                        mock.patch('builtins.print'):
-                    mouse = nightsword.Nightsword()
-                    pc.written(node)
-                    mouse.send(engine.pack_colors(lights, k))           # as engine.run packs frame.mouse
-                    mouse.close(restore=False)
-                rgb = plain_pack(lights, k)                             # front, wheel, logo, back: the app's order
-                self.assertEqual(pc.written(node), [colours(rgb[0:3], rgb[3:6], rgb[6:9], rgb[9:12])])
-                self.assertEqual(pc.written(itself), [])
-            finally:
-                pc.close()
-
-    def test_each_light_goes_by_the_mouses_own_number_for_it(self):
-        # Red, green, blue, white land on the front, the wheel, the logo, the back, seen on a real mouse. The numbers
-        # below are the ones a hub service sent them by; with this driver the same four were seen, each by itself, on
-        # a real mouse.
-        self.assertEqual((nightsword.FRONT, nightsword.SCROLL, nightsword.LOGO, nightsword.REAR), (0, 1, 2, 3))
-        self.assertEqual(nightsword.LED_NAMES, ('front', 'scroll', 'logo', 'rear'))
-        self.assertEqual(LIGHTS['mouse'], nightsword.LED_COUNT)
-        _, node = self.plug()
-        mouse = self.mouse()
-        self.pc.written(node)
-        # where each light's red lands in the report, and the mouse's own number in front of it; number 3,
-        # the DPI lamp, is never named
-        for light, number, at in ((nightsword.FRONT, 1, 6), (nightsword.LOGO, 2, 10), (nightsword.SCROLL, 4, 14), (nightsword.REAR, 6, 18)):
-            frame = [(0, 0, 0)] * 4
-            frame[light] = (255, 0, 0)
-            mouse.send(bytes(part for colour in frame for part in colour))
-            report, = self.pc.written(node)
-            self.assertEqual([n for n, byte in enumerate(report) if byte == 255], [at])
-            self.assertEqual(report[at - 1], number)
-            self.assertEqual(tuple(report[5:21:4]), (1, 2, 4, 6))
-
-    def test_a_frame_that_is_not_four_colours_is_not_written(self):
-        _, node = self.plug()
-        mouse = self.mouse()
-        self.pc.written(node)
-        for size in (0, 9, 11, 13, 22):                              # 22: a frame as the light socket took one
-            with self.assertRaises(ValueError):
-                mouse.send(bytes(size))
-        self.assertEqual(self.pc.written(node), [])
-
-    def test_a_frame_is_one_report_however_long_the_mouse_is_lit(self):
-        # no keep-alive and nothing else beside the frames: an hour of them, a frame every 21 ms of made-up time
-        _, node = self.plug()
-        mouse = self.mouse()
-        self.pc.written(node)
-        frame = colours((1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12))
-        for step in range(2000):
-            self.clock.now += 1.8
-            mouse.send(bytes(range(1, 13)))
-            self.assertEqual(self.pc.written(node), [frame])
 
     def test_handed_back_it_is_told_to_light_itself_and_closed_and_only_when_asked(self):
         _, node = self.plug()
@@ -342,37 +251,6 @@ class RefusingTests(OnAMadeUpPC):
 
 
 @unittest.skipUnless(LINUX, ONLY_LINUX)
-class UnpluggedTests(OnAMadeUpPC):
-    def test_once_unplugged_or_plugged_again_the_old_handle_writes_nothing_more(self):
-        itself, node = self.plug()
-        mouse = self.mouse()
-        mouse.send(bytes(12))
-        self.pc.written(node)
-        usb = self.pc.sys / 'devices' / 'usb1' / AT
-        (usb / 'devnum').write_text('15\n')                  # the same socket, plugged again: a new plug-in
-        with self.assertRaisesRegex(OSError, 'mouse unplugged'):
-            mouse.send(bytes(12))
-        with self.assertRaisesRegex(OSError, 'mouse unplugged'):
-            mouse.close(restore=True)                        # no hand-back through a stale handle either
-        self.assertIsNone(mouse.fd)
-        self.assertEqual(self.pc.written(node) + self.pc.written(itself), [])
-        self.pc.unplug(AT)
-        gone = nightsword.Nightsword.__new__(nightsword.Nightsword)
-        gone.usb, gone.devnum, gone.fd = str(usb), '11', None
-        with self.assertRaisesRegex(OSError, 'mouse unplugged'):
-            gone._plugged()
-
-    def test_a_write_the_system_refuses_is_an_error_in_words(self):
-        self.plug()
-        mouse = self.mouse()
-        with mock.patch.object(nightsword.os, 'write', side_effect=OSError(errno.ENODEV, 'No such device')), \
-                self.assertRaisesRegex(OSError, r'writing to the NIGHTSWORD RGB failed \(No such device\)'):
-            mouse.send(bytes(12))
-        with mock.patch.object(nightsword.os, 'write', return_value=64), self.assertRaisesRegex(OSError, 'took 64 bytes of a report of 65'):
-            mouse.send(bytes(12))
-
-
-@unittest.skipUnless(LINUX, ONLY_LINUX)
 class EngineTests(OnAMadeUpPC):
     """The engine's own seam (engine.Peripheral) on the made-up mouse: taken, lit, handed back
     for `onboard`, taken again, and taken again after it was pulled and plugged back."""
@@ -458,73 +336,6 @@ class EngineTests(OnAMadeUpPC):
         self.assertEqual((engine.mouse_every(95), engine.mouse_every(36), engine.mouse_every(4), engine.mouse_every(120)), (2, 1, 1, 3))
         for fps in range(1, 121):
             self.assertGreaterEqual(fps / engine.mouse_every(fps), min(fps, 40), fps)
-
-
-@unittest.skipUnless(LINUX, ONLY_LINUX)
-class FrontTests(OnAMadeUpPC):
-    def setUp(self):
-        super().setUp()
-        for name in ('SIGTERM', 'SIGHUP'):          # `show` takes both for its hand-back: put back what the test run had
-            self.addCleanup(signal.signal, getattr(signal, name), signal.getsignal(getattr(signal, name)))
-
-    def said(self, *argv, sleep=lambda seconds: None):
-        lines = []
-        return nightsword.main(list(argv), lines.append, sleep), '\n'.join(lines)
-
-    def test_the_look_says_what_the_pc_says_and_opens_nothing(self):
-        code, said = self.said()
-        self.assertEqual(code, 1)
-        self.assertIn("No NIGHTSWORD RGB's lighting interface is on this PC (USB 1b1c:1b5c, interface 1)", said)
-        itself, lights = self.plug()
-        code, said = self.said()
-        self.assertEqual(code, 0)
-        self.assertIn(f"its lighting interface is {self.pc.dev / lights} (interface 1; its description starts 06 42 ff 09 01)", said)
-        self.assertIn(f'Its interface 0 is {self.pc.dev / itself} (starts 05 01 09 02 a1)', said)
-        self.assertIn('The app never opens it.', said)
-        self.assertIn('Nobody else holds it.', said)
-        self.assertTrue(said.endswith('The app would light it. Nothing was opened and nothing was sent.'))
-        self.pc.run(4242, 'OpenLinkHub')
-        code, said = self.said()
-        self.assertEqual(code, 2)
-        self.assertIn("It is another program's, and the app leaves it alone while that stands: the hub service runs here", said)
-        self.assertTrue(said.endswith('The app would not light it. Nothing was opened and nothing was sent.'))
-        self.assertEqual(self.opened, [])
-        self.assertEqual(self.pc.written(lights) + self.pc.written(itself), [])
-
-    def test_a_node_the_user_may_not_open_is_said_with_what_lets_them(self):
-        self.plug()
-        with mock.patch.object(nightsword.os, 'access', return_value=False):
-            code, said = self.said()
-        self.assertEqual(code, 2)
-        self.assertIn(f'This user may not open it yet: {mm700.RULE} lets them.', said)
-        self.assertEqual(self.opened, [])
-
-    def test_show_lights_the_four_in_the_colours_named_and_hands_back(self):
-        itself, node = self.plug()
-        code, said = self.said('show', '255,0,0', '0,255,0', '0,0,255', '255,255,255', '--seconds', '0.3')
-        self.assertEqual(code, 0)
-        frame = colours((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255))
-        self.assertEqual(self.pc.written(node), [SOFTWARE, frame, frame, frame, HARDWARE])
-        self.assertIn('Lit: front 255,0,0, scroll 0,255,0, logo 0,0,255, rear 255,255,255.', said)
-        self.assertTrue(said.endswith('Handed back to its own lighting.'))
-        self.assertEqual(self.pc.written(itself), [])
-
-    def test_show_stopped_by_hand_still_hands_back(self):
-        _, node = self.plug()
-
-        def stopped(seconds):
-            raise KeyboardInterrupt
-        code, said = self.said('show', '9,9,9', '0,0,0', '0,0,0', '0,0,0', sleep=stopped)
-        self.assertEqual(code, 0)
-        self.assertEqual(self.pc.written(node), [SOFTWARE, colours((9, 9, 9), (0, 0, 0), (0, 0, 0), (0, 0, 0)), HARDWARE])
-
-    def test_show_where_another_program_holds_the_mouse_says_who_and_sends_nothing(self):
-        itself, node = self.plug()
-        self.pc.run(4242, 'OpenLinkHub')
-        code, said = self.said('show', '9,9,9', '0,0,0', '0,0,0', '0,0,0')
-        self.assertEqual(code, 2)
-        self.assertIn('the hub service runs here', said)
-        self.assertEqual(self.pc.written(node) + self.pc.written(itself), [])
 
 
 if __name__ == '__main__':

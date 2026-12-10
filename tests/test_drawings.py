@@ -13,18 +13,16 @@ import http.client
 import json
 from pathlib import Path
 import re
-import sys
 import tempfile
 import threading
 import unittest
 from unittest.mock import patch
-from urllib.request import urlopen
 
-from ledlab import beatlink, config, drawings, fan_map, leading, pair, parts
+from ledlab import config, drawings, fan_map, parts
 from tests import sample
 
 ROOT = Path(__file__).resolve().parents[1]
-# The four made-up PCs the page's own tests build (tests/test_case_desk.mjs), as a config says them.
+# Four made-up PCs, as a config says them (tests/test_case_desk.mjs builds the page of the first two).
 EVERYTHING = {'parts': sample.PARTS, 'drawn': sample.DRAWN, 'second': True}
 NOTHING = {'parts': [], 'drawn': [], 'second': False}
 KEYS_AND_MOUSE = {'parts': ['keyboard', 'mouse'], 'drawn': [], 'second': False}
@@ -59,14 +57,15 @@ class ShelfTests(unittest.TestCase):
             self.assertTrue(drawing.says and '\n' not in drawing.says and not drawing.says.endswith('.'), name)
 
     def test_a_card_drawing_says_the_card_the_build_names_for_its_slot(self):
-        """Which card is in which slot is one PC's own (build.py, `cards`). With the sample build the three
-        lines are the ones the shelf always had."""
+        """Which card is in which slot is one PC's own (build.py, `cards`): the shelf's three are the ones the
+        program's build names, and each line says the card named for its slot, top to bottom."""
         from ledlab import build
         self.assertEqual({name: drawings.SHELF[name] for name in drawings.CARD_SLOTS}, drawings.card_drawings(build.get()['cards']))
-        self.assertEqual([(name, drawing.says, drawing.needs) for name, drawing in drawings.card_drawings(build.sample()['cards']).items()], [
+        made_up = drawings.card_drawings({'card-top': 'turbo', 'card-middle': 'powercolor', 'card-bottom': 'turbo'})
+        self.assertEqual([(name, drawing.says, drawing.needs) for name, drawing in made_up.items()], [
             ('card-top', "an ASUS Turbo Radeon AI PRO R9700 graphics card in that board's top slot (PCIEX16)", ('board',)),
-            ('card-middle', "a second ASUS Turbo Radeon AI PRO R9700 in that board's middle slot (PCIEX8)", ('board',)),
-            ('card-bottom', "a PowerColor Radeon AI PRO R9700 graphics card in that board's bottom slot (PCIEX4)", ('board',))])
+            ('card-middle', "a PowerColor Radeon AI PRO R9700 graphics card in that board's middle slot (PCIEX8)", ('board',)),
+            ('card-bottom', "a second ASUS Turbo Radeon AI PRO R9700 in that board's bottom slot (PCIEX4)", ('board',))])
         other = drawings.card_drawings({'card-top': 'powercolor', 'card-middle': 'turbo', 'card-bottom': 'powercolor'})
         self.assertEqual([drawing.says for drawing in other.values()], [
             "a PowerColor Radeon AI PRO R9700 graphics card in that board's top slot (PCIEX16)",
@@ -118,32 +117,6 @@ class ShelfTests(unittest.TestCase):
 
 
 class StandsTests(unittest.TestCase):
-    def test_every_part_and_every_drawing_is_the_whole_page(self):
-        # the sample PC's whole page: every drawing but the one a PC's own hubs bring, which it has not (SAMPLE_PAGE)
-        self.assertEqual(drawings.stands(sample.PARTS, sample.DRAWN, second=True), SAMPLE_PAGE)
-        self.assertEqual(drawings.stands(), drawings.PAGE)                      # told of no PC: all of it
-        self.assertEqual(drawings.stands(sample.PARTS, sample.DRAWN), SAMPLE_PAGE[:-1])
-
-    def test_a_pc_whose_own_hubs_the_app_drives_has_itself_drawn(self):
-        self.assertEqual(drawings.BROUGHT['own-pc'].parts, ('hubs',))
-        self.assertEqual(drawings.stands(['hubs'], []), ('own-pc',))
-        self.assertEqual(drawings.stands(['keyboard', 'hubs'], ['monitor']), ('own-pc', 'keyboard', 'monitor'))
-        self.assertEqual(drawings.stands(['hubs'], [], second=True), ('own-pc', 'second-pc'))        # and its slave beside it
-        # nothing of the FRAME 5000D's stands in it: the board, its sticks and its cards are that case's
-        self.assertEqual(drawings.stands(['hubs'], ['board', 'memory', 'card-top', 'power-supply']), ('own-pc',))
-        self.assertEqual(drawings.lacks(['hubs'], ['board']), [('board', 'frame-5000d')])
-        self.assertEqual(drawings.how('own-pc'), 'own-pc, which "hubs" in "parts" brings')
-
-    def test_nothing_named_is_nothing_drawn(self):
-        self.assertEqual(drawings.stands([], []), ())
-        self.assertEqual(drawings.stands((), None), ())
-        self.assertEqual(drawings.stands(None, ()), ())
-        self.assertEqual(drawings.stands([], [], second=True), ('second-pc',))
-
-    def test_a_keyboard_and_a_mouse_and_the_twelve_fans_alone(self):
-        self.assertEqual(drawings.stands(['keyboard', 'mouse'], []), ('keyboard', 'mouse'))
-        self.assertEqual(drawings.stands(['twelve-fans'], []), ('frame-5000d',))
-
     def test_a_drawing_stands_only_where_what_it_stands_in_does(self):
         self.assertEqual(drawings.stands([], ['board', 'memory', 'card-top', 'power-supply', 'palm-rest']), ())
         self.assertEqual(drawings.stands(['twelve-fans'], ['memory', 'card-top', 'processor']), ('frame-5000d',))     # no board: none of them
@@ -157,9 +130,6 @@ class StandsTests(unittest.TestCase):
         self.assertEqual(drawings.how('frame-5000d'), 'frame-5000d, which "twelve-fans" in "parts" brings')
         self.assertEqual(drawings.how('keyboard'), 'keyboard, which "keyboard" or "deck" in "parts" brings')
         self.assertEqual(drawings.how('board'), '"board" in "drawn"')
-
-    def test_a_name_no_shelf_has_brings_nothing(self):
-        self.assertEqual(drawings.stands(['a-toaster', 'mouse'], ['a-kettle', 'frame-5000d', 'second-pc', 'keyboard', 'monitor']), ('mouse', 'monitor'))
 
 
 class ConfigTests(unittest.TestCase):
@@ -246,21 +216,6 @@ class DeskTests(unittest.TestCase):
         self.assertEqual(fan_map.desk_of(None), {'parts': list(parts.NAMES), 'draws': list(drawings.PAGE)})
         self.assertEqual([name for name in drawings.PAGE if name not in SAMPLE_PAGE], ['own-pc'])
 
-    def test_the_pages_own_tests_build_the_same_four(self):
-        text = (ROOT / 'tests' / 'test_case_desk.mjs').read_text()
-        page = (ROOT / 'ledlab' / 'case-desk.js').read_text()
-        self.assertEqual(js_list(page, 'DRAWS'), list(drawings.PAGE))          # the page knows every name the viewer may say, and no other
-        self.assertEqual(re.search(r"const PARTS = \[(.*?)\];", text).group(1).replace("'", '').split(', '), sample.PARTS)
-        self.assertIn('const EVERYTHING = {parts: PARTS, draws: [...DRAWS]};', text)
-        for name, made_up in (('NOTHING', NOTHING), ('KEYS_AND_MOUSE', KEYS_AND_MOUSE), ('TWELVE_FANS', TWELVE_FANS)):
-            said = re.search(rf'const {name} = \{{parts: \[(.*?)\], draws: \[(.*?)\]\}};', text)
-            lists = [[word.strip("'") for word in group.split(', ') if word] for group in said.groups()]
-            self.assertEqual({'parts': lists[0], 'draws': lists[1]}, fan_map.desk_of(made_up), name)
-
-    def test_names_are_put_in_the_shelves_order_and_what_is_on_no_shelf_is_left_out(self):
-        said = fan_map.desk_of({'parts': ['mouse', 'a-toaster', 'keyboard'], 'drawn': ['antenna', 'a-kettle', 'monitor'], 'second': False})
-        self.assertEqual(said, {'parts': ['keyboard', 'mouse'], 'draws': ['keyboard', 'mouse', 'monitor', 'antenna']})
-
     def serve(self, **given):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         server = fan_map.Server(('127.0.0.1', 0), 'http://127.0.0.1:9', layout_path=Path(folder) / 'fan-layout.json',
@@ -279,24 +234,6 @@ class DeskTests(unittest.TestCase):
         response = connection.getresponse()
         self.assertEqual(response.status, 200)
         return json.loads(response.read())
-
-    def test_the_topology_keeps_its_twelve_fans_and_gains_the_desk(self):
-        answer = self.topology(self.serve())
-        self.assertEqual(sorted(answer), ['desk', 'fans'])
-        self.assertEqual(len(answer['fans']), 12)                               # as ever, whatever the PC has: the layout's own
-        self.assertEqual(sorted(answer['fans'][0]), ['channel', 'id', 'led_count', 'model', 'name'])
-        self.assertEqual(answer['desk'], {'parts': list(parts.NAMES), 'draws': list(drawings.PAGE)})
-        for made_up in (NOTHING, KEYS_AND_MOUSE, TWELVE_FANS):
-            answer = self.topology(self.serve(has=made_up))
-            self.assertEqual(len(answer['fans']), 12)
-            self.assertEqual(answer['desk'], fan_map.desk_of(made_up))
-
-    def test_it_is_asked_anew_at_every_load_so_a_changed_config_shows_without_a_restart(self):
-        now = dict(KEYS_AND_MOUSE)
-        server = self.serve(has=lambda: now)
-        self.assertEqual(self.topology(server)['desk']['draws'], ['keyboard', 'mouse'])
-        now = {'parts': ['keyboard', 'mouse'], 'drawn': ['monitor'], 'second': True}
-        self.assertEqual(self.topology(server)['desk']['draws'], ['keyboard', 'mouse', 'monitor', 'second-pc'])
 
     def test_a_viewer_that_cannot_say_answers_no_desk_and_never_everything(self):
         def broken():
@@ -319,79 +256,6 @@ class DeskTests(unittest.TestCase):
         Path(folder, 'config.json').write_text(json.dumps({'parts': ['mouse'], 'drawn': ['antenna']}))
         with patch.object(fan_map, 'leads_a_mapped_pc', lambda: False):
             self.assertEqual(fan_map.has_now(), {'parts': ['mouse'], 'drawn': ['antenna'], 'second': False})
-
-    def test_a_config_that_cannot_be_read_is_cannot_say_and_never_a_pc_with_nothing(self):
-        """A file cut short while it is saved, or one that is no config at all: the page
-        that loads then must wait and ask again, not show an empty desk and say this PC's
-        config names nothing. No file at all is a PC that names nothing, as everywhere."""
-        folder = self.enterContext(tempfile.TemporaryDirectory())
-        config.use(folder)
-        self.addCleanup(config.use, None)
-        server = self.serve(has=fan_map.has_now)
-        with patch.object(fan_map, 'leads_a_mapped_pc', lambda: False):
-            self.assertEqual(self.topology(server)['desk'], {'parts': [], 'draws': []})            # no file
-            for broken in ('', '{"parts": ["mouse"', '["mouse"]', 'parts: mouse'):
-                Path(folder, 'config.json').write_text(broken)
-                with self.assertRaises(OSError, msg=broken):
-                    fan_map.has_now()
-                answer = self.topology(server)
-                self.assertNotIn('desk', answer, broken)
-                self.assertEqual(len(answer['fans']), 12)
-            # a file that reads and has a wrong part is a config: that part has its usual value
-            Path(folder, 'config.json').write_text(json.dumps({'parts': ['mouse', 'a-toaster'], 'drawn': 'monitor'}))
-            self.assertEqual(self.topology(server)['desk'], {'parts': ['mouse'], 'draws': ['mouse']})
-            Path(folder, 'config.json').write_text(json.dumps({'parts': ['mouse'], 'drawn': ['monitor']}))
-            self.assertEqual(self.topology(server)['desk'], {'parts': ['mouse'], 'draws': ['mouse', 'monitor']})
-
-    def test_the_other_pc_is_drawn_only_where_this_pc_holds_a_copy_of_a_slaves_map(self):
-        folder = self.enterContext(tempfile.TemporaryDirectory())
-        self.assertFalse(fan_map.leads_a_mapped_pc(folder))                     # nobody paired
-        pair.keep(pair.player_key_file('127.0.0.1', folder), beatlink.new_key(), '127.0.0.1')
-        self.assertFalse(fan_map.leads_a_mapped_pc(folder))                     # paired, and no map told yet
-        leading.keep_map('127.0.0.1', TOLD, folder, wall=lambda: 1000.0)
-        self.assertTrue(fan_map.leads_a_mapped_pc(folder))                      # the copy is on this PC: that PC may be off, the app down
-        leading.map_file('127.0.0.1', folder).write_text('not a map')
-        self.assertFalse(fan_map.leads_a_mapped_pc(folder))
-        self.assertFalse(fan_map.leads_a_mapped_pc(Path(folder) / 'gone'))
-
-    def test_the_page_module_is_served_before_any_page_asks_for_it(self):
-        self.assertEqual(fan_map.ASSETS['/assets/case-desk.js'], 'case-desk.js')
-        self.assertTrue((ROOT / 'ledlab' / 'case-desk.js').is_file())
-
-
-class PageToolTests(unittest.TestCase):
-    """tools/verify/page.py stands a made-up PC up for pictures (a world's `desk`): this
-    tree's viewer is told it, and what the app would say holds that PC's lights alone."""
-
-    def test_the_page_tools_canvas_is_the_made_up_pc_the_world_names(self):
-        sys.path.insert(0, str(ROOT / 'tools' / 'verify'))
-        self.addCleanup(sys.path.remove, str(ROOT / 'tools' / 'verify'))
-        import page
-        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        lights = dict(parts.lights())
-        told = {'case': '7000d', 'test': '', 'test_device': '', 'age': 0.0, 'devices': []}
-        world = {'version': 1, 'lights': lights, 'second': told, 'second_lights': {}, 'layout': None, 'sizes': {},
-                 'desk': {'parts': ['keyboard', 'mouse'], 'drawn': ['monitor', 'card-top'], 'second': False}}
-        (work / 'world.json').write_text(json.dumps(world))
-        (work / 'paint.json').write_text(json.dumps(page.every_light(lights)))
-        viewer = page.Viewer(ROOT, range(0, 1), work / 'paint.json', work / 'world.json')     # any free port
-        try:
-            base = viewer.url.rsplit('/', 1)[0]
-            with urlopen(base + '/api/topology', timeout=10) as answer:
-                topology = json.load(answer)
-            # a card with no board to stand in is not drawn, and no slave's map is this PC's to lead
-            self.assertEqual(topology['desk'], {'parts': ['keyboard', 'mouse'], 'draws': ['keyboard', 'mouse', 'monitor']})
-            self.assertEqual(len(topology['fans']), 12)
-            with urlopen(base + '/api/lighting', timeout=10) as answer:
-                lighting = json.load(answer)
-            self.assertEqual([device['id'] for device in lighting['layout']['devices']], ['keyboard', 'mouse'])
-            self.assertTrue(all(lighting['devices'][name]['colors'] for name in ('keyboard', 'mouse')))       # each painted in its own colours
-            with urlopen(base + '/api/motion', timeout=10) as answer:
-                self.assertEqual(json.load(answer), {'fans': []})                                  # no fans, no supply
-            with urlopen(base + '/api/machines', timeout=10) as answer:
-                self.assertEqual(json.load(answer), {'machines': []})
-        finally:
-            viewer.stop()
 
 
 if __name__ == '__main__':

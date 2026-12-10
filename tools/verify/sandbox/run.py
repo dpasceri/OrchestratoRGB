@@ -1,7 +1,12 @@
 """Run test files, or any command, in the sandbox by hand, as check.py runs them.
 
     python3 tools/verify/sandbox/run.py tests/test_x.py [tests/test_y.mjs ...]
+    python3 tools/verify/sandbox/run.py ~/.local/state/rgb/tests/test_x_here.py
     python3 tools/verify/sandbox/run.py -- COMMAND ...
+
+A file outside the checkout's tests/ is one of a PC's own tests (sandbox.own_tests()): it
+runs in a checkout made for its folder (sandbox.Run.mirror_of), as check.py runs it; the
+PC's own files given at once are of one folder.
 
 Each file gets a PC and folders of its own, exactly as in check.py, and its own
 output shows as it comes. At the end it says what the guards stopped, if anything.
@@ -100,15 +105,16 @@ class Running:
 
 def run_files(root, run, jobs, running):
     worst = 0
-    for name, given in jobs:
+    for name, given, where in jobs:
+        where = where or root                       # a PC's own file runs in the checkout made for it
         folder = run.folders(Path(name).stem)
         try:
-            env = run.environment(folder, {'RGB_SANDBOX_NAME': name})
+            env = run.environment(folder, {'RGB_SANDBOX_NAME': name if where == root else str(where / name)})
             if given is not None:
                 code = subprocess.call(run.command(given, folder), cwd=root, env=env)
                 left = False
             else:                                   # as check.py starts a file: a session of its own
-                process = running.start(run.command(command_for(root, name, folder), folder), cwd=root, env=env,
+                process = running.start(run.command(command_for(where, name, folder), folder), cwd=where, env=env,
                                         stdin=subprocess.DEVNULL)
                 try:
                     code = process.wait()
@@ -142,6 +148,26 @@ def run_files(root, run, jobs, running):
     return worst
 
 
+def own_files(root, paths):
+    """[(name, None, None)] for each file of the checkout's tests/, and for a PC's own (a file
+    lying anywhere else) its name in the checkout made for it, with that checkout's folder:
+    (folder of the PC's own, [their names]). ValueError when the PC's own given are not of
+    one folder."""
+    tests = (root / 'tests').resolve()
+    jobs, folder = [], None
+    for path in paths:
+        given = Path(path).expanduser()
+        full = (given if given.is_absolute() else Path.cwd() / given).resolve()
+        if full.parent == tests or not full.is_file():
+            jobs.append((path, None, None))         # the checkout's own, or a name that says so when it runs
+            continue
+        if folder is not None and full.parent != folder:
+            raise ValueError(f"the PC's own tests given are not of one folder: {folder} and {full.parent}")
+        folder = full.parent
+        jobs.append((f'tests/{full.name}', None, 'own'))
+    return jobs, folder
+
+
 def main(argv):
     root = HERE.parents[2]
     if not argv:
@@ -167,7 +193,16 @@ def main(argv):
             if running.asked is not None:           # asked to end while the run was made
                 raise Ended(running.asked)
             print(f'sandbox: {run.describe()}', file=sys.stderr)
-            jobs = [('command', argv[1:])] if argv[0] == '--' else [(path, None) for path in argv]
+            if argv[0] == '--':
+                jobs = [('command', argv[1:], None)]
+            else:
+                try:
+                    jobs, folder = own_files(root, argv)
+                    mirror = run.mirror_of(folder) if folder is not None else None
+                except (ValueError, OSError) as error:
+                    print(f'sandbox: {error}', file=sys.stderr)
+                    return 2
+                jobs = [(name, given, mirror if where == 'own' else None) for name, given, where in jobs]
             return run_files(root, run, jobs, running)
         finally:
             run.close()

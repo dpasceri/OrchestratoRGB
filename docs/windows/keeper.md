@@ -390,16 +390,11 @@ whole.
 
 ### Tested on made-up devices
 
-Tests in `tests/test_keeper.py`, with a made-up I2C line that has the
-card's controller on it and a made-up screen. They hold: that the card gets
-nothing but what that call gave for five lights, and only when it changed;
-the still way of lighting once and then the colour words alone; never the
-word that saves; Time Warp's colour; a test picture on the card and the
-hubs dark for it; the card in what was found and in the map; nothing sent
-to it outside following; a card that does not answer, and a word refused,
-each said once, looked for again and stopping no hub; the screen's picture,
-its brightness, its letting go, a theme with no picture, the sending again,
-a screen that fails; and that a keeper given neither has neither.
+Tests with made-up devices: `tests/test_card_and_screen.py` holds that the
+card's controller is asked for only where it is known to be, that the colour
+words alone change and the word that saves is never sent, and how a picture
+is cut into the screen's reports; `tests/test_keeper.py` that a keeper given
+neither a card nor a screen has neither.
 
 ### On the real card and screen
 
@@ -746,17 +741,14 @@ And as they are:
   no word from the keeper for those six seconds, twenty if AMD's library
   were to hang. A hub takes itself back after thirty.
 
-### The keeper's wait at the end, and a test that can fail on a busy PC
+### The keeper's wait at the end
 
 - The keeper's main thread waits for the word to give back: 6.2 s once at
   the end of each Tornado Mode. While it follows, the hubs' threads go on,
   and a test picture, a minute line or a stop come that much later.
-- **One of the keeper's tests waits on real threads while the made-up clock
-  runs on, and has failed now and then on a busy PC**:
-  `test_a_hub_whose_row_is_not_known_holds_no_picture_and_goes_on_with_the_theme`.
-  (`test_when_it_ends_the_card_has_its_fans_back_within_seconds` asks that
+- `test_when_it_ends_the_card_has_its_fans_back_within_seconds` asks that
   the card is given back within seconds of the master's word, since the
-  keeper's own thread sometimes gets its turn later than one made-up second.)
+  keeper's own thread sometimes gets its turn later than one made-up second.
 
 ## The frame that is late once an hour
 

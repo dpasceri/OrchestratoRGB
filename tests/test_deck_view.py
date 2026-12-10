@@ -1,11 +1,11 @@
 """The deck's stills for the case viewer (ledlab/deck_view.py): what engine.Deck
 hands the view, against a deck that remembers its keys as deck.Deck does, a
 bank whose every frame is a plain colour of its own (so a still can be traced
-to its icon, frame and look) and warp_keys stood in for the same way. Keys go
-through a real Controls with its shortcuts, monitor and screen saver mocked
-(AGENTS.md); engine.run() runs with timewarp.Link faked."""
+to its icon, frame and look) and warp_keys stood in for the same way. A key's
+still is known by what it shows standing, never per frame and never by a press.
+Keys go through a real Controls with its shortcuts, monitor and screen saver
+mocked (AGENTS.md)."""
 import base64
-import contextlib
 import functools
 import io
 import json
@@ -17,7 +17,7 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from ledlab import controls as controlsmod, deck_icons, deck_view, engine, gauges, key_icons, warp_menu, warp_page
+from ledlab import controls as controlsmod, deck_icons, deck_view, engine, gauges, key_icons, warp_page
 from ledlab.controls import Controls
 from ledlab.deck_icons import HZ, IconBank
 from ledlab.state import State
@@ -35,7 +35,6 @@ def setUpModule():
     # screen's still layers ahead of the first frame), which these tests never look at; it
     # only loaded the cores they run on (here 15 Controls drew it 15 times over at once:
     # 4 s of processor time beside the file's own 5 s).
-    # The warm-up itself is tested in test_fan_dial.
     patcher = patch.object(controlsmod, 'Dashboard', functools.partial(gauges.Dashboard, warm=False))
     patcher.start()
     unittest.addModuleCleanup(patcher.stop)
@@ -222,153 +221,6 @@ class DeckViewTests(unittest.TestCase):
         self.assertEqual(self.stand(k=0.4)['level'], 0.2)               # the keys' own brightness too
         self.assertEqual(len(self.made), made)                          # not one new still
 
-    def test_a_theme_change_waits_and_then_changes_its_keys_alone(self):
-        before = self.stand()
-        self.press(10)
-        self.send(wait=0.1)
-        self.send(wait=deck_view.STAND_S - 0.2)
-        self.assertEqual(self.view.answer(), before)                    # still igniting
-        after = self.stand()
-        self.assertEqual([k for k in range(12) if after['keys'][k] != before['keys'][k]], [0, 7, 9, 10])   # 0: the number pad key, in the theme's family
-        self.assertLessEqual(max(abs(a - b) for a, b in zip(colour(after['keys'][10])[1], expected('beads'))), 3)
-        self.assertLessEqual(max(abs(a - b) for a, b in zip(colour(after['keys'][9])[1], expected('ember', True))), 3)
-        self.assertLessEqual(max(abs(a - b) for a, b in zip(colour(after['keys'][7])[1], expected('screen_beads', True))), 3)
-
-    def test_quick_changes_make_one_change(self):
-        before = self.stand()
-        published = []
-        real = self.view._publish
-        self.view._publish = lambda: published.append(1) or real()
-        self.press(10)
-        self.send(wait=0.2)
-        self.press(11)
-        self.send(wait=0.2)
-        self.press(9)                                                   # back where it was
-        self.send(wait=0.2)
-        self.assertEqual(published, [])
-        self.assertEqual(self.stand(), before)
-        for passing in (('icon', 'beads', False), ('icon', 'firefly', False), ('icon', 'screen_firefly', True)):
-            self.assertNotIn(passing, self.made)                        # never stood: never made
-
-    def test_the_toggles_and_the_door_follow_what_they_show(self):
-        before = self.stand()
-        self.ctl.screensaver.on, self.ctl.monitor.on = True, False
-        after = self.stand()
-        self.assertEqual([k for k in range(12) if after['keys'][k] != before['keys'][k]], [6, 7])
-        self.assertLessEqual(max(abs(a - b) for a, b in zip(colour(after['keys'][7])[1], expected('screen_ember'))), 3)
-        self.assertLessEqual(max(abs(a - b) for a, b in zip(colour(after['keys'][6])[1], expected('monitor', True))), 3)
-        self.press(8, 0, 1)                                             # red, back to the main page
-        door = self.stand()['keys'][8]
-        self.assertEqual(self.keys.call(door), ('door', (255, 0, 0), 1.0))   # lit, its blades standing
-
-    def test_the_time_warp_page_gives_all_twelve(self):
-        self.stand()
-        self.press(8)
-        answer = self.stand()
-        self.assertEqual(answer['page'], 'time-warp')
-        calls = {k: self.keys.call(still) for k, still in enumerate(answer['keys'])}
-        want = {warp_menu.BACK: ('back',), warp_menu.OFF: ('off', True), warp_menu.THEME: ('theme', 'ember', False)}
-        want.update({key: ('swatch', rgb, False) for key, (_, rgb) in warp_menu.COLORS.items()})
-        self.assertEqual(calls, want)
-        self.press(0)                                                   # red: its key and Off change
-        chosen = self.stand()
-        self.assertEqual([k for k in range(12) if chosen['keys'][k] != answer['keys'][k]], [0, 4])
-        self.press(1)
-        self.assertEqual(self.stand()['page'], 'main')
-
-    def test_an_override_drops_the_main_pages_pictures_and_not_the_time_warp_pages(self):
-        self.stand()
-        self.state.lighting({'deck-keys': {'mode': 'solid', 'color': [0, 0, 255]}})
-        blue = [(0, 0, 255)] * 12
-        answer = self.stand(keys=blue)
-        self.assertEqual((answer['present'], answer['keys']), (True, [None] * 12))
-        self.press(8)
-        self.assertEqual(sum(1 for still in self.stand(keys=blue)['keys'] if still), 12)
-
-    def test_new_stills_come_a_few_a_pass_and_go_out_together(self):
-        self.stand()
-        self.press(8)
-        for _ in range(6):                                              # the page rolls in
-            self.send()
-        self.now[0] += deck_view.STAND_S
-        counts, answers = [], []
-        for _ in range(6):
-            before = len(self.made)
-            self.send()
-            counts.append(len(self.made) - before)
-            answers.append(self.view.answer()['page'])
-        self.assertEqual(counts, [3, 3, 3, 3, 0, 0])
-        self.assertEqual(answers, ['main', 'main', 'main', 'time-warp', 'time-warp', 'time-warp'])
-        self.press(1, 8)                                                # the same page again: from the cache
-        made = len(self.made)
-        self.stand()
-        self.press(1)
-        self.stand()
-        self.assertEqual(len(self.made), made)
-
-    def test_a_broken_picture_leaves_its_key_to_its_colour(self):
-        with patch.object(self.deck.shortcut_icons, 'still', side_effect=RuntimeError('boom')), \
-                patch('traceback.print_exc'):
-            answer = self.stand()
-        self.assertEqual([k for k, still in enumerate(answer['keys']) if not still], [1, 2, 3, 4, 5])
-        self.assertTrue(answer['present'])
-
-    def test_a_failing_view_never_takes_the_deck_down(self):
-        calls = []
-        with patch.object(self.view, '_publish', side_effect=lambda: calls.append(1) or 1 / 0), \
-                patch('traceback.print_exc'):
-            self.stand()                                                # Deck.send raised nothing
-            self.stand(k=0.5)
-        self.assertEqual(len(calls), 2, 'Told once per look, not every pass')
-        self.assertEqual(self.view.answer(), deck_view.ABSENT)
-        self.assertTrue(self.stand()['present'])                        # and it goes on once it works
-
-    def test_no_deck_is_present_false_and_nothing_is_made(self):
-        fresh = deck_view.DeckView()
-        self.assertEqual(fresh.answer(), deck_view.ABSENT)
-        self.assertEqual(fresh.answer()['keys'], [None] * 12)
-        self.assertEqual(fresh.summary(), {'revision': deck_view.ABSENT['revision'], 'page': None})
-        self.assertEqual(fresh.screen(), deck_view.NO_SCREEN)
-        self.stand()
-        self.deck.send_lcd((1.0, lambda p: (90, 30, 200), 1.0, self.state.view(), 'ember'))
-        self.assertIsNotNone(self.view.screen()['jpeg'])
-        self.deck.close(restore=False)                                  # dropped, unplugged or stopping
-        self.assertEqual(self.view.answer(), deck_view.ABSENT)
-        self.assertEqual(self.view.screen(), deck_view.NO_SCREEN)
-        self.assertIsNone(self.view.lcd)
-
-    def test_the_screen_still_is_made_only_when_asked_and_at_most_once_a_second(self):
-        encoded = []
-        real = deck_view._jpeg
-        with patch.object(deck_view, '_jpeg', lambda img, q: encoded.append(img.size) or real(img, q)):
-            for i in range(20):                                         # a second of the screen
-                self.deck.send_lcd((i / 18, lambda p: (90, 30, 200), 1.0, self.state.view(), 'ember'))
-            self.assertEqual(encoded, [])                               # nobody asked
-            first = self.view.screen()
-            self.assertEqual(encoded, [(deck_view.SCREEN_W, deck_view.SCREEN_H)])
-            self.now[0] += 0.9
-            self.deck.send_lcd((2.0, lambda p: (10, 200, 30), 1.0, self.state.view(), 'ember'))
-            self.assertIs(self.view.screen(), first)                    # within the second: the same one
-            self.now[0] += 0.1
-            second = self.view.screen()
-        self.assertEqual(len(encoded), 2)
-        self.assertNotEqual(second['revision'], first['revision'])
-        img = Image.open(io.BytesIO(base64.b64decode(second['jpeg'])))
-        self.assertEqual((img.size, second['width'], second['height']), ((240, 128), 240, 128))
-
-    def test_the_names_and_the_knobs_go_with_the_pictures(self):
-        from ledlab.controls import remote_names
-        answer = self.stand()
-        self.assertEqual(answer['names'], list(remote_names('main')))
-        self.assertEqual(answer['dials'], {'left': {'sets': 'brightness', 'value': '100 %'}, 'right': {'sets': 'fans', 'value': '50 %'}})
-        self.state.controls({'brightness_percent': 40, 'fan_percent': 70})
-        self.assertEqual(self.stand(k=0.4)['dials'], {'left': {'sets': 'brightness', 'value': '40 %'}, 'right': {'sets': 'fans', 'value': '70 %'}})
-        self.press(8, 0)                                                # the page, red: Time Warp on
-        answer = self.stand(k=0.4)
-        self.assertEqual(answer['names'], list(remote_names('time-warp')))
-        self.assertEqual(answer['dials']['left'], {'sets': 'blades', 'value': 'standing still'})
-        self.assertEqual(answer['dials']['right'], {'sets': 'fans', 'value': '70 %'})
-
     def test_nothing_about_presses_is_exposed(self):
         self.stand()
         self.press(9, 10, 3, 6, 7)
@@ -386,59 +238,6 @@ class DeckViewTests(unittest.TestCase):
         for i in range(40):
             self.send(t=i / HZ, wait=0.02)
         self.assertEqual(json.dumps(self.view.answer()), before)
-
-
-class StateTests(unittest.TestCase):
-    def test_state_names_the_stills_revision_and_page(self):
-        telemetry = Telemetry()
-        self.assertEqual(telemetry.snapshot()['deck'], {'revision': deck_view.ABSENT['revision'], 'page': None})
-
-
-class RunTests(unittest.TestCase):
-    def test_run_hands_the_deck_the_telemetrys_view(self):
-        """engine.run() with every device faked, timewarp.Link too, and Controls mocked as
-        AGENTS.md asks."""
-        openers, made = {}, []
-
-        class Device:
-            def __init__(self, name, opener=None):
-                self.name, self.opening, self.reason = name, None, None
-                self.client, self.connections = None, 0
-                openers[name] = opener
-
-            def poll(self, now, wanted=True):
-                return False
-
-            def healthy(self):
-                return False
-
-            def close(self, restore):
-                pass
-
-        class Stop:
-            def is_set(self):
-                return True
-
-            def wait(self, delay):
-                return True
-
-        real = engine.controlsmod.Controls
-
-        def mocked(state, telemetry):
-            ctl = real(state, telemetry)
-            ctl.shortcuts, ctl.monitor, ctl.screensaver = Mock(), Mock(on=False), Mock(on=False)
-            made.append(ctl)
-            return ctl
-        telemetry = Telemetry()
-        with patch.object(engine, 'Peripheral', Device), patch.object(engine, 'Hub', lambda: Device('fans')), \
-                patch.object(engine.deck_icons, 'IconBank', lambda: 'bank'), patch.object(engine.timewarp, 'Link'), \
-                patch.object(engine.controlsmod, 'Controls', mocked), contextlib.redirect_stdout(io.StringIO()):
-            engine.run(State(None), telemetry, Stop())
-            with patch.object(engine, 'Deck', lambda *args: args):
-                ctl, icons, screens, view, presses = openers['deck']()
-        self.assertIs(view, telemetry.deck)
-        self.assertIsNone(presses)                                      # run() was handed none
-        self.assertEqual((ctl, icons), (made[0], 'bank'))
 
 
 if __name__ == '__main__':

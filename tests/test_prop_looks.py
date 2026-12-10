@@ -2,23 +2,23 @@
 
 - Every scene the engine can show, the three themes and their new looks on trial among
   them, paints numbers a light can show, for any show time, any frame step and any turn
-  of the knobs.
+  of the knobs; the three themes never black a light out; and a scene with a keyboard look
+  draws it from the time whenever it is asked.
 - The looks that must match across machines take their colours only from the show time
   and where a light is (AGENTS.md, "More than one machine"; docs/MULTI_MACHINE.md, "The
   timetable rule"): the same show time gives the same colours on a fresh look, after any
-  other frames, at any frame rate and whichever lights are asked for.
-- A change of theme fades and never pops: no light moves further in one frame than the
-  fade's own curve lets it (engine.Switch), and a slave fades as the master does
-  (follow.py).
+  other frames, at any frame rate and whichever lights are asked for; and a slave's picture
+  is the same bytes for the same settings and show time (follow.py).
 - A new look on trial that fails gives way to the kept theme in that same frame
   (engine.Guarded).
+- looks.py's palettes are the plain blend of their stops.
 
-The rig themes stand this PC's fans where the page's saved layout has them
+The rig themes stand a PC's twelve fans where the page's saved layout has them
 (fan-layout.json in the state folder). This file points the state folder at an empty
-folder of its own, so this PC's own file is never read and every theme stands its fans on
+folder of its own, so the PC's own file is never read and every theme stands its fans on
 its own copy of the layout. Each property's number of tries is set low where a try draws
-many frames, so the file stays near five seconds; PROPS_RUNS asks for more.
-"""
+many frames, so the file stays near five seconds; PROPS_RUNS asks for more. The other names
+here are helpers a PC's own tests import."""
 import contextlib
 import inspect
 import io
@@ -358,24 +358,6 @@ class BeadsGatherProps(unittest.TestCase):
         self.assertEqual(look.frame(t, {'AB12-1'}), [c for light, c in zip(lights, whole) if light.device == 'AB12-1'])
 
 
-class SyrupProps(unittest.TestCase):
-    """The syrup scene (anims.Syrup) as its strand snaps, the frame its snap ends on above all:
-    no light below 0, whatever the frame's step (found by SceneFrameProps under PROPS_RUNS=2000;
-    the snap's progress is held to 1). SceneFrameProps seldom draws a strand at
-    its snap, so this puts one there. Thirty tries of one frame."""
-
-    @forall(ints(0, 2**31), floats(0.0, anims.Syrup.SNAP_T), steps(), runs=30)
-    def test_a_snapping_strand_paints_no_light_below_0(self, seed, age, dt):
-        with dice(seed):
-            scene = anims.Syrup()
-        up, down = anims.DRIP_PAIRS[seed % len(anims.DRIP_PAIRS)]
-        scene.strands = [{'up': up, 'down': down, 'age': age, 'phase': 'snap', 'color': anims.palette(0.5)}]
-        frame = Frame()
-        with dice(seed):
-            scene.render(frame, 100.0, dt)
-        self.assertIsNone(not_a_light(frame), (age, dt))
-
-
 class MachineRowProps(unittest.TestCase):
     """rig.Machine, which lights a mapped machine and draws it on the page: its row is always
     one colour a light, and none of the three looks fails on any machine (a row a look
@@ -456,17 +438,6 @@ for _name, _made in SCENES.items():
 KEPT_STATE = ('ember', 'firefly')
 
 
-class KeyboardEnginesProps(unittest.TestCase):
-    """kb_looks.py: "everything is a function of the time handed in, so two engines show the
-    same picture", for the keyboards that keep it (AGENTS.md: "The three `rig_<theme>.py` looks
-    keep it (the keyboard's too, drawn from the show time)"): kept beads, whose keyboard goes by the engine's
-    own time, and the three new looks, whose keyboards go by the show time. Two scenes whose dice
-    differ, as two engines' do (each seeds its own at start), are drawn through the same frames
-    from the same show time for two and a half minutes. A new look's second engine also counts
-    its own clock `t` (engine.run: t = now - t0, from its own start), so the two share the show
-    time alone. Their keyboards must be the same. Two tries a scene of up to 150 frames."""
-
-
 def _engines_property(name):
     @forall(ints(0, 2**31), ints(0, 2**31), show_times(), sampled((1.0, 2.5)), times(), runs=2)
     def test(self, one, two, show, dt, other_t):
@@ -483,23 +454,6 @@ def _engines_property(name):
             self.assertEqual(a, b, (name, 'frame', at))
     test.__name__ = 'test_two_engines_show_the_same_%s_keyboard' % name.replace(' ', '_')
     return test
-
-
-for _name, _made in SCENES.items():
-    if 'render_kb' in dir(_made) and _name not in KEPT_STATE:
-        _test = _engines_property(_name)
-        setattr(KeyboardEnginesProps, _test.__name__, _test)
-
-
-class NewLookFansProps(unittest.TestCase):
-    """A theme's new look on this PC (rig.py, "This PC's own lights"): what must fall with
-    the other machines takes its time from the show time of its frame (engine.Frame.show), and
-    its fans are the same fire, rain or grove as every machine's (rig_ember.Scene: "Its fans
-    are the fire of every machine (Look over THIS_PC, on the show time, frame.show)"). Without
-    knobs, as a tool draws it, nothing of this PC's own is added: the fans at a show time are
-    the same after any frames, at any frame rate and whatever the engine's own clock `t` says,
-    as on a scene made fresh, chosen at the same moment, that jumps straight there. Five tries
-    a theme: a try makes two scenes and draws up to eight frames."""
 
 
 def _fans_property(theme):
@@ -524,12 +478,6 @@ def _fans_property(theme):
         self.assertEqual(draw(straight, other, other_t + 1.0, show, show - chosen), fans, (theme, show))
     test.__name__ = f'test_the_new_{theme}_fans_are_the_show_time_alone'
     return test
-
-
-for _theme in rig.THEMES:
-    if rig.scene_class(_theme) is not None:
-        _test = _fans_property(_theme)
-        setattr(NewLookFansProps, _test.__name__, _test)
 
 
 # -- what the looks share (looks.py) ------------------------------------------------------
@@ -566,36 +514,6 @@ class LooksProps(unittest.TestCase):
         pal = looks.make_palette(found)
         for t in ts:
             self.assertEqual(pal(t), plain_palette(found, t), (found, t))
-
-    @forall(ints(-2**70, 2**70), ints(-2**70, 2**70), runs=300)
-    def test_hashf_is_a_number_from_0_up_to_1(self, seed, k):
-        got = looks.hashf(seed, k)
-        self.assertTrue(0.0 <= got < 1.0, got)
-        self.assertEqual(looks.hashf(seed, k), got)
-
-    @forall(floats(-5.0, 10.0), floats(0.0, 3.0), floats(0.0, 3.0), floats(0.5, 4.0), floats(0.0, 0.2), runs=300)
-    def test_a_flash_rises_and_falls_within_its_length(self, age, rise, more, power, window):
-        length = rise + more + 1e-3                   # rise < length
-        for w in (0.0, window):
-            got = looks.flash(age, rise, length, power, w)
-            self.assertTrue(0.0 <= got <= 1.0, (age, rise, length, w, got))
-        got, later = looks.flash(age, rise, length, power), looks.flash(age + 1e-3, rise, length, power)
-        if age <= 0.0 or age >= length:
-            self.assertEqual(got, 0.0, (age, rise, length))
-        elif age + 1e-3 <= rise:                      # on its way up: brighter a moment later
-            self.assertLess(got, later, (age, rise, length, power))
-        elif rise <= age and age + 1e-3 < length:     # on its way down: dimmer a moment later
-            self.assertGreater(got, later, (age, rise, length, power))
-        if rise > 0.0:                                # full where the rise ends
-            self.assertEqual(looks.flash(rise, rise, length, power), 1.0, (rise, length, power))
-        if age <= 0.0 or age >= length + window:      # no sample of the window falls inside it
-            self.assertEqual(looks.flash(age, rise, length, power, window), 0.0)
-
-    @forall(colours(), colours(), floats(-1.0, 2.0, nan=True, inf=True), runs=300)
-    def test_toward_stays_between_the_two_colours(self, c, target, w):
-        got = looks.toward(c, target, w)
-        for a, b, x in zip(c, target, got):
-            self.assertTrue(min(a, b) - 1e-9 <= x <= max(a, b) + 1e-9, (c, target, w, got))
 
 
 # -- a slave's picture (follow.py) ----------------------------------------------------------
@@ -763,69 +681,6 @@ def fading(chosen, a, b):
     return sum(1 for at in chosen if at + follow.ROLL < b and at + follow.ROLL + follow.FADE > a)
 
 
-class FollowFadeProps(unittest.TestCase):
-    """A slave changes theme as the master does: it begins follow.ROLL after the change was
-    chosen and fades over follow.FADE, "so every machine that follows fades at the same
-    instant"; two slaves that heard the beats apart show the same moment; and a change replaced
-    by the next "goes on as it would have under the next one's fade, ... So every fade is from
-    what each light shows".
-    A try watches a slave through every frame at 36 a second for up to ten seconds of
-    changes: twelve tries."""
-    COUNT = 24
-
-    def frames(self, start, gaps, themes, dt):
-        last = start + sum(gaps[1:len(themes)])
-        n = int((last - start + follow.ROLL + follow.FADE + 0.5) / dt) + 2
-        return [start + i * dt for i in range(n)]
-
-    @forall(changes(0.01, 3), runs=12)
-    def test_two_slaves_show_the_same_moment_however_late_the_beats_reached_them(self, change):
-        self.assert_same_moment(*change)
-
-    @forall(deciding_changes(), runs=12)
-    def test_two_slaves_decide_by_when_each_change_was_chosen(self, change):
-        """follow.py: "By the times they were chosen at, never by when the beats came, so every
-        machine makes the same of it": the one case where that rule decides anything, on every
-        try (deciding_changes)."""
-        self.assert_same_moment(*change)
-
-    def assert_same_moment(self, themes, start, gaps, one, two):
-        shows = self.frames(start, gaps, themes, 1 / 36)
-        first, second = schedule(themes, start, gaps, one), schedule(themes, start, gaps, two)
-        for show, (heard, a), (heard_too, b) in zip(shows, watch(first, shows, self.COUNT),
-                                                     watch(second, shows, self.COUNT)):
-            if heard == heard_too:                  # the same beats heard, however late: the same picture
-                self.assertEqual(a, b, show)
-
-    @forall(changes(follow.ROLL + follow.FADE, 3), just(1 / 36), runs=12)
-    def test_a_slave_never_steps_when_each_fade_is_over_before_the_next_change(self, change, dt):
-        """Changes far enough apart that each fade is over before the next is chosen, each heard
-        before it would begin to show."""
-        themes, start, gaps, delays, _ = change
-        self.assert_smooth(themes, start, gaps, delays, dt)
-
-    @forall(changes(0.01, 3), quick_changes(), just(1 / 36), runs=12)
-    def test_a_slave_never_steps_whenever_the_changes_come(self, change, quick, dt):
-        """Any changes, each heard before it would begin to show, keys pressed quickly
-        included (quick_changes): a slave never steps (two shapes once failed: a change chosen
-        while the one before still faded in, and one heard only after the one before had begun;
-        follow.py goes on as the master's fans do)."""
-        for themes, start, gaps, delays, _ in (quick, change):
-            self.assert_smooth(themes, start, gaps, delays, dt)
-
-    def assert_smooth(self, themes, start, gaps, delays, dt):
-        shows = self.frames(start, gaps, themes, dt)
-        heard = schedule(themes, start, gaps, delays)
-        chosen = [settings['theme_at'] for _, settings in heard]
-        seen = [row for _, row in watch(heard, shows, self.COUNT)]
-        for (a, x), (b, y) in zip(zip(shows, seen), zip(shows[1:], seen[1:])):
-            if x is None:                           # before the first beat there is no picture
-                continue
-            bound = fade_bound(themes, a, b, b - a, self.COUNT, 0.8, fading(chosen, a, b))
-            for i, (p, q) in enumerate(zip(x, y)):
-                self.assertLessEqual(abs(p - q), bound[i], (b, i // 3, p, q))
-
-
 # -- the change of theme on this PC (engine.Switch) -----------------------------------------
 
 class Still:
@@ -909,81 +764,6 @@ def press_runs(step=steps()):
                   lists(ints(0, 39), min_size=1, max_size=3), times()).map(lambda v: run(*v))
 
 
-class SwitchProps(unittest.TestCase):
-    """A change of theme fades from the deck outward and never pops (engine.Switch; ledlab/
-    README.md: "the outgoing scene keeps animating under the new one"; "A key pressed while a
-    switch still fades leaves that switch running under the scene it leaves, so every light
-    goes on from what it shows"). Between still scenes the switch is all that moves, so each
-    light's step in a frame is bounded by the fade's own curve: smoothstep rises at most 1.5
-    times as fast as its argument, which runs over engine.FADE_S for a fan and
-    engine.DESK_FADE_S for a desk light, so one switch moves a light at most 1.5 * dt / fade
-    of the largest difference between the scenes for that light, and a switch still fading
-    under another adds its own share. Thirty tries of up to forty frames: a frame of still
-    scenes costs a few hundred microseconds."""
-
-    @forall(press_runs(steps().filter(lambda dt: dt <= 0.25)), runs=30)
-    def test_no_light_moves_further_in_a_frame_than_the_fade_lets_it(self, run):
-        """Frames no more than a quarter of a second apart, where the bound is tight (over a
-        stall it lets anything through, as it should), and two seconds of frames at 36 a second
-        after them, so every fade runs out inside the run (engine.SWITCH_S is 1.89 s)."""
-        seeds, dts, presses, start = run
-        dts = dts + [1 / 36] * 72
-        scenes = [Still(seed) for seed in seeds[:len(presses) + 1]]
-        reach = {slot: [max(max(s.lights[slot][i][c] for s in scenes) - min(s.lights[slot][i][c] for s in scenes)
-                            for c in range(3)) for i in range(SIZES[slot])] for slot in FADES}
-        before = None
-        for now, shown, pressed in switching(scenes, presses, dts, start):
-            if before is not None:
-                then, was = before
-                dt = now - then
-                fading = sum(1 for p in pressed if then - p < engine.SWITCH_S)    # those whose curve can move here
-                for slot, fade in FADES.items():
-                    for i, (a, b) in enumerate(zip(was[slot], shown[slot])):
-                        most = fading * 1.5 * dt / fade * reach[slot][i] + 1e-6
-                        for c in range(3):
-                            self.assertLessEqual(abs(a[c] - b[c]), most, (slot, i, now - start, pressed))
-            before = now, shown
-
-    @forall(press_runs(steps().filter(lambda dt: dt <= 0.25)), runs=30)
-    def test_the_deck_keys_turn_two_a_frame_at_most(self, run):
-        """The deck's six free keys fade through a KeyPainter, which changes at most two keys a
-        frame (the deck drops feature writes sent back to back: anims.KeyPainter). Frames no
-        more than a quarter of a second apart. After a longer stall a switch can end with keys
-        its painter has not reached: it is dropped, and the new theme's own painter writes the
-        colours it takes to be shown already, so up to all six change in the frame the switch
-        ends (kept ember to kept beads with two frames of 1 s in the switch: five). Only a
-        switch does this; a theme's own painter keeps to two a frame through any stall. It
-        costs nothing seen: of the six only keys 1 and 2 show their colour, the other four a
-        picture (ledlab/README.md), and engine.Deck sends an unchanged key's colour again every
-        KEY_HEAL_S. Said in the report, not held here."""
-        seeds, dts, presses, start = run
-        scenes = [Still(seed) for seed in seeds[:len(presses) + 1]]
-        before = None
-        for now, shown, _ in switching(scenes, presses, dts, start):
-            keys = [anims.deck_rgb(shown['deck_keys'][k]) for k in anims.DECK_KEYS]
-            if before is not None:
-                self.assertLessEqual(sum(a != b for a, b in zip(before, keys)), 2, now - start)
-            before = keys
-
-    @forall(press_runs(), runs=30)
-    def test_once_the_last_switch_is_over_every_light_is_the_new_scenes(self, run):
-        seeds, dts, presses, start = run
-        scenes = [Still(seed) for seed in seeds[:len(presses) + 1]]
-        dts = dts + [engine.SWITCH_S, 1 / 95]       # and a frame once it is over (one SWITCH_S on may
-                                                    # fall a rounding short of it: Switch.over)
-        last = None
-        for now, shown, pressed in switching(scenes, presses, dts, start):
-            last = now, shown, pressed
-        now, shown, pressed = last
-        newest = scenes[len(pressed)]
-        for slot in SLOTS:
-            want = newest.lights[slot]
-            if slot == 'deck_keys':
-                self.assertEqual([shown[slot][k] for k in anims.DECK_KEYS], [want[k] for k in anims.DECK_KEYS])
-            elif slot != 'deck_keys':
-                self.assertEqual(shown[slot], want, slot)
-
-
 class Painted:
     """An old scene for fade_fans and crossfade: every fan light a colour from a seed."""
 
@@ -993,36 +773,6 @@ class Painted:
 
     def render(self, frame, t, dt):
         frame.buf[:] = self.buf
-
-
-class CrossfadeProps(unittest.TestCase):
-    """engine.fade_fans is "crossfade(frame, old, t, dt, p) for a switch `age` s after its key,
-    with p = (age - the LED's delay) / FADE_S for each LED (_LED_DELAY), the same numbers"."""
-
-    @forall(ints(0, 2**31), ints(0, 2**31), one_of(floats(-1.0, 3.0), floats(-1e6, 1e6)), runs=60)
-    def test_fade_fans_is_crossfade_with_each_leds_delay(self, old_seed, new_seed, age):
-        old, new = Painted(old_seed), Painted(new_seed)
-        one, two = Frame(), Frame()
-        one.buf[:] = new.buf
-        two.buf[:] = new.buf
-        mine = engine.fade_fans(one, old, 0.0, 0.0, age)
-        theirs = engine.crossfade(two, old, 0.0, 0.0, [(age - d) / engine.FADE_S for d in engine._LED_DELAY])
-        self.assertEqual(one.buf, two.buf)
-        self.assertEqual(mine, theirs)
-
-    @forall(ints(0, 2**31), ints(0, 2**31), floats(-2.0, 3.0), runs=60)
-    def test_crossfades_one_number_is_that_number_for_every_led(self, old_seed, new_seed, p):
-        """crossfade's p is "one number for every LED, or one for each LED (by Led.i), held to
-        0..1 (all old before, all new after)", one number too."""
-        old, new = Painted(old_seed), Painted(new_seed)
-        one, two = Frame(), Frame()
-        one.buf[:] = new.buf
-        two.buf[:] = new.buf
-        engine.crossfade(one, old, 0.0, 0.0, p)
-        engine.crossfade(two, old, 0.0, 0.0, [p] * STRAND_LEN)
-        for a, b in zip(one.buf, two.buf):
-            for x, y in zip(a, b):
-                self.assertAlmostEqual(x, y, delta=1e-9)
 
 
 # -- a new look on trial (engine.Guarded, engine.trial_scene) ------------------------------

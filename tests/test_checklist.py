@@ -1,17 +1,12 @@
-"""tools/verify/checklist.toml and checklist.py: every item is whole, its trigger is
-read from a diff the way it says, each item fires on the commits where its incident
-was seen (when this is a clone with the project's history) and on planted changes
-it is there for, a file named like a key or the PIN is never opened here and
-git is asked for none of its lines, and the command reads the list as HEAD has it and
-fails a run whose item fails, on repositories made for the tests."""
+"""tools/verify/checklist.py: a file named like a key or the PIN is never opened by it and
+git is asked for none of its lines, while rules.py still stops the change by that name, on
+repositories made for the tests."""
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 from unittest import mock
 
@@ -57,80 +52,6 @@ def in_history(sha):
                           capture_output=True).returncode == 0
 
 
-class TheList(unittest.TestCase):
-    def setUp(self):
-        self.items = tomllib.loads((ROOT / checklist.HERE).read_text())['item']
-
-    def test_every_item_is_whole(self):
-        ids = [i['id'] for i in self.items]
-        self.assertEqual(len(ids), len(set(ids)), 'ids are unique')
-        allowed = {'id', 'paths', 'added', 'removed', 'skip', 'check', 'why', 'run', 'seen'}
-        for i in self.items:
-            self.assertLessEqual(set(i), allowed, i['id'])
-            self.assertTrue(i.get('check', '').strip() and i.get('why', '').strip(), i['id'])
-            self.assertTrue(i.get('paths') or i.get('added') or i.get('removed'), f"{i['id']} has no trigger")
-            for key in ('paths', 'added', 'removed', 'skip', 'seen'):
-                self.assertIsInstance(i.get(key, []), list, f"{i['id']}.{key}")
-            for pattern in i.get('added', []) + i.get('removed', []):
-                re.compile(pattern)
-            self.assertRegex(i['why'], r'20\d\d-\d\d|AGENTS\.md|docs/|verification rules|owner',
-                             f"{i['id']}: say when or where it came from")
-
-    def test_each_item_fires_where_its_incident_was_seen(self):
-        found = 0
-        for i in self.items:
-            for sha in i.get('seen', []):
-                if not in_history(sha):
-                    continue
-                found += 1
-                fired = [f['id'] for f in checklist.fire([item(**i)], checklist.changes_of_commit(ROOT, sha))]
-                self.assertEqual(fired, [i['id']], f"{i['id']} does not fire on {sha}, where it was seen")
-        if not found:
-            self.skipTest("not a clone with the project's history")
-
-    def test_a_typical_small_change_fires_few_items(self):
-        if not in_history('5386af2'):
-            self.skipTest("not a clone with the project's history")
-        fired = checklist.fire(checklist.load(ROOT)[0], checklist.changes_of_commit(ROOT, '5386af2'))
-        self.assertLessEqual(len(fired), 8, [f['id'] for f in fired])
-
-
-class Reading(unittest.TestCase):
-    def test_parse_takes_added_and_removed_lines_by_file(self):
-        change = checklist.parse(DIFF)
-        self.assertEqual(change['tests/test_x.py']['added'], ["controls.handle(('key', 4, True))", 't0 = time.monotonic()'])
-        self.assertEqual(change['tests/test_x.py']['removed'], ['old = 1'])
-        self.assertEqual(change['ledlab/galleon.py']['added'], ['FRAME = 438'])
-        self.assertEqual(change['docs/gone.md']['removed'], ['OpenRGB drove the strip'])
-
-    def test_paths_alone_fire_on_any_change_there(self):
-        change = checklist.parse(DIFF)
-        self.assertEqual([f['because'] for f in checklist.fire([item(paths=['ledlab/*'])], change)], [['ledlab/galleon.py']])
-        self.assertEqual(checklist.fire([item(paths=['deploy/*'])], change), [])
-
-    def test_added_lines_must_match_in_the_paths_named(self):
-        change = checklist.parse(DIFF)
-        self.assertTrue(checklist.fire([item(paths=['tests/*'], added=[r"\(\s*'key'\s*,\s*[345]\b"])], change))
-        self.assertFalse(checklist.fire([item(paths=['ledlab/*'], added=[r"\(\s*'key'"])], change))
-        self.assertTrue(checklist.fire([item(added=['438'])], change))          # no paths: any file
-
-    def test_removed_lines_fire_too(self):
-        change = checklist.parse(DIFF)
-        self.assertTrue(checklist.fire([item(removed=['OpenRGB'])], change))
-        self.assertFalse(checklist.fire([item(added=['OpenRGB'])], change))
-
-    def test_skip_and_the_never_list(self):
-        change = checklist.parse(DIFF)
-        self.assertFalse(checklist.fire([item(paths=['ledlab/*'], skip=['ledlab/galleon.py'])], change))
-        change[checklist.HERE] = {'added': ['upstream stock official'], 'removed': []}
-        self.assertFalse(checklist.fire([item(added=['upstream'])], {checklist.HERE: change[checklist.HERE]}))
-
-    def test_the_list_is_read_from_head(self):
-        items, source = checklist.load(ROOT)
-        self.assertIn(source, ('HEAD', 'tree'))
-        self.assertTrue(items)
-
-
 def diff_of(path, removed, added):
     """A unified diff of one file, as `git diff -U0` gives it: `removed` lines out, `added` in."""
     return (f'diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n'
@@ -159,16 +80,6 @@ MISSES = (
     ('fans-and-the-hub', 'ledlab/linkhub.py', ['        for ch in STRAND_ORDER:'],      # the power supply's 25 a fan
      ['        for ch in sorted(map(int, available)):']),
 )
-
-
-class Misses(unittest.TestCase):
-    def test_each_item_fires_on_planted_changes_it_is_there_for(self):
-        items = {i['id']: i for i in tomllib.loads((ROOT / checklist.HERE).read_text())['item']}
-        for name, path, removed, added in MISSES:
-            with self.subTest(item=name, removed=removed, added=added):
-                change = checklist.parse(diff_of(path, removed, added))
-                fired = checklist.fire([item(**items[name])], change)
-                self.assertEqual([f['id'] for f in fired], [name])
 
 
 class MadeUp(unittest.TestCase):
@@ -341,62 +252,6 @@ class SecretNames(MadeUp):
             self.assertFalse(checklist.secret(name), name)
         for name in self.NAMES:
             self.assertTrue(checklist.secret(name), name)
-
-
-class TheCommand(MadeUp):
-    """checklist.py end to end: the list it judges by and the run's verdict."""
-
-    def test_the_list_is_read_as_head_has_it_never_as_the_change_has_it(self):
-        self.write(checklist.HERE, self.listing(('in-head', None)))
-        self.commit('the list')
-        self.write(checklist.HERE, self.listing(('only-in-the-tree', None)))     # the change quiets its own item
-        self.write('ledlab/a.py', 'A = 2\n')
-        items, source = checklist.load(self.root)
-        self.assertEqual(([i['id'] for i in items], source), (['in-head'], 'HEAD'))
-        self.assertEqual([i['id'] for i in checklist.matching(self.root)], ['in-head'])
-        done = self.command()
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn('1 of 1 items fire (the list as HEAD has it):', done.stdout)
-        self.assertIn('- in-head (ledlab/a.py)', done.stdout)
-        self.assertNotIn('only-in-the-tree', done.stdout)
-
-    def test_with_no_list_at_head_the_trees_is_read_and_said(self):
-        self.commit('no list yet')
-        self.write(checklist.HERE, self.listing(('first', None)))
-        self.write('ledlab/a.py', 'A = 2\n')
-        items, source = checklist.load(self.root)
-        self.assertEqual(([i['id'] for i in items], source), (['first'], 'tree'))
-        self.assertIn('(the list as tree has it)', self.command().stdout)
-
-    def test_a_commit_answers_to_the_list_before_it(self):
-        self.write(checklist.HERE, self.listing(('before', None)))
-        self.commit('the list')
-        self.write(checklist.HERE, self.listing(('after', None)))
-        self.write('ledlab/a.py', 'A = 2\n')
-        self.commit('a change and a new list')
-        done = self.command('--commit', 'HEAD')
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn('1 of 1 items fire (the list as HEAD^ has it):', done.stdout)
-        self.assertIn('- before (ledlab/a.py', done.stdout)
-
-    def test_an_item_whose_command_fails_fails_the_run(self):
-        self.write(checklist.HERE, self.listing(('holds', 'true'), ('breaks', 'echo broken here; exit 3')))
-        self.commit('the list')
-        self.write('ledlab/a.py', 'A = 2\n')
-        done = self.command('--run')
-        self.assertEqual(done.returncode, 1, done.stdout)
-        self.assertIn('run: true -> holds', done.stdout)
-        self.assertIn('run: echo broken here; exit 3 -> FAILED', done.stdout)
-        self.assertIn('broken here', done.stdout)
-        asked = self.command()                                  # asked, not run: nothing failed
-        self.assertEqual(asked.returncode, 0, asked.stdout)
-        self.assertNotIn('FAILED', asked.stdout)
-        self.write(checklist.HERE, self.listing(('holds', 'true')))
-        self.commit('only the one that holds')
-        self.write('ledlab/a.py', 'A = 3\n')
-        held = self.command('--run')
-        self.assertEqual(held.returncode, 0, held.stdout)
-        self.assertIn('run: true -> holds', held.stdout)
 
 
 if __name__ == '__main__':

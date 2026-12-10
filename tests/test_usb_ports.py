@@ -28,16 +28,18 @@ class UsbPortTests(unittest.TestCase):
     def test_only_ids_root_port_locations_and_hub_ports_leave(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            tree(root, {'1-4': ('1b1c', '1b5c'), '1-3': ('1b1c', '2b19'), '1-3.2': ('1b1c', '2b18'),
-                        '3-1': ('303a', '4001'), 'usb1': ('1d6b', '0002'), '2-1': ('zzzz', '0001')},
-                 {(1, 4): '0x80000204', (1, 3): '0x80000203', (3, 1): 'not-a-location'})
+            # made-up devices on made-up sockets: three of one maker (one behind a hub's port 2), one of
+            # another on a socket with no location code, the system's own root hub and an id that is none
+            tree(root, {'1-4': ('abcd', '0004'), '1-3': ('abcd', '0003'), '1-3.2': ('abcd', '0032'),
+                        '3-1': ('dcba', '0031'), 'usb1': ('1d6b', '0002'), '2-1': ('zzzz', '0001')},
+                 {(1, 4): '0x80000a04', (1, 3): '0x80000a03', (3, 1): 'not-a-location'})
             (root / '1-4:1.0').mkdir()
             reading = read_usb(root)
             self.assertEqual(reading, {'devices': [
-                {'vendor': '1b1c', 'product': '2b19', 'location': '0x80000203', 'hubs': []},
-                {'vendor': '1b1c', 'product': '2b18', 'location': '0x80000203', 'hubs': [2]},
-                {'vendor': '1b1c', 'product': '1b5c', 'location': '0x80000204', 'hubs': []},
-                {'vendor': '303a', 'product': '4001', 'location': None, 'hubs': []}]})
+                {'vendor': 'abcd', 'product': '0003', 'location': '0x80000a03', 'hubs': []},
+                {'vendor': 'abcd', 'product': '0032', 'location': '0x80000a03', 'hubs': [2]},
+                {'vendor': 'abcd', 'product': '0004', 'location': '0x80000a04', 'hubs': []},
+                {'vendor': 'dcba', 'product': '0031', 'location': None, 'hubs': []}]})
             self.assertNotIn('synthetic', repr(reading).lower())
             self.assertEqual(read_usb(root / 'missing'), {'devices': []})
 

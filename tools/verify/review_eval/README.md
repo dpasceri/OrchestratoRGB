@@ -12,8 +12,6 @@ rule in REVIEW.md ("Rules from misses"), with its case named.
   could have from the change (`"no"`: the owner's eye, the live PC, a library update),
   kept so the history is told whole and never bundled, and 12 controls.
 - `bundle.py`: makes what a reviewer is handed for a case.
-- `tests/test_review_eval.py`: the file is whole, the draw is its seed's, and every
-  commit it names is in git (in a clone with the project's history).
 
 ## Making the bundles
 

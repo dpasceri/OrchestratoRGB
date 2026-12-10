@@ -7,7 +7,7 @@ import unittest
 from ledlab.pci_cards import read_gpus
 
 ONLY_LINUX = ("what it reads is Linux's /sys, and its copy here names folders as Linux does "
-              "(0000:12:00.0), with colons, which Windows allows in no name")
+              "(0000:31:00.0), with colons, which Windows allows in no name")
 
 
 def tree(root, devices):
@@ -26,15 +26,17 @@ class PciCardTests(unittest.TestCase):
     def test_only_display_devices_ids_leave_in_id_order(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
-            tree(root, {'0000:12:00.0': ('0x030000', '0x1002', '0x7551', '0x1043', '0x0626'),
-                        '0000:06:00.0': ('0x030000', '0x1002', '0x7551', '0x148c', '0x2443'),
-                        '0000:0f:00.0': ('0x038000', '0x1002', '0x7551', '0x1043', '0x0626'),
-                        '0000:06:00.1': ('0x040300', '0x1002', '0xab40', '0x148c', '0x2443'),
-                        '0000:01:00.0': ('0x030000', '0x1002', 'not-an-id', '0x1043', '0x0626'),
-                        '0000:02:00.0': ('0x030000', '0x1002', '0x7551', None, '0x0626')})
-            card = lambda subvendor, subdevice: {'vendor': '1002', 'device': '7551', 'subsystem_vendor': subvendor, 'subsystem_device': subdevice}
+            # made-up cards at made-up addresses: two alike, and one whose maker's ids sort after theirs
+            # at the lowest address (so id order is not bus order), its sound, and two that do not read whole
+            tree(root, {'0000:31:00.0': ('0x030000', '0x1002', '0xabcd', '0x1111', '0x0001'),
+                        '0000:0c:00.0': ('0x030000', '0x1002', '0xabcd', '0x2222', '0x0002'),
+                        '0000:2a:00.0': ('0x038000', '0x1002', '0xabcd', '0x1111', '0x0001'),
+                        '0000:0c:00.1': ('0x040300', '0x1002', '0xabce', '0x2222', '0x0002'),
+                        '0000:01:00.0': ('0x030000', '0x1002', 'not-an-id', '0x1111', '0x0001'),
+                        '0000:02:00.0': ('0x030000', '0x1002', '0xabcd', None, '0x0001')})
+            card = lambda subvendor, subdevice: {'vendor': '1002', 'device': 'abcd', 'subsystem_vendor': subvendor, 'subsystem_device': subdevice}
             reading = read_gpus(root)
-            self.assertEqual(reading, {'cards': [card('1043', '0626'), card('1043', '0626'), card('148c', '2443')]})
+            self.assertEqual(reading, {'cards': [card('1111', '0001'), card('1111', '0001'), card('2222', '0002')]})
             self.assertNotIn('0000:', repr(reading))
             self.assertNotIn('synthetic', repr(reading).lower())
             self.assertEqual(read_gpus(root / 'missing'), {'cards': []})

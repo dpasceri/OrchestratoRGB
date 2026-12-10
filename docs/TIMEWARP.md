@@ -94,8 +94,9 @@ On the fans, by the limits below:
 The layout and colours are `ledlab/warp_menu.py`, the pictures `warp_keys.py`, the
 page and its keys `warp_page.py`, the fans `fanhold.py` (`engine.run` applies it
 after the scene and a switch and before a fan's own setting, and `warp_asked` keeps
-its fans in through a switch). `tests/test_fanhold.py` and `tests/test_warp_page.py`
-hold it to all this, the fans' bytes included.
+its fans in through a switch). `tests/test_fanhold.py` holds that a new place
+reaches the fans no sooner than 0.8 s after the last and that Off is never held back,
+and `tests/test_warp_page.py` that the page lets no key through.
 
 ### The RAM and the board in the picked colour
 
@@ -142,7 +143,7 @@ the RAM back on its pair about 1.1 s after the press, the fans at 1.0.
 says it plays (`telemetry.playing`, once a frame), and a `Tint` in each worker follows
 it (`ram.RamOutput`, `case_strip.board_wanted`). The board decides a step 0.15 s ahead
 and the RAM paints its tint 0.1 s ahead, about what each takes to show a change
-(`case_strip.BOARD_LAG`, `ram.TINT_AHEAD`). `tests/test_warp_match.py` holds it.
+(`case_strip.BOARD_LAG`, `ram.TINT_AHEAD`).
 
 ### On a slave
 

@@ -1,22 +1,19 @@
 """A slave's graphics card's fans for the master's Tornado Mode (ledlab/amdfans.py):
-to their most, and back to exactly what stood before, also after a keeper that was killed.
+to their most, and back to exactly what stood before, also after a keeper that was killed;
+the program a keeper starts for it; and the places it calls in AMD's library, which is
+loaded by its whole path, held exactly, since a wrong place would set something else.
 
-No card is touched and no program is started: Fans runs against a made-up card that
-holds a curve and Zero RPM as the real one does, Way against a made-up way of starting a
-program, and the Windows way (Card) is not opened here. Runs on any PC."""
+No card is touched and no program is started: Fans and the program run against a made-up
+card that holds a curve and Zero RPM as the real one does, and the Windows way (Card) is not
+opened here. Runs on any PC. MadeUpCard, CURVE and BLOWN are shared with other files."""
 import contextlib
 import io
 import json
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import unittest
 
 from ledlab import amdfans
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools' / 'windows'))
-import card_blow_try      # noqa: E402
 
 CURVE =[(30, 20), (50, 36), (56, 52), (63, 68), (70, 100)]     # as the real card holds it (docs/windows/card.md)
 BLOWN = [(30, 100), (50, 100), (56, 100), (63, 100), (70, 100)]
@@ -325,69 +322,6 @@ class ProgramTests(unittest.TestCase):
         self.assertIn('the fans to their most, 100 % at every point', lines[0])
         self.assertIn("put back and its tuning then reset to the maker's: 20 % at 30 C", lines[1])
 
-    def test_without_a_word_it_only_reads(self):
-        self.assertEqual(self.main(), 0)
-        self.assertEqual((self.card.did, self.card.closed), ([], 1))
-        self.assertEqual(list(self.where.iterdir()), [])
-        self.assertEqual(self.out.getvalue().splitlines(), [
-            "the card's tuning is as it came from the maker", 'Zero RPM: off (the fans keep turning)',
-            'the fan curve it holds: 20 % at 30 C, 36 % at 50 C, 52 % at 56 C, 68 % at 63 C, 100 % at 70 C',
-            'the most it allows its fans: 100 %', 'a note of what stood before the fans were put to their most: none'])
-
-    def test_a_card_that_does_not_take_it_or_is_not_there_ends_badly_and_says_why_in_its_last_line(self):
-        self.card.refuse = 99
-        self.assertEqual(self.main('blow'), 1)
-        self.assertEqual(self.card.closed, 1)
-        self.assertEqual(self.err.getvalue().splitlines()[-1], 'ADLX would not set it (it said 3)')    # what Way.blow raises with
-
-        def none():
-            raise OSError('ADLXInitialize said 3')
-        self.assertEqual(self.main('blow', open_card=none), 1)
-        self.assertEqual(self.err.getvalue().strip(), 'ADLXInitialize said 3')
-
-    def started(self, code=0, said=b''):
-        calls = []
-
-        def run(command, **how):
-            calls.append((command, how))
-            return subprocess.CompletedProcess(command, code, b'', said)
-        return calls, run
-
-    def test_the_keepers_blow_starts_one_program_for_each_word_and_waits_for_it(self):
-        calls, run = self.started()
-        way = amdfans.Way(self.where, library=__file__, run=run, python='the-python')
-        way.blow(True)
-        way.blow(False)
-        self.assertEqual([command for command, _ in calls], [
-            ['the-python', '-m', 'ledlab.amdfans', 'blow', '--where', str(self.where)],
-            ['the-python', '-m', 'ledlab.amdfans', 'rest', '--where', str(self.where)]])
-        how = calls[0][1]
-        self.assertEqual(Path(how['cwd']), Path(amdfans.__file__).resolve().parent.parent)     # where `ledlab` is found from
-        self.assertEqual((how['timeout'], how['capture_output']), (amdfans.PATIENCE, True))
-        self.assertEqual(amdfans.Way(self.where, library=__file__, run=run).python, sys.executable)
-
-    def test_a_program_that_did_not_end_well_raises_with_what_it_said(self):
-        calls, run = self.started(code=1, said=b'something before\nADLX would not set the fan curve (it said 3)\n')
-        with self.assertRaises(OSError) as refused:
-            amdfans.Way(self.where, library=__file__, run=run).blow(True)
-        self.assertEqual(str(refused.exception), 'ADLX would not set the fan curve (it said 3)')
-        calls, run = self.started(code=0xC0000005)                  # it died inside AMD's library: the keeper's own program did not
-        with self.assertRaises(OSError) as refused:
-            amdfans.Way(self.where, library=__file__, run=run).blow(False)
-        self.assertIn('3221225477', str(refused.exception))
-
-        def never(command, **how):
-            raise subprocess.TimeoutExpired(command, how['timeout'])
-        with self.assertRaises(OSError) as refused:
-            amdfans.Way(self.where, library=__file__, run=never).blow(True)
-        self.assertIn('did not end', str(refused.exception))
-
-    def test_on_a_pc_without_amds_library_there_is_no_way_and_nothing_is_started(self):
-        calls, run = self.started()
-        with self.assertRaises(OSError):
-            amdfans.Way(self.where, library=str(self.where / 'no-such-library.dll'), run=run)
-        self.assertEqual(calls, [])
-
     def test_the_places_that_set_something_are_amds_and_the_library_is_named_whole(self):
         self.assertEqual(amdfans.LIBRARY, r'C:\Windows\System32\amdadlx64.dll')
         # By AMD's headers: a point's speed (4) and temperature (6), the curve (7), Zero RPM (10), and the reset of the
@@ -397,58 +331,6 @@ class ProgramTests(unittest.TestCase):
         self.assertEqual((amdfans.FAN_RANGES, amdfans.FAN_GET_STATES, amdfans.FAN_EMPTY_STATES, amdfans.FAN_VALID,
                           amdfans.FAN_ZERO_SUPPORTED, amdfans.FAN_ZERO_GET), (3, 4, 5, 6, 8, 9))
         self.assertEqual((amdfans.TUNING_AT_FACTORY, amdfans.TUNING_FAN_SUPPORTED, amdfans.TUNING_GET_FAN), (4, 10, 16))
-
-
-class TrialTests(unittest.TestCase):
-    """The trial on the real card (tools/windows/card_blow_try.py), here with a made-up card and a made-up clock."""
-
-    def trial(self, *words, slow=600, comes_back=True, breaks_at=None, breaks_with=OSError, told=None):
-        """Fans that move `slow` rpm a reading toward where they were told; (how it ended, what it said, what it told)."""
-        now, rpm, aim, said = [0.0], [970], [970], []
-        told = [] if told is None else told
-
-        class MadeUpWay:
-            def blow(self, on):
-                told.append(on)
-                if on or comes_back:
-                    aim[0] = 3900 if on else 970
-
-        def read():
-            if breaks_at is not None and now[0] >= breaks_at:
-                raise breaks_with('the card does not answer')
-            rpm[0] += max(-slow, min(slow, aim[0] - rpm[0]))
-            return rpm[0], round(rpm[0] / 39), 30
-
-        def sleep(seconds):
-            now[0] += seconds
-        code = card_blow_try.main(list(words), say=said.append, read=read, way=MadeUpWay(), held=lambda: ['the fan curve it holds: (made up)'],
-                                  clock=lambda: now[0], sleep=sleep)
-        return code, said, told
-
-    def test_it_reads_at_rest_blows_gives_back_and_says_how_long_the_fans_took(self):
-        code, said, told = self.trial('--rest', '6', '--blow', '20', '--every', '2', '--back', '60')
-        self.assertEqual((code, told), (0, [True, False]))
-        self.assertEqual(sum('at rest:' in line for line in said), 3)
-        self.assertEqual(sum('at their most:' in line for line in said), 10)
-        self.assertEqual([line for line in said if 'the fan curve' in line],
-                         ['before: the fan curve it holds: (made up)', 'while they blow: the fan curve it holds: (made up)',
-                          'after: the fan curve it holds: (made up)'])
-        self.assertIn('at rest 970 rpm; at their most 3900 rpm, within 2 % of it 8 s after the first reading there', said[-2])
-        self.assertEqual(said[-1], 'back within 3 % of the speed at rest 8 s after the word to give them back (the word itself takes '
-                                   'its seconds: the first reading came 0 s after it)')
-
-    def test_fans_that_do_not_come_back_are_said_so_and_it_ends_badly(self):
-        code, said, told = self.trial('--rest', '4', '--blow', '10', '--every', '2', '--back', '20', comes_back=False)
-        self.assertEqual((code, told), (1, [True, False]))
-        self.assertEqual(said[-1], 'NOT back after 20 s: 3900 rpm, where they rested at 970')
-
-    def test_however_it_ends_the_fans_are_given_back(self):
-        for ending in (OSError, KeyboardInterrupt):                 # a card that stops answering, and Ctrl-C
-            with self.subTest(ending=ending):
-                told = []
-                with self.assertRaises(ending):
-                    self.trial('--rest', '4', '--blow', '10', '--every', '2', breaks_at=8, breaks_with=ending, told=told)
-                self.assertEqual(told, [True, False])               # in the middle of the blowing: given back all the same
 
 
 if __name__ == '__main__':

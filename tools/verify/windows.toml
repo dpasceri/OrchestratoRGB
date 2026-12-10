@@ -98,11 +98,6 @@ kind = "fails"
 why = "8: no home folder found, no os.killpg, and paths as Windows writes them where the test names /dev/null and /run"
 
 [[left_out]]
-file = "tests/test_stamp.py"
-kind = "fails"
-why = "6: git's hooks did not run for the test's repository there"
-
-[[left_out]]
 file = "tests/test_tornado_show.py"
 kind = "fails"
 why = "6: a font Windows does not have; one of the six was not looked into"
@@ -121,11 +116,6 @@ why = "3 of its 42: the three that draw the screen want a font Windows does not 
 file = "tests/test_prop_pictures.py"
 kind = "fails"
 why = "3: a font Windows does not have"
-
-[[left_out]]
-file = "tests/test_docclaims.py"
-kind = "fails"
-why = "2: a made-up clone's read-only file cannot be taken away, and one finding where none is asked"
 
 [[left_out]]
 file = "tests/test_packaging.py"

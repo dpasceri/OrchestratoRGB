@@ -33,7 +33,7 @@ FAN_IDS = tuple(device for device in LIGHTS if device.startswith('fan-'))
 # and the board also accept {"mode":"onboard"}.
 ONBOARD_DOC = ('keyboard', 'mouse', 'mousepad', 'headset-stand', 'board')
 NOT_LIGHTS = ('fan-7', 'fan-25', 'fan-01', 'FAN-1', 'fan-1 ', 'ram-2', 'psu', 'deck', 'lcd', 'keyboard/', '', 'fan-',
-              'case_strip', 'gpu-0000:06:00.0', 'ключ')
+              'case_strip', 'gpu-0000:2a:00.0', 'ключ')
 WORDS = ('scene', 'off', 'onboard', 'solid', 'pixels', 'mode', 'color', 'colour', 'brightness_percent',
          'percent', 'profile', 'Solid', 'SCENE', ' scene', 'scene\n', '', 'shell', 'beads', 'Dial')
 ODD_NUMBERS = (-1, 101, 256, -2**63, 2**63, 10**30, True, False, 50.0, 1.5, math.nan, math.inf, '50', None)

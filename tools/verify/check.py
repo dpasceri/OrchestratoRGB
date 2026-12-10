@@ -2,6 +2,7 @@
 """The one command for the cheap checks, run before every commit.
 
     python3 tools/verify/check.py [--jobs N] [--json PATH] [--no-stamp] [--here] [--root PATH]
+                                  [--pc-tests DIR | --no-pc-tests]
 
 In order, cheapest first:
 
@@ -18,6 +19,12 @@ In order, cheapest first:
    sandbox (tools/verify/sandbox: a PC of its own, so no test touches the real one).
    A file in which no test ran is broken, never a pass. A node file with no test() and
    no describe() in it is a script, which node:test runs whole as one test.
+   Beside them, the PC's own tests: what is true of one PC is tested on that PC and never
+   kept in the repository (AGENTS.md, "Checking"). They are the test files in `tests` in
+   the PC's own folder (sandbox.own_tests(): ~/.local/state/rgb/tests on Linux), or in
+   --pc-tests DIR; they run in the same sandbox, in a checkout of their own
+   (sandbox.Run.mirror_of), and are counted apart. A PC with none runs the repository's
+   alone, and so does --no-pc-tests.
 5. A plain summary (and --json PATH, the same for a machine), then a stamp of
    exactly what it saw (stamp.py), unless --no-stamp. Exit 0 only when all passed.
 
@@ -60,6 +67,7 @@ PART_S = 12.0                   # ... of about this many seconds each,
 CLASS_S = 30.0                  # its classes whole, but for one that alone takes longer than this
 TIMINGS = 'timings.json'        # in the caches: what the last runs measured, for the plan
 SLOWEST = 10
+OWN = "the PC's own "            # how a PC's own test file is named in the summary, before its path
 
 
 def git(root, *args, check=True):
@@ -217,8 +225,9 @@ def run_checklist(root, out):
 class Job:
     """One test process: a test file, or one part of a slow one."""
 
-    def __init__(self, path, part=(0, 1), only=None, without=None, expect=0.0):
+    def __init__(self, path, part=(0, 1), only=None, without=None, expect=0.0, own=None):
         self.path = path                                    # 'tests/test_x.py'
+        self.own = own                                      # a PC's own test: the checkout it runs in (mirror_of)
         self.kind = 'python' if path.endswith('.py') else 'node'
         self.name = Path(path).stem
         self.part, self.only, self.without, self.expect = part, only, without, expect
@@ -230,8 +239,13 @@ class Job:
         self.output = ''
 
     @property
+    def key(self):
+        """How the file is known in the summary and in the times kept: a PC's own is said so."""
+        return OWN + self.path if self.own else self.path
+
+    @property
     def label(self):
-        return self.path if self.part[1] == 1 else f'{self.path} (part {self.part[0] + 1} of {self.part[1]})'
+        return self.key if self.part[1] == 1 else f'{self.key} (part {self.part[0] + 1} of {self.part[1]})'
 
 
 def discover(root):
@@ -240,6 +254,15 @@ def discover(root):
     tests = root / 'tests'
     return sorted(str(p.relative_to(root)) for p in tests.glob('test_*.py')) + \
         sorted(str(p.relative_to(root)) for p in tests.glob('test_*.mjs'))
+
+
+def discover_own(folder):
+    """A PC's own test files, as they will lie in the checkout they run in (tests/...): found
+    in the PC's folder itself, for the checkout made for them links every test of the
+    repository's beside them."""
+    folder = Path(folder)
+    return sorted(f'tests/{p.name}' for p in folder.glob('test_*.py')) + \
+        sorted(f'tests/{p.name}' for p in folder.glob('test_*.mjs'))
 
 
 def timings(run):
@@ -285,7 +308,7 @@ def pieces(classes, tests):
     return out
 
 
-def plan(run, root, paths, jobs):
+def plan(run, root, paths, jobs, own=None):
     """The test processes, slowest first. A Python file whose tests took more than
     SPLIT_S last time runs in parts of about PART_S each, as many as run at once, its
     pieces (pieces()) balanced on those times: the processor's work is about the same,
@@ -294,8 +317,9 @@ def plan(run, root, paths, jobs):
     known = timings(run)
     out = []
     for path in paths:
-        tests = {t: s for t, s in (known['tests'].get(path) or {}).items() if isinstance(s, (int, float))}
-        classes = known['classes'].get(path) or {}
+        key = OWN + path if own else path
+        tests = {t: s for t, s in (known['tests'].get(key) or {}).items() if isinstance(s, (int, float))}
+        classes = known['classes'].get(key) or {}
         units = pieces(classes, tests) if path.endswith('.py') else []
         total = sum(seconds for seconds, _ in units)
         count = min(jobs, len(units), math.ceil(total / PART_S)) if total > SPLIT_S else 1
@@ -305,16 +329,17 @@ def plan(run, root, paths, jobs):
                 least = loads.index(min(loads))
                 parts[least] += ids
                 loads[least] += seconds
-            out.append(Job(path, (0, count), without=sorted(t for part in parts[1:] for t in part), expect=loads[0]))
-            out += [Job(path, (k, count), only=sorted(parts[k]), expect=loads[k]) for k in range(1, count)]
+            out.append(Job(path, (0, count), without=sorted(t for part in parts[1:] for t in part), expect=loads[0],
+                           own=own))
+            out += [Job(path, (k, count), only=sorted(parts[k]), expect=loads[k], own=own) for k in range(1, count)]
             continue
-        guess = known['files'].get(path)
+        guess = known['files'].get(key)
         if not isinstance(guess, (int, float)):
             try:
-                guess = (root / path).stat().st_size / 20000.0
+                guess = ((own or root) / path).stat().st_size / 20000.0
             except OSError:
                 guess = 0.0
-        out.append(Job(path, expect=guess))
+        out.append(Job(path, expect=guess, own=own))
     return sorted(out, key=lambda job: (-job.expect, job.path, job.part))
 
 
@@ -351,9 +376,11 @@ def _full(text):
 
 
 def run_job(job, root, run, timeout, stopping):
+    root = job.own or root                  # a PC's own test runs in the checkout made for it
     try:
         folder = run.folders(job.name)
-        env = run.environment(folder, {'RGB_SANDBOX_NAME': job.path})
+        # node's guard knows the test file by this name: a PC's own lies outside the checkout
+        env = run.environment(folder, {'RGB_SANDBOX_NAME': str(root / job.path) if job.own else job.path})
         result_file = folder / 'result.json'
         report_file = folder / 'report.jsonl'
         if job.kind == 'python':
@@ -448,9 +475,14 @@ class Stopping(set):
                 sandbox.stop_group(process)
 
 
-def run_suite(root, run, jobs, timeout, progress=True):
-    """{path: [its jobs]} and the seconds the whole took."""
+def run_suite(root, run, jobs, timeout, progress=True, own=None, own_folder=None):
+    """{path: [its jobs]} and the seconds the whole took. With `own` (the checkout a PC's own
+    tests run in, Run.mirror_of) and `own_folder` (where they lie), the PC's own tests run in
+    the same pool, each known as OWN + its path."""
     planned = plan(run, root, discover(root), jobs)
+    if own is not None:
+        planned = sorted(planned + plan(run, root, discover_own(own_folder), jobs, own=own),
+                         key=lambda job: (-job.expect, job.key, job.part))
     stopping = Stopping()
     began = time.monotonic()
     count = [0]
@@ -475,8 +507,8 @@ def run_suite(root, run, jobs, timeout, progress=True):
     pool.shutdown()
     seconds = time.monotonic() - began
     files = {}
-    for job in sorted(done, key=lambda j: (j.path, j.part)):
-        files.setdefault(job.path, []).append(job)
+    for job in sorted(done, key=lambda j: (j.key, j.part)):
+        files.setdefault(job.key, []).append(job)
     no_test_ran(files)
     remember(run, files)
     return files, seconds
@@ -600,6 +632,24 @@ def summarise(result):
         told.append(f"{len(suite['broken'])} files broke")
     add(f"suite: {fmt(py['tests'])} Python tests in {py['files']} files and {fmt(js['tests'])} node tests in "
         f"{js['files']} files, in {suite['seconds']:.0f} s: " + ', '.join(told))
+    own = result.get('own_suite')
+    if own is not None:
+        opy, ojs = own['python'], own['node']
+        mine = [f"{fmt(opy['passed'] + ojs['passed'])} passed"]
+        for words, n in (('failed', opy['failed'] + ojs['failed']), ('skipped', opy['skipped'] + ojs['skipped']),
+                         ('expected to fail', opy['expected'] + ojs['expected'])):
+            if n:
+                mine.append(f'{fmt(n)} {words}')
+        if own['broken']:
+            mine.append(f"{len(own['broken'])} files broke")
+        add(f"the PC's own tests ({result['own_folder']}): {fmt(opy['tests'])} Python tests in {opy['files']} files "
+            f"and {fmt(ojs['tests'])} node tests in {ojs['files']} files, run with them: " + ', '.join(mine))
+    elif result.get('own_folder'):
+        add(f"the PC's own tests: none ({result['own_folder']} holds no test file)")
+    suite = dict(suite)
+    if own is not None:                     # the PC's own failures stand with the rest, each said to be the PC's own
+        for name in ('marked', 'failures', 'broken', 'stops'):
+            suite[name] = suite[name] + own[name]
     if suite['marked']:
         add(f"  not run, or known to fail ({len(suite['marked'])}):")
         for m in suite['marked']:
@@ -634,6 +684,8 @@ def summarise(result):
             add(f"  {s['file']}: {s['what']}")
     if suite['failures'] or suite['broken'] or suite['stops']:
         add('  one file again, in the same sandbox: python3 tools/verify/sandbox/run.py tests/<file>')
+        if own is not None:
+            add(f"  one of the PC's own: python3 tools/verify/sandbox/run.py {result['own_folder']}/<file>")
     add('')
     add('slowest test files (seconds of work; a file run in parts waits only for its longest part):')
     for row in suite['slowest']:
@@ -680,6 +732,12 @@ def stamp_line(result):
     ended = len(suite['stops']) - len(touched)
     if ended:
         parts.append(f'{ended} test files ended their own process')
+    own = result.get('own_suite')
+    if own is not None:
+        mine = own['python']['failed'] + own['node']['failed']
+        if mine or own['broken'] or own['stops']:
+            parts.append(f"the PC's own tests: {mine} failed, {len(own['broken'])} files broke, "
+                         f"{len(own['stops'])} sandbox stops")
     rules = result['rules']
     parts.append(f"{sum(1 for f in rules if f.get('level', 'stop') == 'stop')} rule findings")
     if result['docclaims']:
@@ -758,17 +816,35 @@ def check(root, args, judge):
         result['suite']['broken'].append({'file': 'tests/', 'why': result['sandbox'], 'tail': []})
     else:
         result['sandbox'] = run.describe()
-        say(f'suite: {jobs} at once, in {run.describe()}')
+        folder = None if args.no_pc_tests else Path(args.pc_tests).resolve() if args.pc_tests else sandbox.own_tests()
+        own, own_broken = None, None
+        if folder is not None and folder.is_dir():
+            result['own_folder'] = str(folder)
+            if discover_own(folder):
+                try:
+                    own = run.mirror_of(folder)
+                except OSError as error:            # said as a broken file of the PC's own, never a pass
+                    own_broken = {'file': OWN + 'tests', 'why': f'they could not be run: {error}', 'tail': []}
+        elif args.pc_tests:
+            own_broken = {'file': OWN + 'tests', 'why': f'{folder} is no folder', 'tail': []}
+            result['own_folder'] = str(folder)
+        say(f'suite: {jobs} at once, in {run.describe()}' + (f"; the PC's own tests too, from {folder}" if own else ''))
         try:
-            files, seconds = run_suite(root, run, jobs, args.timeout)
+            files, seconds = run_suite(root, run, jobs, args.timeout, own=own, own_folder=folder)
         finally:
             run.close()
-        result['suite'] = suite_result(files, seconds)
+        result['suite'] = suite_result({k: v for k, v in files.items() if not k.startswith(OWN)}, seconds)
+        if own is not None or own_broken is not None:
+            result['own_suite'] = suite_result({k: v for k, v in files.items() if k.startswith(OWN)}, seconds)
+            if own_broken is not None:
+                result['own_suite']['broken'].append(own_broken)
+    own = result.get('own_suite') or {'failures': [], 'broken': [], 'stops': []}
     result['ok'] = not (result['parse']['problems']
                         or any(f.get('level', 'stop') == 'stop' for f in result['rules'])
                         or result['docclaims']
                         or any(not i['ok'] for i in result['checklist_runs'])
-                        or result['suite']['failures'] or result['suite']['broken'] or result['suite']['stops'])
+                        or result['suite']['failures'] or result['suite']['broken'] or result['suite']['stops']
+                        or own['failures'] or own['broken'] or own['stops'])
     result['line'] = stamp_line(result)
     result['seconds'] = round(time.monotonic() - began, 1)
     if stamp is not None:
@@ -817,6 +893,10 @@ def main(argv=None):
     parser.add_argument('--json', help='also write the summary as JSON to this file')
     parser.add_argument('--no-stamp', action='store_true', help='write no stamp')
     parser.add_argument('--timeout', type=int, default=TIMEOUT_S, help=f'seconds a test file may take (default {TIMEOUT_S})')
+    pc = parser.add_mutually_exclusive_group()
+    pc.add_argument('--pc-tests', metavar='DIR',
+                    help="the PC's own tests are in DIR (default: tests in the PC's own folder, where there is one)")
+    pc.add_argument('--no-pc-tests', action='store_true', help="run the repository's tests alone")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else HERE.parents[1]
     if not args.here:

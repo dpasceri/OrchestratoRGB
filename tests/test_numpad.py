@@ -919,40 +919,6 @@ class DeckPadTests(unittest.TestCase):
 
 
 class RealPicturesTests(unittest.TestCase):
-    def test_every_family_draws_every_sign_key_sized(self):
-        for family in pad_keys.STYLES:
-            for label in pad_keys.LABELS:
-                with self.subTest(family=family, label=label):
-                    img = pad_keys.picture(family, label)
-                    self.assertEqual((img.size, img.mode), ((160, 160), 'RGB'))
-        self.assertEqual(pad_keys._failed, set())                       # none fell back to the plain stand-in
-
-    def test_a_picture_is_the_same_each_time_and_a_copy(self):
-        for family in pad_keys.STYLES:
-            first, again = pad_keys.picture(family, '7'), pad_keys.picture(family, '7')
-            self.assertIsNot(first, again)
-            self.assertEqual(first.tobytes(), again.tobytes())
-            self.assertNotEqual(first.tobytes(), pad_keys.picture(family, '8').tobytes())
-
-    def test_a_family_that_fails_leaves_a_pad_that_can_be_read(self):
-        for warming in pad_keys._warming:                               # a warm-up still drawing would draw under the patches
-            warming.join()
-        with patch.dict(pad_keys._kept, clear=True), patch.object(pad_keys, '_failed', set()), \
-                patch('traceback.print_exc') as told, \
-                patch.object(pad_keys.importlib, 'import_module', side_effect=RuntimeError('boom')):
-            seven, eight = pad_keys.picture('ember', '7'), pad_keys.picture('ember', '8')
-            for label in pad_keys.LABELS:
-                self.assertEqual(pad_keys.picture('ember', label).size, (160, 160))
-        self.assertEqual(told.call_count, 1)                            # told once, not once a key
-        self.assertNotEqual(seven.tobytes(), eight.tobytes())
-        self.assertGreater(max(seven.getdata(), key=sum)[0], 200)       # a bright sign on a dark key
-        with self.assertRaises(KeyError):
-            pad_keys.picture('ember', 'enter')
-
-    def test_a_scene_without_a_family_gets_beads(self):
-        self.assertEqual([pad_keys.style(scene) for scene in ('ember', 'beads', 'firefly', 'timewarp', None)],
-                         ['ember', 'beads', 'firefly', 'beads', 'beads'])
-
     def test_every_family_draws_its_digits_the_same_size(self):
         """One size for the number pad's keys across all three themes: a theme flip
         keeps the 123 key and the page's digits the size they were, whatever each

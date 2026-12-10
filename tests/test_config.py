@@ -87,16 +87,16 @@ class LauncherTests(unittest.TestCase):
 
     def test_a_wrong_key_is_left_empty_and_said_and_the_others_stand(self):
         good = CONFIG_LAUNCHERS[0]
-        for wrong in ('ptyxis', ['ptyxis'], {}, {'picture': 'claude'}, {'run': ['ptyxis']},
-                      {'picture': 'calculator', 'run': ['gnome-calculator']},        # no such picture
-                      {'picture': 'claude', 'run': 'ptyxis --new-window'},           # a line a shell would read
+        for wrong in ('made-up-launcher', ['made-up-launcher'], {}, {'picture': 'claude'}, {'run': ['made-up-launcher']},
+                      {'picture': 'calculator', 'run': ['made-up-launcher']},        # no such picture
+                      {'picture': 'claude', 'run': 'made-up-launcher --new-window'},      # a line a shell would read
                       {'picture': 'claude', 'run': []}, {'picture': 'claude', 'run': ['']},
-                      {'picture': 'claude', 'run': ['ptyxis', 5]}, {'picture': 'claude', 'run': ['-c', 'x']},
+                      {'picture': 'claude', 'run': ['made-up-launcher', 5]}, {'picture': 'claude', 'run': ['-c', 'x']},
                       {'picture': 'claude', 'run': ['a\nb']}, {'picture': 'claude', 'run': ['a\x00b']},
                       {'picture': 'claude', 'run': ['x'] * (config.WORDS + 1)},
                       {'picture': 'claude', 'run': ['x' * (config.WORD + 1)]},
                       {'picture': ['claude'], 'run': ['x']},
-                      {'picture': 'claude', 'run': ['ptyxis'], 'shell': True}, True, 3):
+                      {'picture': 'claude', 'run': ['made-up-launcher'], 'shell': True}, True, 3):
             said, faults = config.check({'launchers': [good, wrong]})
             self.assertEqual(said['launchers'], (LAUNCHERS[3], None, None), wrong)
             self.assertEqual(len(faults), 1, wrong)
@@ -263,7 +263,8 @@ class FileTests(unittest.TestCase):
         os.chmod(self.folder, 0o700)
         lines.clear()
         self.assertEqual(config.main([], lines.append), 0)
-        self.assertEqual(lines[2:5], ['launcher 1: terminal, runs ptyxis --new-window', 'launcher 2: empty', 'launcher 3: empty'])
+        self.assertEqual(lines[2:5], ['launcher 1: terminal, runs made-up-launcher second --new-window', 'launcher 2: empty',
+                                      'launcher 3: empty'])
         self.assertEqual(config.main(['bogus'], lines.append), 2)
 
 

@@ -183,16 +183,6 @@ class Sweep(unittest.TestCase):
                                              ('this-pc', 'ask', 'docs/x.md', 2), ('this-pc', 'ask', 'docs/x.md', 3)])
         self.assertEqual(self.found({'user': 'al', 'home': '', 'host': ''}), [])     # too short to be told from a word
 
-    def test_the_findings_are_told_stops_one_by_one_and_asks_by_what_they_ask(self):
-        self.write('tests/test_x.py', f'FAKE = "{AT_HOME}"\n')
-        self.write('docs/x.md', ''.join(f'Drivers {dotted(9, 9, 9, n)} are installed.\n' for n in range(1, 10)))
-        lines = []
-        self.assertEqual(sweep.tell(sweep.check(self.root), out=lines.append), 1)
-        self.assertTrue(lines[0].startswith(f'STOP real-address: tests/test_x.py:1: the address {AT_HOME}'), lines[0])
-        self.assertIn('ASK  real-address: 9 place(s) in 1 file(s)', lines[1])
-        self.assertIn('docs/x.md:6 ...', lines[1])
-        self.assertEqual(lines[-1], '1 to fix, 9 to answer')
-
 
 class ThisCheckout(unittest.TestCase):
     def setUp(self):
@@ -207,11 +197,6 @@ class ThisCheckout(unittest.TestCase):
     def test_no_file_of_the_project_breaks_a_rule_when_the_whole_tree_is_held_to_them(self):
         stops = [(f['rule'], f['path'], f['line'], f['message']) for f in rules.whole(ROOT) if f['level'] == 'stop']
         self.assertEqual(stops, [])
-
-    def test_the_pc_this_runs_on_has_names_to_look_for(self):
-        names = sweep.this_pc()
-        self.assertEqual(set(names), {'user', 'home', 'host'})
-        self.assertTrue(all(isinstance(value, str) for value in names.values()))
 
 
 if __name__ == '__main__':

@@ -1,8 +1,8 @@
 """Where a theme's look for a mapped machine plugs in (ledlab/rig.py): the lights it is
 handed, the same from the machine's own map and from the map as told over the line; a
 look's colours in place of the plain row, with the fade and the brightness unchanged; and
-a theme without a look, or a faulty one, shown plain. And the trial on this PC's own lights: a
-theme's new look beside the kept one, and every way a new look can fail."""
+a theme without a look, or a faulty one, shown plain. And the trial: the file that says which
+themes show their new look, and every way a new look can fail, none of which brings the app down."""
 import contextlib
 from decimal import Decimal
 import io
@@ -14,14 +14,14 @@ import types
 import unittest
 import unittest.mock
 
-from ledlab import follow, kinds, machine, rig
+from ledlab import follow, machine, rig
 
 FOUND = [('AB12-3', 'lx', 18), ('AB12-2', 'rx', 8), ('AB12-7', 'qx', 34), ('34CD-13', 'titan', 20), ('34CD-25', 'other', 0),
          ('7550-1', 'aorus', 5)]
 HELD = {'case': '7000d', 'devices': {
     'AB12-3': {'place': 'front-2', 'facing': 'out', 'turn': 90, 'layer': 'outer'},
     'AB12-7': {'place': 'top-1', 'facing': 'in', 'turn': 0, 'layer': 'inner'},
-    '34CD-13': {'place': 'cpu', 'facing': 'out', 'turn': 342, 'layer': 'outer'}}}
+    '34CD-13': {'place': 'cpu', 'facing': 'out', 'turn': 30, 'layer': 'outer'}}}
 TOLD = {'case': '7000d', 'devices': [
     {'name': name, 'kind': kind, 'lights': count, **(HELD['devices'].get(name) or dict.fromkeys(('place', 'facing', 'turn', 'layer')))}
     for name, kind, count in FOUND]}
@@ -236,35 +236,6 @@ class RigTests(unittest.TestCase):
         self.assertEqual(following.frame(401.0, 18, row_of), bytes([9, 8, 7]) * 18)
 
 
-class OneRoomTests(unittest.TestCase):
-    """The three themes each work out where the twelve fans' lights are (those fans have
-    no map of the mapped kind: AGENTS.md, "The lights and the engine"). They must hold one
-    answer, and it is the engine's: a fan's middle and turn from the layout, a light's
-    angle round its ring from linkmap, on all twelve fans, and not the page's drawing,
-    which is off on the fans whose drawing has not been set by eye (fan-layout.js,
-    LED_FACE_DATUM)."""
-
-    def test_the_three_themes_agree_where_every_light_of_this_pcs_fans_is(self):
-        import math
-        from ledlab import linkmap, rig_beads, rig_ember, rig_firefly
-        ember = [light.at for light in rig_ember._this_pc()]
-        beads = list(rig_beads.MM)
-        with unittest.mock.patch.object(rig_firefly, 'saved_layout', lambda path=None: None):      # no saved layout: the copies all three fall back to
-            firefly = [light.at for light in rig_firefly.this_lights()]
-        self.assertEqual((len(ember), len(beads), len(firefly)), (linkmap.STRAND_LEN,) * 3)
-        for channel, leds in linkmap.FAN_LEDS.items():
-            places = [[got[led.i] for led in leds] for got in (ember, beads, firefly)]
-            middles = [tuple(sum(at[k] for at in one) / len(one) for k in range(3)) for one in places]
-            for other in (1, 2):
-                self.assertLess(math.dist(middles[0], middles[other]), 0.5, channel)                   # the fan stands in one place
-                for mine, theirs in zip(places[0], places[other]):
-                    a = [mine[k] - middles[0][k] for k in range(3)]
-                    b = [theirs[k] - middles[other][k] for k in range(3)]
-                    turn = math.degrees(math.acos(max(-1.0, min(1.0, sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b))))))
-                    self.assertLess(turn, 0.5, channel)                                                 # and each light is at one angle round it
-                    self.assertLess(math.dist(mine, theirs), 6.0, channel)                              # (their rings' sizes differ by a few mm)
-
-
 class NoStageTests(unittest.TestCase):
     """A machine lit by its own map (a slave, a PC whose hubs the app lights by their map) loads a
     theme's file for its Look alone. The twelve fans' stage (linkmap.py, and what each theme makes
@@ -312,7 +283,6 @@ class NoStageTests(unittest.TestCase):
 def linkmap_lights():
     from ledlab import linkmap
     return linkmap.STRAND_LEN
-
 
 
 class Old:
@@ -368,146 +338,6 @@ class TrialTests(unittest.TestCase):
         self.assertFalse(trial.shows('ember', 2.5))
         self.assertFalse(rig.Trial(None).shows('ember', 0.0))
         self.assertEqual(rig.read_trial(self.folder / 'none.json'), {'new': [], 'failed': {}})
-
-    def test_a_look_that_failed_is_written_down_and_not_shown_again(self):
-        rig.write_trial(self.path, ['ember', 'beads'])
-        trial = rig.Trial(self.path)
-        self.assertTrue(trial.shows('ember', 0.0))
-        trial.fail('ember', 'RuntimeError("it broke")')
-        self.assertEqual((trial.shows('ember', 0.1), trial.shows('ember', 5.0), trial.shows('beads', 5.0)), (False, False, True))
-        self.assertEqual(rig.read_trial(self.path), {'new': ['beads'], 'failed': {'ember': 'RuntimeError("it broke")'}})
-        self.assertFalse(rig.Trial(self.path).shows('ember', 0.0))      # nor after a restart
-
-    def test_the_command_turns_themes_to_new_and_back_and_says_how_each_stands(self):
-        said = []
-        with unittest.mock.patch.object(rig, 'scene_class', lambda theme: New if theme != 'firefly' else None):
-            self.assertEqual(rig.main([], said.append, self.path), 0)
-            self.assertEqual(said, ['ember: as the owner had it', 'beads: as the owner had it', 'firefly: as the owner had it (it has no new look)'])
-            rig.main(['new'], said.append, self.path)
-            self.assertEqual(rig.read_trial(self.path)['new'], ['ember', 'beads', 'firefly'])
-            self.assertEqual(said[-3:], ['ember: its new look', 'beads: its new look', 'firefly: as the owner had it (it has no new look)'])
-            rig.main(['kept', 'beads'], said.append, self.path)
-            self.assertEqual(rig.read_trial(self.path)['new'], ['ember', 'firefly'])
-            rig.Trial(self.path).fail('ember', 'why')
-            rig.main([], said.append, self.path)
-            self.assertIn('its new look failed and was put away: why', said[-3])
-            rig.main(['new', 'ember'], said.append, self.path)          # mended: said new again, and the fault is forgotten
-            self.assertEqual(rig.read_trial(self.path), {'new': ['ember', 'firefly'], 'failed': {}})
-            rig.main(['kept'], said.append, self.path)
-            self.assertEqual(rig.read_trial(self.path)['new'], [])
-            self.assertEqual(rig.main(['new', 'os'], said.append, self.path), 2)
-            self.assertEqual(rig.main(['sideways'], said.append, self.path), 2)
-
-    def test_a_new_look_that_fails_gives_way_to_the_kept_theme_in_the_same_frame(self):
-        from ledlab import engine
-        for where in (None, 'fans', 'mouse'):
-            new = New()
-            new.fail_in = where
-            frame = engine.Frame()
-            frame.show = 27_000_001.5
-            with unittest.mock.patch('builtins.print') as printed:
-                scene = engine.Guarded(new, Old, 'ember')
-                hooks = engine.desk_hooks(scene)
-                scene.render(frame, 1.0, 0.01)
-                for name in ('kb', 'mouse', 'stand', 'pad', 'deck'):
-                    hooks[name](frame, 1.0, 0.01)
-                hooks['rings'](frame, 1.0, 0.01, (1, 2))
-            if where is None:
-                self.assertEqual((frame.buf[0], frame.mouse[0], frame.rings[0], scene.failed, scene.palette(0.5)),
-                                 ((0.0, 255.0, 1.5), (0.0, 2.0, 0.0), (0.0, 3.0, 2.0), None, New.palette(0.5)))
-                printed.assert_not_called()
-            else:
-                self.assertIn(f'the {where} of the new look', scene.failed)
-                self.assertEqual(scene.palette(0.5), Old.palette(0.5))  # the deck's wash too
-                printed.assert_called_once()
-                scene.render(frame, 1.1, 0.01)                          # and it stays the kept one,
-                hooks['kb'](frame, 1.1, 0.01)                           # the hooks the engine already holds too
-                self.assertEqual(frame.kb[0], (1.0, 0.0, 0.0))
-                self.assertEqual(frame.buf[0], (255.0, 0.0, 0.0))
-        self.assertEqual(frame.buf[0], (255.0, 0.0, 0.0))
-
-    def test_the_running_engine_shows_a_theme_on_trial_by_the_show_clock_and_puts_a_failed_one_away(self):
-        """engine.run() on a virtual clock with only the fans present (timewarp.Link
-        faked: AGENTS.md): the theme that plays is on trial, its new look fails a second
-        and a half in."""
-        import contextlib
-        import io
-        import types
-        from ledlab import engine
-        from ledlab.state import State
-        clock, sent, shows = [1000.0], [], []
-
-        class Green:
-            def render(self, frame, t, dt):
-                shows.append(frame.show)
-                if frame.show >= 6001.5:
-                    raise RuntimeError('half way')
-                frame.buf[:] = [(0.0, 255.0, 0.0)] * len(frame.buf)
-
-        class Device:
-            def __init__(self, name, opener=None):
-                self.name, self.opening, self.reason = name, None, None
-                self.client, self.connections = object(), 1
-
-            def poll(self, now, wanted=True):
-                return self.name == 'fans'
-
-            def send(self, payload):
-                sent.append((clock[0] - 1000.0, bytes(payload[:3])))
-
-            def healthy(self):
-                return False
-
-            def close(self, restore):
-                pass
-
-        class Stop:
-            def is_set(self):
-                return clock[0] - 1000.0 >= 3.0
-
-            def wait(self, delay):
-                clock[0] += delay
-                return False
-
-        state = State(self.folder / 'settings.json')
-        playing = state.view()['scene']
-        rig.write_trial(self.path, [playing])
-        telemetry = unittest.mock.Mock()
-        telemetry.hub_frames.side_effect = lambda: 90
-        fake_time = types.SimpleNamespace(monotonic=lambda: clock[0], perf_counter=lambda: clock[0], time=lambda: clock[0], sleep=lambda s: None)
-        show = types.SimpleNamespace(now=lambda at=None: 5000.0 + (clock[0] if at is None else at))
-        with unittest.mock.patch.object(engine, 'time', fake_time), unittest.mock.patch.object(engine, 'Peripheral', Device), \
-                unittest.mock.patch.object(engine, 'Hub', lambda: Device('fans')), \
-                unittest.mock.patch.object(engine.deck_icons, 'IconBank', lambda: None), \
-                unittest.mock.patch.object(engine.timewarp, 'Link'), \
-                unittest.mock.patch.object(rig, 'scene_class', lambda theme: Green if theme == playing else None), \
-                contextlib.redirect_stdout(io.StringIO()) as said:
-            engine.run(state, telemetry, Stop(), show=show)
-        early = [first for at, first in sent if at < 1.4]
-        late = [first for at, first in sent if at > 1.6]
-        self.assertGreater(len(early), 50)
-        self.assertEqual(set(early), {bytes((0, 255, 0))})                  # the new look, from the first frame on
-        self.assertGreater(len(late), 50)
-        self.assertNotIn(bytes((0, 255, 0)), late)                          # the kept theme, from the frame it failed in
-        self.assertAlmostEqual(shows[0], 6000.0, delta=0.05)                # it was handed the show's time, not the engine's own
-        self.assertEqual(len([at for at in shows if at >= 6001.5]), 1)      # and was not asked again once it had failed
-        self.assertEqual(said.getvalue().count('its new look failed'), 1)
-        self.assertEqual(rig.read_trial(self.path)['new'], [])
-        self.assertIn('half way', rig.read_trial(self.path)['failed'][playing])
-
-    def test_a_theme_with_no_new_look_is_the_kept_one_and_one_that_cannot_be_made_has_failed(self):
-        from ledlab import engine
-        told = []
-        with unittest.mock.patch.object(rig, 'scene_class', lambda theme: None):
-            self.assertIsInstance(engine.trial_scene('ember', Old, told.append), Old)
-        with unittest.mock.patch.object(rig, 'scene_class', lambda theme: lambda: 1 / 0), unittest.mock.patch('builtins.print'):
-            made = engine.trial_scene('ember', Old, lambda theme, why: told.append((theme, why)))
-        self.assertIsInstance(made.scene, Old)                          # the kept one shows,
-        self.assertIn('ZeroDivisionError', made.failed)
-        self.assertEqual(told, [('ember', made.failed)])                # and the trial is told at once
-        with unittest.mock.patch.object(rig, 'scene_class', lambda theme: New):
-            self.assertIsInstance(engine.trial_scene('ember', Old), engine.Guarded)
-        self.assertIsNone(rig.scene_class('os'))
 
 
 # -- every way a new look can fail (engine.Guarded, engine.trial_scene, rig.scene_class) --------

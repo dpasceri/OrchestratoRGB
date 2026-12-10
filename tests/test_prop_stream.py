@@ -1,6 +1,6 @@
 """Property checks for what the viewer streams to the page, on the Python side:
 the self-describing layout (ledlab/lighting_layout.py) and the frames packed with
-it (ledlab/viewer_stream.py), for any set of lights, not only today's. The rules
+it (ledlab/viewer_stream.py), for any set of lights. The rules
 are docs/VIEWER_API.md's, "Lighting stream (rgb8-lights-v1)": every device in
 order with its first LED, optional maps only when they cover the device exactly,
 a revision that changes with anything a reader decodes by, and frames of exactly
@@ -301,15 +301,6 @@ class LegacyFrameTests(unittest.TestCase):
             self.assertEqual(chunk, bytes(c for rgb in plain for c in rgb) if plain else bytes(3 * count), bit)
         self.assertEqual(mask >> 14, 0)
         self.assertEqual(at, len(raw))
-
-
-class TodaysLightsTests(unittest.TestCase):
-    def test_todays_layout_describes_every_light_the_engine_registers(self):
-        """The lights the engine registers today, each described with its own kind."""
-        described = layout(tuple(LIGHTS.items()))
-        self.assertEqual({d['id']: d['led_count'] for d in described['devices']}, LIGHTS)
-        self.assertEqual([d['kind'] for d in described['devices'] if d['kind'] == 'unknown'], [])
-        self.assertIs(lighting_layout.layout(tuple(LIGHTS.items())), described)     # made once, kept
 
 
 if __name__ == '__main__':

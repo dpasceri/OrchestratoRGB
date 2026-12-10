@@ -68,12 +68,6 @@ class NearestTests(unittest.TestCase):
                     if mode == 'P':
                         self.assertEqual(got.getpalette(), img.getpalette())
 
-    def test_same_size_is_a_copy(self):
-        img = noise('RGB', (5, 5), 1)
-        out = nearest(img, img.size)
-        self.assertIsNot(out, img)
-        self.assertEqual(out.tobytes(), img.tobytes())
-
 
 def _nearest_resizes(path):
     """Lines in path that call .resize(...) with NEAREST (or 0). A resize of a

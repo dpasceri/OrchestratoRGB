@@ -114,13 +114,12 @@ in, 25 mm and 27 (`kinds.STACK`); a map has no word yet for how deep its own
 radiator is.
 
 - **`7000d`**: the Corsair 7000D AIRFLOW. Its places are where its maker's own
-  table puts a fan (`CASE_7000D_MOUNTS` in `case-7000d.js`;
-  `tests/test_machine.py` holds the two alike): `front-1` to `front-4` (1 the
+  table puts a fan (`CASE_7000D_MOUNTS` in `case-7000d.js`): `front-1` to `front-4` (1 the
   top one), `top-1` to `top-3` (1 the one nearest the front), `rear-1`, and
   `tray-1` to `tray-4`, behind the board's tray on the cable side (1 the top
   one). `cpu` and `cpu-cap` are a cooler's head on the board and its screen cap
   on that: the middles of the drawn TITAN's cap's lit side and of the ring round
-  its screen (`tests/test_machine.py` holds them alike). Its drawing: below.
+  its screen. Its drawing: below.
 - **`plain`**: a plain box, for a case nobody has drawn. Each place is on the
   right side and in the right order, and not at the real millimetres of that
   case. That is enough for a map and for a look: a look is drawn from where the
@@ -232,8 +231,7 @@ Cases:
   standoffs, at ATX's holes A, B, C, F, G, H, J, K, L and M, meet ATX's pattern
   to 0.2 mm (`ATX_DATUM_7000D`, `STANDOFFS_7000D`), and the board's rear edge
   stands 20.8 mm in from the back, so the I/O window (ATX's aperture) and the
-  eight slots are set in one pocket 17.8 mm deep
-  (`tests/test_case_7000d_board.mjs`). Its top fan places are at y 556
+  eight slots are set in one pocket 17.8 mm deep. Its top fan places are at y 556
   (`kinds.py` follows), so the map's top fans hang under the drawn top tray,
   clear of the board. Its cable cover beside the board can be left off
   (`cableCover: false`), as Corsair's fan table has it for fans on the tray's
@@ -274,8 +272,7 @@ Power supplies:
   is usually fitted, fan down, sockets toward the cable side, print toward the
   glass, which is an estimate; its corner holes sit on the rear plate's oblong
   holes, so its top stands 1.65 mm above `PSU_BAY_7000D`'s. It has no lights.
-  `tests/test_case_psu_hx1200i.mjs` and `tests/test_case_7000d_psu.mjs` hold its
-  size, sockets, ports, prints and fit.
+  `tests/test_case_psu_hx1200i.mjs` holds its size.
 - The HX1500i SHIFT is drawn with the FRAME 5000D, above.
 
 Boards and processors:
@@ -527,8 +524,7 @@ On the desk:
   (`1b1c:0a36`, on the `usb` event), not the LED driver behind it, and an
   unmapped port leaves the cable under the case. Tapping it opens a card like
   the antenna's (`STAND_INFO`, `standStatus`); its description is factual.
-  `tests/test_case_stand.mjs` holds the nine lights' order and places, its spot,
-  its size and the tip.
+  `tests/test_case_stand.mjs` holds that nine colours by id light it.
 - **The Corsair MM700 RGB Extended 3XL mouse pad** (`ledlab/case-mousepad.js`;
   the part `mousepad` brings it): its controller, `1b1c:1bc9`, is the Extended
   3XL (1,220 × 610 × 4 mm), and it is drawn from the 3XL's photos, with the
@@ -551,8 +547,8 @@ On the desk:
   behind the wheel and the DPI buttons on the left button's ridge, the side and
   sniper buttons where they are, the thumb rest's scoop, the light windows' true
   shapes, the underside's pads and weight door. The file's top comment has the
-  sources and the estimates; `tests/test_case_mouse.mjs` holds its size, buttons
-  and lights. The four lights are the parts confirmed by eye on a real mouse.
+  sources and the estimates; `tests/test_case_mouse.mjs` holds that a frame of
+  four colours lights its four parts. The four lights are the parts confirmed by eye on a real mouse.
   Its cable runs to the socket it is really plugged into, from the stream's
   `usb` event: the pad's own USB hub when it shares the pad controller's root
   port and hubs (`mousePadPort`), in the box's side or front socket as

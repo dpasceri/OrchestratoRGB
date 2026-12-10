@@ -449,7 +449,7 @@ class KeptMapTests(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.told = {'case': '7000d', 'test': 'split', 'test_device': 'AB12-3', 'age': 3.0,
-                     'devices': [('AB12-3', 'lx', 18, 'front-2', 'out', 90, 'outer', 'intake'), ('34CD-13', 'titan', 20, 'cpu', 'out', 342, 'outer', None),
+                     'devices': [('AB12-3', 'lx', 18, 'front-2', 'out', 90, 'outer', 'intake'), ('34CD-13', 'titan', 20, 'cpu', 'out', 36, 'outer', None),
                                  ('AB12-1', 'qx', 34, None, None, None, None, None)]}
 
     def test_what_is_written_reads_back_and_a_test_picture_is_not_kept(self):

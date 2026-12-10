@@ -68,7 +68,7 @@ jobs:
       # The sandbox gives each test a PC of its own where the machine lets a plain
       # program make one, and Ubuntu does not until this is set (with it at 1 the
       # sandbox's own probe says a plain program gets none). With not even a network of
-      # its own, ten tests of tests/test_e2e_tool.py
+      # its own, two tests of tests/test_e2e_tool.py
       # are stopped by the sandbox's guard. This machine is thrown away after the run.
       - name: Let a test have a PC of its own
         run: |

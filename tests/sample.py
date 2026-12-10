@@ -10,10 +10,11 @@ that holds the tools alone. And the tests do not load a tool to learn what a PC 
 tests/test_parts.py and tests/test_drawings.py hold the parts and the drawings of all three
 alike. The board's name in the word for the memory is made up, and each file has its own.
 """
-# the deck's three launcher keys, as controls.Controls keeps them: {deck key: (picture, what it opens)}
-LAUNCHERS = {3: ('claude', ('gtk-launch', 'com.anthropic.Claude')),
-             4: ('terminal', ('ptyxis', '--new-window')),
-             5: ('chatgpt', ('gtk-launch', 'chatgpt'))}
+# the deck's three launcher keys, as controls.Controls keeps them: {deck key: (picture, what it opens)}.
+# The pictures are three of the deck's own; the programs are made up.
+LAUNCHERS = {3: ('claude', ('made-up-launcher', 'first')),
+             4: ('terminal', ('made-up-launcher', 'second', '--new-window')),
+             5: ('chatgpt', ('made-up-launcher', 'third'))}
 # the same three as a PC's config.json says them
 CONFIG_LAUNCHERS = [{'picture': picture, 'run': list(run)} for picture, run in LAUNCHERS.values()]
 # a person's word that the PC's two lit memory sticks are a kind the app speaks to, as a PC's
