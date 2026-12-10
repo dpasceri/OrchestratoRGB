@@ -25,17 +25,18 @@
 // listed (pressing the drawn deck would send one). A tab is pressed as a person presses
 // it, by a click (a tap on a phone) at its button's middle, and only when the button is
 // what a tap there reaches. How Chromium is started, and why a WebGL context is made on
-// a blank page a second before the page, is in AGENTS.md, "Checking". Where Chromium and
-// playwright-core are can be said with PAGE_CHROMIUM and PAGE_PLAYWRIGHT. The screen
-// saver is looked at (`systemctl --user is-active rgb-screensaver`, or PAGE_SAVER_CHECK, a
-// shell command that succeeds while it shows) before Chromium starts, about once a second
-// while it is up, and before each tab: nothing is drawn beside it, and when it starts the
-// drawing stops at once (LOOK_MS).
+// a blank page a second before the page, is in AGENTS.md, "Checking". playwright-core and
+// Chromium are taken from the project's own folder for them (ledlab/pictures.py):
+// tools/verify/page.py hands their two paths over in PAGE_PLAYWRIGHT (the library's folder)
+// and PAGE_CHROMIUM (the program), and there is nowhere else to look. The screen saver is
+// looked at (`systemctl --user is-active rgb-screensaver`, or PAGE_SAVER_CHECK, a shell
+// command that succeeds while it shows) before Chromium starts, about once a second while
+// it is up, and before each tab: nothing is drawn beside it, and when it starts the drawing
+// stops at once (LOOK_MS).
 import { createRequire } from 'node:module';
-import { readdirSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const asked = JSON.parse(process.argv[2] ?? '{}');
 const note = text => process.stderr.write(`page_shot: ${text}\n`);
@@ -150,10 +151,11 @@ const stop = why => {
 };
 try {
   if (saverShows()) throw new Error('the screen saver shows');
-  const require = createRequire(process.env.PAGE_PLAYWRIGHT || `${homedir()}/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/`);
+  const {PAGE_PLAYWRIGHT: playwright, PAGE_CHROMIUM: executablePath} = process.env;
+  if (!playwright || !executablePath) throw new Error('PAGE_PLAYWRIGHT and PAGE_CHROMIUM name its two programs, and tools/verify/page.py hands them over');
+  // A require from a file in that folder (the file need not be there) is resolved from the folder itself.
+  const require = createRequire(resolve(playwright, 'require.js'));
   const { chromium } = require('playwright-core');
-  const cache = `${homedir()}/.cache/ms-playwright`;
-  const executablePath = process.env.PAGE_CHROMIUM || `${cache}/${readdirSync(cache).find(name => name.startsWith('chromium-'))}/chrome-linux64/chrome`;
   mkdirSync(asked.out, {recursive: true});
   lookout = setInterval(() => {if (!closing && saverShows()) stop('the screen saver started');}, LOOK_MS);
   lookout.unref();

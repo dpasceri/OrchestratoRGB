@@ -3,27 +3,34 @@
 //
 //   node tools/twin_shot.mjs http://127.0.0.1:PORT OUT_DIR desk,second
 //
-// It says "ready" when the page stands, then for each line it is given (a picture's
-// first name, like f003) it takes OUT_DIR/f003-<view>.png for every view and says
-// "done". Views are the page's own tabs (the slave's is `second`). How Chromium
-// is started, and why a blank page is drawn first, is in AGENTS.md, "Checking". Where
-// Chromium and playwright-core are on this PC can be said with TWIN_CHROMIUM and
-// TWIN_PLAYWRIGHT. The screen saver is looked at about once a second while the page is
-// drawn (`systemctl --user is-active rgb-screensaver`, or TWIN_SAVER_CHECK, a shell
-// command that succeeds while it shows): when it shows, this says "saver" and ends, and
-// tools/twin.py stops. Nothing is drawn beside it.
+// It says "ready" when the page stands, with the page's own tabs after it ("ready
+// pc,front,back,desk"), then for each line it is given (a picture's first name, like
+// f003) it takes OUT_DIR/f003-<view>.png for every view and says "done". Views are the
+// page's own tabs (the slave's is `second`); a page has those of what its PC has. How
+// Chromium is started, and why a blank page is drawn first, is in AGENTS.md, "Checking".
+// playwright-core and Chromium are taken from the project's own folder for them
+// (ledlab/pictures.py): tools/twin.py hands their two paths over in TWIN_PLAYWRIGHT (the
+// library's folder) and TWIN_CHROMIUM (the program), and there is nowhere else to look.
+// The screen saver is looked at about once a second while the page is drawn (`systemctl
+// --user is-active rgb-screensaver`, or TWIN_SAVER_CHECK, a shell command that succeeds
+// while it shows): when it shows, this says "saver" and ends, and tools/twin.py stops.
+// Nothing is drawn beside it.
 import { createRequire } from 'node:module';
 import { createInterface } from 'node:readline';
-import { readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { homedir } from 'node:os';
+import { resolve } from 'node:path';
 
 const [,, origin, out, viewList = 'desk,second'] = process.argv;
 const views = viewList.split(',').filter(Boolean);
-const require = createRequire(process.env.TWIN_PLAYWRIGHT || `${homedir()}/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/`);
+const {TWIN_PLAYWRIGHT: playwright, TWIN_CHROMIUM: executablePath} = process.env;
+if (!playwright || !executablePath) {
+  console.error('twin_shot.mjs: TWIN_PLAYWRIGHT and TWIN_CHROMIUM name its two programs, and tools/twin.py hands them over');
+  console.log('failed');
+  process.exit(1);
+}
+// A require from a file in that folder (the file need not be there) is resolved from the folder itself.
+const require = createRequire(resolve(playwright, 'require.js'));
 const { chromium } = require('playwright-core');
-const cache = `${homedir()}/.cache/ms-playwright`;
-const executablePath = process.env.TWIN_CHROMIUM || `${cache}/${readdirSync(cache).find(name => name.startsWith('chromium-'))}/chrome-linux64/chrome`;
 const SIZE = {width: 1600, height: 900};
 
 function saverShows() {
@@ -62,7 +69,7 @@ for (let attempt = 0; attempt < 5 && !page; attempt++) {
   page = trying;
 }
 if (!page) {console.log('failed'); await browser.close(); process.exit(1);}
-console.log('ready');
+console.log(`ready ${(await page.evaluate(() => [...document.querySelectorAll('[data-view]')].map(button => button.dataset.view))).join(',')}`);
 let shown = null;
 for await (const line of createInterface({input: process.stdin})) {
   const name = line.trim();

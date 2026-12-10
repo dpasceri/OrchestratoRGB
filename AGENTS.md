@@ -361,7 +361,11 @@ in the chat. What holds for anyone changing the project:
   (`ledlab/build.py`, whose top says every part): data only, never code, and
   a file that is wrong anywhere is not used at all, the sample build
   (`ledlab/sample-build.json`) standing whole in its place, as it does where
-  a PC has none. `python3 -m ledlab.build` says whether it is whole.
+  a PC has none. `python3 -m ledlab.build` says whether it is whole. And
+  `pictures/` there holds the picture tools' two programs, playwright-core
+  at the one version `ledlab/pictures.py` names and its Chromium: the tools
+  take them from there and nowhere else, and `python3 -m ledlab.pictures
+  install` puts them there (it downloads them: the person's yes).
 - **The app starts, opens, lights and lists what the config's `parts` names,
   and nothing else.** `ledlab/parts.py` is the shelf: every part the project
   can drive, by name, with the lights it brings. `app.py` starts each worker
@@ -622,17 +626,19 @@ in the chat. What holds for anyone changing the project:
       on them; this rule asks for no change to them.
     - **The tool for both is `tools/twin.py`** (its top comment is the
       manual). `python3 tools/twin.py map` prints the map as the code holds
-      it at that moment: this PC's lights, and each slave's written-down
-      map drawn by the code the 3D view uses, every light with its place.
+      it at that moment: this PC's lights, the map of what is on this PC's
+      own hubs where the app drives them (as the app makes it from the PC's
+      own folder), and each slave's written-down map, each map drawn by the
+      code the 3D view uses, every light with its place.
       `python3 tools/twin.py look PAINT.json --out DIR` shows a painting on
       the real 3D page and takes pictures: any colours on any light of this
-      PC and of a slave's devices, one frame or many (a theme at second 0,
-      0.5, 1, ...), from the page's own views. It stands up a viewer of its
-      own with nothing behind it but the painting: the live page, the app,
-      the hubs and the slave are not touched or asked. What it takes is
-      colours, not a theme: how a designer makes them is the designer's.
-      Nothing turns in it, and the monitor stands in the desk view with its
-      glass dark.
+      PC, of the devices on its own hubs and of a slave's devices, one frame
+      or many (a theme at second 0, 0.5, 1, ...), from the page's own views.
+      It stands up a viewer of its own with nothing behind it but the
+      painting: the live page, the app, the hubs and the slave are not
+      touched or asked. What it takes is colours, not a theme: how a
+      designer makes them is the designer's. Nothing turns in it, and the
+      monitor stands in the desk view with its glass dark.
     - This PC keeps its own copy of each slave's map (`leading.Copy`, beside
       that slave's key; a slave tells nothing), so the map can be asked
       while that PC is off.
@@ -1746,13 +1752,12 @@ holds:
   in the same change as its fix; an item that has stopped earning its place is
   taken out, saying so.
 - The Claude app's built-in browser has no WebGL (the page says "This device
-  could not start the 3D view"). `tools/verify/page.py`
-  draws the page in headless Chromium through playwright-core
-  (`~/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright-core`,
-  or where `PAGE_PLAYWRIGHT` says)
-  on the display card, and stops while the screen saver shows. By hand, a page
-  that starts WebGL the moment that browser opens loses its context (seen
-  in two loads of three): first open `about:blank` there, make a WebGL
+  could not start the 3D view"). `tools/verify/page.py` draws the page in
+  headless Chromium through playwright-core, both from the project's own
+  folder for them (`python3 -m ledlab.pictures` says whether they are there),
+  on the display card, and stops while the screen saver shows. By hand, a
+  page that starts WebGL the moment that browser opens loses its context
+  (seen in two loads of three): first open `about:blank` there, make a WebGL
   context on it and wait a second, then load the page. Still read the page's
   `failed` class before believing a picture.
 - `/case` is live wherever it is shown as soon as a file is saved: try changes to

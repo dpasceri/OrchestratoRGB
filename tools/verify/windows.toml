@@ -241,3 +241,8 @@ why = "added 2026-12-06: the twelve fans' hub between the engine and the keeper"
 file = "tests/test_remove_hub_service.py"
 kind = "not-run"
 why = "added 2026-12-06: its tests skip off POSIX, the script being bash, for Linux"
+
+[[left_out]]
+file = "tests/test_pictures.py"
+kind = "not-run"
+why = "added 2026-12-09: the picture tools' own folder for their two programs, and its installer; its tests skip off Linux, the only system the tools draw on"

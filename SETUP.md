@@ -951,14 +951,24 @@ first; [docs/ADDING.md](docs/ADDING.md), "A theme": where a theme's files
 are). The three themes are a start, not a limit.
 
 *Not tried* on a PC other than the ones the project was built on, and two
-things to know first. The pictures need node, playwright-core and a Chromium
-on the PC: say where they are with `PAGE_PLAYWRIGHT` and `PAGE_CHROMIUM` for
-the first tool, `TWIN_PLAYWRIGHT` and `TWIN_CHROMIUM` for the second (the
-top of `tools/verify/page_shot.mjs` and of `tools/twin_shot.mjs` says where
-each looks otherwise); installing them is the person's yes. And
-`tools/twin.py` paints on this PC's lights as the app lists them by name and
-on a slave's map: it does not read the map of a PC whose own hubs the app
-drives, so there the theme is played and the live page is looked at.
+things to know first. The pictures need node (20 or newer), and
+playwright-core and Chromium, which both tools take from a folder of the
+project's own, `pictures` in the PC's own folder, and from nowhere else.
+`python3 -m ledlab.pictures` says whether both are there, and
+
+    python3 -m ledlab.pictures install
+
+puts them there. It downloads two programs, playwright-core from npm's
+registry (checked against the registry's own sha512 before it is unpacked)
+and Chromium from Playwright's own servers, about 420 MB once unpacked:
+running it is the person's yes. Until then both tools say so and draw
+nothing (*tried* on made-up folders; the download itself is *not tried*
+here). And on a PC whose own hubs the app drives, `tools/twin.py` reads that
+PC's own map as the app makes it (what the app last found on the hubs, and
+where step 10 put each): `map` prints it as `own`, and a painting names those
+devices under `own`, as a slave's are named under `second`. Its pictures are
+that PC's own page, so a tab the page does not have there is refused (*tried*
+on a made-up PC with a hub of its own).
 
 **The remote is the person's to place.** The line at the top of this step is
 all a remote does: a theme, the brightness, and with `fan_percent` the fans'

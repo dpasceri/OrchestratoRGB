@@ -90,12 +90,18 @@ leave a light dark on both sides and a change to it unseen (a world from before 
 keyboard was listed, and one with no slave in it, each let a changed light pass as
 "0 of 9 tabs changed").
 
-The pictures are drawn on the display card (AGENTS.md, "Checking"), found each time the
-tool draws as the PC stands then (display_card: the card a monitor is plugged in to, or
-the one that showed the PC's picture at boot); where no such card can be told, nothing is
-drawn and the command says why. While the screen saver shows, nothing is drawn: the
-commands wait for it to end before each shoot, and the shooter looks about once a second
-while Chromium is up and stops drawing the moment it starts (page_shot.mjs, LOOK_MS).
+The pictures are drawn by headless Chromium, driven by playwright-core under node, both
+taken from the project's own folder for them, as ledlab/pictures.py of the checkout these
+checks are in says (`python3 -m ledlab.pictures`; `python3 -m ledlab.pictures install` puts
+them there); the tool hands their two paths to page_shot.mjs in PAGE_PLAYWRIGHT and
+PAGE_CHROMIUM (programs). Where one is missing, nothing is drawn and the command says so in
+that module's words. They are drawn on the display card (AGENTS.md, "Checking"), found
+each time the tool draws as the PC stands then (display_card: the card a monitor is plugged
+in to, or the one that showed the PC's picture at boot); where no such card can be told,
+nothing is drawn and the command says why. While the screen saver shows, nothing is drawn:
+the commands wait for it to end before each shoot, and the shooter looks about once a
+second while Chromium is up and stops drawing the moment it starts (page_shot.mjs,
+LOOK_MS).
 """
 import argparse
 import base64
@@ -486,10 +492,34 @@ def display_card(drm=DRM):
     return 'pci-' + address.replace(':', '_').replace('.', '_')
 
 
+def programs(run=subprocess.run, say=note):
+    """The shooter's two programs, playwright-core and Chromium, from the project's own folder
+    for them, as ledlab/pictures.py of the checkout these checks are in says: {PAGE_PLAYWRIGHT,
+    PAGE_CHROMIUM}, for the shooter's environment. Asked in a process of its own (`python3 -m
+    ledlab.pictures --json` in REPO), so that no ledlab is loaded here: tree and world load the
+    ledlab of the tree they stand up. CouldNotRun, in that module's words, where one is missing:
+    nothing is drawn then."""
+    if not (REPO / 'ledlab' / 'pictures.py').is_file():
+        raise CouldNotRun(f'{REPO} has no ledlab/pictures.py, which says where the programs the pictures are drawn with are')
+    done = run([sys.executable, '-m', 'ledlab.pictures', '--json'], cwd=REPO, capture_output=True, text=True, timeout=120)
+    try:
+        said = json.loads((done.stdout or '').strip().splitlines()[-1])
+        whole, playwright, chromium, words = bool(said['whole']), said['playwright'], said['chromium'], str(said['words'])
+    except (ValueError, IndexError, KeyError, TypeError, AttributeError):
+        raise CouldNotRun(f"ledlab/pictures.py said nothing that reads (exit {done.returncode}): {(done.stderr or '')[-300:]}") from None
+    if not whole:
+        missing = CouldNotRun('the programs the pictures are drawn with are not all there, so nothing was drawn:\n' + words)
+        say(str(missing))           # in plain lines for a person too, besides the report's `error`
+        raise missing
+    return {'PAGE_PLAYWRIGHT': str(playwright), 'PAGE_CHROMIUM': str(chromium)}
+
+
 def drawing_env(software, find=display_card):
-    """The shooter's environment: the display card (DRI_PRIME), or SwiftShader with no card at
-    all (--software), which still names the display card where one is found and needs none."""
+    """The shooter's environment: where its two programs are (programs), and the display card
+    (DRI_PRIME), or SwiftShader with no card at all (--software), which still names the
+    display card where one is found and needs none."""
     env = dict(os.environ)
+    env.update(programs())
     try:
         env['DRI_PRIME'] = find()
     except Trouble:

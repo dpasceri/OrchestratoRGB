@@ -46,6 +46,10 @@ lit. A person looks at it in a browser. An agent looks at it the same way:
   second) and gives back pictures of it from each view. No real light
   changes for it.
 
+Both draw in Chromium, driven by playwright-core under node: `python3 -m
+ledlab.pictures install` puts the two in a folder of the project's own on the
+PC.
+
 So an agent can design a theme or change one, look at what it made and
 change it again, before the person sees anything. Then the theme plays on the
 real PC, the person says what they see, and the agent goes round again.

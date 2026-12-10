@@ -564,6 +564,46 @@ class ShooterTests(unittest.TestCase):
         self.assertEqual(len(looks.read_text().splitlines()), 2)            # before Chromium started, and once while it was up
 
 
+class ProgramsTests(unittest.TestCase):
+    """The shooter's two programs: asked of ledlab/pictures.py in a process of its own, here a
+    made-up one, and handed to the shooter in its variables."""
+
+    def answer(self, said, code=0):
+        asked = []
+
+        def run(command, **more):
+            asked.append((command, more.get('cwd')))
+            return subprocess.CompletedProcess(command, code, said, 'a note on stderr')
+        return asked, run
+
+    def test_the_answer_goes_into_the_shooter_s_environment(self):
+        env = {'PAGE_PLAYWRIGHT': '/made/up/node_modules/playwright-core', 'PAGE_CHROMIUM': '/made/up/chrome'}
+        asked, run = self.answer(json.dumps({'whole': True, 'playwright': env['PAGE_PLAYWRIGHT'], 'chromium': env['PAGE_CHROMIUM'],
+                                             'words': 'both there'}) + '\n')
+        said = []
+        self.assertEqual(page.programs(run=run, say=said.append), env)
+        self.assertEqual(asked, [([sys.executable, '-m', 'ledlab.pictures', '--json'], page.REPO)])
+        self.assertEqual(said, [])
+        with mock.patch.object(page, 'programs', return_value=env):
+            made = page.drawing_env(False, find=lambda: 'pci-0000_0a_00_0')
+        self.assertEqual({name: made[name] for name in (*env, 'DRI_PRIME')}, {**env, 'DRI_PRIME': 'pci-0000_0a_00_0'})
+
+    def test_a_missing_program_is_no_verdict_and_is_said_in_that_module_s_words(self):
+        _, run = self.answer(json.dumps({'whole': False, 'playwright': None, 'chromium': None,
+                                         'words': 'Its Chromium is not there.\npython3 -m ledlab.pictures install puts them there.'}), code=1)
+        said = []
+        with self.assertRaises(page.CouldNotRun) as raised:
+            page.programs(run=run, say=said.append)
+        self.assertIn('nothing was drawn:\nIts Chromium is not there.\npython3 -m ledlab.pictures install puts them there.', str(raised.exception))
+        self.assertEqual(said, [str(raised.exception)])                       # a person reads it in plain lines too
+        for said in ('', 'not json', '{"whole": true}'):
+            with self.subTest(said=said), self.assertRaises(page.CouldNotRun) as raised:
+                page.programs(run=self.answer(said, code=1)[1], say=lambda _: None)
+            self.assertIn('said nothing that reads', str(raised.exception))
+        with mock.patch.object(page, 'programs', side_effect=page.CouldNotRun('missing')), self.assertRaises(page.CouldNotRun):
+            page.drawing_env(True, find=lambda: self.fail('no card is looked for'))
+
+
 class StampTests(unittest.TestCase):
     def repo(self, files):
         folder = Folder(self)
@@ -640,7 +680,7 @@ class CompareStampTests(unittest.TestCase):
         self.lit = set()
         self.read_now = {'lights': self.LIGHTS, 'second': None}         # the world as compare reads it from the PC
         for name, fake in (('Viewer', self.viewer), ('shoot', self.shoot), ('wait_for_saver', lambda **_: 0),
-                           ('world_now', lambda tree, say=None: json.dumps(self.read_now))):
+                           ('world_now', lambda tree, say=None: json.dumps(self.read_now)), ('programs', lambda: {})):
             patcher = mock.patch.object(page, name, fake)
             patcher.start()
             self.addCleanup(patcher.stop)
