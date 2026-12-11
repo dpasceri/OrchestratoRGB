@@ -1,29 +1,30 @@
 """The project's shelf of drawings: every thing the 3D page can stand on a PC's desk, by name.
 
 docs/MULTI_MACHINE.md, "For anyone's PC". Every drawing ships, and each one shows on the
-page of a PC that has the thing. Which things a PC has is that PC's own, said in its config (config.py):
+page of a PC that has the thing. Which things a PC has is that PC's own, said in its config
+(config.py, `parts`) and its build (build.py, `drawn`):
 
-    BROUGHT   a part the app drives brings its own drawing: a PC whose `parts` names the
-              keyboard has the keyboard drawn. Nothing more is to be said for these. A PC
-              whose own hubs the app drives (`hubs`) has itself drawn, `own-pc`: its case
-              and what is on those hubs, as its own map has them (machine.py; the viewer
+    BROUGHT   a part the app drives brings its own drawing: a PC whose config's `parts` names
+              the keyboard has the keyboard drawn. Nothing more is to be said for these. A PC
+              whose own hubs the app drives (`icue-link-hub`) has itself drawn, `own-pc`: its
+              case and what is on those hubs, as its own map has them (machine.py; the viewer
               tells the page that map on its stream, fan_map.Server.own_entry).
     SHELF     a thing the app lights nothing of (the board itself, a graphics card, the
-              monitor) is drawn where the config's `drawn` names it, a list of the names
-              below.
+              monitor) is drawn where the build's `drawn` names it, a list of the names
+              below (build.DRAWINGS has the same).
 
     python3 -m orchestratorgb.pc.found     which of them can be seen on this PC, touching none of them
 
 A drawing that stands in another is drawn only where that other stands (`needs`): a
 graphics card in the board's slot, the board in the case. Two lit parts have no drawing of
-their own and show in another's: the case strip (`case-strip`) is the FRAME 5000D's front
-light line and the ring of its power button, and the lit memory (`ram`) stands in the
-drawn board's slots. Where that other is not drawn, their lights are in the page's list
-and nowhere else, as every light is that the page has no drawing for.
+their own and show in another's: the case strip (`it8297-strip`) is the FRAME 5000D's front
+light line and the ring of its power button, and the lit memory (`trident-z-rgb-ddr4`)
+stands in the drawn board's slots. Where that other is not drawn, their lights are in the
+page's list and nowhere else, as every light is that the page has no drawing for.
 
-The viewer works out what stands (stands()) and tells the page before it builds anything
-(fan_map.py: `desk` in GET /api/topology). The page builds those and nothing else
-(case-desk.js, which knows the same names: PAGE below).
+The viewer works out what stands (stands()), with the config's parts as they are when a page
+asks, and tells the page before it builds anything (fan_map.py: `desk` in GET /api/topology).
+The page builds those and nothing else (case-desk.js, which knows the same names: PAGE below).
 
 The shelf's order is the order the names are printed and checked in: a drawing comes after
 whatever it needs.
@@ -86,13 +87,15 @@ BROUGHT = {
     'frame-5000d': Brought('the Corsair FRAME 5000D case with the twelve fans in it, its front light line and its power button',
                            ('twelve-fans',)),
     # The same place on the page as the FRAME 5000D, for a PC whose fans are those of its own map: the two are never
-    # one PC's (a config never has `hubs` with `twelve-fans`), and the page stands this one only where that one is not.
+    # one PC's (a config never has `icue-link-hub` with `twelve-fans`), and the page stands this one only where that one is not.
     'own-pc': Brought("this PC in the case its own map names (the one drawn for that kind of case, or a plain box), with the fans "
-                      'and the cooler on its own iCUE LINK hubs where the map puts each', ('hubs',)),
-    'keyboard': Brought('the Corsair GALLEON 100 SD keyboard with its Stream Deck', ('keyboard', 'deck')),
-    'mouse': Brought('the Corsair NIGHTSWORD RGB mouse', ('mouse',)),
-    'mousepad': Brought('the Corsair MM700 RGB mousepad, the Extended 3XL', ('mousepad',)),
-    'headset-stand': Brought('the Corsair ST100 RGB headset stand', ('headset-stand',)),
+                      'and the cooler on its own iCUE LINK hubs where the map puts each', ('icue-link-hub',)),
+    # A drawing's name is the page's own (case-desk.js, DRAWS), and a part's is its product's (parts.py): the keyboard's
+    # drawing is `keyboard`, brought by the part `galleon-100-sd` or by its deck's.
+    'keyboard': Brought('the Corsair GALLEON 100 SD keyboard with its Stream Deck', ('galleon-100-sd', 'galleon-100-sd-deck')),
+    'mouse': Brought('the Corsair NIGHTSWORD RGB mouse', ('nightsword-rgb',)),
+    'mousepad': Brought('the Corsair MM700 RGB mousepad, the Extended 3XL', ('mm700-rgb',)),
+    'headset-stand': Brought('the Corsair ST100 RGB headset stand', ('st100-rgb',)),
 }
 SHELF = {
     'board': Drawing('the Gigabyte X570 AORUS XTREME motherboard, in the FRAME 5000D', ('frame-5000d',)),
@@ -141,18 +144,11 @@ def stands(parts=None, drawn=None, second=False):
     return tuple(standing) + ((SECOND_PC,) if second else ())
 
 
-def lacks(parts, drawn):
-    """[(a drawing of `drawn`, what it needs that does not stand)] for each one that is not
-    drawn on a PC with these parts, in the shelf's order."""
-    standing = stands(parts or (), drawn or ())
-    return [(name, next(need for need in SHELF[name].needs if need not in standing))
-            for name in named(drawn or ()) if name not in standing]
-
-
 def how(name):
     """How a drawing that another needs comes to stand, in words for the person who writes
-    the config: by a part of `parts`, or by its own name in `drawn`."""
+    a PC's files: by a part of the config's `parts`, or by its own name in the build's
+    `drawn`."""
     if name in BROUGHT:
         made = ' or '.join(f'"{part}"' for part in BROUGHT[name].parts)
-        return f'{name}, which {made} in "parts" brings'
-    return f'"{name}" in "drawn"'
+        return f'{name}, which {made} in the config\'s "parts" brings'
+    return f'"{name}" in the build\'s "drawn"'

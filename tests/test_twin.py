@@ -1,10 +1,14 @@
 """The designer's canvas (tools/twin.py): a painting shown on the viewer with nothing behind it,
-and its pictures taken. The canvas answers from the painting and reads nothing; nothing is
-drawn but on the display card, and drawing stops when the screen saver comes. No browser,
-app, hub or slave: the pictures' taker, and where it would find the programs it draws with,
-are made up here (orchestratorgb/pc/pictures.py's folder for them)."""
+and its pictures taken; and the map, with where the 3D page draws each light read off the page
+itself. The canvas answers from the painting and reads nothing; nothing is drawn but on the
+display card, and drawing stops when the screen saver comes. No browser, app, hub or slave: the
+pictures' taker and the page it asks, and where it would find the programs it draws with, are
+made up here (orchestratorgb/pc/pictures.py's folder for them)."""
 import base64
+import io
+import json
 from pathlib import Path
+import socket
 import sys
 import tempfile
 import unittest
@@ -169,7 +173,135 @@ class TwinTests(unittest.TestCase):
             self.assertEqual(len(made[0].asked), done + 1 if done else 0)
 
 
-# A PC whose own iCUE LINK hub the app drives (the part `hubs`), with a keyboard: what the
+class Asked(Shooter):
+    """What tools/twin_shot.mjs is to `map`: it says ready, then what the page said of its lights when
+    asked for them ("places" and the page's word), or whatever a test hands it."""
+
+    def __init__(self, command, said='', **more):
+        super().__init__(command, **more)
+        self.said, self.killed = said, False
+
+    def write(self, line):
+        self.asked.append(line.strip())
+        self._lines.append(self.said)
+
+    def kill(self):
+        self.killed = True
+
+
+# The page's word, made up (case-view.js, window.__case): the mouse's four lights, the strip's first two (the first seen twice,
+# the second nowhere), a fan of the twelve where the page stands it, and the slave's case turned a quarter round to the left
+# and moved: a point [x, y, z] of the case's own is then at [100 + z, y, 200 - x].
+QUARTER = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 100, 0, 200, 1]
+WORD = {'layout': True, 'lights': {'mouse': [[[1, 2, 3], [4, 5, 6]], [[7, 8, 9]], [[10, 11, 12]], [[13, 14, 15]]],
+                                   'case-strip': [[[277.2, 63.6, -92.9], [278.8, 53.6, 67.6]], []]},
+        'fans': {'fan-1': [-261, 392, 45]}, 'cases': {'second': QUARTER}}
+
+
+class MapPageTests(unittest.TestCase):
+    """`map` with where the 3D page draws each light beside the rest: read off the page as it runs,
+    the canvas stood up as `look` stands it with nothing lit, and the page asked once it holds
+    still (made up here: tools/twin_shot.mjs and the page are `Asked`). Where it cannot be read,
+    the rest stands and one line says why, and nothing is started that need not be."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.enterContext(mock.patch('orchestratorgb.page.fan_map.STATE_DIR', Path(self.folder.name)))
+        self.enterContext(mock.patch.object(twin, 'display_card', return_value=CARD))
+        self.enterContext(mock.patch.object(twin, 'programs', return_value=programs()))
+        self.saver = self.enterContext(mock.patch('subprocess.run', return_value=mock.Mock(returncode=3)))    # the screen saver is not showing
+        self.enterContext(mock.patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('the canvas must not read')))
+        pair.keep(pair.player_key_file('127.0.0.1', self.folder.name), beatlink.new_key(), '127.0.0.1')
+        leading.keep_map('127.0.0.1', TOLD, self.folder.name, wall=lambda: 1000.0)
+        self.layout = Path(self.folder.name) / 'no-layout.json'
+        self.made = []
+
+    def mapped(self, said=None, **more):
+        def run(command, **given):
+            self.made.append(Asked(command, said='places ' + json.dumps(WORD) if said is None else said, **more, **given))
+            return self.made[-1]
+        return twin.whole_map(self.folder.name, self.layout, page=True, run=run)
+
+    def test_the_map_has_where_the_page_draws_each_light_in_the_page_s_own_frame(self):
+        whole = self.mapped()
+        (shooter,) = self.made
+        self.assertEqual(shooter.asked, ['places'])                         # asked once it stood, and for nothing else
+        self.assertEqual((shooter.command[0], Path(shooter.command[1]).name, shooter.command[4], shooter.env['DRI_PRIME']),
+                         ('node', 'twin_shot.mjs', '', CARD))               # no view: no picture is taken
+        self.assertRegex(shooter.command[2], r'^http://127\.0\.0\.1:\d+$')
+        self.assertEqual((shooter.env['TWIN_PLAYWRIGHT'], shooter.env['TWIN_CHROMIUM']), ('/made/up/node_modules/playwright-core', '/made/up/chrome'))
+        self.assertFalse(shooter.killed)
+        page = whole.pop(twin.PAGE)
+        self.assertEqual(whole, twin.whole_map(self.folder.name, self.layout))      # the rest is what it was, with no page asked
+        for words in ('millimetres', 'the middle of the floor under the case', '+x toward', '+y up', '+z toward its glass'):
+            self.assertIn(words, page['frame'])
+        self.assertEqual(page['this'], WORD['lights'])                      # this PC's lights the page draws, each as it said
+        # every other light of this PC is listed with why, but a fan of the twelve: where the page stands its middle is
+        # under FANS, and where its lights sit round it is the engine's answer, linkmap.py's (beside `this`)
+        self.assertEqual(page["this PC's lights it does not draw"],
+                         {name: twin.NOT_DRAWN for name in LIGHTS if name not in WORD['lights'] and name not in WORD['fans']})
+        self.assertIn('board', page["this PC's lights it does not draw"])
+        self.assertEqual(page[twin.FANS], {'fan-1': [-261, 392, 45]})
+        self.assertIn('linkmap.py', twin.FANS)
+        self.assertIsNone(page['own'])
+        (slave,) = page['slaves']
+        self.assertEqual((slave['machine'], slave['case']), ('1', {'at': [100.0, 0.0, 200.0], 'turned': 90.0}))
+        drawn = whole['slaves'][0]['drawn']['devices']
+        self.assertEqual(sorted(slave['devices']), sorted(drawn))           # each placed device of the slave's own map ...
+        for name, device in drawn.items():                                  # ... every light of it moved into the page's frame
+            for ring, moved in zip(device['rings'], slave['devices'][name]['rings'], strict=True):
+                for (x, y, z), there in zip(ring, moved, strict=True):
+                    self.assertEqual(there, [round(100 + z, 1), round(y, 1), round(200 - x, 1)])
+        self.assertNotIn('\n', json.dumps(page))
+
+    def test_where_the_page_cannot_be_read_the_rest_stands_and_one_line_says_why(self):
+        rest = twin.whole_map(self.folder.name, self.layout)
+        refusals = ((programs(chromium=None), CARD, 3, 'python3 -m orchestratorgb.pc.pictures install puts them there'),
+                    (programs(), None, 3, 'no display card'), (programs(), CARD, 0, 'the screen saver shows'))
+        for found, card, saver, why in refusals:
+            with self.subTest(why=why), mock.patch.object(twin, 'programs', return_value=found), \
+                    mock.patch.object(twin, 'display_card', return_value=card), mock.patch('subprocess.run', return_value=mock.Mock(returncode=saver)):
+                whole = self.mapped()
+                self.assertEqual(self.made, [])                             # nothing was started
+                said = whole.pop(twin.PAGE)
+                self.assertIn(why, said)
+                self.assertTrue(said.startswith('not read: ') and '\n' not in said, said)
+                self.assertEqual(whole, rest)
+        answers = (('failed', None, 'could not be stood up'), ('ready desk', 'saver', 'the screen saver started'),
+                   ('ready desk', 'places none', 'did not say where its lights are'), ('ready desk', 'places {"layout": true}', 'not one this tool reads'),
+                   ('ready desk', 'places ' + json.dumps({**WORD, 'cases': {'second': [1, 2]}}), 'not one this tool reads'))
+        for ready, said, why in answers:
+            with self.subTest(why=why):
+                self.made.clear()
+                whole = self.mapped(said=said, ready=ready)
+                self.assertEqual(len(self.made), 1)
+                self.assertEqual(self.made[0].asked, [] if said is None else ['places'])
+                said = whole.pop(twin.PAGE)
+                self.assertIn(why, said)
+                self.assertTrue(said.startswith('not read: ') and '\n' not in said, said)
+                self.assertEqual(whole, rest)
+        # a browser that cannot be started, and a canvas whose port is taken
+        def missing(command, **given):
+            raise FileNotFoundError(2, 'No such file or directory')
+        said = twin.whole_map(self.folder.name, self.layout, page=True, run=missing)[twin.PAGE]
+        self.assertEqual(said, "not read: the page's browser could not be started or asked (No such file or directory)")
+        with socket.socket() as taken:
+            taken.bind(('127.0.0.1', 0))
+            taken.listen()
+            port = taken.getsockname()[1]
+            said = twin.whole_map(self.folder.name, self.layout, page=True, port=port, run=lambda command, **given: self.fail('a browser was started'))[twin.PAGE]
+        self.assertTrue(said.startswith(f'not read: the canvas the page stands on could not be stood up on port {port} ('), said)
+
+    def test_the_map_command_asks_the_page(self):
+        out = io.StringIO()
+        with mock.patch.object(twin, 'whole_map', return_value={'this': {}, twin.PAGE: 'not read: made up'}) as asked:
+            self.assertEqual(twin.main(['map', '--port', '27699'], say=out.write), 0)
+        asked.assert_called_once_with(page=True, port=27699)
+        self.assertEqual(json.loads(out.getvalue()), {'this': {}, twin.PAGE: 'not read: made up'})
+
+
+# A PC whose own iCUE LINK hub the app drives (the part `icue-link-hub`), with a keyboard: what the
 # keeper found on its hub (found.json, in the keeper's own words) and where the mapper's page
 # put each (devices.json). EF56-6 was found and has no place yet.
 OWN_FOUND = [('EF56-1', 'qx', 34), ('EF56-2', 'qx', 34), ('EF56-5', 'lx', 18), ('EF56-13', 'titan', 20), ('EF56-6', 'qx', 34)]

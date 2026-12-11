@@ -689,17 +689,14 @@ refusal is decided before any node is looked for.
 
 ### Who may open the node
 
-On a PC with no hub service, `deploy/70-rgb-hub.rules` lets the user who is
-signed in at the PC open the control interface's node, and nothing else;
-its top says when it is the right file, how it is put in place and how it
-is taken off again. Nothing installs it, and nobody has tried it on a PC:
-`udevadm verify` passes it, and the tag it uses is seen at work (below). It
-names no user: `udevadm verify` (systemd 259) says that giving a node to a
-person's own user or group by name is a way udev will stop taking. That
-holds for the group in `deploy/99-rgb-app.rules` too, which is left as it
-is here.
+On Linux the app's one rule, `deploy/99-rgb-app.rules` (put in place by
+`deploy/install-hardware.sh`), gives the control interface's node to the
+user's own group from the PC's start on, and nothing else of the hub.
+`udevadm verify` (systemd 259) says that giving a node to a person's own
+user or group by name is a way udev will stop taking; that holds for this
+group, and is left as it is here.
 
-The same tag can be put on the node by another package's rules file, and
+The `uaccess` tag (a node given to whoever is signed in) can be put on the node by another package's rules file, and
 the user signed in at the PC can then open it for writing whatever the
 node's owner and group are (seen with `getfacl`). So it is this door's
 refusal, and not the node's permissions, that keeps a second writer off the
@@ -733,16 +730,9 @@ someone who can see the fans. (It has been made on one real hub, with no
 rule file of this project's: [MULTI_MACHINE.md](../MULTI_MACHINE.md), "One
 app".) In this order, each only when the one before held.
 
-**Whose list this is.** Items 1 and 2 are what comes before the app on
-anyone's PC: they are SETUP.md's own
-steps (step 6: ask the hub, then one colour for three seconds and the
-hand-back, with the person watching). Items 3 to 7 are for whoever makes the
-first real try for the project. A person who is setting their PC up is
-offered them in a line, as something they may leave, and told that item 6
-means pulling the hub's USB plug inside the case while it is lit and can be
-left out by itself. What held and what did not is written down in the chat,
-for the person: the project has no place for reports yet (the repository is
-private).
+**Whose list this is.** It is for whoever tests a hub for the project; a
+setup does not go down it. Item 6 means pulling the hub's USB plug inside
+the case while it is lit, and can be left out by itself.
 
 1. `python3 -m orchestratorgb.devices.linkhub ask`. Questions only; nothing is taken. It
    should give the firmware, and say that the hub did not say what is
@@ -781,9 +771,9 @@ Not known, and not on that list: how long Linux lets a write wait on a hub
 that takes nothing (the Windows door gives it a second; guessed here at
 five, the system's own), and what the hub's second interface is for.
 
-### The app with `hubs`: what a first real try must see
+### The app with `icue-link-hub`: what a first real try must see
 
-The app takes a PC's own hubs itself where its config names the part `hubs`
+The app takes a PC's own hubs itself where its config names the part `icue-link-hub`
 (`orchestratorgb/devices/parts.py`, `orchestratorgb/engine/ownshow.py`): the keeper as one more worker
 beside the engine, lit from the theme and the brightness the app plays,
 with the fans and the pump set by the keeper.
@@ -805,28 +795,24 @@ cooler" is not known, and the log names its channel.
 
 **One real hub has been driven by it, on Linux**
 ([MULTI_MACHINE.md](../MULTI_MACHINE.md), "One app": twelve fans and a power
-supply, no liquid cooler). **Nobody has started the app on Windows at
-all:** but for that try all of it has only ever run on Linux,
-on made-up hubs (`tests/test_parts.py`, `tests/test_ownshow.py`, and the
-whole app as a process in `tools/verify/e2e.py`). What is Windows' own in it
-was run on Linux under a stand-in: the app's folder there
+supply, no liquid cooler). Its tests run on made-up hubs
+(`tests/test_parts.py`, `tests/test_ownshow.py`, and the whole app as a
+process in `tools/verify/e2e.py`), and what is Windows' own in it was run on
+Linux under a stand-in: the app's folder there
 (`orchestratorgb/engine/state.py`), its lock (`orchestratorgb/engine/app.py`), and the line
-`python -m orchestratorgb.pc.found` prints for `hubs`.
+`python -m orchestratorgb.pc.found` prints for `icue-link-hub`.
 
-**On Linux**, on a PC with a hub and no hub service, after items 1 and 2 of
-the list above have held: the hub answered, and it took one colour and the
-hand-back with someone looking. (For the project's own first real try, after
-that list has held to its end; for a person's PC its items 3 to 7 are not a
-condition.) In this order, each only when the one before held:
+**On Linux**, on a PC with a hub and no hub service, after the list above
+has held to its end. In this order, each only when the one before held:
 
-1. `python3 -m orchestratorgb.pc.found`. The line for `hubs` should read `your word`,
+1. `python3 -m orchestratorgb.pc.found`. The line for `icue-link-hub` should read `your word`,
    say that no other program holds the hub, and say what a yes means. With
    the rule file not in place it should say that this user may not open the
    node; with a hub service running or set to start it should name it and
-   not offer `hubs`.
-2. `"parts": ["hubs"]` in the PC's `config.json`, with what else the look
+   not offer `icue-link-hub`.
+2. `"parts": ["icue-link-hub"]` in the PC's `config.json`, with what else the look
    printed, then `python3 -m orchestratorgb.pc.config check`: `right`. With
-   `twelve-fans` named beside it: one line that says so, and `hubs` left
+   `twelve-fans` named beside it: one line that says so, and `icue-link-hub` left
    out.
 3. `python3 -m orchestratorgb`, and `keeper.log` in its state folder: "the
    keeper starts", "taken:" with the fans counted (and, with a cooler, its
@@ -880,7 +866,7 @@ reach it and the power supply answers the app
 been seen on a real hub; the rest has not been gone down. It is for a PC
 with the hub service stopped and switched off (while one runs or is set to
 start, step 1 below is all that can be seen), the config naming
-`twelve-fans` and `power-supply`. In this order, each only when the one
+`twelve-fans` and `icue-link-psu`. In this order, each only when the one
 before held:
 
 1. With the hub service still running: start the app. No fan is lit by it.
@@ -944,7 +930,7 @@ second the once-a-second readings cost.
 **On Windows.** Where a PC's hubs are held by the keeper as a program by
 itself (`python -m orchestratorgb.engine.keeper`), a try of the app there means that keeper
 stopped first, and iCUE quit as in "Part 1: iCUE quit": the owner's to
-decide. Before any hub, since none of the app has run on Windows:
+decide. Before any hub:
 
 1. `python -m orchestratorgb` with a config that names no part. It should
    start, answer `/health`, write `settings.json` into
@@ -952,7 +938,7 @@ decide. Before any hub, since none of the app has run on Windows:
    running. A second one started beside it should refuse ("already owns the
    hardware").
 2. `python -m orchestratorgb.pc.found`: every part that goes by `/sys` should say so,
-   and the line for `hubs` should read `your word` and say that who drives
+   and the line for `icue-link-hub` should read `your word` and say that who drives
    a hub cannot be told there without listening to it.
 3. Then the Linux list from its step 2, with these differences:
    - The app's folder is the folder the pairing, the map and that keeper's

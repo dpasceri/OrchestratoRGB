@@ -104,7 +104,7 @@ class AppAPI:
             # line is up, and this PC's own copy of its map (a slave tells nothing). Never an address or a key.
             if path == '/v1/machines':
                 return 200, {'machines': self.slaves.report() if self.slaves is not None else []}
-            # This PC's own hubs where the app drives them itself (the part `hubs`): where its map puts what
+            # This PC's own hubs where the app drives them itself (the part `icue-link-hub`): where its map puts what
             # is on them and what their lights stand on, in the shapes a slave is told of in; null on a PC
             # that has none. Never a serial.
             if path == '/v1/own':
@@ -328,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
         On a PC that may lead slaves, also `event: beat` at the start and whenever it
         changes: what a slave makes of the beat as it stands (leading.Slaves.standing),
         or `null`, so the viewer can draw a slave's lights with the code the slave runs.
-        On a PC whose own hubs the app drives (the part `hubs`), also `event: own` at
+        On a PC whose own hubs the app drives (the part `icue-link-hub`), also `event: own` at
         the start and whenever it changes: what those hubs' lights stand on
         (ownshow.Shown.standing), or `null`; a PC without them is never sent it.
         Read-only; for the viewer."""

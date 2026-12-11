@@ -11,9 +11,7 @@ saver is a program of its own and is last on this page.
 This map is the part `twelve-fans`'s: the stage of twelve fans that the kept
 themes were written for ([PARTS.md](PARTS.md)). A PC
 whose hubs the app drives itself has a map of its own
-instead, made by clicks on the mapper's page (`http://127.0.0.1:27602/map`)
-or by typed commands (`python3 -m orchestratorgb.map.machine`); [SETUP.md](../SETUP.md),
-step 10, has both.
+instead ("The mapper" below).
 
 Run `python3 -m orchestratorgb.page.fan_map`, then open `http://127.0.0.1:27602`.
 The black 3D map displays all 328 LEDs on the twelve RGB fans. An existing
@@ -73,14 +71,14 @@ viewer shows this same page, sandboxed
 
 The page builds what the PC has and nothing else. Every drawing ships with
 the project; the viewer tells the page which of them stand on this PC (`desk`
-in `GET /api/topology`), from the parts and the drawn things the PC's config
-names (`orchestratorgb/page/drawings.py`, `python3 -m orchestratorgb.pc.found`). A light the page has
+in `GET /api/topology`), from the parts the PC's config names and the drawings
+its build names (`drawn`; `orchestratorgb/page/drawings.py`, `python3 -m orchestratorgb.pc.found`). A light the page has
 no drawing for is in its list all the same.
 
 What it draws: the PC and the desk, from the modules that PC has. Each drawing
 is a module of its own, traced from its maker's pictures and drawings, and each
 lit part is lit from the stream as the real one is. The page stands what the
-PC's config names; a PC whose own hubs the app drives stands in the case its own
+PC's config and build name; a PC whose own hubs the app drives stands in the case its own
 map names, and a slave whose map this PC holds stands beside the desk, in its
 case or, for a case nobody has drawn, in a plain box with places for fans. Tap
 the "fans live" pill for every fan, and every other light the stream reports
@@ -129,6 +127,123 @@ The case view reads `/api/topology`, `/api/layout` and `/api/stream`, and sends
 nothing but a tap on the drawn deck (`POST /api/press`, which the viewer checks
 and hands to the app as a press of the real deck). The editor at `/` remains the
 layout writer.
+
+## The mapper
+
+The mapper, `http://127.0.0.1:27602/map`, says where each device on a PC's own hubs
+sits: each fan, and a cooler's head and its screen cap. It maps a PC whose hubs the
+app drives (the part `icue-link-hub`). What the page asks and sends is in the
+[Viewer API](VIEWER_API.md#the-mapper). The map is `devices.json` in the PC's own
+folder; the themes and the 3D page read it. Every click is written at once, and the
+page shows the map as the app reads it.
+
+- A device in the list: a click lights it on the real PC, one white light with a
+  short green tail, every other light dark.
+- A ring in the drawing: a click puts the chosen device there.
+- `Intake` or `Exhaust`, before the lights are turned: the page takes a fan's lit
+  face to be the one its air goes in at, and turns the picture round by that word.
+- `120 mm`, `140 mm` or `200 mm`: the fan's size.
+- `Turn the lights`, either way: the real fan's lights move round by one light.
+- `Tail is on the wrong side`: the tail moves across, and the white light stays.
+- `Other layer`: a fan behind a radiator. `Take out`: the device has no place again.
+- `Light every fan` shows that picture on every device; `Back to the theme` ends it.
+
+Under the chosen device the page says where its white light and its tail should be,
+in words for its place, and on a QX which of the two lights nearest the bottom the
+white one is.
+
+The page is the person's way, with their own eyes on the PC ([SETUP.md](../SETUP.md),
+step 6). The way below is for an agent with no browser: it types, and asks the
+person what they see. Both write the same file and light the same pictures.
+
+### By commands, for an agent with no browser
+
+    python3 -m orchestratorgb.map.machine places                      # the places of this PC's case
+    python3 -m orchestratorgb.map.machine test one C0DE-1             # this one white, the rest dark
+    python3 -m orchestratorgb.map.machine set C0DE-1 front-1 out 135  # place, facing (out or in), turn in degrees
+    python3 -m orchestratorgb.map.machine test split C0DE-1           # this one: a white light and a short green tail
+    python3 -m orchestratorgb.map.machine air C0DE-1 intake           # or exhaust, or none
+    python3 -m orchestratorgb.map.machine test off
+    python3 -m orchestratorgb.map.machine show                        # the map as it stands, and a test that stands
+
+The case is said first (`case`: [SETUP.md](../SETUP.md), step 2). `GET /v1/own`
+names each device and its kind ([API.md](API.md#this-pcs-own-hubs)). A test
+picture stands for ten minutes (`--minutes`, 60 at most), through every `set` and
+`air`; only `test off`, another `test` or its time ends it. Leave it up until the
+person has answered.
+
+For each device:
+
+1. **Which one.** `test one`: "One fan is lit white. Which side of the case is it
+   on, and which one is it, counting from the top (or the front)?" Say the place
+   back before you write it.
+2. **Which way it faces.** "A fan has a round cap over its middle on one face. Does
+   that face look out of the case, or into it?" `set` with the place, `out` or `in`,
+   and the kind's first turn: 135 for a QX, 0 for any other.
+3. **How it is turned.** `test split`: "Think of the fan as a clock, with TWELVE at
+   twelve o'clock and THREE at three. At what time is the white light? Is the green
+   tail on its three o'clock side, or its nine o'clock side?", with the clock's
+   words for that place (below) in place of TWELVE and THREE.
+4. **Which way it blows.** "Does it blow into the case, or out of it?" `air` with
+   their word, `intake` or `exhaust`. Nothing works it out.
+
+**The clock** is laid over the device and read with three on the right; six is
+across from twelve. Twelve is the case's top, or its front for a place that lies
+flat; three is the glass side, or the case's front for a place against the glass or
+the tray (`machine.frame`, `machine.runs`):
+
+| Places | Twelve | Three | The capped face looks at the reader when the entry says |
+| --- | --- | --- | --- |
+| `front-` | the case's top | the glass side | `in` |
+| `rear-` | the case's top | the glass side | `out` |
+| `top-` | the case's front | the glass side | `out` |
+| `bottom-` | the case's front | the glass side | `in` |
+| `glass-` | the case's top | the case's front | `out` |
+| `tray-` | the case's top | the case's front | `in` |
+| `cpu`, `cpu-cap` | the case's top | the case's front | `out` |
+
+Someone who looks from where three is on their left has the clock mirrored (most
+often at a front fan, from outside the case): have them name the spot instead ("at
+the bottom, a little toward the glass") and put it on the clock yourself.
+
+**A right entry shows** the white light at six, or where no light is at six the
+first one before it on the three side, and the tail running on toward three
+(`machine.split_colour`):
+
+| Kind | Lit in the picture | The white light | The green tail |
+| --- | --- | --- | --- |
+| QX | the ring of twelve at the edge of each face, both alike | 5:30: its lights sit half an hour off the hours | 4:30 and 3:30 |
+| LX | the ring of twelve at the edge | 6 | 5 and 4 |
+| RX | eight round its middle | 6 | 4:30 and 3 |
+| a cooler's head | twenty, run together behind its side wall | just under three | three to two: the side at three is green in its upper half and white in its lower |
+| its screen cap | twenty-four | 6 | 5:30 down to 4 |
+
+Only the QX's first light is measured (`orchestratorgb/map/kinds.py`); for the other
+kinds the table is the rule's word.
+
+**From a reading to a turn.** The picture follows each `set` at once.
+
+- The tail on the nine o'clock side of the white light: the facing is wrong. `set`
+  again with the other facing, and ask again.
+- The white light 3, 6 or 9 hours past its time, counted clockwise: the device is a
+  quarter, a half or three quarters round. Add 30 degrees an hour to the turn where
+  the capped face looks at the reader (the clock's table), take them away where it
+  looks away. A QX in `front-2` set `in`, read at 8:30: three hours past 5:30, so
+  135 + 90 = 225. The turn stays from 0 to 359.
+- An hour or two off: on any kind but the QX the entry may be right and the kind's
+  first light elsewhere. Correct it the same way once (an hour short is eleven
+  hours past), and ask again. On a QX first ask the person to look again: the right
+  fan, the capped face, the clock not mirrored. If the reading stands, correct it
+  once. What the person sees stands.
+
+At the end, `test off`, and read the map as after the page ([SETUP.md](../SETUP.md),
+step 6).
+
+- A place holds a second fan behind a radiator as `inner`, the last word of `set`.
+  A place that is taken refuses a second device: `forget` the first.
+- A cooler's head and its screen cap are two devices, at `cpu` and `cpu-cap`.
+- A fan's size is said on the page only. A fan nobody gave a size is drawn as a 120.
+- A device with no entry is still lit, in the theme's plain picture.
 
 ## Screen saver
 

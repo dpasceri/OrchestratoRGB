@@ -68,9 +68,9 @@ class SampleTests(unittest.TestCase):
         self.assertEqual(looks.FAN_MM, {int(ch): at for ch, at in held.build['fans'].items()})
         self.assertEqual(looks.PLACES, held.build['places'])
         self.assertIsNot(looks.PLACES, held.build['places'])
-        self.assertEqual(lighting_layout.describe('case-strip', 64)['name'], held.build['names']['case-strip'])
-        supply = telemetry.Telemetry(['power-supply']).devices(State(None, ['power-supply']).snapshot())[-1]
-        self.assertEqual((supply['id'], supply['name']), ('psu', held.build['names']['power-supply']))
+        self.assertEqual(lighting_layout.describe('case-strip', 64)['name'], held.build['names']['it8297-strip'])
+        supply = telemetry.Telemetry(['icue-link-psu']).devices(State(None, ['icue-link-psu']).snapshot())[-1]
+        self.assertEqual((supply['id'], supply['name']), ('psu', held.build['names']['icue-link-psu']))
 
 
 class ReadTests(Folder):
@@ -95,10 +95,10 @@ class ReadTests(Folder):
         self.assertEqual(self.read('﻿' + whole).build, sample)            # with the mark Windows' tools put first
         self.assertEqual(self.read({}), build.Read(sample, (), self.file, True))
         self.assertEqual(self.read({'fans': {}, 'names': {}}).build, sample)
-        found = self.read({'names': {'case-strip': 'A strip'}, 'fans': {'18': [1, 2, 3], '1': [0.5, 0, -0.5]}})
+        found = self.read({'names': {'it8297-strip': 'A strip'}, 'fans': {'18': [1, 2, 3], '1': [0.5, 0, -0.5]}})
         self.assertEqual(found.build, {**sample, 'fans': {**sample['fans'], '1': (0.5, 0.0, -0.5), '18': (1.0, 2.0, 3.0)},
-                                       'names': {**sample['names'], 'case-strip': 'A strip'}})
-        self.assertEqual(self.read({part: {} for part in build.PARTS}).build, sample)
+                                       'names': {**sample['names'], 'it8297-strip': 'A strip'}})
+        self.assertEqual(self.read({part: [] if part == 'drawn' else {} for part in build.PARTS}).build, sample)
         self.assertEqual(list(found.build['fans']), list(sample['fans']))
 
     def test_a_file_that_is_no_build_at_all(self):
@@ -117,7 +117,10 @@ class ReadTests(Folder):
         for spelled in ('01', ' 1', '1.0', '+1', 'fan-1', ''):
             with self.subTest(fan=spelled):
                 self.wrong({'fans': {spelled: [1, 2, 3]}}, 'fans: ')
-        self.wrong({'names': {'board': 'A board'}}, 'names: "board" is none of power-supply, case-strip')
+        self.wrong({'names': {'board': 'A board'}}, 'names: "board" is none of icue-link-psu, it8297-strip')
+        # a part is named by its product (parts.py): the names a part went by before are none
+        self.wrong({'names': {'power-supply': 'A supply'}}, 'names: "power-supply" is none of icue-link-psu, it8297-strip')
+        self.wrong({'names': {'case-strip': 'A strip'}}, 'names: "case-strip" is none of')
         self.wrong({'names': {'__proto__': 'x'}}, 'names: "__proto__" is none of')
         self.wrong({'fans': [], 'places': 'here', 'names': None}, 'fans: an object', 'places: an object', 'names: an object')
 
@@ -142,18 +145,18 @@ class ReadTests(Folder):
 
     def test_a_label_too_long_or_with_what_does_not_print(self):
         most = 'n' * build.LABEL
-        self.assertEqual(self.read({'names': {'case-strip': most}}).build['names']['case-strip'], most)
+        self.assertEqual(self.read({'names': {'it8297-strip': most}}).build['names']['it8297-strip'], most)
         self.assertEqual(build.LABEL, 64)
         for label in ('Größe 電源 №7', 'a "quoted" <b>name</b> & more', "it's 100% \\ fine", 'x'):
             with self.subTest(label=label):
-                self.assertEqual(self.read({'names': {'power-supply': label}}).build['names']['power-supply'], label)
-                written_out = json.dumps({'names': {'power-supply': label}}, ensure_ascii=False)        # in its own letters, not as escapes
-                self.assertEqual(self.read(written_out).build['names']['power-supply'], label)
+                self.assertEqual(self.read({'names': {'icue-link-psu': label}}).build['names']['icue-link-psu'], label)
+                written_out = json.dumps({'names': {'icue-link-psu': label}}, ensure_ascii=False)        # in its own letters, not as escapes
+                self.assertEqual(self.read(written_out).build['names']['icue-link-psu'], label)
         for label in (most + 'n', '', ' ', ' a strip', 'a strip ', 'a\tstrip', 'a\nstrip', 'a\x00strip', 'a\x1b[31mstrip', 'a\x7fstrip',
                       'a\x85strip', 'a‮strip', 'a​strip', 'a strip', 'a strip', 'astrip', 'a\ud800strip',
                       'a﻿strip', 7, None, True, ['a strip'], {'name': 'a strip'}):
             with self.subTest(label=label):
-                said = self.wrong({'names': {'case-strip': label}}, 'names: "case-strip" is a label: 1 to 64 characters that all print')
+                said = self.wrong({'names': {'it8297-strip': label}}, 'names: "it8297-strip" is a label: 1 to 64 characters that all print')
                 self.assertTrue(said.isascii(), 'what a file holds is said in plain letters')
 
     def test_a_cards_line_is_checked_as_a_label_and_may_be_longer(self):
@@ -223,12 +226,12 @@ class ReadTests(Folder):
                 self.wrong({'second-pc': {'memory': value}}, 'second-pc: "memory" is one of ripjaws-v, none')
 
     def test_a_name_said_twice(self):
-        self.wrong('{"names": {"case-strip": "one", "case-strip": "another"}}', '"case-strip" is said twice')
+        self.wrong('{"names": {"it8297-strip": "one", "it8297-strip": "another"}}', '"it8297-strip" is said twice')
         self.wrong('{"places": {}, "places": {}}', '"places" is said twice')
 
     def test_one_wrong_value_and_nothing_of_the_file_is_used(self):
         """Never a mix: the place that is right in this file is not taken either."""
-        said = self.wrong({'places': {'mouse': [1, 2, 3], 'stand': 'beside it'}, 'names': {'power-supply': 'Another'}}, 'places: "stand"')
+        said = self.wrong({'places': {'mouse': [1, 2, 3], 'stand': 'beside it'}, 'names': {'icue-link-psu': 'Another'}}, 'places: "stand"')
         self.assertNotIn('mouse', said)
 
     def test_many_faults_are_counted_not_listed(self):
@@ -246,7 +249,8 @@ class ReadTests(Folder):
         for depth in (100, 2000, 30000):
             with self.subTest(depth=depth):
                 self.wrong('[' * depth + ']' * depth)
-                self.wrong('{"names": {"case-strip": %s}}' % ('[' * depth + ']' * depth))
+                self.wrong('{"names": {"it8297-strip": %s}}' % ('[' * depth + ']' * depth))
+                self.wrong('{"drawn": %s}' % ('[' * depth + ']' * depth))
 
     def test_what_is_not_a_plain_file_is_not_opened(self):
         refused = build.Read(build.sample(), ('it is not a plain file',), self.file, False)
@@ -265,7 +269,8 @@ class ReadTests(Folder):
 
     def test_what_is_said_of_a_file_never_carries_its_text(self):
         mark = 'A-MARK-OF-THE-FILE-' * 6
-        for value in ({mark: 1}, {'places': {mark: [1, 2, 3]}}, {'names': {'case-strip': mark}}, {'places': {'mouse': [mark, 2, 3]}}):
+        for value in ({mark: 1}, {'places': {mark: [1, 2, 3]}}, {'names': {'it8297-strip': mark}}, {'places': {'mouse': [mark, 2, 3]}},
+                      {'drawn': [mark]}, {'drawn': mark}):
             with self.subTest(value=str(value)[:30]):
                 said = self.wrong(value)
                 self.assertNotIn(mark[:60], said, 'no more than a short beginning of anything the file holds')
@@ -361,18 +366,21 @@ class CommandTests(Folder):
             self.assertIn('python3 -m orchestratorgb.pc.build sample', said[0])
             for line in shown:
                 self.assertIn(line, said)
-            self.assertEqual(len(said), 1 + len(build.PARTS) + sum(len(names) for names in sample.values()))
+            # a line for each part, a line for each name in it, and the one that says no drawing is named
+            self.assertEqual(len(said), 1 + len(build.PARTS) + sum(len(names) for names in sample.values()) + (not sample['drawn']))
+            self.assertEqual(said[-1], "  none: the page draws what the config's parts bring, and nothing more")
         self.assertFalse(self.file.exists(), 'it made the file')
 
     def test_a_right_file_is_said_whole_with_what_it_says(self):
-        self.write({'places': {'mouse': [-600, 20.5, 300]}, 'names': {'power-supply': 'A made-up supply'},
+        self.write({'places': {'mouse': [-600, 20.5, 300]}, 'names': {'icue-link-psu': 'A made-up supply'},
                     'poses': {'mouse': [-600, 300, 90]}, 'distances': {'eyes': 600.5}, 'cards': {'card-middle': 'powercolor'},
-                    'second-pc': {'card': 'none'}, 'about': {'antenna': 'A radio.'}})
+                    'second-pc': {'card': 'none'}, 'about': {'antenna': 'A radio.'}, 'drawn': ['antenna', 'board']})
         code, said = self.run_it()
         self.assertEqual(code, 0)
         self.assertTrue(said[0].startswith(f'{self.file}: whole.'), said[0])
         self.assertIn('  mouse: -600, 20.5, 300', said)
-        self.assertIn('  power-supply: A made-up supply', said)
+        self.assertIn('  icue-link-psu: A made-up supply', said)
+        self.assertEqual(said[-2:], ['  board', '  antenna'])           # the drawings, in the shelf's order
         sample = build.sample()
         for line in ('  mouse: at -600, 300, turned 90', '  eyes: 600.5', '  card-middle: powercolor', '  card: none', '  antenna: A radio.',
                      f"  card-top: {sample['cards']['card-top']}", f"  cooler: {sample['second-pc']['cooler']}"):

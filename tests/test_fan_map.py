@@ -438,9 +438,9 @@ class BuildModuleTests(unittest.TestCase):
 
     def test_a_wrong_build_json_gives_the_sample(self):
         of_the_sample = fan_map.build_module(build.sample())
-        for wrong in ('{', {'places': {'mouse': [1, 2, 3], 'sofa': [1, 2, 3]}}, {'names': {'case-strip': 'a\nb'}}, {'programs': ['x']}, [],
+        for wrong in ('{', {'places': {'mouse': [1, 2, 3], 'sofa': [1, 2, 3]}}, {'names': {'it8297-strip': 'a\nb'}}, {'programs': ['x']}, [],
                       {'cards': {'card-top': 'a card nobody has drawn'}}, {'poses': {'pad': [0, 0, 1e9]}}, {'second-pc': {'cooler': True}},
-                      {'about': {'antenna': 'a\u2028b'}}, {'distances': {'eyes': -1}}):
+                      {'about': {'antenna': 'a\u2028b'}}, {'distances': {'eyes': -1}}, {'drawn': ['a drawing nobody made']}):
             with self.subTest(wrong=wrong):
                 found = self.held(wrong)
                 self.assertTrue(found.problems)
@@ -449,13 +449,14 @@ class BuildModuleTests(unittest.TestCase):
                     self.assertEqual(self.get()[2].decode('ascii'), of_the_sample)
 
     def test_a_right_build_json_is_what_the_page_is_told(self):
-        found = self.held({'places': {'mouse': [-600, 20.5, 300]}, 'names': {'power-supply': 'A made-up supply'},
+        found = self.held({'places': {'mouse': [-600, 20.5, 300]}, 'names': {'icue-link-psu': 'A made-up supply'},
                            'poses': {'mouse': [-600, 300, 90]}, 'distances': {'keyboard': 60}, 'cards': {'card-top': 'powercolor'},
-                           'second-pc': {'card': 'none', 'head': 'front'}, 'about': {'antenna': 'A radio.'}})
+                           'second-pc': {'card': 'none', 'head': 'front'}, 'about': {'antenna': 'A radio.'}, 'drawn': ['monitor', 'board']})
         with patch.object(fan_map.build, 'get', lambda: build.read(self.folder).build):
             told = self.said(self.get()[2].decode('ascii'))
+        self.assertEqual(told['drawn'], ['board', 'monitor'])
         self.assertEqual(told, self.plain(found.build))
-        self.assertEqual((told['places']['mouse'], told['names']['power-supply']), ([-600.0, 20.5, 300.0], 'A made-up supply'))
+        self.assertEqual((told['places']['mouse'], told['names']['icue-link-psu']), ([-600.0, 20.5, 300.0], 'A made-up supply'))
         self.assertEqual(told['places']['stand'], list(build.sample()['places']['stand']))
         self.assertEqual((told['poses']['mouse'], told['distances']['keyboard'], told['cards'], told['about']['antenna']),
                          ([-600.0, 300.0, 90.0], 60.0, {'card-top': 'powercolor', 'card-middle': 'turbo', 'card-bottom': 'powercolor'}, 'A radio.'))
@@ -464,8 +465,8 @@ class BuildModuleTests(unittest.TestCase):
     def test_nothing_but_the_checked_data_is_in_it(self):
         """No text of the PC's file, no path, and nothing else of the folder, where keys are kept."""
         (self.folder / 'beat.key').write_text('A-MARK-IN-ANOTHER-FILE')
-        found = self.held('{"places":\t{"mouse": [6.0E2,   2e1, -3.00000]},\n\n "names": {"case-strip": "A\\u0020strip"}}')
-        self.assertEqual((found.problems, found.build['places']['mouse'], found.build['names']['case-strip']), ((), (600.0, 20.0, -3.0), 'A strip'))
+        found = self.held('{"places":\t{"mouse": [6.0E2,   2e1, -3.00000]},\n\n "names": {"it8297-strip": "A\\u0020strip"}}')
+        self.assertEqual((found.problems, found.build['places']['mouse'], found.build['names']['it8297-strip']), ((), (600.0, 20.0, -3.0), 'A strip'))
         text = fan_map.build_module(found.build)
         self.assertEqual(self.said(text), self.plain(found.build))
         self.assertIn('"mouse":[600.0,20.0,-3.0]', text)
@@ -479,13 +480,13 @@ class BuildModuleTests(unittest.TestCase):
         for label in ('"; export const X = 1; //', '</script><script>alert(1)</script>', 'a \\ and a \\" and a \\\\', "' ` ${BUILD} */ /*",
                       'Größe 電源 №7', '};\\nexport default 1'):
             with self.subTest(label=label):
-                found = self.held({'names': {'case-strip': label, 'page': label}, 'about': {'antenna': label}})
+                found = self.held({'names': {'it8297-strip': label, 'page': label}, 'about': {'antenna': label}})
                 self.assertEqual(found.problems, ())
                 told = self.said(fan_map.build_module(found.build))
-                self.assertEqual((told['names']['case-strip'], told['names']['page'], told['about']['antenna']), (label,) * 3)
+                self.assertEqual((told['names']['it8297-strip'], told['names']['page'], told['about']['antenna']), (label,) * 3)
         # ... and a label the checker refuses, were one ever handed over all the same: still one line, one string
         refused = 'a\u2028b\u2029c\nd\re\x00f\ud800g";\nexport const X = 1;'
-        self.assertTrue(self.held({'names': {'case-strip': refused}}).problems)
-        handed = {**build.sample(), 'names': {'power-supply': refused, 'case-strip': refused, 'page': refused}, 'about': {'antenna': refused}}
+        self.assertTrue(self.held({'names': {'it8297-strip': refused}}).problems)
+        handed = {**build.sample(), 'names': {'icue-link-psu': refused, 'it8297-strip': refused, 'page': refused}, 'about': {'antenna': refused}}
         told = self.said(fan_map.build_module(handed))
         self.assertEqual((told['names'], told['about']), (handed['names'], handed['about']))

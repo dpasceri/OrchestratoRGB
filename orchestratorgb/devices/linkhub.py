@@ -1227,8 +1227,8 @@ class LinuxDoor:
         try:
             self._fd = self._open(self.node, (os.O_RDWR if write else os.O_RDONLY) | os.O_NONBLOCK)
         except PermissionError:
-            raise OSError(f'this user may not open hub {short(self.serial)} ({self.node}): the rule that lets the user '
-                          'signed in at the PC is deploy/70-rgb-hub.rules, for a PC with no hub service') from None
+            raise OSError(f'this user may not open hub {short(self.serial)} ({self.node}): the rule that lets them is '
+                          'the one `sudo bash deploy/install-hardware.sh "$USER"` puts in place') from None
         except OSError as error:
             raise OSError(f'hub {short(self.serial)} could not be opened ({error.strerror or error})') from None
         try:

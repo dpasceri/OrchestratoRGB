@@ -52,7 +52,7 @@ two themes and the same ease of the brightness, on the keeper's same threads.
 
 keeper() is the keeper as the app starts it: handed these settings, at home in the one
 folder the app was started with, and stopped by the app's own stop. run() is the app's
-worker for it, on a PC whose config names `hubs` (parts.py): one more worker beside the
+worker for it, on a PC whose config names `icue-link-hub` (parts.py): one more worker beside the
 engine, which goes on as on every PC and says what is played (telemetry.playing).
 Shown is what the app's API says of those hubs, for whoever draws them (GET /v1/own and
 the frame stream's `own` event, docs/API.md): where this PC's map puts what is on them,
@@ -428,7 +428,7 @@ def keeper(folder, playing, stop, show=None, every=EVERY, fans=None, stage=None,
 
 
 def run(stop, folder, playing, show=None, shown=None, fans=None, **more):
-    """The app's worker on a PC that has `hubs` or `twelve-fans` (app.py starts it
+    """The app's worker on a PC that has `icue-link-hub` or `twelve-fans` (app.py starts it
     beside the engine; with `twelve-fans` it is handed the engine's stage among `more`,
     and the hub is lit by the engine's own frames: keeper()):
     keeper()'s keeper, kept running until `stop` is set. It takes every iCUE LINK hub

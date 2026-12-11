@@ -3,25 +3,26 @@ for sure without touching one.
 
     python3 -m orchestratorgb.pc.found
 
-docs/MULTI_MACHINE.md, "For anyone's PC": the app reads what it can know for sure and the
-person says the rest. This only looks. No byte goes to any device and none is opened: USB
+AGENTS.md, "Anyone's PC": the app reads what it can know for sure and the person says the
+rest. This only looks. No byte goes to any device and none is opened: USB
 ids, the board's name and the graphics cards' own files are read from /sys, the helper's
 door is looked at, and the app's own record of what its hub holds is read (found.json in
 this PC's folder, which the keeper writes each time it takes the hubs:
 keeper.Keeper.say_found). No program is asked anything. It changes nothing and writes
 nothing. It ends with the `parts` line for this PC's config.json (config.py), as JSON, and
-then the names that line leaves to the person.
+then the names that line leaves to the person. Each part is named by its product (parts.py).
 
 What counts as found:
 
-    keyboard, deck, headset-stand   the device's USB ids
-    mouse, mousepad                 their USB ids; each one's line also says what stands in the
+    galleon-100-sd, galleon-100-sd-deck, st100-rgb
+                                    the device's USB ids
+    nightsword-rgb, mm700-rgb       their USB ids; each one's line also says what stands in the
                                     app's way to it, where something does: another program that
                                     holds it or will (the hub service: linkhub.LinuxDoor.held,
-                                    as for `hubs` below), or a lighting interface this user may
-                                    not open yet, with what lets them
-    twelve-fans                     an iCUE LINK hub is plugged in (its USB ids, as for `hubs`
-                                    below), and the app's record lists one hub (the graphics
+                                    as for `icue-link-hub` below), or a lighting interface this
+                                    user may not open yet, with what lets them
+    twelve-fans                     an iCUE LINK hub is plugged in (its USB ids, as for
+                                    `icue-link-hub` below), and the app's record lists one hub (the graphics
                                     card's own row in that file is no hub) whose list is
                                     linkmap.py's twelve fans, channel by channel and kind by
                                     kind, with nothing else on it but a power supply. The line
@@ -29,22 +30,22 @@ What counts as found:
                                     hub, and when that was. With a hub plugged in and no record,
                                     or one that cannot be read, it is not found, and the line
                                     says how a record comes to be: what is on a hub is written
-                                    down when the app first takes it, which `hubs` brings about.
-                                    A record that differs is not found, with the first
-                                    differences in words
-    power-supply                    that list has a power supply (told as the hub file tells
+                                    down when the app first takes it, which `icue-link-hub`
+                                    brings about. A record that differs is not found, with the
+                                    first differences in words
+    icue-link-psu                   that list has a power supply (told as the hub file tells
                                     one, linkhub.describe). Found only with twelve-fans: the app
                                     asks a power supply only on that hub
-    board                           the board's light chip, by its USB ids, on a board whose
+    x570-aorus-xtreme               the board's light chip, by its USB ids, on a board whose
                                     own light sections are known (BOARDS)
-    case-strip                      never. The chip is looked for, but a strip on its header has
+    it8297-strip                    never. The chip is looked for, but a strip on its header has
                                     no id of its own and nothing can see one: with the chip here
                                     it is the person's word, without it there is none
     card-fans                       the door of the helper deploy/install-cardfans.sh installs
-    ram                             never. The sticks are written over the board's memory bus at
+    trident-z-rgb-ddr4              never. The sticks are written over the board's memory bus at
                                     fixed addresses (ram.py), and nothing read here says what
-                                    answers there: only the person's word switches them on
-    hubs                            never, and offered where it can be had: an iCUE LINK hub is
+                                    answers there: only the config's `ram` switches them on
+    icue-link-hub                   never, and offered where it can be had: an iCUE LINK hub is
                                     plugged in (as the hub file finds them, linkhub.py, opening
                                     none) and no other program holds one. Then the line says
                                     what a yes means: the app takes every such hub itself and
@@ -53,13 +54,14 @@ What counts as found:
                                     another program holds a hub, or will when it starts (the hub
                                     service: linkhub.LinuxDoor.held, read from what the PC says
                                     in /sys and /proc of what runs on it), the line says who and
-                                    `hubs` is not offered. This project's own app holding it is
-                                    no other program: the line then says to leave `hubs` in. A
-                                    node this user may not open yet is said, with the rule file
-                                    that lets them. On Windows nothing says who holds a hub
-                                    without listening to it, and the line says that too. Where
-                                    twelve-fans is found the line says to leave `hubs` out: a
-                                    PC has one or the other, never both
+                                    `icue-link-hub` is not offered. This project's own app
+                                    holding it is no other program: the line then says to leave
+                                    `icue-link-hub` in. A node this user may not open yet is
+                                    said, with the rule file that lets them. On Windows nothing
+                                    says who holds a hub without listening to it, and the line
+                                    says that too. Where twelve-fans is found the line says to
+                                    leave `icue-link-hub` out: a PC has one or the other, never
+                                    both
 
 Where there is no /sys to read (Windows) every part that goes by it says so, and the
 command still ends well: it never fails for what it cannot see.
@@ -72,7 +74,8 @@ part's line above and no second one; a device on no list is not mentioned.
 
 It then looks, the same way, for the things the 3D page only draws (drawings.py: a part
 above brings its own drawing, these are the things the app lights nothing of), and prints
-the `drawn` line for the config beside the `parts` line. For these it also reads the
+the `drawn` line for this PC's build.json (build.py) after the `parts` line. For these it
+also reads the
 graphics cards' ids and which sockets hold a monitor from /sys, the processor's name from
 /proc and the memory table as udev keeps it. What counts as found among them:
 
@@ -123,12 +126,12 @@ BOARD_NAME = Path('/sys/class/dmi/id/board_name')
 # The boards whose own light sections are known: which of the chip's slots each is (it8297.py).
 BOARDS = ('X570 AORUS XTREME',)
 FLOORS = '/sys/bus/pci/devices'         # where a graphics card that offers a fan floor shows it (deploy/install-cardfans.sh)
-USB = {'keyboard': (galleon.VID, galleon.PID), 'deck': (deck.VID, deck.PID), 'headset-stand': (st100.VID, st100.PID),
-       'mouse': (nightsword.VID, nightsword.PID), 'mousepad': (mm700.VID, mm700.PID)}
+USB = {'galleon-100-sd': (galleon.VID, galleon.PID), 'galleon-100-sd-deck': (deck.VID, deck.PID), 'st100-rgb': (st100.VID, st100.PID),
+       'nightsword-rgb': (nightsword.VID, nightsword.PID), 'mm700-rgb': (mm700.VID, mm700.PID)}
 RECORD = 'found.json'                   # what the keeper writes each time it takes the hubs (keeper.Keeper.say_found)
 # How a record comes to be, said where a hub is plugged in and there is none to read.
-HOW_WRITTEN = ('What is on a hub is written down when the app first takes it, which "hubs" in the list brings about: that is '
-               "the person's word, asked at SETUP.md, step 6")
+HOW_WRITTEN = ('What is on a hub is written down when the app first takes it, which "icue-link-hub" in the list brings about: that is '
+               "the person's word, asked at SETUP.md, step 4")
 _SERIAL_ENDS = re.compile(r'\w{4}\.\.\.\w{4}')       # the two ends of a serial, as the hub file says one
 
 
@@ -271,15 +274,15 @@ def the_hub(link, record):
     return when, hubs[0], None
 
 
-# -- `hubs`: a PC's own iCUE LINK hubs, for the app to take itself ----------------------------
+# -- `icue-link-hub`: a PC's own iCUE LINK hubs, for the app to take itself -------------------
 # (the hub file, linkhub.py, finds the hubs and says who holds one; it is loaded where it is asked)
 
-# What a yes to `hubs` means, said before the person gives it ({it}, {its}: one hub or several).
-THE_YES = ('With "hubs" in the list the app takes {it} itself: it lights what is on {it} by this '
+# What a yes to `icue-link-hub` means, said before the person gives it ({it}, {its}: one hub or several).
+THE_YES = ('With "icue-link-hub" in the list the app takes {it} itself: it lights what is on {it} by this '
            "PC's map, and from then on it sets {its} fans and pump itself (orchestratorgb/engine/keeper.py), in place of whatever sets them "
            "now: the fans by the coolant of a liquid cooler on a hub; where no hub has such a cooler, at this PC's own fan "
            "number, which is 50 % until another is set (fan_percent in the app's API, docs/API.md); and a pump at 70 %. "
-           'Whether that is wanted is the person\'s word, asked at SETUP.md, step 6: "hubs" goes into the list there, and '
+           'Whether that is wanted is the person\'s word, asked at SETUP.md, step 4: "icue-link-hub" goes into the list there, and '
            'never from this line alone')
 # Two things link_hubs says of a hub in words of its own, among who holds it: that the holder is this project's own
 # app, which is no other program; and that this user may not open the hub's node, which only a rule file changes.
@@ -369,9 +372,9 @@ def own_light(ids, node):
 
 
 def own_hubs(link, twelve=False):
-    """The line for `hubs`: (verdict, why). `link`: link_hubs, or what stands in for it.
-    `twelve`: `twelve-fans` is found on this PC, so its hub is lit that way and `hubs` is
-    left out, whoever holds the hub now."""
+    """The line for `icue-link-hub`: (verdict, why). `link`: link_hubs, or what stands in for
+    it. `twelve`: `twelve-fans` is found on this PC, so its hub is lit that way and
+    `icue-link-hub` is left out, whoever holds the hub now."""
     ids = f'USB {":".join(LINK_HUB)}'
     try:
         hubs = list(link())
@@ -387,14 +390,14 @@ def own_hubs(link, twelve=False):
         said += [why for why in held or () if why not in said]
     holders = [why for why in said if why not in (THIS_APP, MAY_NOT_OPEN)]
     if twelve:                              # the twelve fans' hub: one hub is lit one way
-        return NOT_FOUND, (f'{here}, and it is the hub of the twelve fans, which "twelve-fans" lights. Leave "hubs" out of the '
+        return NOT_FOUND, (f'{here}, and it is the hub of the twelve fans, which "twelve-fans" lights. Leave "icue-link-hub" out of the '
                            'list: a PC has one or the other, never both')
     if holders:
         more = f'; and {len(holders) - 1} more' if len(holders) > 1 else ''
         return NOT_FOUND, (f"{here}, and another program holds {it} or will: {_plain(holders[0], 160)}{more}. One hub cannot be "
-                           f'driven two ways, so "hubs" is not for this PC while that stands')
+                           f'driven two ways, so "icue-link-hub" is not for this PC while that stands')
     if THIS_APP in said:                    # a look taken while the app runs: the app's own hold is no other program's
-        return YOUR_WORD, (f'{here}, and this project\'s app holds {it} now, so "hubs" is in the config it runs on. Leave it in '
+        return YOUR_WORD, (f'{here}, and this project\'s app holds {it} now, so "icue-link-hub" is in the config it runs on. Leave it in '
                            f'the list')
     if any(held is None for held in hubs):
         return YOUR_WORD, (f'{here}. Whether another program drives {it} (iCUE does, while it runs) cannot be told from here '
@@ -402,7 +405,7 @@ def own_hubs(link, twelve=False):
                            f'leaves every hub alone while one answers another program. ' + THE_YES.format(it=it, its=its))
     rule = '' if MAY_NOT_OPEN not in said else (
         f'. First, though: this user may not open {"their nodes" if many else "its node"} yet, and until they may the app can '
-        f'take no hub. deploy/70-rgb-hub.rules lets the user who is signed in at the PC, and its top says how it is put in place')
+        f'take no hub. The one admin line `sudo bash deploy/install-hardware.sh "$USER"` lets them (SETUP.md says when)')
     return YOUR_WORD, f'{here} that no other program holds. ' + THE_YES.format(it=it, its=its) + rule
 
 
@@ -431,7 +434,7 @@ def look(folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, door=cardfans.SO
     each; `record`: what gives hub_record's three in place of a reading of `folder` (main
     reads the record once for both tables)."""
     usb = usb_devices(usb_root)
-    link = Once(link)                       # the hubs are looked for once, for `twelve-fans` and for `hubs`
+    link = Once(link)                       # the hubs are looked for once, for `twelve-fans` and for `icue-link-hub`
     when, entries, trouble = the_hub(link, record or (lambda: hub_record(record_file(folder))))
     said, also = {}, known_here(usb)
 
@@ -441,31 +444,31 @@ def look(folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, door=cardfans.SO
             return False, f'no /sys on this system to read USB ids from (USB {":".join(ids)})'
         return bool(usb.get(ids)), f'USB {":".join(ids)}'
 
-    for part in ('keyboard', 'deck', 'headset-stand'):
+    for part in ('galleon-100-sd', 'galleon-100-sd-deck', 'st100-rgb'):
         there, ids = plugged(part)
         said[part] = (FOUND, ids) if there else (NOT_FOUND, ids if usb is None else f'nothing plugged in is {ids}')
-    for part, node in (('mouse', mouse), ('mousepad', pad)):
+    for part, node in (('nightsword-rgb', mouse), ('mm700-rgb', pad)):
         there, ids = plugged(part)
         said[part] = (FOUND, own_light(ids, node)) if there else (NOT_FOUND, ids if usb is None else f'nothing plugged in is {ids}')
 
     if entries is None:
-        said['twelve-fans'] = said['power-supply'] = (NOT_FOUND, trouble)
+        said['twelve-fans'] = said['icue-link-psu'] = (NOT_FOUND, trouble)
     else:
         differ = fans_differ(entries)
         more = f'; and {len(differ) - 3} more' if len(differ) > 3 else ''
         if differ:
             said['twelve-fans'] = (NOT_FOUND, f"the hub's list, as the app wrote it down when it last took the hub ({when}), is not "
                                               "linkmap.py's twelve fans: " + '; '.join(differ[:3]) + more)
-            said['power-supply'] = (NOT_FOUND, "the app asks a power supply only on the twelve fans' hub, and this hub's list is "
+            said['icue-link-psu'] = (NOT_FOUND, "the app asks a power supply only on the twelve fans' hub, and this hub's list is "
                                                'not theirs')
         else:
             said['twelve-fans'] = (FOUND, "the hub's list is linkmap.py's twelve fans, channel by channel and kind by kind, as the "
                                           f'app wrote it down when it last took the hub ({when})')
             supplies = [entry.get('channel') for entry in entries if _supply(entry)]
-            said['power-supply'] = ((FOUND, f'that list has a power supply on {_channel(supplies[0])}, as the app wrote '
-                                            f'it down when it last took the hub ({when})') if supplies
-                                    else (NOT_FOUND, f'that list has no power supply, as the app wrote it down when it last took '
-                                                     f'the hub ({when})'))
+            said['icue-link-psu'] = ((FOUND, f'that list has a power supply on {_channel(supplies[0])}, as the app wrote '
+                                             f'it down when it last took the hub ({when})') if supplies
+                                     else (NOT_FOUND, f'that list has no power supply, as the app wrote it down when it last took '
+                                                      f'the hub ({when})'))
 
     chip = None if usb is None else bool(usb.get(CHIP))
     ids = f'USB {":".join(CHIP)}'
@@ -475,24 +478,25 @@ def look(folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, door=cardfans.SO
         board = None
     if not chip:
         why = f'no /sys on this system to read USB ids from ({ids})' if chip is None else f"the board's light chip is not here (nothing is {ids})"
-        said['case-strip'] = said['board'] = (NOT_FOUND, why)
+        said['it8297-strip'] = said['x570-aorus-xtreme'] = (NOT_FOUND, why)
     else:
-        said['case-strip'] = (YOUR_WORD, f"the board's light chip is here ({ids}), but a strip on its first D_LED header has no id of "
-                                         'its own and nothing can see one. Whether one is plugged in there is the person\'s word '
-                                         '(SETUP.md, step 2): with their yes, "case-strip" goes into the list')
-        said['board'] = ((FOUND, f"the light chip, on a board whose three sections are known ({board})") if board in BOARDS
-                         else (NOT_FOUND, f"the light chip is here, but which of its slots are this board's own lights is known only "
-                                          f"for {', '.join(BOARDS)}" + (f', and this is {_plain(board)}' if board else '')))
+        said['it8297-strip'] = (YOUR_WORD, f"the board's light chip is here ({ids}), but a strip on its first D_LED header has no id "
+                                           'of its own and nothing can see one. Whether one is plugged in there is the person\'s word '
+                                           '(SETUP.md, step 2): with their yes, "it8297-strip" goes into the list')
+        said['x570-aorus-xtreme'] = ((FOUND, f"the light chip, on a board whose three sections are known ({board})") if board in BOARDS
+                                     else (NOT_FOUND, f"the light chip is here, but which of its slots are this board's own lights is "
+                                                      f"known only for {', '.join(BOARDS)}" + (f', and this is {_plain(board)}' if board else '')))
 
     cards = _floors(floors)
     said['card-fans'] = ((FOUND, f"the helper's door is there ({door})") if _door(door)
                          else (NOT_FOUND, f"no helper's door at {door}. `sudo bash deploy/install-cardfans.sh \"$USER\"` installs it "
                                           f'where a graphics card offers a fan floor ({cards} here)'))
-    said['ram'] = (YOUR_WORD, "never looked for. The sticks are written over the board's memory bus at fixed addresses, and nothing "
-                              'read here says what answers there. Whether they are lit is the person\'s word, asked at SETUP.md, '
-                              'step 4: "ram" goes into the list there, and never from this line alone')
+    said['trident-z-rgb-ddr4'] = (YOUR_WORD, "never looked for. The sticks are written over the board's memory bus at fixed addresses, "
+                                             'and nothing read here says what answers there. Whether lit sticks are there is asked at '
+                                             'SETUP.md, step 2; their kind and their two places are worked out then, and '
+                                             '"trident-z-rgb-ddr4" goes into the list with them, never from this line alone')
 
-    said['hubs'] = own_hubs(link, said['twelve-fans'][0] == FOUND)
+    said['icue-link-hub'] = own_hubs(link, said['twelve-fans'][0] == FOUND)
     return [(part, *said.get(part, (NOT_FOUND, 'nothing here looks for it'))) for part in parts.NAMES], also
 
 
@@ -620,7 +624,7 @@ def look_drawn(has, folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, memor
     except OSError:
         monitors = None
     across, down = DRAWN_PICTURE
-    yours = 'Whether yours is this one is the person\'s word (SETUP.md, step 2): with their yes, "monitor" goes into the list'
+    yours = 'Whether yours is this one is the person\'s word (SETUP.md, step 7): with their yes, "monitor" goes into the build\'s drawn'
     if not monitors:
         said['monitor'] = (YOUR_WORD, ("no monitor is on a graphics card's socket now (one that is fully asleep is off its socket), and "
                                        'which monitor one is nothing read here says. ' if monitors is not None else
@@ -631,15 +635,15 @@ def look_drawn(has, folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, memor
     else:
         said['monitor'] = (NOT_FOUND, f"no monitor on a graphics card's socket has this one's picture, {across} by {down}")
     said['palm-rest'] = (YOUR_WORD, 'it has no cable, so nothing can see it. Whether it lies at the keyboard is the person\'s word '
-                                    '(SETUP.md, step 2): with their yes, "palm-rest" goes into the list')
+                                    '(SETUP.md, step 7): with their yes, "palm-rest" goes into the build\'s drawn')
     ids = f'USB {":".join(ANTENNA)}'
     names = [] if usb is None else _named(usb_root, ANTENNA)
     said['antenna'] = ((NOT_FOUND, f'no /sys on this system to read USB ids from ({ids})') if usb is None else
                        (NOT_FOUND, f'nothing plugged in is {ids}') if not names else
                        (FOUND, f'{ids}, and it names itself {ANTENNA_NAME}') if ANTENNA_NAME in names else
                        (YOUR_WORD, f'{ids} is plugged in, and the name it gives itself cannot be read here: another device of its maker '
-                                   f'has the same ids. Whether it is the {ANTENNA_NAME} is the person\'s word (SETUP.md, step 2): with their yes, "antenna" goes '
-                                   'into the list') if '' in names else
+                                   f'has the same ids. Whether it is the {ANTENNA_NAME} is the person\'s word (SETUP.md, step 7): with their yes, "antenna" goes '
+                                   'into the build\'s drawn') if '' in names else
                        (NOT_FOUND, f'{ids} is plugged in and names itself {_plain(names[0])}: another device with these ids, not the '
                                    f'{ANTENNA_NAME}'))
 
@@ -670,7 +674,7 @@ def main(argv=None, say=print, drawn=None, **where):
         seen, also = look(**where)
         things = None
     except Exception as error:          # it never fails for what it cannot see: said, and nothing is found
-        seen = [(part, YOUR_WORD if part == 'ram' else NOT_FOUND, f'the look could not be finished ({_plain(error, 200)})')
+        seen = [(part, YOUR_WORD if part == 'trident-z-rgb-ddr4' else NOT_FOUND, f'the look could not be finished ({_plain(error, 200)})')
                 for part in parts.NAMES]
         also = []
         things = [(name, NOT_FOUND, 'the parts could not be looked for, so no drawing was') for name in drawings.NAMES]
@@ -699,12 +703,15 @@ def main(argv=None, say=print, drawn=None, **where):
     say("For this PC's config.json (python3 -m orchestratorgb.pc.config says where it is, and checks it):")
     say('')
     say('  "parts": ' + json.dumps([part for part, verdict, _ in seen if verdict == FOUND]))
-    say('  "drawn": ' + json.dumps([name for name, verdict, _ in things if verdict == FOUND]))
     yours = [part for part, verdict, _ in seen if verdict == YOUR_WORD]
     if yours:
         say('')
         say('Not in the "parts" line, because each takes the person\'s word: ' + ', '.join(yours) + '. Each goes into the list '
             'only on that word, at the step of SETUP.md its line above names.')
+    say('')
+    say("For this PC's build.json (python3 -m orchestratorgb.pc.build says where it is, and checks it):")
+    say('')
+    say('  "drawn": ' + json.dumps([name for name, verdict, _ in things if verdict == FOUND]))
     yours = [name for name, verdict, _ in things if verdict == YOUR_WORD]
     if yours:
         say('')

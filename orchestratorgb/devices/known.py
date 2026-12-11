@@ -95,7 +95,7 @@ def _through(receiver):
 K = Known
 ROWS = (
     # fan hub
-    K('iCUE LINK System Hub', 'fan hub', '1b1c:0c3f', 'lsh', ('hubs', 'twelve-fans')),
+    K('iCUE LINK System Hub', 'fan hub', '1b1c:0c3f', 'lsh', ('icue-link-hub', 'twelve-fans')),
     K('iCUE COMMANDER Core', 'fan hub', '1b1c:0c32', 'cc'),
     K('iCUE COMMANDER Core', 'fan hub', '1b1c:0c1c', 'cc'),
     K('iCUE COMMANDER CORE XT', 'fan hub', '1b1c:0c2a', 'ccxt'),
@@ -139,7 +139,7 @@ ROWS = (
     K('HX1000i', 'power supply', '1b1c:1c1e', 'psuhid'),
     K('HX1200i', 'power supply', '1b1c:1c23', 'psuhid'),
     K('HX1500i', 'power supply', '1b1c:1c1f', 'psuhid',
-      note="the app reads a power supply only through an iCUE LINK hub it holds (the part `power-supply`), never over the supply's own USB ids"),
+      note="the app reads a power supply only through an iCUE LINK hub it holds (the part `icue-link-psu`), never over the supply's own USB ids"),
     K('HX750i', 'power supply', '1b1c:1c05', 'psuhid'),
     K('HX850i', 'power supply', '1b1c:1c06', 'psuhid'),
     K('HX1000i', 'power supply', '1b1c:1c07', 'psuhid'),
@@ -149,8 +149,8 @@ ROWS = (
     K('HX1200i', 'power supply', '1b1c:1c27', 'psuhid'),
     K('CORSAIR LINK USB dongle (AXi power supplies)', 'power supply', '1b1c:1c00', 'psudongle'),
     # memory
-    K('G.Skill Trident Z RGB (DDR4)', 'memory', None, None, ('ram',), where=MEMORY_BUS,
-      note="by the person's word only: the sticks are written at fixed places on the bus (ram.py)"),
+    K('G.Skill Trident Z RGB (DDR4)', 'memory', None, None, ('trident-z-rgb-ddr4',), where=MEMORY_BUS,
+      note="only where this PC's config's `ram` names them: the sticks are written at fixed places on the bus (ram.py)"),
     K('VENGEANCE RGB PRO (DDR4)', 'memory', None, 'memory', where=MEMORY_BUS),
     K('VENGEANCE RGB PRO SL (DDR4)', 'memory', None, 'memory', where=MEMORY_BUS),
     K('VENGEANCE RGB RT (DDR4)', 'memory', None, 'memory', where=MEMORY_BUS),
@@ -163,13 +163,13 @@ ROWS = (
     K('DOMINATOR PLATINUM RGB (DDR5)', 'memory', None, 'memory', where=MEMORY_BUS),
     K('DOMINATOR TITANIUM RGB (DDR5)', 'memory', None, 'memory', where=MEMORY_BUS),
     # board
-    K("IT8297, a board's light chip", 'board', '048d:8297', None, ('case-strip', 'board'),
-      note="a strip on its first D_LED header by the person's word (`case-strip`); the board's own light sections on the "
-           'X570 AORUS XTREME alone (`board`)'),
+    K("IT8297, a board's light chip", 'board', '048d:8297', None, ('it8297-strip', 'x570-aorus-xtreme'),
+      note="a strip on its first D_LED header by the person's word (`it8297-strip`); the board's own light sections on the "
+           'X570 AORUS XTREME alone (`x570-aorus-xtreme`)'),
     K("A board's own fan headers", 'board', None, 'motherboard', where=BOARD_FILES),
     # keyboard
-    K('GALLEON 100 SD', 'keyboard', '1b1c:2b0c', None, ('keyboard',)),
-    K('GALLEON 100 SD: its built-in Stream Deck', 'keyboard', '1b1c:2b18', None, ('deck',)),
+    K('GALLEON 100 SD', 'keyboard', '1b1c:2b0c', None, ('galleon-100-sd',)),
+    K('GALLEON 100 SD: its built-in Stream Deck', 'keyboard', '1b1c:2b18', None, ('galleon-100-sd-deck',)),
     K('K65 PRO MINI', 'keyboard', '1b1c:1bd7', 'k65pm'),
     K('K65 RGB MINI', 'keyboard', '1b1c:1bcf', 'k65rm'),
     K('K65 RGB MINI', 'keyboard', '1b1c:1baf', 'k65rm'),
@@ -257,7 +257,7 @@ ROWS = (
     K('M65 PRO RGB', 'mouse', '1b1c:1b2e', 'm65prorgb'),
     K('HARPOON RGB PRO', 'mouse', '1b1c:1b75', 'harpoonrgbpro'),
     K('HARPOON RGB WIRELESS', 'mouse', '1b1c:1b5e', 'harpoonWU'),
-    K('NIGHTSWORD RGB', 'mouse', '1b1c:1b5c', 'nightswordrgb', ('mouse',),
+    K('NIGHTSWORD RGB', 'mouse', '1b1c:1b5c', 'nightswordrgb', ('nightsword-rgb',),
       note='while the app lights it, its DPI and sniper buttons do nothing: the one way known to light it from the PC '
            'leaves them to a program, and the app reads no button (docs/HARDWARE.md, "The mouse, lit by the app itself")'),
     K('GLAIVE RGB PRO', 'mouse', '1b1c:1b74', 'glaivergbpro'),
@@ -288,7 +288,7 @@ ROWS = (
     # mousepad
     K('MM700 RGB', 'mousepad', '1b1c:1b9b', 'mm700',
       note="the app's orchestratorgb/devices/mm700.py goes by the ids of the Extended 3XL alone, 1b1c:1bc9; the one folder speaks to both pads"),
-    K('MM700 RGB Extended 3XL', 'mousepad', '1b1c:1bc9', 'mm700', ('mousepad',)),
+    K('MM700 RGB Extended 3XL', 'mousepad', '1b1c:1bc9', 'mm700', ('mm700-rgb',)),
     K('MM800 RGB POLARIS', 'mousepad', '1b1c:1b3b', 'mm800'),
     # headset
     K('VIRTUOSO RGB WIRELESS XT', 'headset', '1b1c:0a62', 'virtuosorgbXTWU'),
@@ -307,7 +307,7 @@ ROWS = (
     K('VOID ELITE WIRELESS', 'headset', None, 'voideliteW', where=_through('voidelitedongle')),
     K('VOID WIRELESS V2', 'headset', None, 'voidV2W', where=_through('voidV2dongle')),
     # headset stand
-    K('ST100 RGB', 'headset stand', '1b1c:0a34', 'st100', ('headset-stand',)),
+    K('ST100 RGB', 'headset stand', '1b1c:0a34', 'st100', ('st100-rgb',)),
     # game controller
     K('SCUF ENVISION PRO', 'game controller', '2e95:434d', 'scufenvisionproWU'),
     K('SCUF ENVISION PRO V2', 'game controller', '1b1c:3a05', 'scufenvisionproV2WU'),

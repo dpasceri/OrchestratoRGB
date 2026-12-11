@@ -122,11 +122,10 @@ These lights are not in Time Warp, so their light may move, and it moves with th
   1.6 s longer: they wait their turn in the drop that passes down the board;
 - the RAM's swaps go on under the colour, unseen, so the sticks come back wherever the
   trade has got to;
-- at night (22:30 to 09:00, unless this PC's config says otherwise) each keeps its own night rule: the board at 35 %, the RAM
-  at the 11 % its night pairs have. The brightness set for one of them through the API
-  stays too, and one set to a colour of its own there is left alone, as a fan is.
+- the brightness set for one of them through the API stays, and one set to a colour of
+  its own there is left alone, as a fan is.
 
-By day they are at full numbers, and a fan in Time Warp looks about a fifth as bright as
+They stand in the colour at full numbers, and a fan in Time Warp looks about a fifth as bright as
 a normal one (the limits, below), so the RAM and the board look brighter than the
 fans beside them. Nothing is dimmed to hide that. No colour has been checked on these
 lights by itself, and the board's bottom right light has shown a yellow-green as orange
@@ -211,8 +210,8 @@ TIME WARP stands the way. The dial's light ring is the themes' and is unchanged.
 
 Every light is at full brightness while Time Warp is on. The held fans already get all
 there is (the make-up), so the knob would only dim the keyboard, the mouse, the pad,
-the headset stand and the deck's own keys and screen; the case strip and the RAM never
-followed it (nor does the board: those three keep their night rule). The brightness the app saves is not touched: when Time Warp goes off the
+the headset stand and the deck's own keys and screen; the case strip, the RAM and the
+board never follow it. The brightness the app saves is not touched: when Time Warp goes off the
 lights stay at full while the fans rest, then come back to it as the fans fade back to
 the theme (`Warp.brightness`), and the dial is the brightness again. So an app restart
 in the middle (Time Warp is then off) comes back at what the dial last set, never at a

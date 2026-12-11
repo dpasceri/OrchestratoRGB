@@ -6,7 +6,11 @@
 // It says "ready" when the page stands, with the page's own tabs after it ("ready
 // pc,front,back,desk"), then for each line it is given (a picture's first name, like
 // f003) it takes OUT_DIR/f003-<view>.png for every view and says "done". Views are the
-// page's own tabs (the slave's is `second`); a page has those of what its PC has. How
+// page's own tabs (the slave's is `second`); a page has those of what its PC has. The
+// line "places" is no picture: it asks the page where its lights are (its own
+// window.__case, case-view.js) and says it on one line, "places" and the page's JSON,
+// once the page has had its lights' layout and two asks a second apart agree, or
+// "places none" when the page has said nothing whole within PLACES_MS. How
 // Chromium is started, and why a blank page is drawn first, is in AGENTS.md, "Checking".
 // playwright-core and Chromium are taken from the project's own folder for them
 // (orchestratorgb/pc/pictures.py): tools/twin.py hands their two paths over in TWIN_PLAYWRIGHT (the
@@ -70,9 +74,24 @@ for (let attempt = 0; attempt < 5 && !page; attempt++) {
 }
 if (!page) {console.log('failed'); await browser.close(); process.exit(1);}
 console.log(`ready ${(await page.evaluate(() => [...document.querySelectorAll('[data-view]')].map(button => button.dataset.view))).join(',')}`);
+// Where the page's lights are, as its own window.__case says (case-view.js): its JSON, once
+// the page has had its lights' layout and two asks a second apart agree, else 'none'.
+const PLACES_MS = 30000;
+async function places() {
+  let last = null;
+  for (let waited = 0; waited <= PLACES_MS; waited += 1000) {
+    await stopIfSaver();
+    const now = await page.evaluate(() => {const said = window.__case?.places?.(); return said ? JSON.stringify(said) : null;}).catch(() => null);
+    if (now !== null && JSON.parse(now).layout === true && now === last) return now;
+    last = now;
+    await page.waitForTimeout(1000);
+  }
+  return 'none';
+}
 let shown = null;
 for await (const line of createInterface({input: process.stdin})) {
   const name = line.trim();
+  if (name === 'places') {console.log(`places ${await places()}`); continue;}
   if (!/^[a-z0-9-]{1,40}$/.test(name)) continue;
   for (const view of views) {
     await stopIfSaver();

@@ -15,11 +15,12 @@ const {GPUS} = await import(new URL('case-gpus.js', assets));
 const {createCaseKeyboard, KEYBOARD_POSE} = await import(new URL('case-keyboard.js', assets));
 const {createPalmRest} = await import(new URL('case-palm-rest.js', assets));
 
-const PARTS = ['twelve-fans', 'keyboard', 'deck', 'mouse', 'case-strip', 'ram', 'headset-stand', 'mousepad', 'board', 'power-supply', 'card-fans'];
+const PARTS = ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip', 'trident-z-rgb-ddr4', 'st100-rgb',
+  'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu', 'card-fans'];
 // The viewer's word for each made-up PC, as fan_map.desk_of gives it (tests/test_drawings.py holds the two together).
 const EVERYTHING = {parts: PARTS, draws: [...DRAWS]};
 const NOTHING = {parts: [], draws: []};
-const KEYS_AND_MOUSE = {parts: ['keyboard', 'mouse'], draws: ['keyboard', 'mouse']};
+const KEYS_AND_MOUSE = {parts: ['galleon-100-sd', 'nightsword-rgb'], draws: ['keyboard', 'mouse']};
 const TWELVE_FANS = {parts: ['twelve-fans'], draws: ['frame-5000d']};
 const PAGES = [
   {name: 'desktop', aspect: 1600 / 900, free: {top: 54 / 900, bottom: 54 / 900}},
@@ -52,12 +53,12 @@ function showsWhole(plan, name) {
 }
 
 test('the viewer\'s word is read as names, and a viewer that says none is told apart from a PC with nothing', () => {
-  assert.deepEqual(deskSaid({fans: [], desk: {parts: ['keyboard'], draws: ['keyboard', 'monitor']}}), {parts: ['keyboard'], draws: ['keyboard', 'monitor']});
+  assert.deepEqual(deskSaid({fans: [], desk: {parts: ['galleon-100-sd'], draws: ['keyboard', 'monitor']}}), {parts: ['galleon-100-sd'], draws: ['keyboard', 'monitor']});
   assert.deepEqual(deskSaid({desk: {parts: [], draws: []}}), {parts: [], draws: []});
   // what is no name is left out, and a field this page does not know is ignored
-  assert.deepEqual(deskSaid({desk: {parts: ['mouse', 7, null], draws: [{}, 'mouse'], more: true}}), {parts: ['mouse'], draws: ['mouse']});
+  assert.deepEqual(deskSaid({desk: {parts: ['nightsword-rgb', 7, null], draws: [{}, 'mouse'], more: true}}), {parts: ['nightsword-rgb'], draws: ['mouse']});
   // an older viewer answers the fans alone; an answer that is not one says nothing either
-  for (const none of [{fans: []}, {}, null, undefined, 'desk', {desk: null}, {desk: []}, {desk: {parts: ['mouse']}}, {desk: {draws: ['mouse']}}, {desk: {parts: 'mouse', draws: []}}])
+  for (const none of [{fans: []}, {}, null, undefined, 'desk', {desk: null}, {desk: []}, {desk: {parts: ['nightsword-rgb']}}, {desk: {draws: ['mouse']}}, {desk: {parts: 'nightsword-rgb', draws: []}}])
     assert.equal(deskSaid(none), null, JSON.stringify(none));
 });
 
@@ -98,9 +99,10 @@ test('each thing stands by its own name and nothing else brings it', () => {
   // the supply is in the case and the rest is on the keyboard: neither is built without it
   assert.equal(only('power-supply').psu, false); assert.equal(only('frame-5000d', 'power-supply').psu, true);
   assert.equal(only('palm-rest').palmRest, false); assert.equal(only('palm-rest').bare, true);
-  // the supply's readings are the part's, whatever is drawn
-  assert.equal(deskPlan({parts: ['power-supply'], draws: []}).psuReading, true);
-  assert.equal(deskPlan({parts: ['power-supply'], draws: []}).bare, true);
+  // the supply's readings are the part's, whatever is drawn; the drawing of the same name is no part
+  assert.equal(deskPlan({parts: ['icue-link-psu'], draws: []}).psuReading, true);
+  assert.equal(deskPlan({parts: ['icue-link-psu'], draws: []}).bare, true);
+  assert.equal(deskPlan({parts: ['power-supply'], draws: ['frame-5000d', 'power-supply']}).psuReading, false);
   // a name this page does not know is left out and the others stand
   assert.deepEqual(ids(deskPlan({parts: [], draws: ['a-toaster', 'monitor', 7]}).views), ['desk', 'screen']);
   // every name the viewer may say is one this page knows what to do with

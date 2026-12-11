@@ -93,7 +93,7 @@ class OrderTests(unittest.TestCase):
         self.assertEqual(map_order.answer('busy'), {'ok': False, 'error': 'busy'})
 
     def test_a_fans_size_is_the_viewers_own_order_and_no_other_hop_takes_it(self):
-        for size in (140, 120):
+        for size in (140, 200, 120):
             order = dict(SIZE, size=size)
             raw = json.dumps(order).encode()
             self.assertEqual(map_order.parse(raw, own=True), order)
@@ -116,7 +116,7 @@ class OrderTests(unittest.TestCase):
             map_order.values(SIZE)
         self.assertEqual(set(map_order.OWN) & set(beat.FIELDS), set())
         self.assertEqual({name: [field for field, _ in fields] for name, fields in map_order.OWN.items()}, {'size': ['device', 'size']})
-        self.assertEqual(map_order.SIZES, (120, 140))
+        self.assertEqual(map_order.SIZES, (120, 140, 200))
         self.assertGreater(map_order.MAX_BODY, len(json.dumps(dict(SIZE, device='AB12-16'))) + 60)
 
     def test_the_rate_lets_a_burst_through_and_then_ten_a_second(self):
@@ -488,6 +488,10 @@ class ViewerDoorTests(unittest.TestCase):
             self.assertEqual([(d['name'], d['size']) for d in listed], [('AB12-1', 140), ('AB12-2', 120), ('34CD-13', None)])
             event = self.server.stream_machines()['machines'][0]['devices']
             self.assertEqual([(d['name'], d['size']) for d in event], [('AB12-1', 140), ('AB12-2', 120), ('34CD-13', None)])
+            # A 200 is kept as a 140 is.
+            self.assertEqual(self.post(dict(SIZE, size=200), self.own), (200, {'ok': True}))
+            self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'version': 1, 'sizes': {'AB12-1': 200}})
+            self.assertEqual(self.server.read_machines()['machines'][0]['map']['devices'][0]['size'], 200)
             # Saying 120 takes the name out: a fan not named is a 120.
             self.assertEqual(self.post(dict(SIZE, size=120), self.own), (200, {'ok': True}))
             self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'version': 1, 'sizes': {}})
@@ -521,9 +525,9 @@ class ViewerDoorTests(unittest.TestCase):
         path = Path(self.folder.name) / 'other-sizes.json'
         sizes = fan_map.Sizes(path)
         self.assertEqual(sizes.read(), {})                          # no file: nothing said
-        good = {'version': 1, 'sizes': {'AB12-1': 140, '34CD-2': 120}}
+        good = {'version': 1, 'sizes': {'AB12-1': 140, 'AB12-2': 200, '34CD-2': 120}}
         path.write_text(json.dumps(good))
-        self.assertEqual(sizes.read(), {'AB12-1': 140, '34CD-2': 120})
+        self.assertEqual(sizes.read(), {'AB12-1': 140, 'AB12-2': 200, '34CD-2': 120})
         # Anything that is not exactly its shape is as if nothing was said: every fan a 120.
         named = [json.dumps({'version': 1, 'sizes': {name: size}}) for name, size in (
             ('ab12-1', 140), ('AB12-123', 140), ('../fan-layout', 140), ('', 140), ('AB12-1 ', 140),
@@ -791,8 +795,8 @@ class PageTests(unittest.TestCase):
         # And the viewer's own, which only the viewer takes.
         self.assertEqual(map_order.check(SIZE, own=True), SIZE)
 
-    def test_a_fans_size_is_the_owners_word_from_two_buttons_for_a_fan_only(self):
-        # The fan hub tells no size, so it is the owner's to say, as which way a fan blows is: two buttons beside
+    def test_a_fans_size_is_the_owners_word_from_three_buttons_for_a_fan_only(self):
+        # The fan hub tells no size, so it is the owner's to say, as which way a fan blows is: three buttons beside
         # Intake and Exhaust, in their style, for a
         # placed fan only (hidden for the cooler and its cap, and nothing sent for a device that is no fan).
         import re

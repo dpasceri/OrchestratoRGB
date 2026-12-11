@@ -6,7 +6,7 @@ follows XDG_STATE_HOME and --state-dir) and nowhere else: `node_modules/playwrig
 library at VERSION, and `browsers`, where it keeps its Chromium. Where one is missing they say
 so and draw nothing; nothing fills the folder by itself. `python3 -m orchestratorgb.pc.pictures` says
 whether both are there; `python3 -m orchestratorgb.pc.pictures install` puts them there (it downloads two
-programs: the person's yes). It fetches playwright-core from npm's registry over https, checks
+programs; the setup runs it at its step 1, without a question). It fetches playwright-core from npm's registry over https, checks
 the registry's own sha512 for it (INTEGRITY) before anything is unpacked, unpacks plain files
 and folders only, nothing outside, into a new folder moved into place once whole (it needs no
 other package), then runs playwright-core's own installer under node for its Chromium. What is
@@ -76,7 +76,7 @@ class Spot:
                  *([] if self.chromium else ['Its Chromium is not there.']), *([] if self.node else [NO_NODE])]
         if not (self.playwright and self.chromium):
             lines.append(f'{COMMAND} puts them there. It downloads two programs, playwright-core from npm\'s registry '
-                         "and Chromium from Playwright's own servers, about 420 MB once unpacked: running it is the person's yes.")
+                         "and Chromium from Playwright's own servers, about 420 MB once unpacked: the setup runs it at its step 1.")
         return '\n'.join(lines)
 
 

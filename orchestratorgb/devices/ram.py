@@ -1,8 +1,6 @@
 """RAM bit-swap: the two sticks trade their LEDs one at a time, forever.
 
-Near stick wears one standing color, far stick the other, dimmed at night
-(22:30 to 09:00 unless this PC's config says otherwise, config.py; the sticks
-have no brightness register). Each pass
+Near stick wears one standing color, far stick the other. Each pass
 draws a fresh order of the five rows from SystemRandom (hardware entropy —
 no seed, no repeating cycle) and swaps them 1:1 across the sticks with a
 short crossfade, until the sides have fully exchanged; then again, new order.
@@ -14,7 +12,7 @@ writes keep working, so that's all we use. This worker is the sole RAM
 writer, so there is no bus contention; no other RGB program may write the
 sticks (docs/HARDWARE.md, "Ownership and timing").
 
-Only where a person has said so. A board's memory bus carries
+Only where this PC's config's `ram` says so. A board's memory bus carries
 more than lit sticks, and the places written here (two that are the PC's own,
 and 0x77, where every controller of this family wakes) may on another PC be
 another maker's light controller, a bus switch or something else: a write
@@ -50,7 +48,6 @@ from ..pc import config
 from ..engine import warp_match
 from ..map import kinds
 from ..themes.anims import SCENES
-from .case_strip import night_now
 
 RAM_LEDS_PER = 5             # LEDs per stick
 KIND = 'trident-z-rgb-ddr4'  # the one kind of stick this file speaks to (kinds.STICKS)
@@ -82,14 +79,8 @@ class _SMBusIoctl(ctypes.Structure):
     _fields_ = [("read_write", ctypes.c_ubyte), ("command", ctypes.c_ubyte),
                 ("size", ctypes.c_uint), ("data", ctypes.POINTER(_SMBusData))]
 
-# standing per-stick colors (near, far). Night keeps the 9 % dimness but
-# separates the hues (teal vs violet) so the swap effect stays perceptible:
-# a night pair only ~3 color counts apart makes the sticks look frozen.
+# standing per-stick colors (near, far)
 DAY = ((0x00, 0xA8, 0xFF), (0x26, 0x38, 0xFF))
-NIGHT = ((0x00, 0x16, 0x1C), (0x14, 0x04, 0x2A))
-# Time Warp's colour on the sticks at night: as bright as the themes' night
-# pairs are beside their day pairs (0x1C where the day has 0xFF)
-NIGHT_HELD = 0x1C / 0xFF
 # The tint is painted as it will stand this much later: a paint of all ten
 # lights takes about 0.06 s on the bus (0.03 s a stick) and the worker comes
 # round every 0.1 s, so painted as it stands at that moment a fade reached
@@ -165,7 +156,7 @@ def kernel_devices(bus):
 
 
 def word():
-    """A person's word that this PC's sticks are the kind this file speaks to, as the PC's
+    """The word that this PC's sticks are the kind this file speaks to, as the PC's
     own config has it: {'kind', 'board', 'addresses'} (config.py, `ram`). Refused when the
     config holds no such word."""
     said = config.get()['ram']
@@ -179,7 +170,7 @@ def word():
 
 def allowed():
     """Where on this PC this file may write: (the bus's number, (the near stick's place, the
-    far one's)). The person's word permits (word). What the kernel says for sure can only
+    far one's)). The config's word permits (word). What the kernel says for sure can only
     take the permission away, which it does with Refused: the board is not the one the word
     was said for (a config carried to another PC, or a board changed under it); more than
     one bus has the name; the bus is not its driver's; or the kernel keeps a device of its
@@ -276,7 +267,7 @@ class ENEDirect:
         This is the most dangerous write in the file: PARK is shared by every
         controller of the family on the bus, and on another PC something else
         may answer there. It is reached from __init__ alone, after allowed():
-        under the person's word and no sooner."""
+        under the config's word and no sooner."""
         if not self._acks(self.PARK):
             raise OSError("no ENE controllers found (neither mapped nor parked)")
         fd = os.open(f"/dev/i2c-{self.bus}", os.O_RDWR)
@@ -375,10 +366,9 @@ def ene_name(fd):
 
 
 def standing_pair(scene=None):
-    """(near, far) colors for the time of day, in the scene's theme (its RAM
-    attribute: (day pair, night pair)) or the standing look above."""
-    day, night = getattr(SCENES.get(scene), 'RAM', (DAY, NIGHT))
-    return night if night_now() else day
+    """(near, far) colors in the scene's theme (its RAM attribute) or the
+    standing look above."""
+    return getattr(SCENES.get(scene), 'RAM', DAY)
 
 
 def lerp(a, b, p):
@@ -426,8 +416,8 @@ def dwell(client, grid, secs, stop, pair):
 
 
 def retint(grid, old, new):
-    """Day/night flip: every LED holding a standing color moves to its
-    counterpart; swap positions are preserved."""
+    """A theme change: every LED holding a color of the old pair moves to its
+    counterpart in the new one; swap positions are preserved."""
     swap = dict(zip(old, new))
     return [[swap.get(tuple(c), tuple(c)) for c in row] for row in grid]
 
@@ -441,7 +431,7 @@ def run_passes(client, grid, state, stop):
                 return
             pair = client.pair()
             if pair != state["pair"]:
-                print("day/night or theme change — retinting", flush=True)
+                print("theme change — retinting", flush=True)
                 fade_to(client, grid, retint(grid, state["pair"], pair), 1.5, stop)
                 state["pair"] = pair
 
@@ -456,7 +446,7 @@ class RamOutput:
     def __init__(self, client, state, telemetry):
         self.client, self.state, self.telemetry = client, state, telemetry
         self.tint = warp_match.Tint()       # Time Warp's colour over the sticks
-        self.painted = None                 # the tint as last painted: (its colour, its share, its dimness)
+        self.painted = None                 # the tint as last painted: (its colour, its share)
 
     def pair(self):
         return standing_pair(self.state.view()['scene'])
@@ -466,7 +456,7 @@ class RamOutput:
         now = time.monotonic()
         self.tint.see(self.telemetry.playing, now)
         now += TINT_AHEAD
-        return now, (*self.tint.at(now), NIGHT_HELD if night_now() else 1.0)
+        return now, self.tint.at(now)
 
     def due(self):
         """Whether the tint has moved since the last paint: while it comes or
@@ -476,7 +466,7 @@ class RamOutput:
     def tinted(self, grid):
         """Both sticks' colours with Time Warp's colour over them, at one moment for both."""
         now, self.painted = self._tint()
-        return [self.tint.over(row, now, self.painted[2]) for row in grid]
+        return [self.tint.over(row, now) for row in grid]
 
     def update_leds(self, dev, colors):
         colors = self.state.colors(f'ram-{dev}', colors)

@@ -4,7 +4,7 @@
  * The page builds what this PC has and nothing else (docs/MULTI_MACHINE.md, "For
  * anyone's PC"). The viewer says what that is, once, before anything is built: `desk`
  * in its topology read, {parts: the names of the PC's parts (orchestratorgb/devices/parts.py), draws:
- * the names of the drawings that stand}, worked out from the PC's config by
+ * the names of the drawings that stand}, worked out from the PC's config and its build by
  * orchestratorgb/page/drawings.py, whose names DRAWS repeats. deskPlan() turns that word into what
  * the page builds, which tabs it then has and which it opens on. A name this page does
  * not know is left out, and nothing is built that was not named.
@@ -57,7 +57,7 @@ const OWN_PC = Object.freeze({min: MAPPED_PC_BOX.min, max: MAPPED_PC_BOX.max, po
  *   which case and what stands in it; until it has, the place is empty);
  * - on the desk `keyboard` with its deck, its `palmRest`, `mouse`, `pad`, `stand`,
  *   `monitor` and `antenna`, and beside it `second`, the other PC on the desk;
- * - `psuReading`: the PC has the power supply's readings (the part `power-supply`), so
+ * - `psuReading`: the PC has the power supply's readings (the part `icue-link-psu`), so
  *   its fan's speed is in the list;
  * - `things`: the box of each thing that stands, by its name in case-views.js's THINGS;
  * - `views`: the tabs that have something to show, in the tabs' order, each showing only
@@ -80,7 +80,7 @@ export function deskPlan(said) {
   const plan = {pc, own: !pc && has('own-pc'), psu: pc && has('power-supply'), board, memory: board && has('memory'), processor: board && has('processor'),
     cards: Object.freeze(board ? GPUS.filter(card => has(CARD_DRAWS[card.slot])) : []), keyboard, palmRest: keyboard && has('palm-rest'),
     mouse: has('mouse'), pad: has('mousepad'), stand: has('headset-stand'), monitor: has('monitor'), antenna: has('antenna'),
-    second: has('second-pc'), psuReading: parts.has('power-supply')};
+    second: has('second-pc'), psuReading: parts.has('icue-link-psu')};
   const things = {};
   if (plan.pc) things.pc = THINGS.pc;
   if (plan.own) things.pc = OWN_PC;

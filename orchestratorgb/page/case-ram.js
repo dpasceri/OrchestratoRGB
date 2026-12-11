@@ -30,7 +30,7 @@
  * Pure geometry: no DOM, network or hardware access.
  */
 import { kneeScale } from './case-fans.js';
-import { mergeGeometries } from './case-model.js';
+import { mergeGeometries, alongU } from './case-model.js';
 import { DIMM_SLOTS, DIMM_RUN, BOARD_REAR, BOARD_TOP, BOARD_FACE } from './case-board.js';
 
 // Every stick is a standard DDR4 DIMM this long; height and thickness are
@@ -76,9 +76,8 @@ const SEAT = DIMM_RUN.height + .1 - FOOT, BASIS = [[0, 1, 0], [0, 0, 1], [1, 0, 
 const TEXELS = 48, GAIN = 9, GLOW_REACH = 110, GLOW = 320;
 const TAU = Math.PI * 2, ON_TOP = [-Math.PI / 2, 0, 0];
 // An LED's value is its PWM duty: light in proportion to the number, with no
-// screen gamma, so a stick the engine dims to 28 of 255 at night still glows
-// at 11 % of full, as a photograph of a real one shows, not the 1 % a screen colour
-// of 28 would give.
+// screen gamma, so a stick lit at 28 of 255 still glows at 11 % of full, as a
+// photograph of a real one shows, not the 1 % a screen colour of 28 would give.
 const DUTY = Float32Array.from({length: 256}, (_, i) => i / 255);
 const encode = v => Math.round(255 * Math.min(1, Math.max(0, v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)));
 const rgb = c => Array.isArray(c) && c.length === 3 && c.every(v => Number.isInteger(v) && v >= 0 && v <= 255);
@@ -318,4 +317,23 @@ export function paintCaseRam(T, view, source) {
   view.glow.color.setRGB(...mean.map(v => level > 0 ? v / level : 0));
   view.glow.intensity = GLOW * level * kneeScale(level);
   return live;
+}
+
+// Where each light of a lit stick shows, for its light's entry in the lights' layout
+// (`device`): a list for each, in its own order, of its spots, one each. They are spread
+// evenly along the bar from its first LED's end, as fillRamLight spreads them (where the
+// bar's texture says that end is), each at the middle of the bar's height and thickness
+// there ({of: the bar}). None for a stick with no bar, or a layout that does not say
+// how many. Only read.
+export function ramLightSpots(view, device) {
+  const count = device?.led_count;
+  if (!view.material || !Number.isInteger(count) || count < 1) return null;
+  let bar = null;
+  view.root.traverse(object => {if (object.isMesh && object.material === view.material) bar = object;});
+  if (!bar) return null;
+  const p = bar.geometry.attributes.position, lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+  for (let i = 0; i < p.count; i++) for (const [k, axis] of [[0, 1], [1, 2]]) {
+    lo[k] = Math.min(lo[k], p.getComponent(i, axis)); hi[k] = Math.max(hi[k], p.getComponent(i, axis));
+  }
+  return Array.from({length: count}, (_, k) => [{of: bar, at: [alongU(bar.geometry, 0, (k + .5) / count), (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]}]);
 }

@@ -5,8 +5,8 @@
 A module is what is the same on every PC that has it: a part the app drives, a kind of fan
 or of case the map knows, a drawing of a product, a theme's look, a scene of the engine.
 Which of them one PC has, and where each stands there, is that PC's own: its config says
-which parts it has and which things its 3D page draws (config.py), its build where they
-stand and what they are called (build.py). A module that is not here is made by the
+which parts it has (config.py), its build which things its 3D page draws besides, where
+they stand and what they are called (build.py). A module that is not here is made by the
 person's own agent, in its own checkout of the project, as code under the project's checks
 (docs/ADDING.md).
 
@@ -55,14 +55,14 @@ def groups():
     def drawing(name):
         if name in drawings.BROUGHT:
             brought = drawings.BROUGHT[name]
-            return f'{brought.says}. Brought by ' + ' or '.join(f'"{part}"' for part in brought.parts) + ' in "parts"'
+            return f'{brought.says}. Brought by ' + ' or '.join(f'"{part}"' for part in brought.parts) + ' in a config\'s "parts"'
         if name in drawings.CARD_SLOTS:         # which card a slot's drawing is, is a PC's build's (its "cards")
             slot, printed = drawings.CARD_SLOTS[name]
             says = f"a graphics card in that board's {slot} slot ({printed}), of the model a PC's build names for it"
         else:
             says = drawings.SHELF[name].says
         needs = drawings.SHELF[name].needs
-        return f'{says}. Named in "drawn"' + (f'; drawn only with {" and ".join(map(drawings.how, needs))}' if needs else '')
+        return f'{says}. Named in a build\'s "drawn"' + (f'; drawn only with {" and ".join(map(drawings.how, needs))}' if needs else '')
 
     def kind(of):
         count, rings = sum(ring.count for ring in of.rings), len(of.rings)
@@ -70,18 +70,18 @@ def groups():
         return f'{of.name}: {count} lights in {rings} ring{"s" if rings > 1 else ""}; {seen}'
 
     return [
-        ('Device drivers: the parts a config may name in "parts" (orchestratorgb/devices/parts.py), each with the lights it brings, by name '
-         'and how many each has.',
+        ('Device drivers: the parts a config may name in "parts", each by its product (orchestratorgb/devices/parts.py), with the lights '
+         'it brings, by name and how many each has.',
          [(name, f'{part.says}. Lights: {_lights(part.lights)}') for name, part in parts.SHELF.items()]),
         ('Fan kinds the map knows: what a hub may say a device on it is (orchestratorgb/map/kinds.py, KINDS).',
          [(name, kind(of)) for name, of in kinds.KINDS.items()]),
         ("Cases the map knows: what a PC's map may say its case is (orchestratorgb/map/kinds.py, CASES; python3 -m orchestratorgb.map.machine cases).",
          [(name, kinds.ABOUT[name]) for name in kinds.CASES]),
         ("Drawings of product models: what the 3D page can draw, and how each comes to stand on a PC's page "
-         '(orchestratorgb/page/drawings.py).',
+         '(orchestratorgb/page/drawings.py; a build may name in "drawn" those of build.DRAWINGS).',
          [(name, drawing(name)) for name in (*drawings.BROUGHT, *drawings.SHELF)]
          + [(drawings.SECOND_PC, 'a slave beside the desk, with what its own map lists: drawn where this PC is its master and '
-                                 'holds a copy of that map. Named by no config')]),
+                                 'holds a copy of that map. Named by no config or build')]),
         ('The graphics cards the 3D page has a model of: the names a build gives a slot in "cards" (orchestratorgb/pc/build.py, '
          'CARD_MODELS).',
          [(name, drawings.CARDS[name].says) for name in build.CARD_MODELS]),

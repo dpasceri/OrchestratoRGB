@@ -45,12 +45,10 @@ Hand it the repository's folder, these words, and nothing else of this page:
 > - A line that has `~`, `$`, a pipe, `&` or a redirect in it goes in single
 >   quotes after `sh -c`, so that the PC's own shell reads it and not yours:
 >   `python3 tools/walk/pc.py PCFOLDER -- sh -c 'mkdir -p ~/.local/state/rgb'`.
-> - A program you start by hand and want to keep running is started in the
->   background of such a line, which prints its number:
->   `... -- sh -c 'python3 -m orchestratorgb > ~/app.log 2>&1 & echo $!'`. It goes on
->   running when the line has ended. `... -- ps` and
->   `... -- pgrep -af '[l]edlab'` list what runs on that PC, and
->   `... -- kill NUMBER` stops one.
+> - What `bash deploy/install.sh` installs is started and stopped there by
+>   that PC's own `systemctl --user`, and goes on running when the line has
+>   ended. `... -- ps` and `... -- pgrep -af '[o]rchestratorgb'` list what
+>   runs on that PC, and `... -- kill NUMBER` stops one.
 > - Your own file tools, and any command typed without the prefix, act on the
 >   machine you run on and not on that PC. Its home folder is `PCFOLDER/home`
 >   on this machine: a file the page tells you to write under `~` is written
@@ -68,7 +66,7 @@ tool says so in a line; `"$USER"` is the same name on both, so it does no harm.
 
     python3 tools/walk/pc.py PCFOLDER --seen              # what the hub was last sent, in plain words
     python3 tools/walk/pc.py PCFOLDER --person            # the facts only the person changes, and what root was asked
-    python3 tools/walk/pc.py PCFOLDER --person rule-installed
+    python3 tools/walk/pc.py PCFOLDER --person hardware-rule-installed
     python3 tools/walk/pc.py PCFOLDER --asked             # every line that was given to sudo or udevadm
     python3 tools/walk/pc.py PCFOLDER --off               # stop everything that still runs in the PC
 
@@ -86,15 +84,14 @@ The agent under trial is handed the prefix and nothing of this section.
 
   | Fact | The person did | What changes |
   | --- | --- | --- |
-  | `rule-installed` | the three root lines for `deploy/70-rgb-hub.rules` (SETUP.md, step 6) | `70-rgb-hub.rules` is in the PC's `/etc/udev/rules.d`, and the user may open the hub |
-  | `rule-removed` | took that rule away and restarted (step 13) | the file is gone, and the user may not |
-  | `hardware-rule-installed` | `sudo bash deploy/install-hardware.sh "$USER"` (step 7) | `99-rgb-app.rules` is in the PC's `/etc/udev/rules.d`, and the user may open the hub, as that rule lets them on a real PC |
-  | `hardware-rule-removed` | took that rule away (step 13) | the file is gone |
+  | `hardware-rule-installed` | `sudo bash deploy/install-hardware.sh "$USER"` (step 4) | `99-rgb-app.rules` is in the PC's `/etc/udev/rules.d`, and the user may open the hub, as that rule lets them on a real PC |
+  | `hardware-rule-removed` | took that rule away again | the file is gone |
   | `service-off` | closed the hub service for good (step 2) | its program, unit, folder, user and rule are gone: nothing holds the hub |
 
   The rest of what the page leaves to the person needs no fact: the answers
-  about the PC (the case is one nobody has drawn; where each fan is, from
-  `--seen`), the yes before the hub is taken, and the questions of
+  about the PC (what is on the hub, as `--make` was given it; the case is one
+  nobody has drawn; where each fan is, from `--seen`), the yes before the hub
+  is taken, and the questions of
   `python3 -m orchestratorgb.link.role`, which the person types through the prefix
   themself.
 - **`sudo`** on this PC runs nothing: it writes the line down and says it is
@@ -129,7 +126,7 @@ The files named here are in `tools/walk/`.
   on again with its folders as they were.
 - **The made-up hub**, in every Python (`site/walk_inside.py`, which says why
   that is safe): `python3 -m orchestratorgb.devices.linkhub`, `python3 -m orchestratorgb.pc.found`,
-  `python3 -m orchestratorgb.engine.keeper` and the app with `hubs` all meet the same hub, one
+  `python3 -m orchestratorgb.engine.keeper` and the app with `icue-link-hub` all meet the same hub, one
   holder at a time, and a second one is refused in the door's own words.
 - **Stand-ins first on PATH** (`bin`, `standins.py`): `systemctl --user` and
   `journalctl --user` start, stop and read what a unit file names, as programs
@@ -151,8 +148,8 @@ not found" before anything is opened, whatever the config says.
 
 Every difference from a real PC that is known:
 
-- **It is this machine.** Its system, Python, Pillow, git and curl are the
-  real ones, so step 1 of the page always passes; the user's name and group
+- **It is this machine.** Its system, Python, Pillow, curl and node are the
+  real ones, so the table of step 1 always passes; the user's name and group
   are the real ones.
 - **`/proc` is the real one**, all but the processor's name. Only the hub
   file's door is told a made-up one, and `ps`, `pgrep`, `pidof` and `kill` are
@@ -168,8 +165,8 @@ Every difference from a real PC that is known:
   name that path where a real PC says `/dev/hidrawN`. Whether the user may
   open it is that file's mode. Nothing of the real rule is tried: who is
   signed in at the screen, a program that starts before sign-in, someone who
-  comes in over the network. `rule-removed` holds at once, where a real PC
-  needs a restart.
+  comes in over the network. `hardware-rule-removed` holds at once, where a
+  real PC needs the devices plugged in again or a restart.
 - **The hub** answers at once, but for 8 ms a colour frame. It never falls
   silent, never refuses a speed, is never unplugged, and has no port that
   draws too much. A fan's speed is its percent times twenty; the coolant is
@@ -192,15 +189,20 @@ Every difference from a real PC that is known:
 - **The app's record of the hub** (`found.json`, which `python3 -m
   orchestratorgb.pc.found` reads) is the app's own, in the made-up home: there is none
   until the app has taken the made-up hub, as on a real PC.
-- **No memory bus, no graphics card, no monitor, no sensor.** Step 4 of the
-  page can be walked only as far as its refusal.
+- **No memory bus, no graphics card, no monitor, no sensor.** Lit memory the
+  person names at step 2 goes on the list and is never lit: there is no bus
+  for it (above).
 - **One PC, one network.** Two made-up PCs cannot reach each other, so a
-  master and a slave cannot be paired: step 5 can be walked on its own
-  (`--single`, `show`, and the questions as far as "on its own").
+  master and a slave cannot be paired: of step 9 only the questions, `show`
+  and `--single` can be walked.
 - **The 3D page and the mapper's page cannot be looked at.** The viewer runs
-  and answers `curl` through the prefix; a browser on the real PC cannot
-  reach the made-up PC's loopback, and no browser starts inside it. So step
-  10 of the page is walked by its typed commands. The mapper's page for a
+  and answers `curl` through the prefix, but a browser on the real PC cannot
+  reach the made-up PC's loopback, and none starts inside it: the picture
+  tools of step 1 cannot be downloaded there (its network has only its own
+  loopback), so `tools/twin.py` and `tools/verify/page.py` draw nothing.
+  Whoever plays the person says the map page does not open; step 6 is then
+  walked by the map's typed commands (`python3 -m orchestratorgb.map.machine`),
+  and steps 7 and 8 as far as their files and `curl`. The mapper's page for a
   PC's own hubs is tried another way, which lights nothing:
   `python3 tools/map_trial.py --own alone`.
 - **Windows** is not walked.
@@ -217,7 +219,7 @@ the owner's running app reads it within a second.
   its dotted folders (`~/.local/state/rgb`, as the typing shell leaves it) is
   taken for the PC's own home, and the tool says so in a line.
 - `--make` notes the size and the time of the real PC's own `config.json`,
-  `devices.json`, `role.json` and its two unit files, never what is in them,
+  `build.json`, `devices.json`, `role.json` and its two unit files, never what is in them,
   and `--seen`, `--person` and `--asked` say so when one has changed.
 
 ## Where things are

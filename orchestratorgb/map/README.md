@@ -13,5 +13,5 @@ the one to copy; a case is an entry in `CASES` and `ABOUT` there, and a drawing
 ([docs/ADDING.md](../../docs/ADDING.md), "Where each kind of thing goes" and "A case").
 
 Read [docs/MULTI_MACHINE.md](../../docs/MULTI_MACHINE.md),
-"The map" and "The map, as it is built", and [SETUP.md](../../SETUP.md), step 10, for mapping
+"The map" and "The map, as it is built", and [SETUP.md](../../SETUP.md), step 6, for mapping
 a PC's devices.

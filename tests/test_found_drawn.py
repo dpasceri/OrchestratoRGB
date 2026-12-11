@@ -35,7 +35,7 @@ EVERY_DRAWN = [name for name in drawings.NAMES if name not in YOUR_WORD]
 
 
 def drawn_line(lines):
-    """The one line of the command's that is the `drawn` line for a config, as it was printed."""
+    """The one line of the command's that is the `drawn` line for a build, as it was printed."""
     line, = [line for line in lines if line.startswith('  "drawn": ')]
     return line
 
@@ -149,6 +149,12 @@ class CommandTests(Made):
                 contextlib.redirect_stdout(io.StringIO()) as said:
             self.assertEqual(found.main([], drawn=pc.drawn_where(), **where), 0)
         self.assertIn('"drawn": ' + json.dumps(EVERY_DRAWN), said.getvalue())
+        # the `parts` line is for the config and the `drawn` line for the build, each under the file's own heading
+        lines = said.getvalue().splitlines()
+        heads = [at for at, line in enumerate(lines) if line.startswith("For this PC's ")]
+        self.assertEqual([lines[at].split(' (')[0] for at in heads], ["For this PC's config.json", "For this PC's build.json"])
+        self.assertTrue(heads[0] < lines.index(next(line for line in lines if line.startswith('  "parts": '))) < heads[1]
+                        < lines.index(drawn_line(lines)), lines)
         read = {str(path) for path, _ in opened}
         # the drawings' facts were read, from the made-up PC (the memory table is read through pathlib, which these two do not watch)
         self.assertIn(str(pc.cpuinfo), read)

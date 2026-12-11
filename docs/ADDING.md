@@ -27,11 +27,6 @@ took long to work out: how to talk to each part, how the engine lights it and
 how each one is drawn. This page is where that lies and how it was come by.
 It is short on purpose: each file named here says the rest at its own top.
 
-**How far this has been tried:** nobody has added a part by this page on any
-PC but the two the project was built on. Every part on the shelf was added
-by an agent with a person at the PC. The steps for a device on the list were
-written from how the mousepad was added; nobody has followed them yet.
-
 ## Two rules above all
 
 1. **A write to a device nobody has heard is tried with the person looking,
@@ -40,18 +35,18 @@ written from how the mousepad was added; nobody has followed them yet.
    say it to the person, and send the smallest thing: one plain colour, a few
    seconds, then the hand-back. Refuse rather than fight: if another program
    drives the device, stop.
-2. **Where a light is, is known only when a person has seen it.** A count, an
-   order, a place, a turn, which way a fan blows: each is the person's word
-   on a test frame, never worked out. Leave the test frame up until they
-   answer. Ask for a photo when the question is where or which way. Write
-   "seen" only for what they checked; their words and the day belong in that
-   PC's notes, not in a page ([AGENTS.md](../AGENTS.md), "What goes in the
-   repository, and what stays on the PC").
+2. **Which light is which is what a person sees.** How many lights a device
+   has, their order, a fan's turn, which way it blows: each is the person's
+   word on a test frame. Leave the test frame up until they answer. Ask for a
+   photo when the question is where or which way. Where a thing stands on the
+   desk is their plain words, checked on the picture ("A drawing of a part",
+   below). Write "seen" only for what they checked; their words and the day
+   belong in that PC's notes, not in a page ([AGENTS.md](../AGENTS.md), "What
+   goes in the repository, and what stays on the PC").
 
-What can do harm stays code with its checks, and is not this page's to
-loosen: the memory bus's lock (`orchestratorgb/devices/ram.py`), a pump's and a fan's floors
-(`orchestratorgb/devices/linkhub.py`), the keyboard's typing interface (`deploy/99-rgb-app.rules`),
-the line between PCs.
+Fans and pumps never go to zero. What keeps a PC safe stays code with its
+checks, and is not this page's to loosen: the keyboard's typing interface
+(`deploy/99-rgb-app.rules`) and the line between PCs.
 
 ## A device on the list as `not yet`
 
@@ -145,8 +140,9 @@ order; each step needs only the ones before it.
    (`tests/test_mm700.py`, `MadeUpPC`: a made-up `/sys`, `/dev` and `/proc`),
    so every byte the file would send is known before a real device gets one.
 6. **Give it its place in the app.** The first row of the table under "Where
-   each kind of thing goes" names every file: the part on the shelf
-   (`orchestratorgb/devices/parts.py`, after the last part that brings lights), how it is
+   each kind of thing goes" names every file: the part on the shelf, named by
+   its product as the others are (`orchestratorgb/devices/parts.py`, after the
+   last part that brings lights), how it is
    found (`USB` in `orchestratorgb/pc/found.py`), its worker in the engine, the
    description of its lights, and a fake of it for the whole-app check.
 7. **Add the one line for its node** to `deploy/99-rgb-app.rules`: the app's
@@ -200,6 +196,9 @@ words for it in `ABOUT` beside it.
 - The numbers come from the maker's own table or drawing of the case (its
   outer size, where each fan mount is), or from a ruler with the person at
   the PC. The comment over the entry says which, and what is an estimate.
+- The same table says which fan sizes each place takes (120, 140 or 200 mm).
+  A place has no word for that yet: the comment over the entry says it, and
+  where the case needs more, fit the tool to it.
 - The patterns are the two entries there: one written from a maker's table,
   and `plain`, a box of rows on one step.
 - Where another PC leads this one, the entry goes into both PCs' checkouts: a
@@ -231,10 +230,6 @@ the plain case's two alike; a new case gets the same short test).
   code, not a line in a table: read the file's top first, and draw every tab
   old against new when it is done (`python3 tools/verify/page.py compare`).
 
-**How far this has been tried:** the two cases there were made by the
-project's own agents with a person at the PC. Nobody has made a third by
-this page.
-
 ## A theme
 
 Three themes are there. A person may want one changed, or more of them, and
@@ -242,7 +237,9 @@ nothing limits how many.
 
 - **Whoever designs one sees the whole picture first**, and checks its own
   work by pictures ([AGENTS.md](../AGENTS.md), "The lights and the engine"):
-  `python3 tools/twin.py map` is the map asked fresh, and
+  `python3 tools/twin.py map` is the map asked fresh, with where the 3D page
+  draws each light, the things on the desk too (it starts a headless browser
+  to read the page, as `look` does), and
   `python3 tools/twin.py look` is the drawn PC to paint on, which gives
   pictures back and changes no real light. Then the person sees it on the
   real PC and says what they see.
@@ -263,13 +260,12 @@ nothing limits how many.
   and looks"). A new theme is in as many of them as the person wants it
   shown on.
 
-**How far this has been tried:** nobody has added a fourth theme by this
-page.
-
 ## A drawing of a part
 
 A drawing is a module like a driver, and is made the same way: in the
-person's own checkout, under the checks.
+person's own checkout, under the checks. Each part the project has not drawn
+is drawn as a file of its own, so the next person with that part has it too
+([SETUP.md](../SETUP.md), step 7).
 
 - **Its file** is `orchestratorgb/page/case-<thing>.js`: geometry alone, no page, network
   or device, in the page's millimetres (+X toward the case's front, +Y up, +Z
@@ -281,7 +277,10 @@ person's own checkout, under the checks.
   (`ANTENNA_DIMENSIONS`), where it stands (`ANTENNA_POSE`) and its card
   (`ANTENNA_INFO`, and `antennaStatus` for what the card says of it now); a
   lit thing also paints its lights from the stream (`paintCaseStand` in
-  `orchestratorgb/page/case-stand.js`).
+  `orchestratorgb/page/case-stand.js`) and says where on it each light shows
+  (`standLightSpots` there, gathered by `lightPlaces` in
+  `orchestratorgb/page/case-lights.js`): that is where
+  `python3 tools/twin.py map` reads its lights' spots.
 - **Its name** goes on the shelf of drawings, `orchestratorgb/page/drawings.py`: in
   `BROUGHT` where a part brings it, in `SHELF` with what it `needs` where the
   app lights nothing of it. The page's own files take the same name, as
@@ -296,8 +295,11 @@ person's own checkout, under the checks.
   `cards`. A new spot is a new name in a part of the build: `orchestratorgb/pc/build.py`
   says what each name is, `orchestratorgb/pc/sample-build.json` has a value for each,
   and `orchestratorgb/page/case-build.js` is the page's copy of the sample, as
-  `fan_map.build_module` writes it. The person's own numbers go into their
-  PC's `build.json` ([SETUP.md](../SETUP.md), step 12).
+  `fan_map.build_module` writes it.
+- **A thing on the desk is drawn from the person's words** ("the stand is
+  left of the case"): you place it, they check the picture, and the spots of
+  its lights are read off the drawing (`python3 tools/twin.py map`). Where it
+  stands goes into their PC's `build.json` ([SETUP.md](../SETUP.md), step 7).
 - **Its entry** goes into [PARTS.md](PARTS.md): what it is, its file, what it
   is traced from, what is an estimate and how it is lit. A maker's name or
   mark on it goes into [MARKS.md](MARKS.md).
@@ -336,7 +338,7 @@ person's own checkout, under the checks.
 
 | The thing | Where it goes | Read as the pattern | What the checks ask |
 | --- | --- | --- | --- |
-| A device the app lights | The one file that speaks to it, `orchestratorgb/devices/<device>.py`: find it, open it, `send(payload)`, `close(restore)`. Its name, lights and one-line description on the shelf, `orchestratorgb/devices/parts.py`, after the last part that brings lights. How it is found without touching it, in `orchestratorgb/pc/found.py`. Its place in the engine (`engine.Peripheral`) and its lights' description (`orchestratorgb/map/lighting_layout.py`). On Linux a line for its node in `deploy/99-rgb-app.rules`. | `orchestratorgb/devices/st100.py`, the smallest: software mode, nine colours, back to its own lighting | `tests/test_parts.py` and `tests/test_found.py` hold the shelf and the finding. `tests/test_loads_anywhere.py`: the file loads on a PC without the device, and on Windows. The whole app on fake devices needs a fake of it in `tools/verify/fakes.py`, in a commit of its own before the device's. `python3 tools/verify/regress.py` holds the bytes a driver sends. A row in [PARTS.md](PARTS.md) |
+| A device the app lights | The one file that speaks to it, `orchestratorgb/devices/<device>.py`: find it, open it, `send(payload)`, `close(restore)`. Its name (its product's, as `mm700-rgb`), lights and one-line description on the shelf, `orchestratorgb/devices/parts.py`, after the last part that brings lights. How it is found without touching it, in `orchestratorgb/pc/found.py`. Its place in the engine (`engine.Peripheral`) and its lights' description (`orchestratorgb/map/lighting_layout.py`). On Linux a line for its node in `deploy/99-rgb-app.rules`. | `orchestratorgb/devices/st100.py`, the smallest: software mode, nine colours, back to its own lighting | `tests/test_parts.py` and `tests/test_found.py` hold the shelf and the finding. `tests/test_loads_anywhere.py`: the file loads on a PC without the device, and on Windows. The whole app on fake devices needs a fake of it in `tools/verify/fakes.py`, in a commit of its own before the device's. `python3 tools/verify/regress.py` holds the bytes a driver sends. A row in [PARTS.md](PARTS.md) |
 | A kind of fan, cooler or pump on a hub | What the hub calls it, its lights and whether it is a pump: `KINDS` in `orchestratorgb/devices/linkhub.py`. Its rings of lights for the map: `KINDS` and `OF_HUB` in `orchestratorgb/map/kinds.py` | `qx` in `orchestratorgb/map/kinds.py`, which is seen; `rx` there, which says what nobody has seen | `tests/test_linkhub.py`, `tests/test_machine.py`. A pump keeps its floor: an unknown model of a known kind is taken for that kind "so that a pump is never missed" |
 | A case ("A case", above) | Its places for a fan, in millimetres, and which way is out at each: `CASES` and `ABOUT` in `orchestratorgb/map/kinds.py`. Its model for the pages, `orchestratorgb/page/case-<name>.js`, with the same places | `orchestratorgb/page/case-plain.js`, the smallest; `orchestratorgb/page/case-7000d.js`, a traced one | `tests/test_machine.py` holds the plain case's model and places alike (a new case gets the same short test); `tests/test_case_plain.mjs` |
 | A drawing for the 3D page | The model, `orchestratorgb/page/case-<thing>.js`. Its name on the shelf of drawings, `orchestratorgb/page/drawings.py`: in `BROUGHT` when a part brings it, in `SHELF` with what it `needs` when the app lights nothing of it. The same name in the page's own list, `DRAWS` in `orchestratorgb/page/case-desk.js`. How it is found, in `found.look_drawn` | `orchestratorgb/page/case-stand.js` for a lit thing on the desk; `orchestratorgb/page/case-antenna.js` for one that is only drawn | `tests/test_drawings.py`, `tests/test_found_drawn.py`, `tests/test_case_desk.mjs`. A new part is built in its own guard: one that cannot be built is left out and the rest of the page stands. `python3 tools/verify/page.py compare` draws every tab, old against new. A maker's name or mark on it goes into [MARKS.md](MARKS.md) |
@@ -366,11 +368,12 @@ steps in full.
 6. Write down what was seen, measured and only read: at the file's top, and
    as a row in [PARTS.md](PARTS.md). The person's words and the day go into
    that PC's notes.
-7. A new part's name goes into that PC's `config.json` by hand
+7. A new part's name goes into that PC's `config.json`, in `parts`, by hand
    (`python3 -m orchestratorgb.pc.config check`), or `python3 -m orchestratorgb.pc.found` learns to
-   find it. Where it stands on that PC, and what it is called there, go into
-   that PC's `build.json` (`python3 -m orchestratorgb.pc.build` says whether it is
-   whole).
+   find it. A new drawing of a thing the app lights nothing of goes into that
+   PC's `build.json`, in `drawn`. Where it stands on that PC, and what it is
+   called there, go into the same `build.json` (`python3 -m orchestratorgb.pc.build`
+   says whether it is whole).
 
 [AGENTS.md](../AGENTS.md) holds the project's rules for whoever changes it.
 Read its top, "One project" and "Checking" before a first change.

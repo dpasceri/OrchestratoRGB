@@ -123,7 +123,7 @@ def describe(device_id, led_count):
         item.update(kind='mousepad', name='MM700 RGB mousepad', led_names=list(mm700.LED_NAMES))
     elif device_id == 'case-strip':
         # its name is this PC's own (build.py); its lengths are not: they are what the chip is sent (case_strip.py)
-        item.update(kind='strip', name=build.get()['names']['case-strip'], zones=zones(
+        item.update(kind='strip', name=build.get()['names']['it8297-strip'], zones=zones(
             [('strip', 13), ('downstream', led_count - 13,
                              {'mapped': False, 'note': 'After the strip: positions 13 and 14 show at the left end of the front light line, the rest are not seen'})]))
     elif device_id == 'board':

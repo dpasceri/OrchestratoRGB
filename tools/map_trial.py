@@ -18,7 +18,7 @@ Only the lights are missing: nothing here shows a test picture on a fan.
 
 With --own the app also says it drives hubs of its own (ownshow.Shown, over a stand-in
 for its keeper that holds no hub: Held), with a map of this PC's own in a folder of its
-own, and the viewer is told its PC has the part `hubs`. The path of a click for that PC
+own, and the viewer is told its PC has the part `icue-link-hub`. The path of a click for that PC
 is the real one too, and shorter: page -> viewer -> app -> this PC's own machine.Mapper
 -> its two files. It goes on no line; with `alone` none is even made. At the end this
 says what that map holds.
@@ -109,7 +109,7 @@ def main(argv=None, say=print):
         app = AppServer((LOOP, 0), AppAPI(State(Path(folder) / 'settings.json'), Telemetry(), hardware=False, slaves=slaves, own=own))
         viewer = ViewerServer((LOOP, args.port), f'http://{LOOP}:{app.server_port}', layout_path=Path(folder) / 'layout.json',
                               sizes_path=Path(folder) / 'sizes.json', display_path=Path(folder) / 'displays.json',
-                              **({'has': {'parts': ['hubs'], 'drawn': [], 'second': args.own == 'master'}} if args.own else {}))
+                              **({'has': {'parts': ['icue-link-hub'], 'drawn': [], 'second': args.own == 'master'}} if args.own else {}))
         threads = [threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True) for server in (app, viewer)]
         for thread in threads:
             thread.start()

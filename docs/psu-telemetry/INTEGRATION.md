@@ -8,7 +8,7 @@ once per second:
 
 `~/.local/state/rgb-psu/telemetry.json`
 
-It is written only on a PC whose config names the part `power-supply`
+It is written only on a PC whose config names the part `icue-link-psu`
 (`orchestratorgb/devices/parts.py`).
 
 Reopen the file for every read. For a container, mount its parent directory

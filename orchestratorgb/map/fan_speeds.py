@@ -38,6 +38,7 @@ MEASURED = {
     ('lx', 120): ((20, 403), (30, 658), (40, 903), (50, 1154), (60, 1406), (70, 1658), (80, 1909), (90, 2156), (100, 2406)),
 }
 SIZE = 120                  # a fan nobody gave a size is a 120 (map_order.SIZES)
+SIZES = (120, 140, 200)     # the sizes its owner can say it is, in mm; one nobody measured has no speed here
 # A graphics card's own fans at their most, by the card's kind in the map: (how many fans, the speed
 # of each). No dial moves them, so they are in no speed the dial's gauge shows; only Tornado Mode
 # puts them there, and only its total counts them. The aorus figure was read from one such card's
@@ -116,12 +117,12 @@ class Second:
 
 
 def sizes(path):
-    """The fans' sizes the owner said on the mapper's page, {a device's name: 120 | 140},
-    as the viewer keeps them (fan_map.Sizes). Read only; {} when there is no such file
-    or it is not one."""
+    """The fans' sizes the owner said on the mapper's page, {a device's name: one of
+    SIZES}, as the viewer keeps them (fan_map.Sizes). Read only; {} when there is no such
+    file or it is not one."""
     try:
         with open(path, encoding='utf-8') as kept:
             value = json.loads(kept.read())
-        return {str(name): size for name, size in value['sizes'].items() if size in (120, 140)}
+        return {str(name): size for name, size in value['sizes'].items() if size in SIZES}
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return {}           # RecursionError: a file nested too deep to read is not one either

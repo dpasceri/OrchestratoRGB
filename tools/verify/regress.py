@@ -59,6 +59,7 @@ old side was. Exit 0: nothing differs that was not expected; 1: something did, o
 surface could not be compared; 2: the command was wrong; 130 or 143: the run was stopped.
 """
 from array import array
+import ast
 from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -161,24 +162,66 @@ HALF_MAP = tuple(row if row[0] != '34CD-4' else row[:3] + (None,) * 4 for row in
 # The made-up PC's own config (config.json in its state folder, ledlab/config.py): the deck's
 # three launcher keys. An older tree has them written
 # into shortcuts.py (SHORTCUT_KEYS, the same three) and does not read the file's launchers.
-# And every part the project knows, by name: the made-up PC has them all,
-# so that every surface is drawn. A tree that drives every part whatever a config says does not
-# read the list (one whose config knows no `parts` says so in a line and goes on as it did).
-# And every drawing of a thing the app lights nothing of, by name (`drawn`): the made-up PC's
-# page draws them all. A tree whose page draws the whole desk on any PC
-# does not read the list (one whose config knows no `drawn` says so in a line and goes on).
-# It is written out here and again in tools/verify/fakes.py, on purpose: tests/test_parts.py and
+# And every part the project knows, by name (each by its product: ledlab/parts.py): the made-up
+# PC has them all, so that every surface is drawn. A tree that drives every part whatever a
+# config says does not read the list (one whose config knows no `parts` says so in a line and
+# goes on as it did). A tree from before the parts were named by their products is written the
+# list in the names it has for them (NAMED_BEFORE, made_up).
+# And the made-up PC's own build (build.json in its state folder, ledlab/build.py): every
+# drawing of a thing the app lights nothing of, by name (`drawn`): the made-up PC's page draws
+# them all. A tree whose build holds no `drawn` is written them in its config, where such a tree
+# read them (made_up); a tree whose page draws the whole desk on any PC does not read the list
+# (one whose config knows no `drawn` says so in a line and goes on).
+# They are written out here and again in tools/verify/fakes.py, on purpose: tests/test_parts.py and
 # tests/test_drawings.py read each from its file's text, without loading the file, and hold both
 # and the tests' own made-up PC (tests/sample.py) to the two shelves. fakes.py's has a person's
 # word for the memory sticks besides, for the stand-in it lights; nothing here writes to a stick.
 SAMPLE_CONFIG = {'launchers': [{'picture': 'claude', 'run': ['gtk-launch', 'com.anthropic.Claude']},
                                {'picture': 'terminal', 'run': ['ptyxis', '--new-window']},
                                {'picture': 'chatgpt', 'run': ['gtk-launch', 'chatgpt']}],
-                 'parts': ['twelve-fans', 'keyboard', 'deck', 'mouse', 'case-strip', 'ram', 'headset-stand',
-                           'mousepad', 'board', 'power-supply', 'card-fans'],
-                 'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
-                           'monitor', 'palm-rest', 'antenna']}
+                 'parts': ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip',
+                           'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu', 'card-fans']}
+SAMPLE_BUILD = {'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
+                          'monitor', 'palm-rest', 'antenna']}
+# Each part's name in a tree from before the parts were named by their products, by its name now
+# (the two that are no product, twelve-fans and card-fans, kept theirs).
+NAMED_BEFORE = {'galleon-100-sd': 'keyboard', 'galleon-100-sd-deck': 'deck', 'nightsword-rgb': 'mouse',
+                'it8297-strip': 'case-strip', 'trident-z-rgb-ddr4': 'ram', 'st100-rgb': 'headset-stand',
+                'mm700-rgb': 'mousepad', 'x570-aorus-xtreme': 'board', 'icue-link-psu': 'power-supply',
+                'icue-link-hub': 'hubs'}
 LAUNCH_KEYS = {3 + n: (entry['picture'], entry['run']) for n, entry in enumerate(SAMPLE_CONFIG['launchers'])}
+
+
+def _listed(root, old, name):
+    """The names a file of the tree at `root` lists at its top as `name` (a dict's keys, or a
+    tuple's or a list's items), read from its text and never loaded: () where the tree has no
+    such file, or the file no such name. `old` names the file as it was before the moves."""
+    found = app_files.path(root, old)
+    if found is None:
+        return ()
+    try:
+        body = ast.parse((Path(root) / found).read_text(encoding='utf-8')).body
+    except (OSError, SyntaxError, ValueError):
+        return ()
+    for node in body:
+        if isinstance(node, ast.Assign) and any(getattr(target, 'id', None) == name for target in node.targets):
+            items = node.value.keys if isinstance(node.value, ast.Dict) else getattr(node.value, 'elts', ())
+            return tuple(item.value for item in items if isinstance(item, ast.Constant))
+    return ()
+
+
+def made_up(root):
+    """The made-up PC's config.json and build.json (None: it has none) as the tree at `root`
+    reads them: SAMPLE_CONFIG and SAMPLE_BUILD, where its shelf names the parts by their
+    products and its build holds `drawn`; for an older tree, the parts by the names its shelf
+    has for them (NAMED_BEFORE) and the drawings in the config, where it read them then."""
+    config = dict(SAMPLE_CONFIG)
+    shelf = _listed(root, 'ledlab/parts.py', 'SHELF')
+    if shelf and not set(config['parts']) <= set(shelf):
+        config['parts'] = [NAMED_BEFORE.get(name, name) for name in config['parts']]
+    if 'drawn' in _listed(root, 'ledlab/build.py', 'PARTS'):
+        return config, dict(SAMPLE_BUILD)
+    return {**config, **SAMPLE_BUILD}, None
 
 
 def launch_keys(shortcuts):
@@ -221,11 +264,9 @@ class Clock:
     """The clock a surface's code reads. A side's time.monotonic(), time.time() and
     time.localtime() all read `now`, which the surface moves itself, and time.sleep()
     moves it on instead of waiting; while nothing moves it, every read gives the same
-    moment. `unix` is 2026-11-15 19:00 in the sides' time zone (UTC, side_env), day by
-    the night rule the RAM and the case strip share; MIDNIGHT is that day's start."""
+    moment. `unix` is 2026-11-15 19:00 in the sides' time zone (UTC, side_env)."""
     now = 1000.0
     unix = 1_794_769_200.0
-    MIDNIGHT = 1_794_700_800.0
 
 
 def held_clock():
@@ -1380,7 +1421,7 @@ def draw_warp_lights(out, shard, frames):
                 playing = ('ember', 0.0, 1.0, warp.choice, warp.turn, None)
                 tint.see(playing, now)
                 out.value((warp_match.chosen(playing), tint.at(now), tint.step(now)), label)
-                out.lights(tint.over(moving_strand(now, 5), now, 0.8), label)
+                out.lights(tint.over(moving_strand(now, 5), now), label)
 
 
 @surface('backdrops', ('backdrops', 'engine', 'anims'),
@@ -1683,13 +1724,19 @@ def draw_answers(out, shard, frames):
         lighting_layout.DMI_TABLE = Path(os.getcwd()) / 'dmi-table'
     Clock.now = 1000.0
     # (the PC, its parts, what its viewer is told it has, whether its devices are seen). One is the
-    # made-up PC of the side's own config.json, read as the app and the viewer read it when they start
-    # (app.py, fan_map.main). The other is what a config makes of the keyboard alone with every drawing
-    # named: of those, the ones that stand without the case, the board or the fans.
+    # made-up PC of the side's own config.json and build.json, read as the app and the viewer read them
+    # when they start (app.py, fan_map.main). The other is the keyboard alone, by the side's own name for
+    # its part, with every drawing named: of those, the ones that stand without the case, the board or the
+    # fans. A tree whose config names the drawings checks them there; a later one's viewer works it out.
     every = config.get()
-    alone, _ = config.check({'parts': ['keyboard'], 'drawn': list(every['drawn'])})
-    pcs = (('a keyboard alone', alone['parts'], {'parts': list(alone['parts']), 'drawn': list(alone['drawn']), 'second': False},
-            False),
+    keyboard = 'galleon-100-sd' if 'galleon-100-sd' in config.parts.NAMES else 'keyboard'
+    if 'drawn' in every:
+        alone, _ = config.check({'parts': [keyboard], 'drawn': list(every['drawn'])})
+        drawn = alone['drawn']
+    else:
+        alone, _ = config.check({'parts': [keyboard]})
+        drawn = fan_map.build.get()['drawn']
+    pcs = (('a keyboard alone', alone['parts'], {'parts': list(alone['parts']), 'drawn': list(drawn), 'second': False}, False),
            ('every part', every['parts'], fan_map.has_now, True))
     for name, parts, has, seen in pcs:
         lights = state.State(Path(os.getcwd()) / 'answers' / name / 'settings.json', parts)
@@ -3187,11 +3234,25 @@ def draw_engine(out, shard, frames):
                held['controls'].pad), 'the deck as left')
 
 
+def undimmed(call):
+    """What else an older tree, from before the night dimming went, hands `call` (case_strip's board_wanted,
+    Register.frame and readout_tail): how dim its clock made the light, full here. Nothing
+    for a tree since, whose case strip and board no clock dims."""
+    import inspect
+    return {'dim': 1.0} if 'dim' in inspect.signature(call).parameters else {}
+
+
+def by_day(pair):
+    """A theme's RAM pair by day: an older tree, from before the night dimming went, keeps (day pair, night pair),
+    one since keeps the day pair alone."""
+    return pair[0] if isinstance(pair[0][0], (tuple, list)) else pair
+
+
 @surface('case-lights', ('board', 'case_strip', 'ram', 'anims', 'state'),
          "the case's other lights in every scene and new look: the board's three sections "
          "(board.py, case_strip.board_wanted in every mode), the case strip's 13 lights tick by tick "
          "(case_strip.Register, its entropy seeded here), its readout tail, the RAM's pairs and fades, "
-         "the night rule at the edges of the night, and every scene's palette", weight=1.0,
+         "and every scene's palette", weight=1.0,
          optional=('rig',))
 def draw_case_lights(out, shard, frames):
     import random
@@ -3210,53 +3271,45 @@ def draw_case_lights(out, shard, frames):
                 out.numbers([board.level(programme, since) for programme in programmes
                              for since in (0.0, 0.3, 1.1, 2.9, 7.7)], f'{name} at {now} s, dimmed to {dim}: levels')
     out.channel('board wanted')
-    lit = Lit(state.State)
+    lit, full = Lit(state.State), undimmed(case_strip.board_wanted)
     for name in ('beads', 'ember', 'firefly', 'cycle'):
         for setting in ({'mode': 'scene', 'brightness_percent': 100}, {'mode': 'scene', 'brightness_percent': 60},
                         {'mode': 'solid', 'color': [255, 64, 0], 'brightness_percent': 40}, {'mode': 'off'},
                         {'mode': 'pixels', 'pixels': [[1, 2, 3], [40, 50, 60], [255, 128, 0]]}):
             settings = {'scene': name, 'lighting': {'board': setting}}
             for held in (None, (255.0, 64.0, 0.0)):
-                out.value(case_strip.board_wanted(lit, settings, 12.5, 0.9, anims.scene_palette(name), held),
+                out.value(case_strip.board_wanted(lit, settings, 12.5, pal=anims.scene_palette(name), held=held, **full),
                           f'{name}, {canon(setting)}, held {held}')
-    out.channel('night rule')
-    day = Clock.unix
-    try:
-        for hours, minutes in ((3, 0), (8, 59), (9, 0), (14, 0), (22, 29), (22, 30), (23, 59)):
-            Clock.unix = Clock.MIDNIGHT + 3600 * hours + 60 * minutes - Clock.now
-            out.value((case_strip.night_now(), [ram.standing_pair(name) for name in sorted(kept)]),
-                      f'{hours:02d}:{minutes:02d}')
-    finally:
-        Clock.unix = day
     out.channel('palettes')
     for name in sorted(kept | news):
         made = (kept | news)[name]
         out.lights([getattr(made, 'palette', anims.scene_palette(name))(i / 100) for i in range(101)], name)
     out.channel('ram')
     for name in sorted(kept | news):
-        out.value(getattr((kept | news)[name], 'RAM', (ram.DAY, ram.NIGHT)), name)
-    out.value(ram.standing_pair(), 'the standing pair now (day)')
+        out.value(by_day(getattr((kept | news)[name], 'RAM', ram.DAY)), name)
+    out.value(ram.standing_pair(), 'the standing pair')
     out.channel('ram fades')
-    for name, (near, far) in (('day', ram.DAY), ('night', ram.NIGHT)):
-        grid = [[near] * 5, [far] * 5]
-        sticks = Sticks()
-        ram.fade_to(sticks, [row[:] for row in grid], [[far] * 5, [near] * 5], 0.6, False)
-        out.lights(sticks.shown, f'the two sticks swapping, {name}')
-        out.value(ram.retint(grid, ram.DAY, ram.NIGHT), f'{name} turned to night')
+    near, far = ram.DAY
+    grid = [[near] * 5, [far] * 5]
+    sticks = Sticks()
+    ram.fade_to(sticks, [row[:] for row in grid], [[far] * 5, [near] * 5], 0.6, False)
+    out.lights(sticks.shown, 'the two sticks swapping')
+    for name in sorted(kept):
+        out.value(ram.retint(grid, ram.DAY, ram.standing_pair(name)), f'turned to {name}')
     out.channel('strip')
     for name in ('a theme from next year', 'beads', 'ember', 'firefly'):
         palette, flip = anims.scene_palette(name), name in getattr(case_strip, 'FLIPPED', ())
-        for dim in (1.0, case_strip.NIGHT_DIM):
-            install(case_strip, 'rng', random.Random(SEED))      # its hardware entropy, seeded for the comparing
-            register = case_strip.Register()
-            for k in range(max(1, frames // 4)):
-                register.tick(1000.0 + k * 0.125)
-                out.lights(register.frame(dim, palette, flip), f'{name}, dimmed to {dim}: tick {k}')
+        install(case_strip, 'rng', random.Random(SEED))      # its hardware entropy, seeded for the comparing
+        register = case_strip.Register()
+        full = undimmed(register.frame)
+        for k in range(max(1, frames // 4)):
+            register.tick(1000.0 + k * 0.125)
+            out.lights(register.frame(pal=palette, flip=flip, **full), f'{name}: tick {k}')
     out.channel('strip tail')
+    full = undimmed(case_strip.readout_tail)
     for name in ('beads', 'ember', 'firefly'):
-        for dim in (1.0, 0.35):
-            for t in (0.1, 0.55, 1.0):
-                out.value(case_strip.readout_tail(dim, 51, t, anims.scene_palette(name)), f'{name}, {dim}, {t}')
+        for t in (0.1, 0.55, 1.0):
+            out.value(case_strip.readout_tail(n=51, t=t, pal=anims.scene_palette(name), **full), f'{name}, {t}')
     out.numbers([case_strip.readout_target(state) for state in range(0, 8192, 97)], 'readout targets')
 
 
@@ -3416,15 +3469,19 @@ def export(repo, revision, into, workers=1):
     return into, short
 
 
-def prepare(folder):
+def prepare(folder, root):
     """A side's own folder: its home and state folders, with the fixed fan layout, the made-up
-    PC's config (the side's own file, as a PC's is) and the memory table."""
+    PC's config and build (the side's own files, as a PC's are, in the words of the tree at
+    `root`: made_up) and the memory table."""
     for sub in ('home', 'state/rgb', 'cache', 'config', 'data', 'runtime'):
         (folder / sub).mkdir(parents=True, exist_ok=True)
     (folder / 'state' / 'rgb' / 'fan-layout.json').write_text(json.dumps(FAN_LAYOUT, indent=1) + '\n')
+    said, built = made_up(root)
     config = folder / 'state' / 'rgb' / 'config.json'
-    config.write_text(json.dumps(SAMPLE_CONFIG, indent=1) + '\n')
+    config.write_text(json.dumps(said, indent=1) + '\n')
     config.chmod(0o600)
+    if built is not None:
+        (folder / 'state' / 'rgb' / 'build.json').write_text(json.dumps(built, indent=1) + '\n')
     (folder / 'dmi-table').write_text(DMI_TABLE)
 
 
@@ -3492,7 +3549,7 @@ def spawn(tool, tree, unit, frames, run, side, legacy):
     with Live.lock:
         if Live.stopped:
             raise Stopped(Live.code or 130)
-        prepare(folder)
+        prepare(folder, tree.root)
         log = open(folder / 'log.txt', 'w+b')
         try:
             process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=log, cwd=folder,

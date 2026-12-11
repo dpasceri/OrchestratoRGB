@@ -39,11 +39,11 @@ page connects and before its map, as the live viewer sends them while they stand
 (a Time Warp colour hold; a screen whose picture is one still).
 
 A world may name a made-up PC, `desk`: {"parts": [names of ledlab/parts.py], "drawn": [names
-of the drawings a config may name], "second": true or false (whether it leads a slave
-whose map it holds)}. The viewer is then told that PC as its config would tell it, and what
-the app would say holds only that PC's lights and parts; the slave's map goes out only
-with "second". `world --parts keyboard,mouse --drawn monitor` prints such a world (`--parts
-''` names none). A tree whose viewer cannot be told what a PC has is refused. A world
+of the drawings a build may name], "second": true or false (whether it leads a slave
+whose map it holds)}. The viewer is then told that PC as its config and its build would
+tell it, and what the app would say holds only that PC's lights and parts; the slave's map
+goes out only with "second". `world --parts galleon-100-sd,nightsword-rgb --drawn monitor`
+prints such a world (`--parts ''` names none). A tree whose viewer cannot be told what a PC has is refused. A world
 without `desk` stands the PC up that has every part and every drawing.
 
 A page that has no tab at all (a PC whose config names nothing the page has a drawing

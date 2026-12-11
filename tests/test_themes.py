@@ -31,7 +31,7 @@ class NewThemeTests(unittest.TestCase):
         self.assertIs(anims.scene_palette('beads'), palette)
         self.assertIs(anims.scene_palette('ember'), anims.EMBER_PALETTE)
         self.assertEqual(ram.standing_pair('beads'), ram.standing_pair())
-        self.assertIn(ram.standing_pair('firefly'), anims.Firefly.RAM)
+        self.assertEqual(ram.standing_pair('firefly'), anims.Firefly.RAM)
 
 
 RANDOM = random.Random

@@ -17,7 +17,7 @@ The existing hardware API remains separate on port 27600.
 | `GET /api/fans` | JSON snapshot of observed fan and strip RGB values. |
 | `GET /api/motion` | JSON snapshot of 13 RPM readings and seven QX temperatures with independent freshness. |
 | `GET /api/stream` | One Server-Sent Events connection with lossless lighting frames, telemetry and layout updates. |
-| `GET /case` | The case viewer: whatever of the project's drawings this PC has, and nothing else ("What the page draws" below), live, with a list of every light. On a PC that has them all, that is the PC, its board, fans and strip, and the lit devices on the desk (mouse, mouse pad, headset stand, keyboard and its Stream Deck); beside them a slave whose map this PC holds, its fans, cooler and card lit as it lights them while it follows this one (`machine-lighting`: worked out here by the code that PC runs, from the beat; nothing on the stream comes from that PC itself). A PC whose config names nothing has the floor, the list and a line that says so. |
+| `GET /case` | The case viewer: whatever of the project's drawings this PC has, and nothing else ("What the page draws" below), live, with a list of every light. On a PC that has them all, that is the PC, its board, fans and strip, and the lit devices on the desk (mouse, mouse pad, headset stand, keyboard and its Stream Deck); beside them a slave whose map this PC holds, its fans, cooler and card lit as it lights them while it follows this one (`machine-lighting`: worked out here by the code that PC runs, from the beat; nothing on the stream comes from that PC itself). A PC with nothing to draw has the floor, the list and a line that says so. |
 | `GET /case?embed=1` | The same page for an embedding app (it has no header or sidebar either way). |
 | `GET /assets/case-build.js` | This PC's build as one of the page's modules, written by the viewer from the checked data: how this PC is put together of the drawings it has, which the page's files import as `./case-build.js` ("This PC's build" below). No hardware request. |
 | `POST /api/press` | A press on the drawn Stream Deck, local requests only, checked and forwarded to the lighting app: see "Pressing the drawn deck". |
@@ -79,7 +79,7 @@ Events:
   `temperature_c` records expire independently of RPM. Its entries are those
   of the parts the engine says this PC has (`parts` in its `/v1/state`):
   the twelve fans with `twelve-fans`, `psu` with
-  `power-supply`. An engine that does not say, or cannot be read, is taken
+  `icue-link-psu`. An engine that does not say, or cannot be read, is taken
   to have both.
 * `layout`: the saved layout, or `{"error":"Saved layout unavailable"}`.
   Keep the last valid arrangement if unavailable.
@@ -195,9 +195,9 @@ Events:
   up, `lit` the way its lit face looks, `out` the way out of the case there,
   `rings` each ring's first light (degrees clockwise from up seen from the
   lit face) and way round (1 or -1); all worked out by `fan_map.drawn_map`
-  from the map the slave told. `air` is the owner's word, `"intake"`,
+  from the map the slave told. `air` is the person's word, `"intake"`,
   `"exhaust"` or `null`. `size` is a fan's size in
-  millimetres, 120 or 140: the owner's word on the mapper's page, kept by this
+  millimetres, 120, 140 or 200: the person's word on the mapper's page, kept by this
   viewer and not by the slave ("The mapper" below), 120 unless said; `null`
   for a device that is not a fan. `colours` is the device's lights one by one
   while a "split" test picture shows it, else `null`: what a slave shows of a theme
@@ -213,8 +213,9 @@ Events:
   where that map places a `titan` or a `cap` (its screen dark there: the
   screen's pictures go to the cooler the 7000D is drawn with); with no name, or no slave in the event,
   what stands stays, which is the 7000D on a page never told a case. The 3D view draws a `qx`, `lx` or `rx` as a fan of its `size`
-  (`case-second-fans.js`: a QX or LX at 140 as the twelve fans' 140s are drawn;
-  an RX at 140 as a 120, since no RX140 is drawn), and paints the cooler's
+  (`case-second-fans.js`: a QX or LX at 140 as the twelve fans' 140s are drawn,
+  and at 200 from its kind's proportions, since no 200 is traced; an RX at 140
+  or 200 as a 120, since no RX of either size is drawn), and paints the cooler's
   two groups of lights (`titan`, `cap`) and a graphics card's lit parts
   (`aorus`) on its own drawings of them (`case-second-lights.js`). A device
   the page stands by its own drawing and not by a place of the map (a
@@ -222,10 +223,10 @@ Events:
   and `rings` all `null`, so that its lights travel in `machine-lighting`
   with the others'.
 
-  On a PC whose config names the part `hubs` (its own iCUE LINK hubs, driven
-  by the app) the event also has `own`: that PC itself, for
+  On a PC whose config names the part `icue-link-hub` (its own iCUE LINK hubs,
+  driven by the app) the event also has `own`: that PC itself, for
   the main place of the page, in a slave's shape. It is `null` while the app
-  does not say (it is down, or was started before the config named `hubs`),
+  does not say (it is down, or was started before the config named `icue-link-hub`),
   and else
   `{"machine":"own","live":true,"follows":"own","mapped":true,"case":"plain","test":"","devices":[...],"key":"f6bb0d33"}`,
   made from the app's `GET /v1/own` ([API.md](API.md), "This PC's own hubs")
@@ -324,7 +325,7 @@ drawings stands on this PC's page, for a reader that builds what a PC has and
 nothing else ([MULTI_MACHINE.md](MULTI_MACHINE.md), "For anyone's PC"):
 
     {"fans": [ ...the twelve, as ever... ],
-     "desk": {"parts": ["twelve-fans", "keyboard", "deck", "mouse"],
+     "desk": {"parts": ["twelve-fans", "galleon-100-sd", "galleon-100-sd-deck", "nightsword-rgb"],
               "draws": ["frame-5000d", "keyboard", "mouse", "board", "card-top", "monitor", "second-pc"]}}
 
 `parts` are the names of this PC's parts, as its config's `parts` has them
@@ -335,34 +336,39 @@ drawings that stand, in the order below, worked out by `orchestratorgb/page/draw
 | name | the drawing | it stands where |
 | --- | --- | --- |
 | `frame-5000d` | the Corsair FRAME 5000D with the twelve fans, its front light line and its power button | the PC has the part `twelve-fans` |
-| `own-pc` | this PC in the case its own map names, with what is on its own iCUE LINK hubs where the map puts each (`machines`, `own`); it has the FRAME 5000D's place on the page | the PC has the part `hubs` |
-| `keyboard` | the GALLEON 100 SD with its Stream Deck | `keyboard` or `deck` |
-| `mouse`, `mousepad`, `headset-stand` | the NIGHTSWORD, the MM700, the ST100 | the part of the same name |
-| `board` | the X570 AORUS XTREME | the config's `drawn` names it, and `frame-5000d` stands |
+| `own-pc` | this PC in the case its own map names, with what is on its own iCUE LINK hubs where the map puts each (`machines`, `own`); it has the FRAME 5000D's place on the page | the PC has the part `icue-link-hub` |
+| `keyboard` | the GALLEON 100 SD with its Stream Deck | the part `galleon-100-sd` or `galleon-100-sd-deck` |
+| `mouse` | the NIGHTSWORD RGB | the part `nightsword-rgb` |
+| `mousepad` | the MM700 RGB | the part `mm700-rgb` |
+| `headset-stand` | the ST100 RGB | the part `st100-rgb` |
+| `board` | the X570 AORUS XTREME | the build's `drawn` names it, and `frame-5000d` stands |
 | `memory`, `processor`, `card-top`, `card-middle`, `card-bottom` | the sticks the PC's memory table lists, the Ryzen 9 5900XT, the three graphics cards by the board's slot (which card stands in a slot is the build's, below) | `drawn` names it, and `board` stands |
 | `power-supply` | the HX1500i SHIFT | `drawn` names it, and `frame-5000d` stands |
 | `monitor`, `antenna` | the LG 39GX950B, the ZWA-2 | `drawn` names it |
 | `palm-rest` | the keyboard's palm rest | `drawn` names it, and `keyboard` stands |
 | `second-pc` | a slave PC beside this one, with what its own map lists (`machines`) | this PC holds a copy of a slave's map (written down when the slave last told it), that PC on or off |
 
-The config's `drawn` is a list of the names from `board` to `antenna`
-(`python3 -m orchestratorgb.pc.found` prints the line for what it can see on a PC, and
-`python3 -m orchestratorgb.pc.config check` says a drawing that has nothing to stand
-in). A PC whose config names nothing answers `{"parts": [], "draws": []}`.
+The build's `drawn` ("This PC's build" below) is a list of the names from `board`
+to `antenna` (`python3 -m orchestratorgb.pc.found` prints the line for what it can see
+on a PC). A name whose drawing has nothing to stand in makes no build wrong: it is
+left off the page until what it stands in stands. A PC whose config and build name
+nothing answers `{"parts": [], "draws": []}`.
 
 - It is added to the answer and changes nothing of it: `fans` is the twelve
   whatever the PC has, and a reader that does not know `desk` ignores it.
   Names are only ever added to the list; a reader leaves out a name it does
   not know.
-- The viewer answers from this PC's own folder, at every asking: its
-  `config.json` (read again when the file has changed) and its copies of its
-  slaves' maps. Nothing is asked of the app, so the answer is the same while
-  the app is down, and a change to the config shows at a page's next load.
+- The viewer answers from this PC's own folder: its `config.json`, read at
+  every asking, the `drawn` of its `build.json`, read when the viewer starts,
+  and its copies of its slaves' maps. Nothing is asked of the app, so the
+  answer is the same while the app is down. A change to the config's `parts`
+  shows at a page's next load, a change to the build's `drawn` once
+  `rgb-viewer` is restarted.
 - A viewer told of no PC (a test's, a tool's: `Server(...)` with no `has`)
   answers the whole of both shelves, which is no PC's: `frame-5000d` and
-  `own-pc` are never one PC's (a config never has `hubs` with `twelve-fans`),
-  and a reader told both stands the FRAME 5000D. `python3 -m
-  orchestratorgb.page.fan_map` is always told this PC's config.
+  `own-pc` are never one PC's (a config never has `icue-link-hub` with
+  `twelve-fans`), and a reader told both stands the FRAME 5000D. `python3 -m
+  orchestratorgb.page.fan_map` is always told this PC's config and build.
 - When the viewer cannot say it, the answer has `fans` and no `desk`: this
   PC's `config.json` is there and cannot be read as a config at all (cut
   short while it is being saved, not JSON), or its folder cannot be read. No
@@ -386,8 +392,8 @@ builds anything, and builds exactly the drawings named:
   tab with nothing to show is taken out of the page.
 - Where nothing stands it has no tab: the floor, the status pill with the
   list of whatever is lit, and in the middle of the page a line that says
-  this PC's config names nothing to draw and that `python3 -m orchestratorgb.pc.found`
-  says what it can name (the element `nothing-drawn`).
+  there is nothing to draw here and that `python3 -m orchestratorgb.pc.found`
+  says what this PC can name (the element `nothing-drawn`).
 - A light is painted on its drawing where that stands and listed otherwise.
   The case strip's line is the FRAME 5000D's, and the lit memory stands in
   the drawn board's slots. Without the twelve fans the status pill counts
@@ -414,7 +420,7 @@ builds anything, and builds exactly the drawings named:
   its loader says what it waits for and it asks again every three seconds.
   It never draws a desk it was not told of, and it never stops asking. Its
   tabs and round buttons are not there to press until it has built.
-  The page of a PC whose `config.json` names no drawings (`drawn`) has only
+  The page of a PC whose `build.json` names no drawings (`drawn`) has only
   what its parts bring, and no board, memory, card, processor, supply,
   monitor, palm rest or antenna.
 
@@ -422,14 +428,15 @@ builds anything, and builds exactly the drawings named:
 
 `GET /assets/case-build.js` is one more of the page's modules, and the only
 one the viewer writes itself, from this PC's build as `orchestratorgb/pc/build.py` read
-and checked it. `desk` above says which drawings a PC has; the build says how
-that PC is put together of them: where the things on its desk stand, which
-graphics card is in which slot, what stands in the other PC on the desk, and
-the words that are this PC's own. The page's files import it
-(`import { BUILD } from './case-build.js'`) and take those from it.
+and checked it. `desk` above says which drawings a PC has (from its parts and
+the build's `drawn`); the build says how that PC is put together of them:
+where the things on its desk stand, which graphics card is in which slot, what
+stands in the other PC on the desk, and the words that are this PC's own. The
+page's files import it (`import { BUILD } from './case-build.js'`) and take
+those from it.
 
     // A PC's build (orchestratorgb/pc/build.py) as the 3D page reads it. The viewer writes this from the checked data of the PC it runs on; the file of this name in the repository is the sample build, written the same way, and is never served.
-    export const BUILD = {"fans":{"1":[-261.0,392.0,45.0]},"places":{"mouse":[-611.0,20.0,312.0]},"names":{"page":"FRAME 5000D \u00b7 Live fans","this-pc":"This PC","other-pc":"The other PC"},"about":{"antenna":"A Z-Wave radio on a USB cable. A home automation system reaches the home's Z-Wave devices through it."},"poses":{"pad":[-825.0,805.0,85.0]},"distances":{"keyboard":94.0},"cards":{"card-top":"turbo"},"second-pc":{"cooler":"titan-360"}};
+    export const BUILD = {"fans":{"1":[-261.0,392.0,45.0]},"places":{"mouse":[-611.0,20.0,312.0]},"names":{"page":"FRAME 5000D \u00b7 Live fans","this-pc":"This PC","other-pc":"The other PC"},"about":{"antenna":"A Z-Wave radio on a USB cable. A home automation system reaches the home's Z-Wave devices through it."},"poses":{"pad":[-825.0,805.0,85.0]},"distances":{"keyboard":94.0},"cards":{"card-top":"turbo"},"second-pc":{"cooler":"titan-360"},"drawn":["board","monitor"]};
 
 The module is a line of comment and one `export const BUILD` of plain data,
 in plain ASCII (the example is cut short: every part has more names).
@@ -464,13 +471,16 @@ in plain ASCII (the example is cut short: every part has more names).
   holds what this PC's power supply and case strip are called, which reach
   the page in the lists of the lights and the fans. The page's files read
   none of those three from this module.
+- `drawn` is the viewer's: the drawings this PC's page stands besides what
+  its parts bring ("What the page draws" above). The viewer makes `desk` of
+  it, and the page's files go by `desk`.
 - Parts and names are only ever added; a reader leaves out one it does not
   know.
 - It holds the checked data and nothing else: no text out of the PC's
   `build.json`, no path, and nothing else of the PC's own folder. Every
   number was checked for its kind and its range, and every name is one the
   project has (a card the page has a model of, a thing the page can stand in
-  the other PC). A label in `names` and a line in `about` are text a person
+  the other PC, a drawing). A label in `names` and a line in `about` are text a person
   or their agent wrote: a reader shows them as text (`textContent`, the
   page's title), never as markup, and never makes an address or a file's
   name of them.
@@ -630,9 +640,9 @@ On a master: a page of its own, `GET /map`
 lights ([MULTI_MACHINE.md](MULTI_MACHINE.md), "The map over the line", has
 the design and its rules). It is not part of `/case` and not embedded in
 another page. It maps the PC it runs on as well, where the app
-drives that PC's own hubs (the part `hubs`): the same page, clicks, pictures
+drives that PC's own hubs (the part `icue-link-hub`): the same page, clicks, pictures
 and rules, for the machine `"own"`. With a slave as well, two buttons on the
-page say which PC is mapped. A PC whose config names no `hubs` has no `"own"`
+page say which PC is mapped. A PC whose config names no `icue-link-hub` has no `"own"`
 on the page: there `"own"` is no machine, and an
 order for it is `refused` (422) by this viewer and sent nowhere.
 
@@ -655,7 +665,7 @@ order for it is `refused` (422) by this viewer and sent nowhere.
   `7000d` map's places and the plain box (`case-plain.js`) round any other
   case's; for a case with no `drawn` it draws the box,
   no ring, and says that nothing can be placed.
-  On a PC whose config names `hubs`, and on no other, the answer also has
+  On a PC whose config names `icue-link-hub`, and on no other, the answer also has
   `own`: this PC's own hubs in a slave's shape, `{"machine":
   "own", "live", "follows", "map", "drawn"}`, from the app's `GET /v1/own`
   ([API.md](API.md), "This PC's own hubs"), or `null` while the app does not
@@ -677,7 +687,7 @@ order for it is `refused` (422) by this viewer and sent nowhere.
   does it on this PC's own map and sends nothing to any other PC.
 - One order is this viewer's own and goes no further: how
   big a fan is, `{"machine": "1", "order": "size", "device": "AB12-1",
-  "size": 140}`, 120 or 140, the owner's word from the page's two buttons (the
+  "size": 140}`, 120, 140 or 200, the person's word from the page's three buttons (the
   fan hub tells no size). Same door, same body rules. It is kept here, for drawing and for the
   deck's gauge, in `fan-sizes.json` in the state folder beside `fan-layout.json` (its user's
   alone, 0600: `{"version": 1, "sizes": {"AB12-1": 140}}`, by the device's

@@ -129,14 +129,10 @@ else puts the stand back in hardware mode. Its LED order (facing the logo: back,
 back-right, right over the side USB-A port, front-right, the logo, front,
 front-left, left, back-left) was seen by eye one LED at a time, on one stand.
 
-The app owns the one RAM lock and
-its process lock. Starting a competing app is refused; scenes change through the
-API. Existing PSU power consumers keep the same atomic JSON path.
+The app owns its process lock: starting a competing app is refused; scenes change
+through the API. Existing PSU power consumers keep the same atomic JSON path.
 
-No part of the project asks a hub service anything. `python3 -m orchestratorgb.pc.found` finds
-the parts `twelve-fans` and `power-supply` from what the app itself wrote down when it
-last took the hub (`found.json` in this PC's folder, written by
-`keeper.Keeper.say_found`).
+No part of the project asks a hub service anything.
 
 ### The mousepad, lit by the app itself
 
@@ -381,6 +377,9 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
   reported on. Interface 1 also carries settings (key remaps, macros,
   firmware updates are sent through it by Corsair's Web Hub), so who may open
   it still matters.
+- The deck's lettering: the gauges on its screen and the text on some of its key
+  pictures are drawn in Ubuntu Sans, or in DejaVu Sans Bold where that is not
+  installed (`orchestratorgb/devices/deck/gauges.py`).
 - The number pad and typing: the deck has a number pad page
   (`orchestratorgb/devices/deck/numpad.py`). Its keys have to be typed into whatever window has the
   focus, and the rule above still holds, so typing is fenced like this:
@@ -552,12 +551,15 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
   `piix4_smbus`'s, two buses have the name, or the kernel keeps a device of its own
   at 0x77 or at one of the two addresses), the RAM is reported as not there and no
   bus is opened; `python3 -m orchestratorgb.devices.ram` says what the PC and its config say, and
-  opens no bus either. Cold boots park every controller at 0x77; under the same word
+  opens no bus either. The app opens the bus's node, `/dev/i2c-N`, as its own user,
+  and the project's rule (`deploy/99-rgb-app.rules`) does not give it: on Debian and
+  Ubuntu the `i2c-tools` package's rule gives those nodes to the group `i2c`, whose
+  members may open them. Cold boots park every controller at 0x77; under the same word
   the app moves the two from there (the slot remap). It hands out the config's first
   address, then its second, in SPD order (`ram-0` gets the first). Use the established
   single-byte register writes. Block writes previously wedged this bus/controller
-  combination. No register of the sticks has been read back by the app (its one read
-  is the bare byte that asks whether an address answers):
+  combination until a cold power-off. No register of the sticks has been read back by
+  the app (its one read is the bare byte that asks whether an address answers):
   `ram.ene_name` (a controller's own name, meant as a second lock before the first
   write) has run on a made-up bus alone and nothing calls it.
 - PSU: channel 25 of the hub, behind it. The app finds the hub itself, by its USB
@@ -620,9 +622,9 @@ keep a test state visible until that observation is received.
 `deploy/install.sh` migrates the user application; it does not reinstall the OS or
 change kernel parameters, and a hub service that is still installed is neither
 started nor stopped. With user lingering enabled, the user service is started at
-boot. Without the rule below, some HID permissions rely on login-session ACLs,
-especially the fans' hub and IT8297. Before-login hardware access is therefore a
-separate setup:
+boot. The app's user opens the USB devices it lights through one rule, the setup's
+one admin line ([SETUP.md](../SETUP.md), step 4), from the PC's start on, before
+anybody has signed in:
 
 ```bash
 sudo bash deploy/install-hardware.sh "$USER"     # from the checkout's folder
@@ -648,7 +650,7 @@ simply stopped mentioning them would leave them open until the keyboard is next
 plugged in. Run it again after
 adding a device to the rule: it needs sudo, so the owner runs it in their own
 terminal, from the checkout's folder. Without the rule an absent permission is
-reported as unavailable and retried after login.
+reported as unavailable and retried.
 `bash deploy/install-hardware.sh --print "$USER"` prints the rule it would put in
 place, as this user, and changes nothing. The rule is the same on
 every PC and names no other program's user: the mousepad's and the mouse's lighting
@@ -687,11 +689,3 @@ eleven keys (bits 2 to 11 and 52); opening `/dev/uinput` or that keyboard's own
 event node as the app's user is refused; `systemd-analyze security` gives 0.7.
 The app sees the typist at once, with no restart. Only the owner can see whether
 the digits land in a window.
-
-For a fresh OS, provision Python 3.11+ with Pillow and DejaVu Sans fonts, i2c
-device access, and these HID
-rules before enabling the app, and write the PC's own `config.json` again (its
-launchers; its `ram` part, without which the app leaves the RAM's lights alone;
-its `parts`, without which it lights nothing; its `drawn`, without which the 3D
-page draws only what those parts bring). No hub service is installed: the app takes
-the hub, the mouse and the pad itself.

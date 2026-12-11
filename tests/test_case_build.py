@@ -123,8 +123,9 @@ class ReadingsTests(unittest.TestCase):
         self.assertEqual({said for of, said in every if of == 'names'}, {'page', 'this-pc', 'other-pc'})
         self.assertEqual({said for of, said in every if of == 'cards'}, {None}, 'by the drawing of each slot')
         self.assertEqual({said for of, said in every if of == 'second-pc'}, {None, 'head', 'tubes'})
-        # where the fans are and where the themes time the desk by are the lights' side's, not the page's
-        self.assertEqual({part for part, _ in every}, set(build.PARTS) - {'fans', 'places'})
+        # where the fans are and where the themes time the desk by are the lights' side's, not the page's; and what the
+        # page draws comes to it as the viewer's `desk` (fan_map.desk_of: the build's `drawn` with the config's parts)
+        self.assertEqual({part for part, _ in every}, set(build.PARTS) - {'fans', 'places', 'drawn'})
 
     def test_a_file_that_reads_the_build_takes_it_by_the_one_address_the_viewer_answers(self):
         readers = [name for name in page_files() if IMPORT in source(name)]

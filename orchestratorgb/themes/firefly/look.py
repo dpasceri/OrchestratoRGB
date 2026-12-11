@@ -1108,8 +1108,7 @@ class Scene:
     firefly's clock, so the groves stay in step."""
 
     palette = staticmethod(FIREFLY_PALETTE)     # what the deck's screen, the strip and the board take
-    RAM = (((0x00, 0x8C, 0x28), (0x9C, 0xFF, 0x10)),      # day: leaf, firefly (the RAM keeps anims.Firefly's)
-           ((0x00, 0x14, 0x05), (0x0E, 0x1C, 0x00)))      # night, ~9 %
+    RAM = ((0x00, 0x8C, 0x28), (0x9C, 0xFF, 0x10))        # leaf, firefly (the RAM keeps anims.Firefly's)
 
     DESK_LATE = 0.10        # cycles the desk's fireflies flash after the case's: a beat behind
     DESK_MPS = 1.4          # m/s: a penlight's answer comes back from the meadow

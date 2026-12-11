@@ -1819,7 +1819,7 @@ class Timewarp(ThemeOverlay):
 # The other two themes, on the deck's bottom row either side of
 # beads. Each is drawn from scratch (no standing-theme base) and carries its
 # own palette — the deck, keyboard and case-strip washes follow it — and its
-# own RAM colors (day, night) for ram.py. Their palettes (EMBER_PALETTE,
+# own RAM colors (near, far) for ram.py. Their palettes (EMBER_PALETTE,
 # spark_color, FIREFLY_PALETTE, NIGHT_FIELD) are in looks.py.
 # ---------------------------------------------------------------------------
 
@@ -1870,8 +1870,7 @@ class Ember(Painter):
     - the six free deck keys are a window onto the fire (render_deck)."""
 
     palette = staticmethod(EMBER_PALETTE)
-    RAM = (((0xFF, 0x28, 0x00), (0xFF, 0x8C, 0x00)),      # day: flame, amber
-           ((0x1C, 0x03, 0x00), (0x1C, 0x0A, 0x00)))      # night, ~9 %
+    RAM = ((0xFF, 0x28, 0x00), (0xFF, 0x8C, 0x00))        # flame, amber
 
     # (cycles per case unit, cycles per second, weight): crests rise at
     # ~0.17-0.2 case units/s — about 4 s from the bottom fan to the top one
@@ -2738,8 +2737,7 @@ class Firefly(Painter):
     penlight the meadow answers."""
 
     palette = staticmethod(FIREFLY_PALETTE)
-    RAM = (((0x00, 0x8C, 0x28), (0x9C, 0xFF, 0x10)),      # day: leaf, firefly
-           ((0x00, 0x14, 0x05), (0x0E, 0x1C, 0x00)))      # night, ~9 %
+    RAM = ((0x00, 0x8C, 0x28), (0x9C, 0xFF, 0x10))        # leaf, firefly
 
     COUNT = 14
     PERIOD = (2.9, 3.9)           # natural flash periods, s

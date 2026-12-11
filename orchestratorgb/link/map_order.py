@@ -16,7 +16,7 @@ the drawn deck is handled (deck_press.py). An order is exactly one of
 `machine` is the slave's number on this master, "1" to "8" (leading.Slaves: its paired
 slaves in the order of their addresses; an address is never in an order or an answer).
 Or it is "own" (THIS_PC): this PC itself, where the app drives its own
-hubs (the part `hubs`). Such an order is one of the same four, checked here word for
+hubs (the part `icue-link-hub`). Such an order is one of the same four, checked here word for
 word as any other. The app then does it on this PC's own map, by the keeper's own
 machine.Mapper (ownshow.Shown.order): the code a typed command and a master's order on a
 slave go through. It goes on no line: no caller is handed it, and no message of the
@@ -30,7 +30,7 @@ One more order is the viewer's own (OWN), and no line carries it:
 
     {"machine": "1", "order": "size", "device": "AB12-1", "size": 140}
 
-how big one fan is, in millimetres, 120 or 140: the owner's word, a fact for drawing and
+how big one fan is, in millimetres, 120, 140 or 200: the owner's word, a fact for drawing and
 for the deck's fans gauge, as which way a fan blows is a fact. The viewer keeps it itself
 (fan_map.Sizes; the app reads that file for the gauge, fan_speeds.Second) and sends
 nothing of it on. Only the viewer takes it (check's `own`); every other hop refuses it, as it
@@ -57,12 +57,12 @@ MACHINES = tuple(str(number) for number in range(1, 9))
 THIS_PC = 'own'
 # An order's fields, in the order the beat's builder takes them.
 ORDERS = {name: tuple(field for field, _ in beat.FIELDS[name]) for name in beat.MAP_ORDERS}
-SIZES = (120, 140)                                  # a fan's size in millimetres; one not said is a 120
+SIZES = (120, 140, 200)                             # a fan's size in millimetres; one not said is a 120
 
 
 def _size(field, value):
     if type(value) is not int or value not in SIZES:
-        raise beat.Refused(f'{field}: 120 or 140, a whole number of millimetres')
+        raise beat.Refused(f'{field}: 120, 140 or 200, a whole number of millimetres')
     return value
 
 

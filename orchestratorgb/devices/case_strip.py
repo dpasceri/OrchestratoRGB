@@ -11,7 +11,7 @@ While the deck's Time Warp page holds the fans in a colour, the board's three
 sections stand in it too (warp_match.py). The strip
 does not: it keeps the theme.
 
-Which of the two a PC has is its own (parts.py: `case-strip`, `board`), and the
+Which of the two a PC has is its own (parts.py: `it8297-strip`, `x570-aorus-xtreme`), and the
 worker goes by the lights the state holds: it claims, writes, reports and hands
 back only the share that is this PC's, and the other is never written. The app
 starts it where a PC has either.
@@ -24,7 +24,6 @@ no loop, ever.
 import random
 import time
 
-from ..pc import config
 from . import board
 from ..engine import warp_match
 from .it8297 import (IT8297, EFFECT_NONE, HDR_STRIP, HDR_STRIP_DATA,
@@ -58,10 +57,6 @@ PALETTE_LO, PALETTE_HI = 0.10, 1.00
 # palette's green end goes to LED 0.
 FLIPPED = frozenset({'firefly'})
 
-# When the night is, is this PC's own (config.py): unless its config says otherwise, from
-# 22:30 to 09:00. The RAM shares it.
-NIGHT_DIM = 0.35             # keep the register legible, just polite
-
 # The board's sections in Time Warp's colour (warp_match.py). A section cannot
 # fade, so it steps when the fans are half turned; and it shows a step about
 # this long after it is decided (a picture is looked at every board.PERIOD at
@@ -74,15 +69,10 @@ BOARD_LAG = 0.15
 rng = random.SystemRandom()
 
 
-def night_now():
-    lt = time.localtime()
-    return config.night_at(lt.tm_hour, lt.tm_min)
-
-
-def readout_tail(dim, n, t, pal=palette):
+def readout_tail(n, t, pal=palette):
     """n positions after the strip (the first two are seen) at palette position t."""
     r, g, b = pal(t)
-    return [(int(r * dim), int(g * dim), int(b * dim))] * n
+    return [(int(r), int(g), int(b))] * n
 
 
 def readout_target(state):
@@ -129,7 +119,7 @@ class Register:
         else:                                    # steady clock, jittered
             self.next_step = now + rng.uniform(0.32, 0.55)
 
-    def frame(self, dim, pal=palette, flip=False):
+    def frame(self, pal=palette, flip=False):
         """pal: the active scene's palette — the strip follows the theme.
         flip: lay the palette the other way round (FLIPPED)."""
         out = []
@@ -139,7 +129,7 @@ class Register:
             at = STRIP_LEN - 1 - i if flip else i
             r, g, b = pal(
                 PALETTE_LO + (PALETTE_HI - PALETTE_LO) * at / (STRIP_LEN - 1))
-            v = self.level[i] * dim
+            v = self.level[i]
             out.append((int(r * v), int(g * v), int(b * v)))
         return out
 
@@ -167,14 +157,14 @@ def board_handed_back(settings):
     return settings['lighting'].get('board', {}).get('mode') == 'onboard'
 
 
-def board_wanted(state, settings, now, dim, pal, held=None):
+def board_wanted(state, settings, now, pal, held=None):
     """(programmes, delays) for the board's sections: the scene's own look,
     all three steady in `held` while the deck's Time Warp page holds the fans
     in that colour (warp_match.Tint.step), or the colours set through the
     API, steady."""
     setting = settings['lighting'].get('board', {'mode': 'scene'})
     if setting['mode'] == 'scene':
-        k = dim * setting.get('brightness_percent', 100) / 100
+        k = setting.get('brightness_percent', 100) / 100
         if held is not None:
             return [board.steady(tuple(part * k for part in held))] * board.LEDS, board.TOGETHER
         return board.look(settings['scene'], now, k, pal)
@@ -205,7 +195,6 @@ def run(stop, state, telemetry):
             tint = warp_match.Tint()         # Time Warp's colour on the board's sections
             tail_t = readout_target(reg.state)
             last_frame = None
-            last_dim = None
             last_setting = None
             last_pal = None
             last_colors = [(0, 0, 0)] * CLOCKED_LEN
@@ -216,13 +205,11 @@ def run(stop, state, telemetry):
                 now = time.monotonic()
                 settings = state.view()
                 setting = settings['lighting'].get('case-strip')
-                dim = NIGHT_DIM if night_now() else 1.0
                 pal = scene_palette(settings['scene'])
                 flip = settings['scene'] in FLIPPED
                 if lit and board_handed_back(settings) == sections.ours:
                     sections.release() if sections.ours else sections.claim()
-                full = (now >= next_assert or dim != last_dim or setting != last_setting
-                        or pal is not last_pal)
+                full = now >= next_assert or setting != last_setting or pal is not last_pal
                 last_setting = setting
                 last_pal = pal
                 if now >= next_tick:
@@ -233,23 +220,21 @@ def run(stop, state, telemetry):
                         full = True
                     next_tick = now + READOUT_TICK
                 if full:
-                    if now >= next_assert or dim != last_dim:
+                    if now >= next_assert:
                         if strip:
                             assert_strip(dev)
                         sections.forget(now)
                         next_assert = now + 60.0
                     if strip:
-                        colors = (reg.frame(dim, pal, flip)
-                                  + readout_tail(dim, CLOCKED_LEN - STRIP_LEN, tail_t, pal))
+                        colors = (reg.frame(pal, flip)
+                                  + readout_tail(CLOCKED_LEN - STRIP_LEN, tail_t, pal))
                         last_colors = state.colors('case-strip', colors, settings)
                         dev.strip_data(HDR_STRIP_DATA, last_colors)
-                    last_dim = dim
                     last_frame = None
                 reg.tick(now)
                 if strip and now >= next_push:
-                    frame = (reg.frame(dim, pal, flip)
-                             + readout_tail(dim, PACKET_LEDS - STRIP_LEN,
-                                            tail_t, pal))
+                    frame = (reg.frame(pal, flip)
+                             + readout_tail(PACKET_LEDS - STRIP_LEN, tail_t, pal))
                     if setting and setting['mode'] != 'scene':
                         frame = state.colors('case-strip', last_colors, settings)[:PACKET_LEDS]
                     elif setting:
@@ -269,7 +254,7 @@ def run(stop, state, telemetry):
                 tint.see(telemetry.playing, now)
                 turn = time.monotonic()
                 if sections.due(turn):
-                    sections.show(turn, *board_wanted(state, settings, now, dim, pal, tint.step(now + BOARD_LAG)))
+                    sections.show(turn, *board_wanted(state, settings, now, pal, tint.step(now + BOARD_LAG)))
                 sections.step(turn)
                 if sections.ours:
                     telemetry.output('board', True, sections.picture(turn))

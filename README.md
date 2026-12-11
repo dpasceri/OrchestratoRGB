@@ -25,8 +25,13 @@ Point an agent at this repository. It starts from [SETUP.md](SETUP.md).
    thing on the desk and a theme's look are done the same way. What the
    project already has for a part of the PC is used as it is.
 4. It writes the PC's own two files, its config (which parts it has) and its
-   build (where they stand and what they are called), into the PC's own
-   folder, and it can take everything off again.
+   build (what the 3D page draws besides them, where they all stand and what
+   they are called), into the PC's own folder.
+
+The map, where every light is, is made two ways: what sits in fixed spots,
+like fans in a case, is measured; what is described, like a mouse "on the left
+of the pad", is drawn from the person's words, and the spots of its lights are
+read off the drawing.
 
 What is true of one PC is kept on that PC and never in this repository
 ([AGENTS.md](AGENTS.md), "What goes in the repository, and what stays on the
@@ -41,7 +46,8 @@ lit. A person looks at it in a browser. An agent looks at it the same way:
   person would, presses each of its tabs and gives back a picture of each,
   and says whether each one drew.
 - **It paints.** `python3 tools/twin.py map` says where every light is, as
-  the code has it at that moment. `python3 tools/twin.py look` shows any
+  the code has it at that moment: the fans' lights from the map, the others
+  where the 3D page draws them. `python3 tools/twin.py look` shows any
   lights the agent likes on the drawn PC (one fan red, a theme at its twelfth
   second) and gives back pictures of it from each view. No real light
   changes for it.
@@ -118,7 +124,7 @@ has and takes the rest as patterns.
 | `PUT /v1/fans` or `/v1/fans/fan-1` | All case fans or one fan: duty percent; there are no fan curves, and a profile is refused |
 | `PUT /v1/lighting/keyboard` | Scene, off, solid color or individual LED colors (also `mouse`, `deck-keys`, ...) |
 | `PUT /v1/controls` | Scene, main brightness and global case-fan duty |
-| `GET /v1/own` | On a PC whose iCUE LINK hubs the app drives itself (the part `hubs`): what is on them, what they show and what their fans go by |
+| `GET /v1/own` | On a PC whose iCUE LINK hubs the app drives itself (the part `icue-link-hub`): what is on them, what they show and what their fans go by |
 | `GET /openapi.json` | Machine-readable API contract |
 
 ```bash
@@ -141,16 +147,14 @@ journalctl --user -u rgb-app -f
 
 ## Install or run
 
-A PC that has never run the project starts from [SETUP.md](SETUP.md).
-
-On a PC that is already set up, `bash deploy/install.sh` installs or updates the
-two user services, `rgb-app` and the `rgb-viewer` fan map. It saves the previous unit
-files, their enabled/running states and the settings under `~/.local/state/rgb/backups/`,
-and puts them back if the new app does not come up. The fans' hub, the mouse and
-the mouse pad are taken by the app itself, and none of them while a hub service runs
-or is set to start; a hub service that is still installed is neither started nor
-stopped. While the app lights the mouse, its DPI and sniper buttons rest
-([docs/HARDWARE.md](docs/HARDWARE.md), "The mouse, lit by the app itself"). Python 3.11+ and Pillow 10–12 are required.
+A new PC is set up as "How it gets onto a PC" says. One that is set up updates
+with `bash deploy/install.sh`, which starts the two user services, `rgb-app` and
+`rgb-viewer`, again on the code in the checkout.
+`systemctl --user stop rgb-viewer rgb-app` stops the app until the next sign-in, and
+`systemctl --user start rgb-app rgb-viewer` starts it again. What a setup puts on a PC:
+the two user services and a desktop entry (`deploy/install.sh`), the one rule
+(`/etc/udev/rules.d/99-rgb-app.rules`), the PC's own folder (`~/.local/state/rgb`) and
+compiled Python (`~/.cache/rgb`).
 
 For development, `python3 -m orchestratorgb --no-hardware --port 27601` starts an isolated
 API with temporary settings and unavailable hardware. It never opens devices.
@@ -158,18 +162,6 @@ Use `--state-dir /some/directory` to retain development settings. Stop with Ctrl
 It lists the lights of the parts the `config.json` in its folder names
 (`orchestratorgb/devices/parts.py`): with temporary settings there is no such file and no light.
 For a packaged installation, `pip install .` supplies the `rgb-app` command.
-
-The source service uses the project's actual path; the folder can move if you
-rerun the installer. Settings live outside the code in
-`~/.local/state/rgb/settings.json`, and the old PSU JSON remains at
-`~/.local/state/rgb-psu/telemetry.json`.
-
-Tests: `python3 tools/verify/check.py` (above). Before changing a scene, a
-look or anything the app draws or sends, `python3 tools/verify/regress.py` proves
-what was meant to stay the same did (HEAD against the working tree, every surface it
-has: `--list` says what each holds).
-The `orchestratorgb/` package contains the engine, adapters and API; `deploy/` contains
-service installation and the optional boot-time HID permission setup.
 
 ## Thanks and licence
 

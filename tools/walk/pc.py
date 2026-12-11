@@ -13,8 +13,9 @@
 checkout: an iCUE LINK hub with four fans and no liquid cooler, no hub service, and a user
 who may not open the hub yet. `--cooler` adds a liquid cooler, `--unknown` a thing of a
 kind no table has, `--keyboard` a GALLEON keyboard (by its ids; nothing is behind them),
-`--service` a hub service that runs and starts with the PC, and with `--rule` the user
-may open the hub from the start.
+`--service` a hub service that runs and starts with the PC, and with `--rule` the app's
+one rule (deploy/install-hardware.sh's) is in place from the start, so the user may open
+the hub.
 
 Every COMMAND then sees that PC and no other (docs/WALK.md says how far that
 goes, and what is not faithful):
@@ -78,6 +79,7 @@ def _like(folder):
             self.root, self.outside = ROOT, dict(os.environ)
             self.real = sandbox.real_places(self.outside)
             self.folder, self.caches, self.cards, self.mode = Path(folder), Path(folder) / 'cache', [], 'full'
+            self.mirror = None                  # no PC's own tests run in a walk (sandbox.Run.mirror_of)
 
     return Like(folder), sandbox
 
@@ -183,8 +185,8 @@ def own_home(folder, command, here, say=lambda words: print(words, file=sys.stde
 
 # What a walk must never change: the real PC's own files of the kind a setup writes. Only
 # whether each is there, its size and its time are ever asked, never what is in it.
-WATCHED = ('.local/state/rgb/config.json', '.local/state/rgb/devices.json', '.local/state/rgb/role.json',
-           '.config/systemd/user/rgb-app.service', '.config/systemd/user/rgb-viewer.service')
+WATCHED = ('.local/state/rgb/config.json', '.local/state/rgb/build.json', '.local/state/rgb/devices.json',
+           '.local/state/rgb/role.json', '.config/systemd/user/rgb-app.service', '.config/systemd/user/rgb-viewer.service')
 
 
 def _real(home=None):

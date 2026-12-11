@@ -107,7 +107,7 @@ async function openPage(answer) {
   byId('viewport').clientWidth = WIDE; byId('viewport').clientHeight = HIGH;
   const views = ['corner', 'front', 'glass', 'top', 'back', 'tray', 'below'].map(view => new Thing({dataset: {view}}));
   ids.set('view-below', views.at(-1));            // the one view button the page shows and hides by itself
-  const sizes = ['120', '140'].map(size => new Thing({dataset: {size}}));
+  const sizes = ['120', '140', '200'].map(size => new Thing({dataset: {size}}));
   Object.assign(doc, {
     getElementById: byId,
     querySelectorAll: selector => ({'[data-view]': views, '[data-size]': sizes})[selector] ?? [],
@@ -314,9 +314,9 @@ test('a click\'s second order goes to the PC the click was for, though the other
 
 test('what stands between a person and this PC\'s map is said in the page\'s status, and a PC with no hubs of its own sees the page as it was', async () => {
   const status = async answer => {const page = await openPage(answer); return [page.byId('heading').textContent, page.byId('status').textContent, page.byId('status').dataset.state, page.byId('devices').children.length];};
-  // The app does not say (it is down, or was started before the config named hubs), and no slave is paired.
+  // The app does not say (it is down, or was started before the config named icue-link-hub), and no slave is paired.
   assert.deepEqual(await status(viewerAnswer({}, {own: null, slave: false})), ['Map this PC\'s lights',
-    'The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named hubs?', 'bad', 0]);
+    'The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named icue-link-hub?', 'bad', 0]);
   // It has looked at no hub yet; it does not hold the hub; its map names no case.
   assert.deepEqual((await status(viewerAnswer({}, {own: {found: null, live: false}, slave: false}))).slice(1),
     ['The lighting app has not looked at a fan hub of this PC yet: none is plugged in, or another program has it.', 'bad', 0]);
@@ -340,4 +340,44 @@ test('what stands between a person and this PC\'s map is said in the page\'s sta
     '<title>Map the other PC\'s lights</title>', '<span id="machines" class="group" hidden']) assert.ok(html.includes(words), words);
   const none = await openPage({machines: []});
   assert.equal(none.byId('status').textContent, 'No other PC is paired with this one, or the lighting app is not running.');
+});
+
+test('under what to look for, a QX in a place is told that none of its lights is exactly where its white one goes', async () => {
+  // The other PC's QX on the board's side, standing up; beside it an LX, an RX and a cooler, which are told nothing more.
+  const page = await openPage(viewerAnswer(OTHER_FANS));
+  const tip = shown => [shown.byId('tip').hidden, shown.byId('tip').textContent];
+  assert.deepEqual(tip(page), [true, '']);
+  page.choose('BEEF-1');
+  assert.deepEqual([page.byId('match').textContent, ...tip(page)], [
+    'Press Turn until the real one\'s white light is at the bottom. Its green tail should then be toward the front of the case, as on the drawn one.',
+    false, 'On a QX no light is exactly at the bottom: the white one should be the one just off the line, on the green tail\'s side.']);
+  for (const other of ['BEEF-5', 'BEEF-4', 'BEEF-13']) {
+    page.choose(other);
+    assert.deepEqual(tip(page), [true, ''], other);
+  }
+  // This PC's own QX: nothing more is said until it is in a place, and lying flat in the top its white light goes toward the back.
+  const own = await openPage(viewerAnswer({}, {own: {kind: 'plain'}, slave: false}));
+  own.choose('C0DE-1');
+  assert.deepEqual([own.byId('match').textContent, ...tip(own)], ['It is lit on this PC now. Click the ring where you see it.', true, '']);
+  await own.look(viewerAnswer({}, {own: {kind: 'plain', entries: {'C0DE-1': ['top-2', 'in', 135, 'outer']}}, slave: false}));
+  assert.deepEqual(tip(own), [false,
+    'On a QX no light is exactly toward the back of the case: the white one should be the one just off the line, on the green tail\'s side.']);
+  // The page's own file has the note under what to look for, hidden and empty until then.
+  const html = readFileSync(new URL('machine-map.html', orchestratorgb), 'utf8');
+  assert.ok(html.includes('<p class="note" id="match"></p>\n    <p class="note" id="tip" hidden></p>'));
+});
+
+test('a placed fan is said to be a 120, a 140 or a 200 by its own button, each sent as an order the contract takes', async () => {
+  const page = await openPage(viewerAnswer(OTHER_FANS));
+  page.choose('BEEF-1');
+  const sent = [];
+  for (const size of ['200', '140']) {
+    page.doc.querySelectorAll('[data-size]').find(button => button.dataset.size === size).dispatch('click');
+    sent.push(...page.sent.splice(0));
+  }
+  assert.deepEqual(sent, [{machine: '1', order: 'size', device: 'BEEF-1', size: 200}, {machine: '1', order: 'size', device: 'BEEF-1', size: 140}]);
+  assert.deepEqual(contractTakes(sent), [true, true]);
+  // A fan already that size is sent nothing: a fan not said is a 120.
+  page.doc.querySelectorAll('[data-size]').find(button => button.dataset.size === '120').dispatch('click');
+  assert.deepEqual(page.sent.splice(0), []);
 });

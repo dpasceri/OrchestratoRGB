@@ -3,9 +3,9 @@
 The repository holds what every PC shares: the modules (a driver, a drawing, a theme, the
 twelve fans' stage). How one PC is put together of them is that PC's own and is kept on it,
 never in git: `build.json` in the PC's own folder, beside `config.json`. The config says
-which parts a PC has (config.py); the build says where they are and what they are called.
-Where a PC has no `build.json` the sample build stands: `orchestratorgb/pc/sample-build.json`, which
-comes with the project.
+which parts a PC has (config.py); the build says what its 3D page draws besides them, where
+they all are and what they are called. Where a PC has no `build.json` the sample build
+stands: `orchestratorgb/pc/sample-build.json`, which comes with the project.
 
     python3 -m orchestratorgb.pc.build            which file was read, whether it is whole, what the build says
     python3 -m orchestratorgb.pc.build check      the same (both end 1 where the PC's file is wrong)
@@ -16,12 +16,13 @@ value then stands for it.
 
     {"fans":      {"1": [-261.0, 392.0, 45.0], "2": [131.0, 117.0, 100.0]},
      "places":    {"mouse": [-611.0, 20.0, 312.0]},
-     "names":     {"power-supply": "HX1500i SHIFT", "case-strip": "FRAME 5000D front ARGB strip"},
+     "names":     {"icue-link-psu": "HX1500i SHIFT", "it8297-strip": "Light strip"},
      "about":     {"antenna": "The radio the home's Z-Wave devices are reached through."},
      "poses":     {"pad": [-825.0, 805.0, 85.0]},
      "distances": {"keyboard": 94.0},
      "cards":     {"card-top": "powercolor"},
-     "second-pc": {"memory": "none", "head": "front"}}
+     "second-pc": {"memory": "none", "head": "front"},
+     "drawn":     ["board", "monitor", "palm-rest"]}
 
     fans      where the middle of each fan of the twelve fans' stage is (linkmap.py), by the
               fan's channel on its hub: [x, y, z] in the case's millimetres, from the middle
@@ -40,10 +41,11 @@ value then stands for it.
                 keys         the deck's keys
                 rings        the deck's two dial rings
     names     what this PC's own things are called where the app and the 3D page name them: a
-              label of at most LABEL characters. A label is shown as text and nothing else:
-              never run, never looked up, never made part of a path or of a page's markup.
-                power-supply   the power supply (the app's GET /v1/devices)
-                case-strip     the strip of lights on the board's header (the lights' layout)
+              label of at most LABEL characters, a part by the part's name (parts.py). A label
+              is shown as text and nothing else: never run, never looked up, never made part
+              of a path or of a page's markup.
+                icue-link-psu  the power supply (the app's GET /v1/devices)
+                it8297-strip   the strip of lights on the board's header (the lights' layout)
                 page           the 3D page, as the browser's tab names it, where the page draws the
                                case of the twelve fans' stage
                 this-pc        the 3D page's group of tabs that look at this PC, as a screen reader
@@ -76,8 +78,8 @@ value then stands for it.
                 second-pc      from the pad's far-left corner, as seen from the chair, out to the
                                other PC's front corner, along that corner's diagonal
     cards     which graphics card the 3D page draws in each slot of the board, by the drawing's
-              name (drawings.py; which of the three a PC has is its config's to say): the name of
-              a card the page has a model of, one of CARD_MODELS.
+              name (drawings.py; which of the three a PC has is `drawn`'s to say): the name of a
+              card the page has a model of, one of CARD_MODELS.
                 card-top       the board's top slot
                 card-middle    its middle slot
                 card-bottom    its bottom slot
@@ -96,6 +98,17 @@ value then stands for it.
                 tubes          the end of the radiator its tubes leave at: front or rear
                 card           its graphics card, upright on the case's own bracket: aorus-9070xt,
                                or none
+    drawn     which things the app lights nothing of this PC's 3D page draws (the board itself, a
+              graphics card, the monitor), by name: a list of names of DRAWINGS, each once
+              (drawings.py says what each is; `python3 -m orchestratorgb.pc.found` prints the line
+              for what it can see here). A part of the config's `parts` brings its own drawing
+              and is not named here. A drawing that stands in another is drawn only where that
+              other stands, which a part of the config may bring: a graphics card where the
+              board is drawn, the board where the twelve fans' case is, the palm rest where the
+              keyboard is. That is worked out with the config as it is when a page asks what to
+              draw (drawings.stands, fan_map.desk_of), so a name here never makes a build
+              wrong for the parts a config names; it is not drawn while what it stands in is
+              not. The sample names none. Nothing is lit, opened or sent for a drawing.
 
 Data only: that is the rule of this file. A build holds numbers, names this project
 already has, short labels and a line of words for a card. It never holds a program, a path,
@@ -106,19 +119,20 @@ a hub is sent, and which channel a device is asked on, stay in the code, and wha
 of itself stays the truth (case_strip.STRIP_LEN and CLOCKED_LEN, linkhub.SUPPLY). The 3D
 page is handed the whole build (fan_map.build_module), and a page's files may be read by
 whoever can reach the page: so nothing goes in a build that could not stand in the page's
-own files. What a build names of the project's own (a card, a thing in the other PC) is
-checked against the names kept here, CARD_MODELS and SECOND_PC, which the page's own files
-have too; a name that is none of them is wrong, never looked up anywhere. Whoever gives a
-build a new part keeps to all of that, writes its checker here and its value into the
-sample, and says in the list above what it is.
+own files. What a build names of the project's own (a card, a drawing, a thing in the other
+PC) is checked against the names kept here, CARD_MODELS, DRAWINGS and SECOND_PC, which the
+page's own files have too; a name that is none of them is wrong, never looked up anywhere.
+Whoever gives a build a new part keeps to all of that, writes its checker here and its
+value into the sample, and says in the list above what it is.
 
 Nothing in the file is taken on trust: a person's agent writes it as often as a person.
 Every value is checked for its kind and its range before anything uses it. A file that is
 wrong anywhere (not JSON, a name said twice, a part or a name this project has not, a
 number of the wrong kind or out of range, a label or a line too long or with a character
-that does not print, a file too large or not a plain file) is not used at all: the whole sample
-stands in its place, never a mix of the two. problems() says why, in words; the app says
-it in its log and `python3 -m orchestratorgb.pc.build` on a terminal.
+that does not print, a `drawn` that is no list of names, a file too large or not a plain
+file) is not used at all: the whole sample stands in its place, never a mix of the two.
+problems() says why, in words; the app says it in its log and
+`python3 -m orchestratorgb.pc.build` on a terminal.
 
 A program reads the file once: when the first file that needs the build is loaded
 (looks.py), from this PC's own folder, or from the one use() named before that (app.py
@@ -139,7 +153,7 @@ import unicodedata
 
 FILE = 'build.json'                                         # in the PC's own folder
 SAMPLE = Path(__file__).with_name('sample-build.json')      # where a PC's folder says nothing
-PARTS = ('fans', 'places', 'names', 'about', 'poses', 'distances', 'cards', 'second-pc')     # what a build says, in the order it is said
+PARTS = ('fans', 'places', 'names', 'about', 'poses', 'distances', 'cards', 'second-pc', 'drawn')     # what a build says, in the order it is said
 FAN_REACH = 1000.0          # mm: no fan's middle is further than this from the middle of the case's floor, along any axis
 DESK_REACH = 5000.0         # mm: and nothing on the desk further than this
 REACH = {'fans': FAN_REACH, 'places': DESK_REACH}
@@ -156,6 +170,11 @@ CARD_MODELS = ('turbo', 'powercolor')
 SECOND_PC = {'supply': ('hx1200i', 'none'), 'cable-cover': ('on', 'off'), 'board': ('b550-tomahawk', 'none'),
              'memory': ('ripjaws-v', 'none'), 'cooler': ('titan-360', 'none'), 'head': ('front', 'rear'),
              'tubes': ('front', 'rear'), 'card': ('aorus-9070xt', 'none')}
+# The things the 3D page can draw that the app lights nothing of, by the page's own names for them, in the
+# order a build holds them: the names `drawn` may say (drawings.py, SHELF, has the same, with what each is
+# and what it stands in; case-desk.js, DRAWS, has them too).
+DRAWINGS = ('board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor', 'palm-rest',
+            'antenna')
 HOW = {'fans': f'[x, y, z] in millimetres: three numbers, none past {FAN_REACH:g} either way',
        'places': f'[x, y, z] in millimetres: three numbers, none past {DESK_REACH:g} either way',
        'names': f'a label: 1 to {LABEL} characters that all print, with no space at either end',
@@ -164,9 +183,10 @@ HOW = {'fans': f'[x, y, z] in millimetres: three numbers, none past {FAN_REACH:g
                 f'not past {TURN:g} either way',
        'distances': f'a length in millimetres: a number from 0 to {DESK_REACH:g}'}
 
-# A build as it was read: `build` is {part: {name: value}} for each of PARTS, every value checked
-# (a place (x, y, z) and a pose (x, z, turn) as three floats, a distance as a float, a label, a line
-# and a name of the project's own as a str); `problems` what is wrong with the PC's file,
+# A build as it was read: `build` is {part: {name: value}} for each of PARTS but `drawn`, every value
+# checked (a place (x, y, z) and a pose (x, z, turn) as three floats, a distance as a float, a label, a
+# line and a name of the project's own as a str), and `drawn` a tuple of names of DRAWINGS, in that
+# order; `problems` what is wrong with the PC's file,
 # in words, and `build` is then the sample; `path` the PC's file; `own` whether `build` is what
 # that file says (False: no file, or a wrong one, and the sample stands).
 Read = namedtuple('Read', 'build problems path own')
@@ -272,12 +292,31 @@ def _how(part, name):
     return HOW[part] if part in HOW else f'one of {", ".join(_shelf(part, name)) or "no name: nothing is known by it here"}'
 
 
+def _drawings(said, wrong):
+    """What a file's `drawn` makes: a tuple of the drawings it names, in DRAWINGS' order. None
+    where it is not a list of names, each one of DRAWINGS and none twice: what is wrong is put
+    in `wrong`, in words."""
+    if type(said) is not list:
+        wrong.append(f'drawn: a list of names, as python3 -m orchestratorgb.pc.found prints it. The file says {_said(said)}')
+        return None
+    whole = True
+    for at, name in enumerate(said):
+        if type(name) is not str or name not in DRAWINGS:
+            wrong.append(f'drawn: {_said(name)} is none of {", ".join(DRAWINGS)}')
+            whole = False
+        elif name in said[:at]:
+            wrong.append(f'drawn: {_said(name)} is said twice')
+            whole = False
+    return tuple(name for name in DRAWINGS if name in said) if whole else None
+
+
 def check(value, base):
     """What a build file's value makes: (the build, [what is wrong with it, in words]).
 
-    The build is {part: {name: value}} for each of PARTS: what `value` says where it says it,
-    checked, and `base` (the sample) where it says nothing, in the sample's order. `value` may
-    use only the parts this file knows and, in each, only the names `base` has. A value that
+    The build is {part: {name: value}} for each of PARTS but `drawn`: what `value` says where
+    it says it, checked, and `base` (the sample) where it says nothing, in the sample's order.
+    `value` may use only the parts this file knows and, in each, only the names `base` has.
+    `drawn` is a list of names (_drawings), and `base`'s where `value` says none. A value that
     is wrong anywhere makes no build (None): its caller takes the whole sample, never a mix.
 
     `base` None is for the sample itself, which may use any name and must say every part."""
@@ -286,6 +325,14 @@ def check(value, base):
     wrong = [f'{_said(part)}: no such part (the parts: {", ".join(PARTS)})' for part in value if part not in PARTS]
     build = {}
     for part in PARTS:
+        if part == 'drawn':                 # a list of names, not an object of them
+            if part in value:
+                build[part] = _drawings(value[part], wrong)
+            elif base is None:
+                wrong.append('drawn: the sample says every part, and says nothing of this one')
+            else:
+                build[part] = base[part]
+            continue
         stands = {} if base is None else base[part]
         said = value.get(part, {})
         if type(said) is not dict:
@@ -382,7 +429,7 @@ def sample():
         except ValueError as error:
             raise RuntimeError(f'orchestratorgb/{SAMPLE.name}, the sample build that comes with the project, cannot be used: {error}') from None
         _SAMPLE = build
-    return {part: dict(names) for part, names in _SAMPLE.items()}
+    return {part: dict(names) if type(names) is dict else names for part, names in _SAMPLE.items()}
 
 
 def read(folder=None):
@@ -411,8 +458,9 @@ def held():
 
 
 def get():
-    """This program's build: {part: {name: value}} for each of PARTS. It is the one every
-    reader in the program is handed: take from it, and change nothing in it."""
+    """This program's build: {part: {name: value}} for each of PARTS, and `drawn` a tuple of
+    names. It is the one every reader in the program is handed: take from it, and change
+    nothing in it."""
     return held().build
 
 
@@ -447,6 +495,12 @@ def _lines(build):
     yield 'the other PC on the desk, what stands in it where it is drawn in the 7000D:'
     for name, what in build['second-pc'].items():
         yield f'  {name}: {what}'
+    yield ("what the 3D page draws that the app lights nothing of, each where what it stands in is drawn "
+           "(drawings.py):")
+    for name in build['drawn']:
+        yield f'  {name}'
+    if not build['drawn']:
+        yield "  none: the page draws what the config's parts bring, and nothing more"
 
 
 def main(argv=None, say=print):

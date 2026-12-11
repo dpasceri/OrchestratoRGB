@@ -59,6 +59,10 @@ export const FAN_MODELS = Object.freeze({
   QX: {blades: 7, hub: .165, span: [.56, .86], pitch: [15, 10], segments: [[0, 12, 0], [12, 12, 1], [24, 6, 2], [30, 4, 3]]},
   LX: {blades: 9, hub: .158, span: [.4, .62], pitch: [13, 8.5], segments: [[0, 12, 0], [12, 6, 2]]},
 });
+// The sizes a fan of FAN_MODELS is drawn at, in mm (createFan): the three a fan's owner
+// can say it is. Where no kind of that size is traced (FAN_KINDS), it is drawn from
+// FAN_MODELS' proportions at that size, as the twelve fans' QX140s are.
+export const FAN_SIZES = Object.freeze([120, 140, 200]);
 const TAU = Math.PI * 2;
 const LINEAR = Float32Array.from({length: 256}, (_, i) => {const c = i / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;});
 const encode = v => Math.round(255 * Math.min(1, Math.max(0, v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)));
@@ -1406,8 +1410,9 @@ function setTracedVariant(T, view, variant) {
 }
 
 // A fan from its kind alone, without the case's mount table (CASE_MOUNTS):
-// spec = {kind: 'QX' | 'RX' | 'LX' | 'LXR', size: 120 (or 140 for the QX and LX,
-// drawn as the twelve fans' are), ledCount (checked against the kind's), id,
+// spec = {kind: 'QX' | 'RX' | 'LX' | 'LXR', size: 120 (or 140 or 200 for the QX
+// and LX, FAN_SIZES: the LX140 its own trace, the others drawn from FAN_MODELS'
+// proportions as the twelve fans' QX140s are), ledCount (checked against the kind's), id,
 // name, channel, rings}, pose as createCaseFan takes it (layout units for the
 // position, degrees, airflow -1, 0 or 1). `rings`, one {start, turn} for each
 // of the kind's rings in its segments' order, says where each ring's first LED
@@ -1417,7 +1422,7 @@ function setTracedVariant(T, view, variant) {
 // paintCaseFan, setCaseFanPose, setFanPower and the motion code.
 export function createFan(T, spec, pose) {
   const size = spec.size ?? 120, kind = FAN_KINDS[`${spec.kind}${size}`];
-  if (!kind && !(FAN_MODELS[spec.kind] && (size === 120 || size === 140))) throw new Error(`No model of a ${spec.kind}${size}`);
+  if (!kind && !(FAN_MODELS[spec.kind] && FAN_SIZES.includes(size))) throw new Error(`No model of a ${spec.kind}${size}`);
   const segments = kind ? kind.segments : FAN_MODELS[spec.kind].segments, ledCount = segments.reduce((n, [, count]) => n + count, 0);
   if (spec.ledCount !== undefined && spec.ledCount !== ledCount) throw new Error(`A ${spec.kind}${size} has ${ledCount} lights, not ${spec.ledCount}`);
   const rings = segments.map((_, i) => {

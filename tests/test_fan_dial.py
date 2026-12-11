@@ -1,8 +1,10 @@
 """The fans' dial with its three ways (PC 1, PC 2, SYNC): SYNC's own rule in the numbers
 it keeps (orchestratorgb/engine/state.py) and a slave never told under the fans' floor, stepping the knob
 (orchestratorgb/devices/deck/controls.py) past a way never touching a fan, and with no slave on the dial the knob
-and the screen's gauge (orchestratorgb/devices/deck/gauges.py) as on a PC alone. No deck, no hub, no network: the
-slave is a made-up yes or no."""
+and the screen's gauge (orchestratorgb/devices/deck/gauges.py) as on a PC alone; and PC 2's fans as its gauge
+counts them (orchestratorgb/map/fan_speeds.py), each at the size its owner said. No deck, no hub, no network: the
+slave is a made-up yes or no, and its map a made-up one."""
+import json
 import os
 import tempfile
 import time
@@ -12,6 +14,7 @@ from unittest import mock
 from orchestratorgb.devices.deck import controls
 from orchestratorgb.engine.state import State
 from orchestratorgb.engine.telemetry import Telemetry
+from orchestratorgb.map import fan_speeds
 
 KNOB, PRESS = 1, ('enc', 1, True)
 
@@ -126,6 +129,30 @@ class GaugeTests(unittest.TestCase):
 
     def test_with_no_slave_on_the_dial_the_screen_is_byte_for_byte_the_one_of_before(self):
         self.assertEqual(self.drawn(), self.drawn(give=True))
+
+
+class SlaveSizesTests(unittest.TestCase):
+    """PC 2's fans as its gauge counts them: the kinds from this master's copy of its map, the sizes
+    from the viewer's file, and a size nobody measured left out of the speed, never taken for a 120."""
+
+    class Slaves:
+        """A master's slaves as fan_speeds.Second reads them: one, with three QX fans in its map."""
+
+        def report(self):
+            return [{'map': {'devices': [{'name': f'AB12-{n}', 'kind': 'qx'} for n in (1, 2, 3)]}}]
+
+    def test_a_fan_said_to_be_a_200_is_a_200_and_has_no_speed_until_one_is_measured(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'fan-sizes.json')
+            with open(path, 'w', encoding='utf-8') as file:
+                json.dump({'version': 1, 'sizes': {'AB12-1': 200, 'AB12-2': 140, 'AB12-3': 130}}, file)
+            self.assertEqual(fan_speeds.SIZES, (120, 140, 200))
+            self.assertEqual(fan_speeds.sizes(path), {'AB12-1': 200, 'AB12-2': 140})       # a size that is none of them: not read
+            self.assertEqual(fan_speeds.Second(self.Slaves(), path).known(), [('qx', 200), ('qx', 140), ('qx', 120)])
+        table = {('qx', 120): ((20, 400), (100, 2000)), ('qx', 140): ((20, 350), (100, 1700))}
+        self.assertIsNone(fan_speeds.rpm_of('qx', 200, 100, table))
+        self.assertEqual(fan_speeds.mean_rpm([('qx', 200), ('qx', 140), ('qx', 120)], 100, table), 1850)    # the 200 left out
+        self.assertIsNone(fan_speeds.mean_rpm([('qx', 200)], 100, table))
 
 
 if __name__ == '__main__':

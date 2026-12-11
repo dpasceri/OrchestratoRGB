@@ -5,7 +5,7 @@ Every page of the project, grouped by what a reader comes for, with a line on wh
 ## Start here
 
 - [README.md](../README.md): the front page. What the project is, how an agent puts it on a PC, the tools it is made of, and the API in short.
-- [SETUP.md](../SETUP.md): for an agent setting the project up on a PC for the first time, on Linux or Windows. Every step in order, what to ask the person, and how to take it all off again.
+- [SETUP.md](../SETUP.md): for an agent setting the project up on a PC for the first time. Every step in order, and what to ask the person. It is written for Linux, with a short part on Windows at its end.
 - [AGENTS.md](../AGENTS.md): the rules for whoever changes the project, and which page to read before which work.
 - [CLAUDE.md](../CLAUDE.md): where Claude Code starts. It sends a setup to SETUP.md and a change to AGENTS.md.
 

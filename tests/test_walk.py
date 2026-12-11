@@ -89,7 +89,7 @@ class MakeTests(OnAMadeUpPC):
         folder = self.folder.with_name('second')
         walk.make(folder, ['--cooler', '--rule'], start=False)
         self.assertEqual(madeup.plugged(madeup.read(folder))[madeup.COOLER_AT], madeup.TITAN)
-        self.assertTrue(madeup.read(folder)['rule'])
+        self.assertTrue(madeup.read(folder)['hardware_rule'])
         shims = {shim.name for shim in (folder / 'shims').iterdir()}
         self.assertIn('ptyxis', shims)
         self.assertIn('i2cset', shims)
@@ -140,16 +140,14 @@ class CoverTests(OnAMadeUpPC):
     def test_its_rules_folder_is_empty_until_the_person_has_put_a_rule_in_place(self):
         rules = self.folder / 'pc' / 'etc' / 'udev' / 'rules.d'
         self.assertEqual(list(rules.iterdir()), [])
-        madeup.person(self.folder, 'rule-installed')
-        self.assertEqual((rules / '70-rgb-hub.rules').read_bytes(), (ROOT / 'deploy' / '70-rgb-hub.rules').read_bytes())
-        madeup.person(self.folder, 'hardware-rule-installed')
+        self.assertFalse(madeup.may_open(madeup.read(self.folder)))
+        self.assertIn('the user may open the hub now', madeup.person(self.folder, 'hardware-rule-installed'))
         said = (rules / '99-rgb-app.rules').read_text()
         self.assertNotIn('openlinkhub', said)
         self.assertNotIn('@GROUP@', said)
         self.assertIn('ATTRS{idProduct}=="2b0c", ENV{ID_USB_INTERFACE_NUM}=="01"', said)
-        madeup.person(self.folder, 'rule-removed')
-        # the rule for the other devices gives the hub's control interface to the user's group, as on a real PC:
-        # with it in place the user may open the hub without the hub's own rule, and without both they may not
+        # the app's one rule gives the hub's control interface to the user's group, as on a real PC: with it in
+        # place the user may open the hub, and without it they may not
         self.assertTrue(madeup.may_open(madeup.read(self.folder)))
         self.assertEqual(madeup.node_of(self.folder).stat().st_mode & 0o777, 0o600)
         self.assertIn('may not open the hub any more', madeup.person(self.folder, 'hardware-rule-removed'))
@@ -164,7 +162,7 @@ class CoverTests(OnAMadeUpPC):
         before = {name: (made / name).stat().st_ino for name in ('sys', 'units', 'opt', 'passwd', 'cpuinfo', 'etc/udev/rules.d')}
         (made / 'proc' / '4242' / 'fd').mkdir(parents=True)     # a program of the walk that has the hub open
         (made / 'proc' / '4242' / 'walk').touch()
-        for fact in ('rule-installed', 'hardware-rule-installed', 'rule-removed'):
+        for fact in ('hardware-rule-installed', 'hardware-rule-removed', 'hardware-rule-installed'):
             madeup.person(self.folder, fact)
         self.assertEqual({name: (made / name).stat().st_ino for name in before}, before)
         self.assertTrue((made / 'proc' / '4242' / 'walk').exists())
@@ -191,7 +189,7 @@ class ServiceCoverTests(OnAMadeUpPC):
 
 class DoorTests(OnAMadeUpPC):
     def test_no_path_but_the_made_up_hubs_own_node_is_ever_opened(self):
-        madeup.person(self.folder, 'rule-installed')
+        madeup.person(self.folder, 'hardware-rule-installed')
         for path in ('/dev/hidraw0', '/dev/i2c-0', str(self.folder / 'pc' / 'dev' / 'hidraw9')):
             with self.assertRaises(FileNotFoundError):
                 self.linkhub.LinuxDoor._open(path, os.O_RDWR)
@@ -207,12 +205,12 @@ class StandInTests(OnAMadeUpPC):
 
     def test_sudo_and_udevadm_run_nothing_and_write_down_what_they_were_asked(self):
         with mock.patch.object(subprocess, 'Popen', side_effect=AssertionError('a stand-in for root started a program')):
-            self.assertEqual(standins.sudo(['cp', 'deploy/70-rgb-hub.rules', '/etc/udev/rules.d/70-rgb-hub.rules']), 1)
+            self.assertEqual(standins.sudo(['bash', 'deploy/install-hardware.sh', 'walker']), 1)
             self.assertEqual(standins.udevadm(['control', '--reload-rules']), 1)
             self.assertEqual(standins.systemctl(['restart', 'OpenLinkHub']), 1)     # the system's own: the person's
         asked = (self.folder / 'asked-of-root.log').read_text().splitlines()
         self.assertEqual(len(asked), 3)
-        self.assertTrue(asked[0].endswith('sudo cp deploy/70-rgb-hub.rules /etc/udev/rules.d/70-rgb-hub.rules'), asked[0])
+        self.assertTrue(asked[0].endswith('sudo bash deploy/install-hardware.sh walker'), asked[0])
         said = []
         walk.asked(self.folder, said.append)
         self.assertIn('udevadm control --reload-rules', '\n'.join(said))
@@ -260,7 +258,7 @@ class OutsideThePCTests(OnAMadeUpPC):
             said = []
             walk.watch(self.folder, said.append)
             self.assertEqual(said, [])
-            (home / '.local' / 'state' / 'rgb' / 'config.json').write_text('{"parts": ["hubs"]}')
+            (home / '.local' / 'state' / 'rgb' / 'config.json').write_text('{"parts": ["icue-link-hub"]}')
             walk.watch(self.folder, said.append)
         self.assertEqual(len(said), 1)
         self.assertIn('~/.local/state/rgb/config.json on the REAL PC is not as it was', said[0])

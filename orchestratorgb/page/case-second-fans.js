@@ -12,14 +12,15 @@
 // face, its rings and its blades the right way round, and an RX with the side
 // plate that reads the right way up toward the glass.
 //
-// A fan's size, 120 or 140 mm, is said on the mapper's page and kept by the
+// A fan's size, 120, 140 or 200 mm, is said on the mapper's page and kept by the
 // viewer for drawing only (the event's `size`; fan_map.py, Sizes): the fan hub
 // tells none, and a fan is a 120 until its owner says otherwise. A 120 is the
 // kind traced from Corsair's pictures (FAN_KINDS); a QX or an LX at 140 is the
 // 140 this PC's own page draws for its own fans (createFan: the QX from
-// FAN_MODELS' proportions, the LX from the LX140's trace). A size no fan of
-// that kind is drawn at here stays a 120: an RX at 140, since nothing here
-// draws an RX140.
+// FAN_MODELS' proportions, the LX from the LX140's trace), and at 200 its
+// kind's model drawn the same way at that size (FAN_MODELS' proportions: no
+// 200 is traced). A size no fan of that kind is drawn at here stays a 120: an
+// RX at 140 or 200, since nothing here draws an RX of either.
 //
 // What that PC shows of the theme comes frame by frame in the stream's
 // `machine-lighting` event (fan_map.py, machine_lighting: worked out on this
@@ -29,7 +30,7 @@
 //
 // What is not here, and is not made up: how fast a fan turns, the cooler
 // and its screen cap.
-import { createFan, paintCaseFan, setFanPower, caseToLayout, rxWordTops, FAN_KINDS, FAN_MODELS } from './case-fans.js';
+import { createFan, paintCaseFan, setFanPower, caseToLayout, rxWordTops, FAN_KINDS, FAN_MODELS, FAN_SIZES } from './case-fans.js';
 
 // The kinds of the map (kinds.py) that are fans, and case-fans.js' name for each.
 export const SECOND_FAN_KINDS = Object.freeze({qx: 'QX', lx: 'LX', rx: 'RX'});
@@ -37,10 +38,10 @@ export const SECOND_FAN_SIZE = 120;
 
 // The size a fan of case-fans.js' `kind` is drawn at, for the `size` the event
 // says: that size when createFan has such a fan (a traced kind of that size, or
-// a QX or LX at 120 or 140), else SECOND_FAN_SIZE.
+// a QX or LX at one of FAN_SIZES: 120, 140 or 200), else SECOND_FAN_SIZE.
 export function secondFanSize(kind, size) {
   const drawn = Number.isInteger(size) && (Object.hasOwn(FAN_KINDS, `${kind}${size}`)
-    || (Object.hasOwn(FAN_MODELS, kind) && (size === 120 || size === 140)));
+    || (Object.hasOwn(FAN_MODELS, kind) && FAN_SIZES.includes(size)));
   return drawn ? size : SECOND_FAN_SIZE;
 }
 

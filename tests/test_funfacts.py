@@ -95,11 +95,11 @@ class Clock:
         self.now += seconds
 
 
-def measure(states, machines=(), devices=DEVICES):
+def measure(states, machines=(), devices=DEVICES, more=None, rpms=()):
     """measure() with every answer made up: the app's (`states`: its two /v1/state
-    answers), git's, the files' and the clock's."""
+    answers; `more`: other paths' answers), git's, the files' and the clock's."""
     states = list(states)
-    answers = {'/v1/devices': devices, '/v1/machines': {'machines': list(machines)}, '/v1/sensors': None}
+    answers = {'/v1/devices': devices, '/v1/machines': {'machines': list(machines)}, '/v1/sensors': None, **(more or {})}
 
     def get(path):                          # a path not answered here (the 3D page's server's) gives None
         return states.pop(0) if path == '/v1/state' else answers.get(path)
@@ -112,7 +112,7 @@ def measure(states, machines=(), devices=DEVICES):
                              new_looks=lambda: set(THEMES),
                              from_the_code=lambda: SimpleNamespace(**funfacts.CODE),
                              stage_fans=lambda: {'QX140': 7, 'LX140': 3, 'LXR120': 2}, switch_order=lambda parts: None,
-                             launchers=lambda: None):
+                             launchers=lambda: None, own_rpms=lambda path=None: list(rpms)):
         return funfacts.measure()
 
 
@@ -134,6 +134,41 @@ class MeasureTests(unittest.TestCase):
         self.assertEqual(m.tests[0], len(re.findall(r'^\s*def test_', Path(__file__).read_text(), re.M)))
         self.assertEqual((m.commits, m.added, m.days > 0), (443, 10, True))
         self.assertIsNone(m.memory)
+
+    def test_a_pc_whose_own_hubs_the_app_drives(self):
+        parts = {'parts': ['icue-link-hub', 'galleon-100-sd']}
+        own = {'case': 'plain', 'devices': [{'name': 'C0DE-1', 'kind': 'qx', 'lights': 34, 'place': 'front-1'},
+                                            {'name': 'C0DE-2', 'kind': 'lx', 'lights': 18, 'place': None}]}
+        more = {'/v1/machines': {'machines': [], 'own': {'map': own}},
+                '/v1/own': {'own': {'live': True, 'fans': {'by': 'number', 'percent': 50}}},
+                '/v1/sensors': {'sensors': [{'chip': 'coretemp', 'name': 'Package id 0', 'value': 41.0}]}}
+        def hubless(frames):                                # no twelve-fan hub's sensors on such a PC
+            made = state(frames)
+            return {**made, 'observed': {k: v for k, v in made['observed'].items() if k != 'link_sensors'}, **parts}
+        m = self.built(measure([hubless(1000), hubless(1036)],
+                               devices={'devices': [{'id': 'keyboard', 'led_count': 146}]}, more=more, rpms=[1000, 1020]))
+        self.assertEqual((m.own_live, m.own_fans, m.own_placed, m.tctl),
+                         (True, {'by': 'number', 'percent': 50}, (1, 2), 41.0))     # Intel's heat as well as AMD's
+        speed = '\n'.join(shown(funfacts.speed(m)))
+        self.assertIn('frames drawn', speed)                # the engine's frames do not go to these fans
+        self.assertNotIn('frames to the fans', speed)
+        self.assertIn('50 %', speed)
+        self.assertEqual(m.rpms, [1000, 1020])              # the hubs' own speeds, from the app's log
+        self.assertIn('RPM', speed)
+        self.assertIn('1 of 2', '\n'.join(shown(funfacts.twin(m))))
+        self.assertNotIn('TIME WARP', [panel.title for panel in funfacts.panels(m)])
+
+    def test_the_hubs_own_speeds_are_read_from_the_apps_log(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'keeper.log'
+            log.write_text('12:00:00 taken: C0DE...B099 with 3 fans\n'
+                           '12:00:10 coolant not read; C0DE fans at 50 %: 1000 None 990 rpm; AB12 fans at 40 %: 870 rpm\n'
+                           '12:00:11 playing this PC\'s own settings\n')
+            self.assertEqual(funfacts.own_rpms(log), [1000, 990, 870])
+            log.write_text('12:00:10 coolant 31.5 C; C0DE fans at 30 %: 1100 1150, pump 2400 rpm\n')
+            self.assertEqual(funfacts.own_rpms(log), [1100, 1150])      # the pump's is not a fan's
+            self.assertEqual(funfacts.own_rpms(Path(folder) / 'none.log'), [])
 
 
 if __name__ == '__main__':

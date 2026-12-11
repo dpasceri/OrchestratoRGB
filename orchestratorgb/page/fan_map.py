@@ -5,7 +5,7 @@ and an order from the mapper to one of this master's slaves or to this PC's own
 map (POST /api/map, map_order.py), which only a page this viewer itself served to a
 browser on this machine may send. One order of the mapper's is kept here and goes nowhere: a
 fan's size, for drawing (Sizes). On a PC whose own iCUE LINK hubs the app drives (the
-part `hubs`) it also tells the page what stands on them and what they show, as it does
+part `icue-link-hub`) it also tells the page what stands on them and what they show, as it does
 of a slave (Server.read_own). Run with python3 -m orchestratorgb.page.fan_map."""
 import argparse
 import base64
@@ -46,9 +46,11 @@ from .viewer_stream import (LiveFeed, NO_DECK, NO_DECK_SCREEN, compact_colors, d
 def build_module(built=None):
     """The page's copy of this PC's build, as the text of a JavaScript module: one `export const
     BUILD` of plain data, {part: {name: value}} for each of build.PARTS, a place as [x, y, z]
-    and a pose as [x, z, turn]. The page's files import it as ./case-build.js and take from it
-    how this PC is put together: where the things on its desk stand, which card is in which
-    slot, what stands in the other PC, and the words that are this PC's own.
+    and a pose as [x, z, turn], and `drawn` a list of names. The page's files import it as
+    ./case-build.js and take from it how this PC is put together: where the things on its desk
+    stand, which card is in which slot, what stands in the other PC, and the words that are
+    this PC's own. Which drawings stand comes to the page apart, as the viewer's `desk`
+    (desk_of), worked out from `drawn` with the config's parts.
 
     It is written here from the checked build and from nothing else. `built` is a build as
     build.read() gives one; None is this program's own (build.get(): read when the viewer was
@@ -246,27 +248,31 @@ def leads_a_mapped_pc(folder=None):
         return False
 
 
-def has_now():
-    """What of the project's shelves this PC has, as its config says now (the file is read
-    at every asking): {'parts', 'drawn', 'second': leads_a_mapped_pc()}. main() hands it to
-    the Server, which makes the page's `desk` of it. Raises OSError for a file that is there
-    and cannot be read as a config at all (cut short while it is saved, not JSON): that is
-    no PC with nothing, the viewer cannot say, and a page asks again. A file that reads and
-    has a wrong part has that part's usual value, as everywhere."""
+def has_now(built=None):
+    """What of the project's shelves this PC has: {'parts': its config's `parts` as the file
+    says them now (the file is read at every asking), 'drawn': its build's `drawn` (build.py),
+    'second': leads_a_mapped_pc()}. `built` is a build as build.read() gives one; None is this
+    program's own (build.get(): read when the viewer was started, so a change to the build
+    shows when the viewer is next started). main() hands it to the Server, which makes the
+    page's `desk` of it. Raises OSError for a config that is there and cannot be read at all
+    (cut short while it is saved, not JSON): that is no PC with nothing, the viewer cannot
+    say, and a page asks again. A config that reads and has a wrong part has that part's
+    usual value, as everywhere."""
     held, faults = config.read()
     whole = [fault for fault in faults if fault.startswith(('the file could not be read', 'the file is not JSON', 'the file holds one object'))]
     if whole:
         raise OSError(whole[0])
-    return {'parts': list(held['parts']), 'drawn': list(held['drawn']), 'second': leads_a_mapped_pc()}
+    built = build.get() if built is None else built
+    return {'parts': list(held['parts']), 'drawn': list(built['drawn']), 'second': leads_a_mapped_pc()}
 
 
 def desk_of(has):
     """The `desk` of GET /api/topology, what the 3D page builds: {'parts': the names of the
     PC's parts (parts.py), in the shelf's order, 'draws': the names of the drawings that
-    stand on its page (drawings.stands: those its parts bring, those of its config's `drawn`
-    whose needs stand, and 'second-pc' where it leads one whose map it holds)}. `has` is
-    {'parts', 'drawn', 'second'}; None, for a viewer told of no PC (a test's, a tool's), is
-    the whole of both shelves, which is no PC's."""
+    stand on its page (drawings.stands: those its parts bring, those of its build's `drawn`
+    whose needs stand with those parts, and 'second-pc' where it leads one whose map it
+    holds)}. `has` is {'parts', 'drawn', 'second'} (has_now); None, for a viewer told of no
+    PC (a test's, a tool's), is the whole of both shelves, which is no PC's."""
     if has is None:
         return {'parts': list(shelf.NAMES), 'draws': list(drawings.stands())}
     parts = shelf.named(has['parts'])
@@ -362,13 +368,13 @@ def deck_revision(state):
 def motion_snapshot(state):
     """Project measured RPM and QX temperatures with independent freshness. Of the parts
     the engine says this PC has (`parts` in GET /v1/state): the fans only with
-    twelve-fans, the power supply only with power-supply. An engine that says none of
+    twelve-fans, the power supply only with icue-link-psu. An engine that says none of
     this, or cannot be read, is taken to have both."""
     sensors = state.get('observed', {}).get('link_sensors', {})
     channels = sensors.get('channels', {}) if sensors.get('status') != 'unavailable' else {}
     said = state.get('parts')
     here = [channel for channel in (*STRAND_ORDER, 25)
-            if not isinstance(said, list) or ('power-supply' if channel == 25 else 'twelve-fans') in said]
+            if not isinstance(said, list) or ('icue-link-psu' if channel == 25 else 'twelve-fans') in said]
 
     def reading(sample, low, high):
         value, age = sample.get('value'), sample.get('sample_age_seconds')
@@ -463,7 +469,7 @@ SCREEN_CAP = 'cap'                  # the map's kind for a cooler's screen cap (
 # This PC itself among the machines the page is told of, where the app drives its own hubs: what its entry and its
 # frames of colours go by. No slave's number is this (map_order.MACHINES).
 OWN_MACHINE = map_order.THIS_PC
-OWNS_EVERY = 5.0                    # seconds between two looks at whether this PC's config names `hubs` (Server.owns)
+OWNS_EVERY = 5.0                    # seconds between two looks at whether this PC's config names `icue-link-hub` (Server.owns)
 FAN_SIZE = 120                      # millimetres, until the owner says another (map_order.SIZES)
 SIZES_FILE = 'fan-sizes.json'       # in the state folder, beside fan-layout.json
 SIZES_MOST = len(map_order.MACHINES) * beat.DEVICES_MOST      # every device of every slave a master can have
@@ -493,8 +499,8 @@ class Sizes:
 
     def read(self):
         """{a device's name: its size}, read back strictly: a file that is not exactly the
-        shape above (each name of the map's form, each size 120 or 140, at most SIZES_MOST
-        of them, no name twice) is as if nothing was said, {}."""
+        shape above (each name of the map's form, each size one map_order.SIZES has, at most
+        SIZES_MOST of them, no name twice) is as if nothing was said, {}."""
         try:
             value = json.loads(self.path.read_text(encoding='utf-8'), object_pairs_hook=_no_twice)
         except (OSError, ValueError, RecursionError):
@@ -550,7 +556,8 @@ class Server(ThreadingHTTPServer):
         self.lights = tuple(LIGHTS.items()) if lights is None else tuple(lights)
         # What of the shelves this PC has, for the page's `desk` (desk_of): {'parts', 'drawn',
         # 'second'}, or something to call that gives it at every asking (main: has_now, this
-        # PC's config as it is then). None: told of no PC, the whole of both shelves.
+        # PC's config as it is then, with its build's `drawn`). None: told of no PC, the whole
+        # of both shelves.
         self.has = has
         # The engine records fan colours about four times a second (`report`, wall
         # clock, and its measured period); colour samples are timed just after it.
@@ -571,9 +578,10 @@ class Server(ThreadingHTTPServer):
         self.standing, self.machine_plans = None, ()
         self.machine_looks = {}             # {a slave's number: (its map as told, its looks: rig.Machine)}
         self.machine_stills = {}            # the pictures Time Warp holds a slave's fans on, as made (follow.picture's `kept`)
-        # This PC's own hubs, where the app drives them (the part `hubs`), drawn as a slave's are: what their lights
-        # stand on (the frame stream's `own`), where its drawn devices are in its hubs' rows (None while they show
-        # no theme), the pictures Time Warp holds its fans on, and whether its config names `hubs`, as last looked at.
+        # This PC's own hubs, where the app drives them (the part `icue-link-hub`), drawn as a slave's are: what their
+        # lights stand on (the frame stream's `own`), where its drawn devices are in its hubs' rows (None while they show
+        # no theme), the pictures Time Warp holds its fans on, and whether its config names `icue-link-hub`, as last
+        # looked at.
         self.own_standing, self.own_plan, self.own_stills = None, None, {}
         self.owned = (None, False)
         # The slaves that have a cooler with a screen and follow the beat (stream_machines), and the
@@ -811,7 +819,7 @@ class Server(ThreadingHTTPServer):
         app's own 200 {ok: true}, 422 refused, 429 busy or 503 unavailable; anything
         else, or no answer in time, is 503 unavailable. Never sent again. The
         viewer's own orders (map_order.OWN) are kept here and never sent (say_size).
-        On a PC whose config names no `hubs`, an order for this PC itself is no
+        On a PC whose config names no `icue-link-hub`, an order for this PC itself is no
         order, as it was before there was one: 422 refused, and nothing is sent."""
         if order['machine'] == OWN_MACHINE and not self.owns():
             return 422, map_order.answer('refused')
@@ -876,13 +884,13 @@ class Server(ThreadingHTTPServer):
                                  'map': told, 'drawn': None if told is None else drawn_map(told)})
         except (OSError, ValueError, KeyError, TypeError):
             machines = []
-        # On a PC whose config names `hubs`, and on no other, the answer also has `own`: this PC's own hubs in
+        # On a PC whose config names `icue-link-hub`, and on no other, the answer also has `own`: this PC's own hubs in
         # the same shape (read_own), for the mapper's page to map them as it maps a slave's; None while the app
         # does not say.
         return {'machines': machines, 'own': self.read_own()} if self.owns() else {'machines': machines}
 
     def owns(self):
-        """Whether this PC's config names the part `hubs` (parts.py) as it stands: its
+        """Whether this PC's config names the part `icue-link-hub` (parts.py) as it stands: its
         own hubs are then the app's to drive, and the page draws what stands on them.
         Looked at again every OWNS_EVERY seconds. False for a viewer told of no PC, and
         while what the PC has cannot be said."""
@@ -890,7 +898,7 @@ class Server(ThreadingHTTPServer):
         if at is None or not 0 <= time.monotonic() - at < OWNS_EVERY:
             try:
                 has = self.has() if callable(self.has) else self.has
-                owned = has is not None and 'hubs' in shelf.named(has['parts'])
+                owned = has is not None and 'icue-link-hub' in shelf.named(has['parts'])
             except Exception:
                 owned = False
             self.owned = (time.monotonic(), owned)
@@ -903,7 +911,7 @@ class Server(ThreadingHTTPServer):
         'master', or None for the still colour or nothing), 'map': None until the app
         has looked at a hub, else this PC's own map as a slave's is told, each device
         with its `size`, 'drawn': drawn_map of it}. None on a PC whose config names no
-        `hubs` (the app is then not asked), and while the app cannot be read or says it
+        `icue-link-hub` (the app is then not asked), and while the app cannot be read or says it
         drives none."""
         if not self.owns():
             return None
@@ -1018,7 +1026,7 @@ class Server(ThreadingHTTPServer):
         event, frame by frame. Nothing that changes by itself is in this one, so it is
         sent again only when a map or a size does. Empty while the app cannot be read.
 
-        On a PC whose config names the part `hubs` the event also has `own`: this PC's
+        On a PC whose config names the part `icue-link-hub` the event also has `own`: this PC's
         own hubs, drawn in the main place of the page as a slave is beside it (own_entry),
         or None while the app does not say. Any other PC's event has no such name."""
         try:

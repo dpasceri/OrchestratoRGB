@@ -12,22 +12,16 @@ has them. Read it to learn whether your PC is covered.
 
 Three things first.
 
-- **The project has run on two PCs and on no other**: one a Linux PC, the
-  other a Windows PC. Every module below was made for a part in one of those
-  two. A part that works there has been seen working on that one unit, by the
-  ids given; nobody has tried the same part in another PC.
-- **It has been set up on no other PC.** Some of the PC it was built on is
-  still written into the code: which fan is on which channel, the editor of
-  its fans' places. And the sample build (`orchestratorgb/pc/sample-build.json`), which
-  stands on a PC that has no build of its own, is that PC's: where its
-  drawings stand on its page and the names some of its lights go by. Which
-  parts a PC has, and which things its 3D page draws, are that PC's own config
-  (`orchestratorgb/devices/parts.py`, `orchestratorgb/page/drawings.py`), where they stand and what they are
-  called its own build (`orchestratorgb/pc/build.py`), and
-  [SETUP.md](../SETUP.md) is the page an agent sets a PC up from: it says,
-  command by command, what has only run on a made-up PC. So "covered" below
-  means: the project knows how this part is spoken to, or has its drawing. It
-  does not mean a setup on your PC finds it: `python3 -m orchestratorgb.pc.found` says
+- **Every module below was made for a part in one of the two PCs the project
+  was built on**, one a Linux PC, the other a Windows PC. A part that works
+  there has been seen working on that one unit, by the ids given.
+- **Some of one PC is still written into the code**: which fan is on which
+  channel of the twelve fans' stage, and the editor of their places. And the
+  sample build (`orchestratorgb/pc/sample-build.json`), which stands on a PC
+  that has no build of its own, is that PC's: where its drawings stand on its
+  page and the names some of its lights go by. So "covered" below means: the
+  project knows how this part is spoken to, or has its drawing. It does not
+  mean a setup on your PC finds it: `python3 -m orchestratorgb.pc.found` says
   what it finds there.
 - **Each entry says how sure it is**, in these words:
   - *seen*: a person looked at the real part and said so;
@@ -61,17 +55,17 @@ have the rest.
 
 | Device | Ids | What the project does with it | The file that speaks to it | How sure |
 | --- | --- | --- | --- | --- |
-| Corsair iCUE LINK System Hub | USB `1b1c:0c3f` | Lights the fans and the cooler on it (the twelve fans' stage, below: 328 lights at 95 frames a second); sets the fans' and the pump's speed; reads speeds and temperatures. What can be plugged into it: "Fan kinds and cases the map knows", below | `orchestratorgb/devices/linkhub.py`, held by `orchestratorgb/engine/keeper.py`: on Linux by the app, painted by `orchestratorgb/engine/engine.py` through `orchestratorgb/engine/stage.py` (the part `twelve-fans`) or lit by the PC's own map (the part `hubs`); on Windows by the keeper run by itself. Which fan is where on the twelve fans' hub: `orchestratorgb/map/linkmap.py` | Seen on the hub built into an HX1500i SHIFT power supply, firmware 4.1.656: each fan's place was found by lighting one fan red at a time, through the hub service (`orchestratorgb/map/linkmap.py`), and the rates are measured ([HARDWARE.md](HARDWARE.md), "Ownership and timing"). Through the app's own hub file that hub was lit by the looks for a map, and it takes the engine's own frames: measured, and seen, the dial, Time Warp and Tornado Mode too. Seen on two more hubs, one built into an HX1200i SHIFT power supply, with the keeper: every light red, then green, then blue ([windows/hub.md](windows/hub.md)). 125 and 116 frames a second measured, every one acknowledged |
-| Corsair HX1500i SHIFT power supply | channel 25 of its built-in hub | Read only: watts out, and volts and amps of each rail, asked of the hub once a second (the part `power-supply`). No setting of it is written | `orchestratorgb/devices/psu.py` checks the answers; the keeper asks (`orchestratorgb/engine/keeper.py`, `linkhub.Reading`) | Measured by listening to the hub service's own asking, while that program held the hub ([psu-telemetry](psu-telemetry/README.md)). The app's own asking is answered by the real supply; nobody has held its watts against a number known another way |
+| Corsair iCUE LINK System Hub | USB `1b1c:0c3f` | Lights the fans and the cooler on it (the twelve fans' stage, below: 328 lights at 95 frames a second); sets the fans' and the pump's speed; reads speeds and temperatures. What can be plugged into it: "Fan kinds and cases the map knows", below | `orchestratorgb/devices/linkhub.py`, held by `orchestratorgb/engine/keeper.py`: on Linux by the app, painted by `orchestratorgb/engine/engine.py` through `orchestratorgb/engine/stage.py` (the part `twelve-fans`) or lit by the PC's own map (the part `icue-link-hub`); on Windows by the keeper run by itself. Which fan is where on the twelve fans' hub: `orchestratorgb/map/linkmap.py` | Seen on the hub built into an HX1500i SHIFT power supply, firmware 4.1.656: each fan's place was found by lighting one fan red at a time, through the hub service (`orchestratorgb/map/linkmap.py`), and the rates are measured ([HARDWARE.md](HARDWARE.md), "Ownership and timing"). Through the app's own hub file that hub was lit by the looks for a map, and it takes the engine's own frames: measured, and seen, the dial, Time Warp and Tornado Mode too. Seen on two more hubs, one built into an HX1200i SHIFT power supply, with the keeper: every light red, then green, then blue ([windows/hub.md](windows/hub.md)). 125 and 116 frames a second measured, every one acknowledged |
+| Corsair HX1500i SHIFT power supply | channel 25 of its built-in hub | Read only: watts out, and volts and amps of each rail, asked of the hub once a second (the part `icue-link-psu`). No setting of it is written | `orchestratorgb/devices/psu.py` checks the answers; the keeper asks (`orchestratorgb/engine/keeper.py`, `linkhub.Reading`) | Measured by listening to the hub service's own asking, while that program held the hub ([psu-telemetry](psu-telemetry/README.md)). The app's own asking is answered by the real supply; nobody has held its watts against a number known another way |
 | Corsair HX1200i SHIFT power supply | behind its built-in hub | Read: its volts and amps | `orchestratorgb/devices/linkhub.py`, with the keeper | Heard (two answers, [windows/hub.md](windows/hub.md)) |
 | Corsair GALLEON 100 SD keyboard, firmware 2.3.88 | USB `1b1c:2b0c`, its command interface (1) alone | Lit: 146 lights, the keys and the bar along its top. Never what is typed: the interface the PC types through is closed to the app | `orchestratorgb/devices/galleon.py` | Seen: photos of test frames. Firmware 1 spoke another form, which the file does not speak |
 | The Stream Deck built into that keyboard | USB `1b1c:2b18` | Pictures on its twelve keys and its screen; its two dials' rings lit; its keys and dials read. Its pages: "The deck's pages", below | `orchestratorgb/devices/deck/deck.py`, `orchestratorgb/devices/deck/controls.py` | Seen: the rings' order, by eye on both rings; a knob's full turn measured |
 | Corsair NIGHTSWORD RGB mouse | USB `1b1c:1b5c`, its lighting interface (1) alone, for writing alone | Lit: four lights. Nothing of it is read or set but its lights, and the interface its movement and buttons come from is never opened. While the app lights it, its DPI up, DPI down and sniper buttons do nothing; left alone while a hub service runs on the PC or is set to start | `orchestratorgb/devices/nightsword.py` | The four lights: seen, by eye, while the hub service lit the mouse. The app's own driver: proven on a made-up mouse and seen on the real one, on the theme and each light by itself in a colour of its own ([HARDWARE.md](HARDWARE.md), "The mouse, lit by the app itself") |
 | Corsair MM700 RGB Extended 3XL mouse pad | USB `1b1c:1bc9`, its lighting interface (1) alone, for writing alone | Lit: three lights. Nothing of it is read or set but its lights; left alone while a hub service runs on the PC or is set to start | `orchestratorgb/devices/mm700.py` | The three lights: seen, each by eye, while the hub service lit the pad. The app's own driver: proven on a made-up pad and seen on the real one, each light in a colour of its own ([HARDWARE.md](HARDWARE.md), "The mousepad, lit by the app itself") |
 | Corsair ST100 RGB headset stand | USB `1b1c:0a34` (its own hub is `1b1c:0a36`) | Lit: nine lights | `orchestratorgb/devices/st100.py` | Seen: each light, by eye |
-| The light controller on a Gigabyte X570 AORUS XTREME board (ITE IT8297) | USB `048d:8297` | A light strip on its first D_LED header (the part `case-strip`). The page draws those lights only as the FRAME 5000D's front light line and the ring of its power button (`orchestratorgb/page/drawings.py`; that drawing's entry, below, has the strip's facts) | `orchestratorgb/devices/it8297.py`, `orchestratorgb/devices/case_strip.py` | Seen: photos of four test frames |
+| The light controller on a Gigabyte X570 AORUS XTREME board (ITE IT8297) | USB `048d:8297` | A light strip on its first D_LED header (the part `it8297-strip`). The page draws those lights only as the FRAME 5000D's front light line and the ring of its power button (`orchestratorgb/page/drawings.py`; that drawing's entry, below, has the strip's facts) | `orchestratorgb/devices/it8297.py`, `orchestratorgb/devices/case_strip.py` | Seen: photos of four test frames |
 | The same board's own three light sections | the same controller, on the X570 AORUS XTREME alone | Lit: one colour or one fade each. Three sections, top left, bottom left and bottom right; each section is one colour, and the top left is six lights that nothing found sets one by one (HARDWARE.md has what was tried). From the app alone a look could be no more than flicker: a section changes about seven times a second at best. So ember, beads and firefly use the chip's own fades (`board.LOOKS`): three coals that swell and never quite go out, a drop passing down the three sections, three fireflies each at its own pace. Firefly's bottom right light is the palette's teal: the palette's yellow-green shows as orange on that light | `orchestratorgb/devices/board.py` ([HARDWARE.md](HARDWARE.md), "The board's light chip") | Seen: each section in the colour sent, and firefly's fades. Of the chip's fades only firefly's kind has been seen run: 1,200 to 1,600 ms, the rise as long as the fall, 200 held, no floor; longer ones have not been seen to work. Beads' 600 ms rise and its sections started 0.8 s apart, and ember's rises shorter than their falls and its floor, rest on things about the chip nobody has looked at ([HARDWARE.md](HARDWARE.md), "Open about the fades") |
-| G.Skill Trident Z RGB memory (ENE controllers), two sticks | the board's SMBus (PIIX4, port 0), at the two addresses the PC's config names (0x73 and 0x74 are the only ones tried) | Lit: five lights a stick, dimmed at night | `orchestratorgb/devices/ram.py` | Seen: which stick is which and which end is first, by eye and photo. **It writes to fixed addresses without asking what answers there**: on any PC it must not run until the sticks are known to be this kind |
+| G.Skill Trident Z RGB memory (ENE controllers), two sticks | the board's SMBus (PIIX4, port 0), at the two addresses the PC's config names (0x73 and 0x74 are the only ones tried) | Lit: five lights a stick | `orchestratorgb/devices/ram.py` | Seen: which stick is which and which end is first, by eye and photo |
 | AMD Radeon AI PRO R9700 graphics cards (ASUS Turbo, PowerColor) | found by their PCI ids | Read: temperature and fan speed, from the kernel's sensors. In Tornado Mode their fans' least speed is raised to the most, by a helper the owner installs once. They have no lights | `orchestratorgb/engine/telemetry.py`, `orchestratorgb/pc/pci_cards.py`; the helper: `deploy/cardfans/rgb_cardfans.py`, `orchestratorgb/devices/cardfans.py` | Measured, Tornado Mode included |
 | AMD Ryzen 9 5900XT processor | the kernel's `k10temp` | Read: its temperature | `orchestratorgb/pc/cpu_sensor.py` | Measured |
 | LG UltraGear 39GX950B monitor | which card socket it is on, from the kernel | Put to sleep and woken through the desktop's own power saving; a screen saver drawn on it by the graphics card (GNOME, Wayland). Nothing is sent to the monitor itself | `orchestratorgb/devices/monitor.py`, `orchestratorgb/pc/display_link.py`, `orchestratorgb/screensaver/` | Seen ([HARDWARE.md](HARDWARE.md), "The monitor asleep") |
@@ -169,10 +163,10 @@ The TITAN 360's is the one pump the file has driven.
 
 The 3D view (`python3 -m orchestratorgb.page.fan_map`, then `/case`) draws the PC and the
 desk from the drawings that PC has. A part of the PC's config brings its own
-drawing, and its `drawn` names the things the app lights nothing of
-(`orchestratorgb/page/drawings.py` is the shelf, with what each drawing `needs` to stand in;
+drawing, and the PC's build names the things the app lights nothing of (its
+`drawn`; `orchestratorgb/page/drawings.py` is the shelf, with what each drawing `needs` to stand in;
 `python3 -m orchestratorgb.pc.found` prints the line for what it can see). Where each
-stands on the desk, and which card is in which slot, is the PC's build
+stands on the desk, and which card is in which slot, is the build's too
 (`orchestratorgb/pc/build.py`: `poses`, `distances` and `cards`). Every drawing
 ships, and each shows on the page of a PC that has the thing. Each is traced
 from its maker's own pictures and drawings, and its file's top comment says what
@@ -203,9 +197,9 @@ Cases:
     button's ring, lit by its three lights, which repeat the strip's first three
     LEDs (strip LEDs 0–2), at half past ten, half past one and half past four.
     The button's LED values are drawn as the light they give (PWM duty), like
-    the RAM's, so it still glows at night levels when the strip is dimmed, as
-    the real button does: bright red in ember, bright blue in beads and a dimmer
-    blue in firefly, moving with the line's first lights. Drawn as screen
+    the RAM's, so at a third of full it still glows at a third, as the real
+    button does: bright red in ember, bright blue in beads and a dimmer blue in
+    firefly, moving with the line's first lights. Drawn as screen
     colours it was nearly dark. It costs flicker, because the strip's pattern
     now shows on it, most of all in the Front tab on a phone; that is taken as
     close enough, since the timing cannot be made perfect. The line itself is
@@ -329,8 +323,8 @@ Memory:
   end as it stands in the slot, and that end is the tall one, the fins at the
   bottom (seen by eye and in a photo through the glass, which is the reference
   for the sticks' look from above). LED values are drawn as the light they give
-  (PWM duty, light in proportion to the number), so a stick dimmed at night
-  still glows as the real ones do. `createRamStick` gives the same stick
+  (PWM duty, light in proportion to the number), so a dim stick still glows as
+  the real ones do. `createRamStick` gives the same stick
   unplaced, for a board this module does not place.
 - **Ripjaws V sticks in the MAG B550 TOMAHAWK MAX WIFI's slots**
   (`orchestratorgb/page/case-second-ram.js`): each the Ripjaws V the page draws elsewhere
@@ -482,11 +476,13 @@ Fans:
 
   Where a ring's first light sits is an argument with a plain default: on a PC
   it is not known until its owner has seen test colours. A mapped PC's fans are
-  these, by the kind its hub says and the size its owner says
-  (`case-second-fans.js`): a 120 is the kind traced from Corsair's pictures; a
+  these, by the kind its hub says and the size its owner says, 120, 140 or
+  200 (`case-second-fans.js`): a 120 is the kind traced from Corsair's pictures; a
   QX or an LX at 140 is the 140 drawn for the twelve fans' stage (the QX from
-  `FAN_MODELS`' proportions, the LX from the LX140's trace); a size no fan of
-  that kind is drawn at stays a 120, as an RX at 140 does.
+  `FAN_MODELS`' proportions, the LX from the LX140's trace); a QX or an LX at
+  200 is drawn from `FAN_MODELS`' proportions at that size (no 200 is traced);
+  a size no fan of that kind is drawn at stays a 120, as an RX at 140 or 200
+  does.
 
 On the desk:
 
@@ -503,7 +499,7 @@ On the desk:
   does (`ANTENNA_INFO`, `antennaStatus`): that line is the PC's own to say, its
   build's `about` for the antenna.
 - **The Corsair ST100 RGB headset stand** (`orchestratorgb/page/case-stand.js`; the part
-  `headset-stand` brings it), traced from Corsair's product photos, 120 × 120 ×
+  `st100-rgb` brings it), traced from Corsair's product photos, 120 × 120 ×
   250 mm: the satin black base, the dark aluminium post and hook arm, its ports.
   It is checked against Corsair's four straight-on photos (renders through
   fitted cameras laid over them) and reviews' close-ups: outlines, ports,
@@ -526,7 +522,7 @@ On the desk:
   the antenna's (`STAND_INFO`, `standStatus`); its description is factual.
   `tests/test_case_stand.mjs` holds that nine colours by id light it.
 - **The Corsair MM700 RGB Extended 3XL mouse pad** (`orchestratorgb/page/case-mousepad.js`;
-  the part `mousepad` brings it): its controller, `1b1c:1bc9`, is the Extended
+  the part `mm700-rgb` brings it): its controller, `1b1c:1bc9`, is the Extended
   3XL (1,220 × 610 × 4 mm), and it is drawn from the 3XL's photos, with the
   3XL's print: the black cloth, the stitched light edge all round, the white
   sails printed at its front-right corner and the hub box at its back-right
@@ -539,7 +535,7 @@ On the desk:
   glows a little onto the desk. Its USB-C cable goes under the case (its port is
   not mapped). Tapping it opens a card like the antenna's (`PAD_INFO`,
   `padStatus`); its description is factual.
-- **The Corsair NIGHTSWORD RGB mouse** (`orchestratorgb/page/case-mouse.js`; the part `mouse`
+- **The Corsair NIGHTSWORD RGB mouse** (`orchestratorgb/page/case-mouse.js`; the part `nightsword-rgb`
   brings it), with its four LED zones, traced from Corsair's straight-on top,
   side, bottom and rear renders at measured scales, its quick start guide's
   drawings and button names, and Legit Reviews' and KitGuru's photos through
@@ -556,7 +552,7 @@ On the desk:
   not yet tied to its place on the I/O shield (`USB_SOCKETS` in `case-board.js`)
   leaves the cable under the case.
 - **The Corsair GALLEON 100 SD keyboard with its Stream Deck**
-  (`orchestratorgb/page/case-keyboard.js`; the part `keyboard` or `deck` brings it), 448 ×
+  (`orchestratorgb/page/case-keyboard.js`; the part `galleon-100-sd` or `galleon-100-sd-deck` brings it), 448 ×
   159 × 42 mm, the deck built into its right end. Its plan is traced from
   Corsair's own top view at the official 448 mm width (the 5-inch screen it
   shows comes out its true size, so the scale holds to about half a percent):
@@ -650,7 +646,7 @@ A mapped PC:
   `createMappedPC`). One function draws a mapped PC wherever it stands: a slave
   whose map this PC holds, beside the desk (the drawing `second-pc`,
   `createSecondPC`), and the PC the page runs on, in the main place, where the
-  part `hubs` brings it (the drawing `own-pc`, `createOwnPC`). Where the map
+  part `icue-link-hub` brings it (the drawing `own-pc`, `createOwnPC`). Where the map
   names `7000d` the case is the Corsair 7000D AIRFLOW (`case-7000d.js`): for a
   slave with what this PC's build names for it (`second-pc` in
   `orchestratorgb/pc/build.py`: the HX1200i SHIFT in its bay, `case-psu-hx1200i.js`, and

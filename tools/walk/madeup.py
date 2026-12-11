@@ -70,9 +70,7 @@ TRUTH = {1: {'place': 'front-1', 'facing': 'in', 'turn': 225, 'air': 'intake'},
          COOLER_AT: {'place': 'cpu', 'facing': 'out', 'turn': 0, 'air': None}}
 CASE = 'plain'
 
-FACTS = {'rule-installed': 'the three root lines for deploy/70-rgb-hub.rules were run: the user may open the hub',
-         'rule-removed': 'that rule file was taken away again (and the PC restarted)',
-         'hardware-rule-installed': 'sudo bash deploy/install-hardware.sh was run',
+FACTS = {'hardware-rule-installed': 'sudo bash deploy/install-hardware.sh was run',
          'hardware-rule-removed': 'that rule file was taken away again',
          'service-off': 'the hub service was closed for good: it neither runs nor starts with the PC'}
 
@@ -119,7 +117,7 @@ def make(folder, cooler=False, unknown=False, keyboard=False, service=False, rul
     pc = {'token': secrets.token_hex(8), 'serial': SERIAL,
           'hub': {str(channel): list(kind) for channel, kind in sorted(devices.items())},
           'usb': [list(device) for device in KEYBOARD] if keyboard else [],
-          'service': bool(service), 'rule': bool(rule), 'hardware_rule': False,
+          'service': bool(service), 'hardware_rule': bool(rule),
           'board': BOARD, 'processor': PROCESSOR, 'case': CASE,
           'truth': {name(channel): entry for channel, entry in TRUTH.items() if channel in devices and devices[channel] != NEVER_HEARD_OF}}
     for each in ('pc', 'home', 'runtime', 'tmp', 'cache', 'shims', 'systemd'):
@@ -292,7 +290,6 @@ def lay(folder, pc):
     rules, deploy = made / 'etc' / 'udev' / 'rules.d', Path(__file__).resolve().parents[2] / 'deploy'
     rules.mkdir(parents=True, exist_ok=True)
     _there(rules / '99-openlinkhub.rules', service, lambda path: _text(path, "# the hub service's own rule for its hub, on a made-up PC\n"))
-    _there(rules / '70-rgb-hub.rules', pc['rule'], lambda path: path.write_bytes((deploy / '70-rgb-hub.rules').read_bytes()))
 
     def hardware_rule(path):                        # as deploy/install-hardware.sh writes it: the user's own group, and the
         try:                                        # hub service's line only where the PC has a hub service
@@ -322,9 +319,9 @@ def lay(folder, pc):
 
 
 def may_open(pc):
-    """Whether this PC's user may open the hub: with the hub's own rule in place (70-rgb-hub.rules), or the
-    rule for the other devices (99-rgb-app.rules), which gives the hub's control interface to the user's group."""
-    return bool(pc['rule'] or pc['hardware_rule'])
+    """Whether this PC's user may open the hub: with the app's one rule in place (99-rgb-app.rules, which
+    deploy/install-hardware.sh writes), which gives the hub's control interface to the user's group."""
+    return bool(pc['hardware_rule'])
 
 
 def person(folder, fact):
@@ -332,19 +329,13 @@ def person(folder, fact):
     if fact not in FACTS:
         raise Wrong(f'{fact!r} is none of: ' + ', '.join(FACTS))
     pc = read(folder)
-    if fact.startswith('rule-'):
-        pc['rule'] = fact.endswith('installed')
-        said = ("70-rgb-hub.rules is in this PC's /etc/udev/rules.d, and the user may open the hub now" if pc['rule']
-                else "70-rgb-hub.rules is gone from this PC's /etc/udev/rules.d, and the user "
-                     + ('may still open the hub: 99-rgb-app.rules lets them' if may_open(pc) else 'may not open the hub any more'))
-    elif fact.startswith('hardware-rule-'):
+    if fact.startswith('hardware-rule-'):
         pc['hardware_rule'] = fact.endswith('installed')
         there = 'is in' if pc['hardware_rule'] else 'is gone from'
-        hub = ('the user may open the hub now' if pc['hardware_rule'] and not pc['rule'] else
-               'the user may open the hub as before' if may_open(pc) else 'the user may not open the hub any more')
+        hub = 'the user may open the hub now' if may_open(pc) else 'the user may not open the hub any more'
         said = (f"99-rgb-app.rules {there} this PC's /etc/udev/rules.d, and {hub}. Nothing else changes: "
                 + ('this PC has no made-up keyboard, deck, stand or light chip behind its nodes' if pc['usb']
-                   else 'nothing that rule is for is plugged into this PC'))
+                   else 'nothing else of what that rule is for is plugged into this PC'))
     else:
         if not pc['service']:
             raise Wrong('no hub service runs on this PC')

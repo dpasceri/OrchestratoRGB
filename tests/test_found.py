@@ -29,9 +29,9 @@ OWNERS = {'keyboard': ('1b1c', '2b0c'), 'deck': ('1b1c', '2b18'), 'mouse': ('1b1
 SERIAL = '7A00MADEUPSERIALOFHUBA0000000041'         # no real hub's
 SHORT = SERIAL[:4]                                  # a hub's name in the record, and the start of each of its devices' names
 WHEN = '2026-12-06 09:13:49'                        # a record's own time, as the keeper writes one
-YOUR_WORD = ('case-strip', 'ram')               # what nothing can see: never found, whatever is there
-# `hubs` is never found either: where it can be had it is offered, for the person to say
-EVERY_FOUND = [name for name in parts.NAMES if name not in YOUR_WORD + ('hubs',)]
+YOUR_WORD = ('it8297-strip', 'trident-z-rgb-ddr4')     # what nothing can see: never found, whatever is there
+# `icue-link-hub` is never found either: where it can be had it is offered, for the person to say
+EVERY_FOUND = [name for name in parts.NAMES if name not in YOUR_WORD + ('icue-link-hub',)]
 THE_HUB_SERVICE_RUNS = 'the hub service runs here (OpenLinkHub, process 4242)'      # as linkhub.LinuxDoor.held says it
 # A hub's own list as the app wrote it down when it took a hub with the twelve fans and the power
 # supply on it: for each channel what the hub says it is, the hub's number for it, its model, the
@@ -193,19 +193,19 @@ class FoundTests(unittest.TestCase):
 
     def test_the_ram_is_never_found_whatever_is_there(self):
         for pc, record in ((self.pc(), Record(twelve())), (self.pc(plugged=()), NO_RECORD), (self.pc(sys=False), NO_RECORD)):
-            verdict, why = self.look(pc, record)[0]['ram']
+            verdict, why = self.look(pc, record)[0]['trident-z-rgb-ddr4']
             self.assertEqual(verdict, found.YOUR_WORD)
-            self.assertIn("the person's word, asked at SETUP.md, step 4", why)
+            self.assertIn("asked at SETUP.md, step 2", why)
             self.assertIn('never from this line alone', why)
 
     def test_a_strip_is_never_found_with_the_chip_it_is_the_persons_word_and_without_it_there_is_none(self):
         for pc, verdict in ((self.pc(), found.YOUR_WORD), (self.pc(plugged=('chip',), board='B550 SOMETHING'), found.YOUR_WORD),
                             (self.pc(plugged=('keyboard',)), found.NOT_FOUND), (self.pc(sys=False), found.NOT_FOUND)):
-            said, why = self.look(pc, NO_RECORD)[0]['case-strip']
+            said, why = self.look(pc, NO_RECORD)[0]['it8297-strip']
             self.assertEqual(said, verdict)
             if verdict == found.YOUR_WORD:
                 self.assertIn('nothing can see one', why)
-                self.assertIn('"case-strip"', why)
+                self.assertIn('"it8297-strip"', why)
 
     @unittest.skipUnless(sys.platform.startswith('linux'), 'what a Linux PC says of itself, in a made-up /sys and /proc')
     def test_the_look_for_the_mouse_reads_what_the_pc_says_of_itself_and_opens_no_node(self):
@@ -232,14 +232,14 @@ class FoundTests(unittest.TestCase):
         pc = self.pc(plugged=('mouse',), door=False)
         where = {**pc.where(NO_RECORD), 'mouse': found.mouse_node}
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
-        self.assertEqual(said['mouse'], (found.FOUND, 'USB 1b1c:1b5c. The app lights it itself'))
+        self.assertEqual(said['nightsword-rgb'], (found.FOUND, 'USB 1b1c:1b5c. The app lights it itself'))
         made.run(4243, 'python3', opened=[(str(made.dev / node), os.O_WRONLY)])
         (made.proc / '4243' / 'cmdline').write_bytes(b'/usr/bin/python3\0-m\0orchestratorgb\0')
         self.assertEqual(found.mouse_node(), [found.THIS_APP])
         made.run(4242, 'OpenLinkHub')
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
-        self.assertIn(THE_HUB_SERVICE_RUNS, said['mouse'][1])
-        self.assertNotIn(node, said['mouse'][1])
+        self.assertIn(THE_HUB_SERVICE_RUNS, said['nightsword-rgb'][1])
+        self.assertNotIn(node, said['nightsword-rgb'][1])
         self.assertEqual(opened, [])
         self.assertEqual(made.written(node) + made.written(itself), [])
 
@@ -267,34 +267,35 @@ class FoundTests(unittest.TestCase):
         pc = self.pc(plugged=('mousepad',), door=False)
         where = {**pc.where(NO_RECORD), 'pad': found.pad_node}
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
-        self.assertEqual(said['mousepad'], (found.FOUND, 'USB 1b1c:1bc9. The app lights it itself'))
+        self.assertEqual(said['mm700-rgb'], (found.FOUND, 'USB 1b1c:1bc9. The app lights it itself'))
         made.run(4243, 'python3', opened=[(str(made.dev / node), os.O_WRONLY)])
         (made.proc / '4243' / 'cmdline').write_bytes(b'/usr/bin/python3\0-m\0orchestratorgb\0')
         self.assertEqual(found.pad_node(), [found.THIS_APP])
         made.run(4242, 'OpenLinkHub')
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
-        self.assertIn(THE_HUB_SERVICE_RUNS, said['mousepad'][1])
-        self.assertNotIn(node, said['mousepad'][1])
+        self.assertIn(THE_HUB_SERVICE_RUNS, said['mm700-rgb'][1])
+        self.assertNotIn(node, said['mm700-rgb'][1])
         self.assertEqual(opened, [])
         self.assertEqual(made.written(node), [])
 
     def test_a_hub_that_no_other_program_holds_is_offered_with_what_a_yes_means_and_is_never_in_the_parts_line(self):
         pc = self.pc(plugged=('hub', 'keyboard'), door=False, holders=())
         seen, also = self.look(pc, NO_RECORD)
-        self.assertEqual([part for part in parts.NAMES if seen[part][0] == found.FOUND], ['keyboard'])
-        verdict, why = seen['hubs']
+        self.assertEqual([part for part in parts.NAMES if seen[part][0] == found.FOUND], ['galleon-100-sd'])
+        verdict, why = seen['icue-link-hub']
         self.assertEqual((verdict, also), (found.YOUR_WORD, []))
         self.assertIn('1 iCUE LINK hub is plugged in', why)
         self.assertIn('that no other program holds', why)
         for said in ('the app takes it itself', "by this PC's map", 'it sets its fans and pump itself',
                      'in place of whatever sets them now', 'the fans by the coolant of a liquid cooler on a hub',
                      "where no hub has such a cooler, at this PC's own fan number, which is 50 % until another is set",
-                     "fan_percent in the app's API", 'a pump at 70 %', 'asked at SETUP.md, step 6', 'never from this line alone'):
+                     "fan_percent in the app's API", 'a pump at 70 %', 'asked at SETUP.md, step 4', 'never from this line alone'):
             self.assertIn(said, why)
         lines = []
         self.assertEqual(found.main([], lines.append, drawn=pc.drawn_where(), **pc.where(NO_RECORD)), 0)
-        self.assertEqual(json.loads('{' + parts_line(lines) + '}'), {'parts': ['keyboard']})
-        self.assertTrue(any('Not in the "parts" line' in line and 'ram, hubs' in line and 'only on that word' in line for line in lines), lines)
+        self.assertEqual(json.loads('{' + parts_line(lines) + '}'), {'parts': ['galleon-100-sd']})
+        self.assertTrue(any('Not in the "parts" line' in line and 'trident-z-rgb-ddr4, icue-link-hub' in line and 'only on that word' in line
+                            for line in lines), lines)
 
     def test_a_hub_another_program_holds_or_will_is_not_offered_and_the_line_says_who(self):
         pc = self.pc(plugged=('hub',), door=False)          # a PC where a hub service drives the fans
@@ -302,20 +303,20 @@ class FoundTests(unittest.TestCase):
         del differs[13]
         for record in (Record(differs), NO_RECORD):         # whatever the app once wrote down of the hub, or nothing
             seen, also = self.look(pc, record)
-            self.assertEqual((seen['hubs'][0], also), (found.NOT_FOUND, []))
-            self.assertIn('another program holds it or will: ' + THE_HUB_SERVICE_RUNS, seen['hubs'][1])
-            self.assertIn('"hubs" is not for this PC while that stands', seen['hubs'][1])
-            self.assertNotIn('add "hubs"', seen['hubs'][1])
-        self.assertEqual(self.found(pc, Record(twelve())), ['twelve-fans', 'power-supply'])
+            self.assertEqual((seen['icue-link-hub'][0], also), (found.NOT_FOUND, []))
+            self.assertIn('another program holds it or will: ' + THE_HUB_SERVICE_RUNS, seen['icue-link-hub'][1])
+            self.assertIn('"icue-link-hub" is not for this PC while that stands', seen['icue-link-hub'][1])
+            self.assertNotIn('add "icue-link-hub"', seen['icue-link-hub'][1])
+        self.assertEqual(self.found(pc, Record(twelve())), ['twelve-fans', 'icue-link-psu'])
         starts = self.pc(plugged=('hub', 'hub'), door=False, holders=('the hub service is set to start with this PC (OpenLinkHub.service)',
                                                                       'another program has it open for writing (a-tool, process 7)'))
-        verdict, why = self.look(starts, NO_RECORD)[0]['hubs']
+        verdict, why = self.look(starts, NO_RECORD)[0]['icue-link-hub']
         self.assertEqual(verdict, found.NOT_FOUND)
         self.assertIn('another program holds them or will: the hub service is set to start with this PC', why)
         self.assertIn('; and 1 more', why)              # each reason once, though both hubs give both
         one_of_two = self.pc(plugged=('hub', 'hub'), door=False, holders=())
         one_of_two.hubs[1] = ['another program has it open for writing (a-tool, process 7)']
-        self.assertEqual(self.look(one_of_two, NO_RECORD)[0]['hubs'][0], found.NOT_FOUND)     # the keeper takes all or none
+        self.assertEqual(self.look(one_of_two, NO_RECORD)[0]['icue-link-hub'][0], found.NOT_FOUND)     # the keeper takes all or none
 
 
 class CommandTests(unittest.TestCase):
@@ -385,13 +386,13 @@ class CommandTests(unittest.TestCase):
         where = {**pc.where(NO_RECORD), 'link': found.link_hubs}
         self.assertEqual(found.link_hubs(), [[]])
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
-        self.assertEqual(said['hubs'][0], found.YOUR_WORD)
+        self.assertEqual(said['icue-link-hub'][0], found.YOUR_WORD)
         made.run(4242, 'OpenLinkHub', opened=[(node, os.O_RDWR)])
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
-        self.assertEqual(said['hubs'][0], found.NOT_FOUND)
-        self.assertIn(THE_HUB_SERVICE_RUNS, said['hubs'][1])
-        self.assertNotIn(SERIAL[:4], said['hubs'][1])               # no part of a serial, and no node
-        self.assertNotIn(node, said['hubs'][1])
+        self.assertEqual(said['icue-link-hub'][0], found.NOT_FOUND)
+        self.assertIn(THE_HUB_SERVICE_RUNS, said['icue-link-hub'][1])
+        self.assertNotIn(SERIAL[:4], said['icue-link-hub'][1])               # no part of a serial, and no node
+        self.assertNotIn(node, said['icue-link-hub'][1])
         self.assertEqual(opened, [])
 
     def on(self, made, asking):

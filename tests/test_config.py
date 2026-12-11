@@ -14,57 +14,26 @@ import time
 import unittest
 from unittest.mock import patch
 
-from orchestratorgb.devices import case_strip
 from orchestratorgb.devices.deck import key_icons
 from orchestratorgb.pc import config
 from tests.sample import CONFIG_LAUNCHERS, LAUNCHERS
 
-USUAL_NIGHT = ((22, 30), (9, 0))
 EMPTY = (None, None, None)
-USUAL = {'night': USUAL_NIGHT, 'launchers': EMPTY, 'ram': None, 'parts': (), 'drawn': ()}
-
-
-def old_rule(hour, minute):
-    """The night as case_strip.py had it written in."""
-    return (hour, minute) >= (22, 30) or (hour, minute) < (9, 0)
+USUAL = {'launchers': EMPTY, 'ram': None, 'parts': ()}
+# a config's `parts` as a file says them, and as check() gives them back
+PARTS = ['nightsword-rgb']
+HAS = {**USUAL, 'parts': ('nightsword-rgb',)}
 
 
 class CheckTests(unittest.TestCase):
     def test_nothing_said_is_the_usual_values_and_nothing_wrong(self):
         self.assertEqual(config.check({}), (USUAL, []))
 
-    def test_the_usual_night_is_the_rule_the_strip_had_minute_for_minute(self):
-        for hour in range(24):
-            for minute in range(60):
-                self.assertEqual(config.night_at(hour, minute, night=USUAL_NIGHT), old_rule(hour, minute), (hour, minute))
-
-    def test_a_night_is_two_times_of_day_and_may_be_past_midnight_or_not(self):
-        said, faults = config.check({'night': {'from': '1:15', 'to': '06:00'}})
-        self.assertEqual((said['night'], faults), (((1, 15), (6, 0)), []))
-        night = said['night']
-        self.assertEqual([config.night_at(*at, night=night) for at in ((1, 14), (1, 15), (5, 59), (6, 0), (23, 0))],
-                         [False, True, True, False, False])
-
-    def test_never_is_said_with_false(self):
-        for never in (False, None):
-            said, faults = config.check({'night': never})
-            self.assertEqual((said['night'], faults), (None, []))
-        self.assertFalse(any(config.night_at(hour, 0, night=None) for hour in range(24)))
-
-    def test_a_wrong_part_is_said_in_words_and_has_its_usual_value(self):
-        for wrong in ('22:30', 5, [], {}, {'from': '22:30'}, {'from': '22:30', 'to': '09:00', 'dim': 1},
-                      {'from': '24:00', 'to': '09:00'}, {'from': '22:60', 'to': '09:00'}, {'from': 2230, 'to': 900},
-                      {'from': '22:30', 'to': '22:30'}, {'from': 'night', 'to': 'morning'}, True):
-            said, faults = config.check({'night': wrong})
-            self.assertEqual(said, USUAL, wrong)
-            self.assertEqual(len(faults), 1, wrong)
-            self.assertTrue(faults[0].startswith('night: '), faults)
-
     def test_a_part_nobody_knows_and_a_file_that_is_no_object_are_said(self):
-        said, faults = config.check({'nite': {'from': '22:30', 'to': '09:00'}})
+        said, faults = config.check({'launcher': [None]})
         self.assertEqual(said, USUAL)
-        self.assertEqual(faults, ['nite: no such part (the parts: drawn, launchers, night, parts, ram)'])
-        for whole in ([], 'night', 3, None):
+        self.assertEqual(faults, ['launcher: no such part (the parts: launchers, parts, ram)'])
+        for whole in ([], 'parts', 3, None):
             said, faults = config.check(whole)
             self.assertEqual(said, USUAL)
             self.assertEqual(len(faults), 1)
@@ -136,28 +105,28 @@ class FileTests(unittest.TestCase):
         self.assertEqual(config.read(), (USUAL, []))
 
     def test_a_file_that_cannot_be_read_as_json_is_said_and_the_usual_values_stand(self):
-        for text in ('', '{"night": ', 'night: never', '[' * 100_000):       # the last: nested too deep to read
+        for text in ('', '{"parts": ', 'parts: nightsword-rgb', '[' * 100_000):     # the last: nested too deep to read
             self.write(text)
             said, faults = config.read()
             self.assertEqual(said, USUAL, text)
             self.assertEqual(len(faults), 1, text)
 
     def test_a_file_with_the_mark_windows_tools_put_first_is_read(self):
-        self.write(chr(0xFEFF) + '{"night": false}')
-        self.assertEqual(config.read(), ({**USUAL, 'night': None}, []))
+        self.write(chr(0xFEFF) + '{"parts": ["nightsword-rgb"]}')
+        self.assertEqual(config.read(), (HAS, []))
 
     def test_launchers_are_taken_only_from_a_file_and_a_folder_nobody_else_may_write(self):
-        text = json.dumps({'night': False, 'launchers': CONFIG_LAUNCHERS})
+        text = json.dumps({'parts': PARTS, 'launchers': CONFIG_LAUNCHERS})
         self.write(text)
         os.chmod(config.config_file(), 0o600)
         os.chmod(self.folder, 0o700)
-        self.assertEqual(config.read(), ({**USUAL, 'night': None, 'launchers': tuple(LAUNCHERS.values())}, []))
+        self.assertEqual(config.read(), ({**HAS, 'launchers': tuple(LAUNCHERS.values())}, []))
         for path, mode in ((config.config_file(), 0o606), (config.config_file(), 0o602), (self.folder, 0o707), (self.folder, 0o777)):
             before = path.stat().st_mode & 0o777
             os.chmod(path, mode)
             said, faults = config.read()
             os.chmod(path, before)
-            self.assertEqual(said, {**USUAL, 'night': None}, (path, oct(mode)))        # the rest of the file stands
+            self.assertEqual(said, HAS, (path, oct(mode)))   # the rest of the file stands
             self.assertEqual(len(faults), 1)
             self.assertTrue(faults[0].startswith('launchers: all are left empty'), faults)
         mine = os.getuid()
@@ -186,24 +155,31 @@ class FileTests(unittest.TestCase):
             self.assertEqual(config.read()[0]['launchers'], EMPTY)             # another user whose own group it is
 
     def test_a_file_with_no_launchers_is_read_whoever_may_write_it(self):
-        self.write('{"night": false}')
+        self.write('{"parts": ["nightsword-rgb"]}')
         os.chmod(config.config_file(), 0o666)
-        self.assertEqual(config.read(), ({**USUAL, 'night': None}, []))
+        self.assertEqual(config.read(), (HAS, []))
 
     def test_the_app_reads_the_folder_it_was_started_with(self):
         other = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        (other / 'config.json').write_text('{"night": false}')
+        (other / 'config.json').write_text('{"parts": ["nightsword-rgb"]}')
         self.addCleanup(config.use, None)
         config.use(other)
         self.assertEqual(config.config_file(), other / 'config.json')
-        self.assertIsNone(config.get()['night'])
+        self.assertEqual(config.get()['parts'], ('nightsword-rgb',))
         config.use(None)
         self.assertEqual(config.config_file(), self.folder / 'config.json')
-        self.assertEqual(config.get()['night'], USUAL_NIGHT)
+        self.assertEqual(config.get()['parts'], ())
 
     def test_a_right_file_is_read(self):
-        self.write(json.dumps({'night': {'from': '23:00', 'to': '07:30'}}))
-        self.assertEqual(config.read(), ({**USUAL, 'night': ((23, 0), (7, 30))}, []))
+        self.write(json.dumps({'parts': ['galleon-100-sd', 'nightsword-rgb']}))
+        self.assertEqual(config.read(), ({**USUAL, 'parts': ('galleon-100-sd', 'nightsword-rgb')}, []))
+
+    def test_drawn_is_no_part_of_a_config_any_more(self):
+        """What the page draws besides the parts is the build's to say (build.py, `drawn`): a config
+        that still names it is told so, as for any name it has not, and the rest of it stands."""
+        self.write(json.dumps({'parts': ['galleon-100-sd'], 'drawn': ['monitor', 'palm-rest']}))
+        self.assertEqual(config.read(), ({**USUAL, 'parts': ('galleon-100-sd',)},
+                                         ['drawn: no such part (the parts: launchers, parts, ram)']))
 
     def test_the_running_app_reads_it_once_and_again_only_when_it_changed(self):
         held, clock, reads = config._Held(), [100.0], []
@@ -214,58 +190,49 @@ class FileTests(unittest.TestCase):
             return real_read()
         with patch.object(config.time, 'monotonic', lambda: clock[0]), patch.object(config, 'read', counted), \
                 contextlib.redirect_stdout(io.StringIO()) as said:
-            self.assertEqual(held.get()['night'], USUAL_NIGHT)              # no file
+            self.assertEqual(held.get()['parts'], ())                       # no file
             for _ in range(50):
                 held.get()
             self.assertEqual(len(reads), 1)
-            self.write('{"night": false}')
-            self.assertEqual(held.get()['night'], USUAL_NIGHT)              # not looked at again within the second
+            self.write('{"parts": ["nightsword-rgb"]}')
+            self.assertEqual(held.get()['parts'], ())                       # not looked at again within the second
             clock[0] += config.LOOK_EVERY
-            self.assertIsNone(held.get()['night'])                          # the change is seen without a restart
+            self.assertEqual(held.get()['parts'], ('nightsword-rgb',))      # the change is seen without a restart
             clock[0] += 10 * config.LOOK_EVERY
             held.get()
             self.assertEqual(len(reads), 2)                                 # an unchanged file is not read again
-            self.write('{"night": "late"}')
+            self.write('{"parts": "everything"}')
             stamp = time.time_ns() + 5_000_000_000
             os.utime(config.config_file(), ns=(stamp, stamp))
             for _ in range(3):
                 clock[0] += config.LOOK_EVERY
-                self.assertEqual(held.get()['night'], USUAL_NIGHT)          # wrong: the usual value, and the lights go on
+                self.assertEqual(held.get()['parts'], ())                   # wrong: the usual value, and the lights go on
         self.assertEqual(len(reads), 3)
-        self.assertEqual(said.getvalue().count('config: night:'), 1)        # said once for that state of the file
-
-    def test_the_strips_night_is_the_configs(self):
-        fresh = config._Held()
-        with patch.object(config, '_HELD', fresh):
-            self.write('{"night": {"from": "12:00", "to": "13:00"}}')
-            for hour, night in ((11, False), (12, True), (13, False), (23, False)):
-                moment = time.struct_time((2026, 12, 2, hour, 30, 0, 2, 336, 0))
-                with patch.object(case_strip.time, 'localtime', lambda: moment):
-                    self.assertEqual(case_strip.night_now(), night, hour)
+        self.assertEqual(said.getvalue().count('config: parts:'), 1)        # said once for that state of the file
 
     def test_the_command_says_what_the_file_says_and_what_is_wrong_with_it(self):
         lines = []
         self.assertEqual(config.main([], lines.append), 0)
         self.assertIn('no file', lines[0])
-        self.assertEqual(lines[1], 'night: 22:30 to 09:00')
+        self.assertEqual(lines[1:4], ['launcher 1: empty', 'launcher 2: empty', 'launcher 3: empty'])
         lines.clear()
         self.assertEqual(config.main(['check'], lines.append), 0)
         self.assertIn('no file, which is fine', lines[-1])
-        self.write('{"night": false, "nite": 1}')
+        self.write('{"parts": ["nightsword-rgb"], "part": 1}')
         lines.clear()
         self.assertEqual(config.main(['check'], lines.append), 1)
-        self.assertEqual(lines[0], 'nite: no such part (the parts: drawn, launchers, night, parts, ram)')
+        self.assertEqual(lines[0], 'part: no such part (the parts: launchers, parts, ram)')
         self.assertIn('1 wrong', lines[-1])
         lines.clear()
         self.assertEqual(config.main([], lines.append), 0)
-        self.assertEqual(lines[1], 'night: never')
-        self.assertEqual(lines[2:5], ['launcher 1: empty', 'launcher 2: empty', 'launcher 3: empty'])
+        self.assertIn('parts: nightsword-rgb', lines)
+        self.assertEqual(lines[1:4], ['launcher 1: empty', 'launcher 2: empty', 'launcher 3: empty'])
         self.write(json.dumps({'launchers': CONFIG_LAUNCHERS[1:2]}))
         os.chmod(config.config_file(), 0o600)
         os.chmod(self.folder, 0o700)
         lines.clear()
         self.assertEqual(config.main([], lines.append), 0)
-        self.assertEqual(lines[2:5], ['launcher 1: terminal, runs made-up-launcher second --new-window', 'launcher 2: empty',
+        self.assertEqual(lines[1:4], ['launcher 1: terminal, runs made-up-launcher second --new-window', 'launcher 2: empty',
                                       'launcher 3: empty'])
         self.assertEqual(config.main(['bogus'], lines.append), 2)
 

@@ -83,7 +83,7 @@
  * restarts, and the box must not turn into a 7000D for those seconds).
  *
  * This PC itself, drawn the same way. A PC whose own hubs the
- * app drives (the part `hubs`) is a mapped PC too: it has a map of its own,
+ * app drives (the part `icue-link-hub`) is a mapped PC too: it has a map of its own,
  * and the viewer tells it as it tells a slave's (the `machines` event's
  * `own`). So one function draws a mapped PC, createMappedPC, wherever it
  * stands: the other PC beside the desk with its parts in its 7000D as the
@@ -441,7 +441,7 @@ export const OWN_PC_INFO = Object.freeze({
 // A map's kinds of device in words (kinds.py), as the mapper's page has them, for the page's list of lights.
 export const MAPPED_DEVICE_WORDS = Object.freeze({qx: 'QX fan', lx: 'LX fan', rx: 'RX fan', titan: 'TITAN cooler', cap: 'the cooler\'s screen cap', other: 'device'});
 const KEEPER_LOG = 'keeper.log in this PC\'s own folder says';
-// How a device is given its place (SETUP.md, step 10): on the mapper's page, which works in a browser on that PC alone.
+// How a device is given its place (SETUP.md, step 6): on the mapper's page, which works in a browser on that PC alone.
 const OWN_PC_HOW = 'A place is given on the mapper\'s page: /map, in a browser on this PC.';
 // What stands of this PC and why, in plain words, from what the app says of
 // its own hubs: `own` of the stream's `machines` event (fan_map.py, own_entry),
@@ -456,7 +456,7 @@ export function ownPcStatus(own) {
   const placed = devices.filter(d => typeof d.place === 'string' && d.place), counts = {devices: devices.length, placed: placed.length};
   const none = (line, text = 'No word from the lighting app') => ({state: 'unknown', text, where: line, line, bare: true, lit: false, ...counts});
   if (own === undefined) return none('Asking the lighting app what is on this PC\'s fan hubs…', 'Asking the lighting app');
-  if (!own) return none('The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named hubs?');
+  if (!own) return none('The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named icue-link-hub?');
   if (!own.mapped) return none(`The lighting app holds no fan hub of this PC: none is plugged in, or another program has it. ${KEEPER_LOG} which.`, 'No fan hub is held');
   if (!own.case) return none('This PC\'s map does not say which case it is in, so nothing can stand here yet. Say it on this PC: python3 -m orchestratorgb.map.machine case NAME '
     + '(python3 -m orchestratorgb.map.machine cases lists them).', 'Its case is not said yet');

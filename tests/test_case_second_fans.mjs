@@ -34,3 +34,23 @@ test('a fan of the map is one of the traced 120 mm fans, and nothing else is dra
     madeUp({name: 7})]) assert.equal(secondFanPlan(not), null);
   assert.equal(secondFanPlan(madeUp({rings: [[90, 2]]})).rings, undefined);      // rings that are not rings: createFan's plain order
 });
+
+test('a fan stands at the size its owner said where its kind is drawn at that size: a QX or an LX at 140 or 200, an RX as a 120', () => {
+  for (const [kind, size, drawn] of [['QX', 140, 140], ['QX', 200, 200], ['LX', 140, 140], ['LX', 200, 200], ['RX', 140, 120], ['RX', 200, 120],
+    ['QX', 120, 120], ['QX', 130, 120], ['QX', '200', 120], ['QX', 200.5, 120], ['QX', true, 120], ['QX', null, 120], ['QX', undefined, 120]])
+    assert.equal(secondFanSize(kind, size), drawn, `${kind} said to be ${size}`);
+  // A QX said to be a 200 is built anew as the QX of that size, where the map puts it and turned as it says; said to
+  // be a 120 again, it is a 120 again.
+  const fans = createSecondFans(T, new T.Group());
+  fans.set({devices: [madeUp()]});
+  const small = fans.views.get('F00D-1');
+  assert.equal(fans.set({devices: [madeUp({size: 200})]}), true);
+  const big = fans.views.get('F00D-1'), own = createFan(T, {kind: 'QX', size: 200}, {position: [0, 0, 0], rotation: [0, 0, 0], airflow: -1});
+  assert.notEqual(big, small);
+  assert.deepEqual([small.size, big.size, big.ledCount], [120, 200, 34]);
+  assert.equal(big.frame.geometry, own.frame.geometry);
+  near(big.root.position.toArray(), madeUp().at, 'the 200 stands at its place');
+  assert.deepEqual(big.rings, madeUp().rings.map(([start, turn]) => ({start, turn})));
+  fans.set({devices: [madeUp({size: 120})]});
+  assert.equal(fans.views.get('F00D-1').size, 120);
+});

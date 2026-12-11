@@ -34,7 +34,7 @@
  * fifth. Where it stands is the build's (below).
  * Pure geometry: no DOM, network or hardware access.
  */
-import { mergeGeometries } from './case-model.js';
+import { mergeGeometries, pointAlong } from './case-model.js';
 import { kneeScale } from './case-fans.js';
 import { usbCPlug, seat } from './case-antenna.js';
 import { BUILD } from './case-build.js';
@@ -359,6 +359,22 @@ export function paintCaseStand(T, view, source) {
   view.logo.emissive.setRGB(c[0] * scale, c[1] * scale, c[2] * scale);
   view.live = live;
   return live;
+}
+
+// Where each of its nine lights shows, for its entry in the lights' layout (`device`):
+// a list for each, in its own order, of its spots. The eight round the base each at its
+// own place round the light pipe, halfway up the pipe's face ({of: the stand's root, at:
+// a point in its frame}); the logo at the middle of its drawing ({of: the logo}). None
+// when the layout does not say nine. Only read.
+export function standLightSpots(view, device) {
+  if (device?.led_count !== STAND_LEDS.length) return null;
+  const pipe = outline(PIPE[0][0]), y = (PIPE[0][1] + PIPE[1][1]) / 2, logo = [];
+  view.root.traverse(object => {if (object.isMesh && object.material === view.logo) logo.push({of: object});});
+  return STAND_LEDS.map(led => {
+    if (led.s === null) return logo;
+    const [x, z] = pointAlong(pipe, led.s);
+    return [{of: view.root, at: [x, y, z]}];
+  });
 }
 
 // The cable from the Micro-B plug to a USB-C plug in `socket` (its opening's

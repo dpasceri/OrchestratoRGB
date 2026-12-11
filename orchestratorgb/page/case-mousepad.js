@@ -19,7 +19,7 @@
  * the rim, the right end, the logo.
  * Pure geometry: no DOM, network or hardware access.
  */
-import { mergeGeometries, roundedRectShape } from './case-model.js';
+import { mergeGeometries, roundedRectShape, pointAlong } from './case-model.js';
 import { kneeScale } from './case-fans.js';
 import { usbCPlug, seat } from './case-antenna.js';
 import { SAILS } from './case-stand.js';
@@ -343,6 +343,24 @@ export function paintCaseMousepad(T, view, source) {
   view.logo.emissive.setRGB(c[0] * scale, c[1] * scale, c[2] * scale);
   view.live = live;
   return live;
+}
+
+// Where each of its three lights shows, for its entry in the lights' layout (`device`):
+// a list for each, in its own order, of its spots. The rim's two light a stretch of it
+// each, so each has a spot every RIM_STEP millimetres round the rim where it is the
+// brighter of the two (rimWeights), halfway up the light band's face ({of: the pad's
+// root, at: a point in its frame}); the logo on the box at the middle of its drawing
+// ({of: the logo}). None when the layout does not say three. Only read.
+export const RIM_STEP = 100;
+export function padLightSpots(view, device) {
+  if (device?.led_count !== PAD_LEDS.length) return null;
+  const band = outline(BAND[1][0]), y = (BAND[1][1] + BAND[2][1]) / 2, rim = [[], []], logo = [], n = Math.round(PAD_PERIMETER / RIM_STEP);
+  for (let j = 0; j < n; j++) {
+    const t = (j + .5) * PAD_PERIMETER / n, [w0, w1] = rimWeights(t), [x, z] = pointAlong(band, PAD_PERIMETER - t);
+    rim[w0 >= w1 ? 0 : 1].push({of: view.root, at: [x, y, z]});
+  }
+  view.root.traverse(object => {if (object.isMesh && object.material === view.logo) logo.push({of: object});});
+  return [...rim, logo];
 }
 
 // The pad's USB-C cable from the box's back to a plug in `socket` (its

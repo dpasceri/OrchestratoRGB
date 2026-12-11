@@ -73,9 +73,6 @@ class RamFollows(unittest.TestCase):
         self.clock = patch.object(ram.time, 'monotonic', return_value=100.0)
         self.now = self.clock.start()
         self.addCleanup(self.clock.stop)
-        night = patch.object(ram, 'night_now', return_value=False)
-        self.night = night.start()
-        self.addCleanup(night.stop)
 
     def at(self, now):
         """Both sticks as painted for `now`: the worker paints the tint as it will stand ram.TINT_AHEAD later."""

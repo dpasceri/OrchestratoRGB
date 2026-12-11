@@ -1379,8 +1379,7 @@ class Scene:
     lights take their moments from the same show time."""
 
     palette = staticmethod(EMBER_PALETTE)                   # the strip, the board and the deck's wash follow it
-    RAM = (((0xFF, 0x28, 0x00), (0xFF, 0x8C, 0x00)),        # the memory as it stands in ember: flame and amber,
-           ((0x1C, 0x03, 0x00), (0x1C, 0x0A, 0x00)))        # night ~9 % (ram.py)
+    RAM = ((0xFF, 0x28, 0x00), (0xFF, 0x8C, 0x00))          # the memory as it stands in ember: flame and amber (ram.py)
     ROAR_CAP = ROAR_CAP
     bellows = staticmethod(bellows)
 

@@ -439,7 +439,7 @@ class HeldTests(OnAMadeUpPC):
         with mock.patch.object(linkhub.LinuxDoor, '_open', staticmethod(not_allowed)):
             with self.assertRaises(OSError) as refusal:
                 linkhub.LinuxDoor('7A')
-        self.assertIn('deploy/70-rgb-hub.rules', str(refusal.exception))
+        self.assertIn('deploy/install-hardware.sh', str(refusal.exception))
         self.assertNotIsInstance(refusal.exception, linkhub.Busy)
 
 
@@ -468,42 +468,6 @@ class LockTests(OnAMadeUpPC):
         self.assertNotIsInstance(refusal.exception, linkhub.Busy)
         node.done()
         self.assertEqual((node.hub.log, node.strange), ([], []))
-
-
-class RuleTests(unittest.TestCase):
-    """deploy/70-rgb-hub.rules: what lets the user at a PC with no hub service open its hub."""
-
-    RULES = Path(__file__).resolve().parents[1] / 'deploy' / '70-rgb-hub.rules'
-
-    def rules(self):
-        lines = [line.strip() for line in self.RULES.read_text(encoding='utf-8').splitlines()]
-        return [[part.strip() for part in line.split(',')] for line in lines if line and not line.startswith('#')]
-
-    def test_every_line_is_about_the_hubs_nodes_and_nothing_else(self):
-        rules = self.rules()
-        self.assertEqual(len(rules), 2)
-        for rule in rules:
-            self.assertEqual(rule[:3], ['SUBSYSTEM=="hidraw"', 'ATTRS{idVendor}=="1b1c"', 'ATTRS{idProduct}=="0c3f"'])
-        self.assertEqual((f'{linkhub.VID:04x}', f'{linkhub.PID:04x}'), ('1b1c', '0c3f'))
-
-    def test_only_the_control_interface_is_given_and_to_whoever_is_signed_in_at_the_pc(self):
-        asked, given = self.rules()
-        self.assertEqual(asked[3:], ['ENV{ID_USB_INTERFACE_NUM}==""', 'IMPORT{builtin}="usb_id"'])
-        self.assertEqual(given[3:], [f'ENV{{ID_USB_INTERFACE_NUM}}=="{linkhub.INTERFACE:02x}"', 'TAG+="uaccess"'])
-
-    def test_no_owner_group_or_mode_is_set_and_no_user_is_named(self):
-        text = self.RULES.read_text(encoding='utf-8')
-        for word in ('OWNER', 'GROUP', 'MODE', '@'):
-            self.assertNotIn(word, ''.join(part for rule in self.rules() for part in rule), word)
-        self.assertIn('NO hub service', text.splitlines()[0])
-
-    def test_its_number_puts_it_before_the_systems_rule_that_hands_tagged_nodes_out(self):
-        self.assertLess(self.RULES.name[:2], '73')
-
-    def test_nothing_of_this_pcs_install_puts_it_in_place(self):
-        deploy = self.RULES.parent
-        for name in ('install.sh', 'install.py', 'install-hardware.sh', '99-rgb-app.rules'):
-            self.assertNotIn('rgb-hub', (deploy / name).read_text(encoding='utf-8'), name)
 
 
 class OverTheDoorTests(OnAMadeUpPC):

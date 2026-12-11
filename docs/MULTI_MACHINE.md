@@ -807,7 +807,9 @@ page shows.
   cooler's turn is good to half a light**, and its lights cannot be told
   apart through its wall anyway.
 - A QX's twelve lights sit either side of straight down, none on it, so
-  "the white light at the bottom" fits two turns one light apart. A fan is
+  "the white light at the bottom" fits two turns one light apart: the white
+  one is the one on its tail's side, as the mapper's page says under a
+  chosen QX that has a place (`TIPS` in `machine-map.js`). A fan is
   screwed on square, so a QX's true turn is 135, the turn of one screwed on
   upright, or a quarter, a half or three quarters more: a QX whose entry
   says 165 is probably one light off. A picture with a white light either
@@ -827,9 +829,9 @@ holds that PC's devices where its map puts them:
   light and way round), its size, and the owner's word on its air. It rides
   the stream Home Assistant already passes on. Sent again only when a map
   changes.
-- `case-second-fans.js` stands a traced 120 mm QX, LX or RX there
-  (`case-fans.js`, `createFan`), its blades the way the owner's word has
-  the air go.
+- `case-second-fans.js` stands a QX, LX or RX there (`case-fans.js`,
+  `createFan`), at its size (below), its blades the way the owner's word
+  has the air go.
 - **Lit as the slave lights them, and no colour crosses the line for it.**
   A slave lights itself from the beat's settings and the show time alone, so
   the master can tell what it shows at any moment: `leading.Slaves` keeps
@@ -848,19 +850,21 @@ holds that PC's devices where its map puts them:
 
 **A fan's size is the owner's word.** The fan hub tells no size (a QX120 and
 a QX140 are one kind with the same 34 lights). So a fan's size is said as
-which way a fan blows is: two buttons on the mapper, 120 and 140, beside
-Intake and Exhaust, for a placed fan. Unlike that word it stays on the
+which way a fan blows is: three buttons on the mapper, 120, 140 and 200,
+beside Intake and Exhaust, for a placed fan. Unlike that word it stays on the
 master. The viewer keeps it (`fan-sizes.json` in its state folder, by the
 device's name) and answers the order (`size`) itself; nothing of it goes on
 the line or to the slave, and the app refuses it as an order. The app reads
 that file itself, read only: the deck's fan gauge works out a slave's fans'
 speed from their sizes (`fan_speeds.Second`). A fan is a 120 until the
 owner says otherwise. The `machines` event says each fan's size, and the 3D
-view draws a QX or LX at 140 as the 140 mm ones are drawn (an RX at 140
-stays a 120: no RX140 is drawn). Not changed by it: where `machine.lights`
-puts a fan's lights (at a 120's radii, as `kinds.py` has them, for the
-looks and the mapper's drawing alike), and a place's middle (a 120's; the
-7000D's rear 140 sits on the same middle).
+view draws a QX or LX at 140 as the 140 mm ones are drawn, and at 200 from
+its kind's proportions (`FAN_MODELS` in `case-fans.js`), since no 200 is
+traced; an RX at 140 or 200 stays a 120, since no RX of either size is
+drawn. Not changed by it: where `machine.lights` puts a fan's lights (at a
+120's radii whatever its size, as `kinds.py` has them, for the looks and the
+mapper's drawing alike), and a place's middle (a 120's, for a 140 or a 200
+too; the 7000D's rear 140 sits on the same middle).
 
 **A second ring only where the radiator is.** A second ring behind a place
 is for a fan on the other side of a radiator, and it is drawn only where a
@@ -916,9 +920,9 @@ keeps for drawing and the app reads for the deck's fans gauge (above, "A
 fan's size is the owner's word").
 
 **This PC's own map.** On a PC whose app drives its own hubs (the part
-`hubs`, "For anyone's PC"), the same page maps that PC: it opens on "Map
-this PC's lights", and where the PC is also a master a button changes to its
-slave. An order for it has `"own"` where a slave's has its number
+`icue-link-hub`, "For anyone's PC"), the same page maps that PC: it opens on
+"Map this PC's lights", and where the PC is also a master a button changes
+to its slave. An order for it has `"own"` where a slave's has its number
 (`map_order.THIS_PC`), is checked at every hop by the same contract, and
 ends at the app:
 
@@ -932,16 +936,14 @@ It goes on no line: no caller is handed it and no message of the beat is
 made of it (`tests/test_own_map.py`, with every socket set to raise). The
 page reads the map back from the app (`GET /v1/own`, through the viewer's
 `GET /api/machines`, which has `own` only on such a PC). Who may send an
-order is who may send one for a slave, and on a PC without `hubs` an order
-for `"own"` is refused by the viewer and the app, as any unknown machine is.
-The rate is one for every order, a slave's or this PC's. On a PC that has
-`hubs` and follows a master, a click changes its own map and its master's
-copy is not told, as with a typed command: nothing a slave sends is added
-for it. Proven on made-up hubs (`python3 tools/map_trial.py --own alone`,
-`--own master`, and real clicks in a headless browser from an empty map to
-every device placed). On a real hub one fan has been lit by a test picture
-and was where its owner said it was; the page has not been gone through
-there by a person, start to end.
+order is who may send one for a slave, and on a PC without `icue-link-hub`
+an order for `"own"` is refused by the viewer and the app, as any unknown
+machine is. The rate is one for every order, a slave's or this PC's. On a PC
+that has `icue-link-hub` and follows a master, a click changes its own map
+and its master's copy is not told, as with a typed command: nothing a slave
+sends is added for it. Proven on made-up hubs
+(`python3 tools/map_trial.py --own alone`, `--own master`, and real clicks
+in a headless browser from an empty map to every device placed).
 
 - **What a master can make a slave do by it, and nothing else**: show one
   of the map's own test pictures (`all`, `one`, `split`) on all devices or
@@ -1034,26 +1036,22 @@ picture on the real ones will show each.
 
 ## The flow for a new setup
 
-The themes are made after every slave and all of their devices are set up.
-That order matters:
-
-1. Install on every machine.
-2. Pick the master.
-3. Find the devices.
-4. Map every light.
-5. Agents write the themes, for the whole setup: every device, and who leads.
-6. Timing check: every machine flashes on the same beat and the gap is
-   measured.
-
-A device that comes later gets its own part in each theme; it shows the
-plain default until then.
+The setup path is [SETUP.md](../SETUP.md)'s: a PC is set up on its own, to
+its theme, and more PCs are linked after (its step 9). A theme for the whole
+setup (every device on every PC, and who leads) is written once all of them
+are mapped; a device that comes later gets its own part in each theme, and
+shows the plain default until then.
 
 What a designer is handed before they begin (AGENTS.md, "The lights and the
 engine", its first rule): the map itself, asked fresh from the code, and the
 3D copy as a canvas, on which it lights what it likes on the drawn machines
 and is given pictures back (`tools/twin.py`, `map` and `look`; AGENTS.md has
-what it does and does not do). Not an x-ray of the 3D view or a page of
-words: either is a copy of the map and goes stale.
+what it does and does not do). `map` also gives where the 3D page draws each
+light, the desk's too, in the page's own millimetres: it reads them off the
+page as it runs, so, as `look` does, it stands the page up in a headless
+browser, which takes some seconds; run it under a memory cap (AGENTS.md,
+"Checking"). Not a saved x-ray of the 3D view or a page of words: either is
+a copy of the map and goes stale.
 
 ## For agents: one place for one thing
 
@@ -1088,11 +1086,11 @@ job needs and no more.
 
 ## For anyone's PC
 
-The rule the project is built to: the app reads what it knows for sure, and
-the person guides it on what it does not. The capability and the
-instructions are the app; the config is the thing that is one PC's own.
-What is one PC's own belongs in its config and not in the code, and every
-part's drawing ships: it shows where the part is there.
+The capability and the instructions are the app; the config is the thing
+that is one PC's own. What is one PC's own belongs in its config and not in
+the code, and every part's drawing ships: it shows where the part is there.
+The rule the project is built to, what the app reads for sure and what a
+person says, is in AGENTS.md, "Anyone's PC".
 
 So the project is three things, and each has one home:
 
@@ -1101,44 +1099,19 @@ So the project is three things, and each has one home:
   one PC. Everything built ships, and a part shows up, with its drawing, on
   a PC that has it.
 - **The instructions**, in git, written for the agent a person points at the
-  repository: what to read off the PC, what to ask the person in the chat,
-  how that PC's config is written, how it is all taken off again, and what
-  an agent never does (the PIN, a key, the rules of the line between
-  machines, above). A person tells their agent to fetch the project from
-  git, and the pages there tell the agent what to ask the person in that
-  same chat and how the project is set up on their computer.
+  repository: [SETUP.md](../SETUP.md), which CLAUDE.md, AGENTS.md and the
+  README send a setting-up agent to first. They say what to read off the
+  PC, what to ask the person in the chat, how that PC's config and build
+  are written, what only the person does (the administrator's password, the
+  PIN, looking at the lights), and the rules that hold for every setup
+  (SETUP.md, "The rules that stay").
 - **The config**, a folder on each PC and never in git: which parts that PC
-  has, where each sits, its map, its keys, its hours. The folder is the one
-  a PC's role, map and settings are in. The part of it a person or
-  their agent writes by hand is `config.json` there (`orchestratorgb/pc/config.py`;
-  `python3 -m orchestratorgb.pc.config` says what it holds,
-  `python3 -m orchestratorgb.pc.config check` whether it is right). Every part of it is
-  checked before it is used, a wrong part is said in words and has its usual
-  value. It has five parts. `night`: when the case strip and the RAM
-  dim, and the running app sees a change within a second. `launchers`: what
-  the three keys of the deck's second row open, read when the app starts;
-  a PC that names none has three empty keys, and since a program is named
-  there, they are taken only from a file and a folder nobody else on that PC
-  may write. `ram`: a person's word that the PC's two lit memory sticks are
-  a kind the app speaks to (the kind, the board's name, the two places on
-  the memory bus), read when the app starts and taken only from such a file
-  too; a PC that does not say it has no memory bus opened and nothing
-  written to one (`orchestratorgb/devices/ram.py`). `parts`: which parts of the project's
-  shelf this PC has, by name (`orchestratorgb/devices/parts.py`), read when the app starts:
-  it starts a worker, opens a device and lists a light only for those, and a
-  PC that names none starts, serves its API, lights nothing and opens
-  nothing. `python3 -m orchestratorgb.pc.found` prints the line for what can be seen on
-  a PC without touching a device. `drawn`: the things this PC's 3D page
-  draws that the app lights nothing of (the board itself, the unlit memory,
-  each graphics card by its slot, the processor, the power supply, the
-  monitor, the palm rest, the antenna), by name from a shelf of drawings
-  (`orchestratorgb/page/drawings.py`); `found` prints that line too, for what can be
-  known for sure.
-
-What is read and what is asked: the app reads what it can know for sure (a
-USB device by its ids, a fan's or a cooler's kind from its hub, the graphics
-cards by their ids) and the person says the rest (which case it is, where
-each light is, which way a fan blows). Nothing in between is guessed.
+  has, where each sits, its map, its keys. The folder is the one a PC's
+  role, map and settings are in. What a person or their agent writes there
+  by hand is `config.json`, what the app may open, light and run, and
+  `build.json`, how the PC is put together and what its 3D page draws: the
+  tops of `orchestratorgb/pc/config.py` and `orchestratorgb/pc/build.py` say
+  every part of each. Both are checked by the code before they are used.
 
 The instructions also say how a part nobody has added yet is added (how a
 device's messages are learned, how a model is traced from its maker's
@@ -1151,24 +1124,22 @@ of the PC works without it.
 - The app finds a hub itself, by its USB ids (`orchestratorgb/devices/linkhub.py`): no
   hub's serial is in the code. Every light the project knows is on a shelf
   of parts (`orchestratorgb/devices/parts.py`), and which of them a PC has is its config's
-  `parts`. The night's hours and the deck's three launcher keys are the
-  config's `night` and `launchers`.
+  `parts`. What the deck's three launcher keys open is the config's
+  `launchers`; the lit memory sticks' kind, the board they are in and their
+  places on the memory bus are its `ram`; the power supply's and the strip's
+  names are the build's `names`.
 - **`orchestratorgb/map/linkmap.py` stays in the code**: twelve fans by channel, the
   stage the three kept themes are written for (fan numbers are written into
   `anims.py` in dozens of places, and those looks do not change). So it is
-  capability, switched on by the part `twelve-fans`, which
-  `python3 -m orchestratorgb.pc.found` finds only where the app's own record of the hub
-  it last took (`found.json` in the PC's folder) lists those twelve fans
-  channel by channel and kind by kind. Another PC's fans are lit the mapped
-  way, from its own map. The themes without fan numbers in them are the
-  themes' new looks (`themes/<theme>/look.py`).
+  capability, switched on by the part `twelve-fans` (how it is found:
+  "The look that asks no program anything", below). Another PC's fans are
+  lit the mapped way, from its own map. The themes without fan numbers in
+  them are the themes' new looks (`themes/<theme>/look.py`).
 - `orchestratorgb/page/case-view.js` builds what the viewer says stands on this PC,
   `desk` in the viewer's topology: a part's drawing where the PC has the
-  part, another drawing where the config's `drawn` names it, the tabs that
+  part, another drawing where the build's `drawn` names it, the tabs that
   have something to show, and a line of plain words where nothing stands.
-- Still one PC's, written in: the names in `orchestratorgb/map/lighting_layout.py` (the
-  strip's, the board's, the sticks'), the power supply's name in
-  `orchestratorgb/engine/telemetry.py`, and the fan layout editor and its routes in
+- Still one PC's, written in: the fan layout editor and its routes in
   `orchestratorgb/page/fan_map.py`, which are always the twelve fans of `linkmap.py`.
   The viewer's `GET /api/topology` lists those twelve fans under `fans` on
   every PC (the layout editor reads it); a page reads `desk`.
@@ -1187,8 +1158,9 @@ of the PC works without it.
   - A PC on its own plays the themes on its hubs. A theme reaches a mapped
     machine on a master's beat, and where a PC follows no master, a keeper
     that is handed its PC's own settings plays those on its hubs
-    (`orchestratorgb/engine/ownshow.py`); the app starts that keeper beside its engine on a
-    PC whose config names the part `hubs` (`orchestratorgb/devices/parts.py`).
+    (`orchestratorgb/engine/ownshow.py`); the app starts that keeper beside
+    its engine on a PC whose config names the part `icue-link-hub`
+    (`orchestratorgb/devices/parts.py`).
   - The fans on such hubs: by the coolant where a hub has a liquid cooler;
     where none has, which is most people's PC, at that PC's own fan number
     (the settings' `fan_percent`, 50 on a fresh PC, never under 20); and
@@ -1201,60 +1173,31 @@ of the PC works without it.
     and `orchestratorgb/page/case-plain.js` is the box's model: a mapped PC in that case,
     or in a case no page has a drawing of, stands in the plain box on the
     mapper's page and on the 3D page.
-- **The RAM's lock.** `orchestratorgb/devices/ram.py` opens no bus unless the PC's config
-  says its sticks are the kind it speaks to, the config's `ram` part above,
-  and what the kernel says of the board and the bus can only take that
-  permission away; `python3 -m orchestratorgb.devices.ram` says what a PC and its config say
-  and opens no bus. (It does not find a bus by the board's name and write
-  to fixed addresses on it without that word: what sits on another PC's bus
-  at those addresses may be anything.) Not asked: the thing that answers at
-  an address, for its own name; the reader for it is built, has run on a
-  made-up bus alone, and nothing calls it.
-- **The install.** `deploy/install.sh` is for a PC that already has Python
-  and its permissions. [SETUP.md](../SETUP.md) is the path for a fresh Linux
-  PC, by hand and by the person's agent: the app drives the hubs itself. A
-  Linux PC with a hub and no hub service needs one rule put in place by root
-  before its user may open the hub (`deploy/70-rgb-hub.rules`, whose own
-  notes say how and how it is taken off again; nothing installs it, and
-  nobody has tried it on a PC).
-- **The docs.** Another person's agent has a short page of its own to start
-  from: [SETUP.md](../SETUP.md), from what the PC needs to taking it all off
-  again, with what an agent never does there; and [ADDING.md](ADDING.md) for
-  a part nobody has added. CLAUDE.md, AGENTS.md and the README send a
-  setting-up agent there first.
+- **The install.** [SETUP.md](../SETUP.md) is the path for a fresh Linux
+  PC. Of what it runs, `deploy/install-hardware.sh` is the one admin line
+  (it puts the app's one rule in place), and `deploy/install.sh` puts the
+  app's services in place, which is all a PC that already has Python and
+  its permissions needs.
 
 **What holds for all of it:**
 
-- A part switches on only where it is found. What can do harm (the RAM's
-  writes, a pump's speed, anything near keystrokes, the line between
-  machines) stays code with its checks: the instructions say which command
-  to run, never how to work one out.
-- The instructions say what only the person does: the administrator's
-  password, the PIN, looking at the lights. A config an agent wrote is
-  checked by the code before it is used.
+- A part switches on only where the PC's config names it.
 - The looks of a PC do not change when something of it moves out of the
-  code and into its config: old against new they stay the same byte for
-  byte (`python3 tools/verify/regress.py`), and its page the same pixels.
-- **Tried cold.** `tools/walk/` is a made-up Linux PC to walk SETUP.md on: a
-  prefix puts every command on a PC that does not exist (a made-up iCUE LINK
-  hub with four fans and no cooler, no hub service), so that an agent that
-  knows only the repository sets it up from SETUP.md alone while someone
-  plays the person from what the made-up hub was really sent. It proves the
-  page's words and their order, and it has been walked to the page's end.
-  **Not done yet: a real PC the page has never seen**, with a real hub and a
-  real eye on the lights. One real hub has been driven by the app ("One
-  app", below), and nobody has started the app on Windows.
+  code and into its config or its build: old against new they stay the same
+  byte for byte (`python3 tools/verify/regress.py`), and its page the same
+  pixels.
+- **Tried cold.** `tools/walk/` is a made-up Linux PC to walk SETUP.md on
+  ([WALK.md](WALK.md)). It proves the page's words and their order, never a
+  real hub.
 
 **Known and left** (each small, and said here so that nobody finds them
 twice):
 
 - The mapper's page says "at the bottom" and "on the glass side" in its top
   line for every row, which holds for the front and the back only (the line
-  under the chosen device says it right); on a QX it does not say which of
-  the two lights beside the bottom is the right one; and the first time
-  Intake or Exhaust is said for a fan, the facing is set from that word
-  even where the tail's button was pressed before. SETUP.md, step 10, tells
-  a person's agent all three.
+  under the chosen device says it right); and the first time Intake or
+  Exhaust is said for a fan, the facing is set from that word even where the
+  tail's button was pressed before.
 - On a PC with a deck and a liquid cooler on its own hub, the deck's fan
   dial and Tornado Mode reach no fan: the coolant decides.
 - A slave on its own hubs has its fans at 70 % for a tenth of a second when
@@ -1270,9 +1213,9 @@ twice):
 The app drives a fans' hub, a mouse and a mousepad itself, by code of its
 own in Python. No hub service is part of the project, and nothing in the
 project speaks to one. The app's own hub file reaches a hub on Windows and
-on Linux: a part named `hubs` has the app take a PC's hubs by itself, and
-the part `twelve-fans` has the engine's kept themes reach the hub the same
-way.
+on Linux: the part `icue-link-hub` has the app take a PC's hubs by itself,
+and the part `twelve-fans` has the engine's kept themes reach the hub the
+same way.
 
 **The app never fights another program for a device.** Where a hub service
 (OpenLinkHub) runs on a PC or is set to start, it leaves the hub, the mouse
@@ -1305,15 +1248,16 @@ the keeper, which the engine hands its frames to:
 - Once a second the keeper asks the hub's speeds and temperatures and the
   power supply's volts and amps, one question behind a frame.
   `orchestratorgb/devices/psu.py` checks every answer, and the readings' file is kept. A
-  power supply behind a hub is asked only where the PC has `twelve-fans`.
+  power supply behind a hub is asked only where the PC has `twelve-fans`
+  and `icue-link-psu`.
 - Time Warp is set on the hub by the keeper, behind the frame that asked
   it.
 - What `/v1/state` says of the hub under `observed` (its `serial`) and
   `/v1/psu`'s `hub_serial` give the hub by its serial's two ends, and
   a fan's `hardware_id` in `/v1/devices` its id's two ends: nothing in the
   project reads them for more than a name.
-- What the app plays on `hubs` is the looks made for a map (`rig.py`), not
-  the kept themes. Those are the engine's, on the stage of
+- What the app plays on `icue-link-hub` is the looks made for a map
+  (`rig.py`), not the kept themes. Those are the engine's, on the stage of
   `orchestratorgb/map/linkmap.py`, and reach the hub where the PC has `twelve-fans`. A
   PC has one of the two parts and never both.
 - `deploy/99-rgb-app.rules` gives the app's group the hub's control
@@ -1337,8 +1281,7 @@ lists in [docs/windows/hub.md](windows/hub.md), "The Linux way to a hub":
 - The hub's node was opened by the rule's group alone, with no grant to
   whoever was signed in, from the PC's start on.
 - Not tried: the hub unplugged; the app killed outright while it holds the
-  hub; `deploy/70-rgb-hub.rules`; a hub with a liquid cooler through the
-  Linux door; the mapper's page by a person, start to end.
+  hub; a hub with a liquid cooler through the Linux door.
 
 **The mouse's and the mousepad's lights, by code of the app's own.** Lights
 only: the mouse's buttons and its DPI steps are never read or set.
@@ -1364,10 +1307,10 @@ only: the mouse's buttons and its DPI steps are never read or set.
   write, and left alone while a hub service runs or is set to start. While
   the app lights it, those three buttons do nothing. They carry nothing
   sensitive, and resting is their default; a person has to hear of it
-  before `mouse` goes into `parts` (SETUP.md, step 2), and a person's own
-  agent may set DPI handling up later from [HARDWARE.md](HARDWARE.md), "The
-  mouse, lit by the app itself", which also has the three reports and what
-  a first real try must see.
+  before `nightsword-rgb` goes into `parts` (SETUP.md, step 2), and a
+  person's own agent may set DPI handling up later from
+  [HARDWARE.md](HARDWARE.md), "The mouse, lit by the app itself", which also
+  has the three reports and what a first real try must see.
 - **The rule file** (`deploy/99-rgb-app.rules`) gives the app's group one
   interface of each of the two, interface 1, the one that takes lighting
   commands, and for writing only. Their other interface is named there as
@@ -1388,25 +1331,25 @@ of each of them with its USB ids, marked added or not yet
 it sees and says which; [ADDING.md](ADDING.md) tells a person's agent where
 that device's code is to be found and how it is written into the app and
 tried with the person watching. A device nobody here owns is not written
-into the app ahead of time; nobody has added a device by that page's steps
-yet. A device behind a wireless receiver has a row with no USB ids, as the
-memory has: `/sys` shows the receiver alone.
+into the app ahead of time. A device behind a wireless receiver has a row
+with no USB ids, as the memory has: `/sys` shows the receiver alone.
 
 **The look that asks no program anything.** `python3 -m orchestratorgb.pc.found` finds
-`twelve-fans` and `power-supply` from the app's own record of what the hub
+`twelve-fans` and `icue-link-psu` from the app's own record of what the hub
 holds: `found.json` in the PC's folder, which the keeper writes each time it
 takes the hubs. With no iCUE LINK hub plugged in, neither is found. With one
 plugged in and a record that lists exactly one hub (the graphics card's own
 row in that file is no hub) whose list is `linkmap.py`'s twelve fans,
 channel by channel and kind by kind, with nothing else on it but a power
 supply: `twelve-fans` is found, as the app wrote it down when it last took
-the hub, with the record's time; `power-supply` where that list has one; and
-the line for `hubs` says to leave `hubs` out, since a PC has one of the two
-and never both. With no record, or one that cannot be read, neither is
-found, and the line says that what is on a hub is written down when the app
-first takes it, which `hubs`, the person's word, brings about. A record that
-differs: not found, with the first differences in words. No line carries a
-serial, and the look opens nothing and writes nothing. For a mouse or a
+the hub, with the record's time; `icue-link-psu` where that list has one;
+and the line for `icue-link-hub` says to leave `icue-link-hub` out, since a
+PC has one of the two and never both. With no record, or one that cannot be
+read, neither is found, and the line says that what is on a hub is written
+down when the app first takes it, which `icue-link-hub`, the person's word,
+brings about. A record that differs: not found, with the first differences
+in words. No line carries a serial, and the look opens nothing and writes
+nothing. For a mouse or a
 mousepad its line says what stands in the app's way. `python3 -m
 orchestratorgb.devices.mm700` and `python3 -m orchestratorgb.devices.nightsword`, the looks that open
 nothing, call the device another program's and say the app would not light

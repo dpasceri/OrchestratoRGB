@@ -1,14 +1,12 @@
 """orchestratorgb/devices/ram.py writes to a board's memory bus: the one part of the project that could harm
-a stranger's PC. What holds (docs/MULTI_MACHINE.md, "For anyone's PC"):
+a stranger's PC. What holds (its own checks, before anything is opened):
 
 - no bus's device file is opened and not one ioctl goes out unless this PC's own config says
   its sticks are the kind the file speaks to, and what the kernel says does not take that
   permission away (GateTests);
-- with the config naming the sticks, the bus sees what it saw before the file asked for that
-  word, call for call, from the worker's start to its stop, after a cold start and after a
-  warm one (SameAsBeforeTests: the file as it was,
-  kept in tests/ram_until_2026_12_02.txt, and the file as it is, each run over the same
-  made-up bus);
+- with the config naming the sticks, the worker runs from its start to its stop over a
+  made-up bus: after a cold start and after a warm one, with one stick moved and one not,
+  through a bus that fails, and with nothing there (WorkerTests);
 - every write, the move at 0x77 among them, goes to the config's two places or to 0x77 and
   nowhere else (PlacesTests);
 - what the config may say of the sticks (PartTests), what is read of the kernel
@@ -24,8 +22,6 @@ and every program started meanwhile: a gate that let something through by anothe
 """
 import contextlib
 import errno
-import glob
-import hashlib
 import io
 import itertools
 import json
@@ -35,7 +31,7 @@ import random
 import re
 import sys
 import tempfile
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -47,27 +43,9 @@ from orchestratorgb.engine.telemetry import Telemetry
 from tests.sample import CONFIG_RAM, RAM
 
 ROOT = Path(__file__).resolve().parents[1]
-# orchestratorgb/devices/ram.py as it was before a person's word was asked for (103b1eb:ledlab/ram.py), every
-# line of its code as it was, with two of its comments reworded and its import lines naming the
-# files where they are now (the app's code was given folders): BEFORE_BLOB is git's own name
-# for the record's content (`git hash-object`). It asks nobody before it writes, so
-# it is kept as a record to compare with, not as a file Python finds: nothing but before()
-# below loads it, and nothing runs it but on the made-up bus. When the RAM's writes are next
-# changed on purpose the comparison has done its work: take it and the record out in that
-# change, and say so.
-BEFORE = ROOT / 'tests' / 'ram_until_2026_12_02.txt'
-BEFORE_BLOB = '4134832bc085a9e3bcd529bcf4e0a6534ffd9f59'
 BUS_NAME = 'SMBus PIIX4 adapter port 0 at 0b00'         # as a real PC's kernel names its memory bus
 PARK, NEAR, FAR = 0x77, 0x73, 0x74
 READ, WRITE = ram.SMBUS_READ, ram.SMBUS_WRITE
-
-
-def before():
-    """The file as it was, run as a module of orchestratorgb's so that its own imports hold."""
-    module = ModuleType('orchestratorgb.ram_until_2026_12_02')
-    module.__package__ = 'orchestratorgb'
-    exec(compile(BEFORE.read_text(encoding='utf-8'), str(BEFORE), 'exec'), module.__dict__)
-    return module
 
 
 class Watch:
@@ -286,8 +264,7 @@ def make_sys(root, buses=((0, BUS_NAME, 'piix4_smbus'),), board=RAM['board'], ke
 def parked():
     """Two lit sticks after a cold start, both answering at 0x77: in the second and the fourth
     of the eight slots the move goes through. Which numbers real sticks answer to is not
-    known here; the comparison does not lean on it, since the file as it was
-    and the file as it is meet the same two."""
+    known here: these two are the made-up PC's own."""
     return [Stick(1), Stick(3)]
 
 
@@ -322,17 +299,14 @@ class MadeUpPC(unittest.TestCase):
         return self.sys
 
     @contextlib.contextmanager
-    def on(self, bus, module=ram, seed=20261202, night=False):
-        """`module` (ram.py as it is, or as it was) on the made-up bus, clock and /sys."""
-        sysfs = self.sys or self.kernel()
-        reads = (patch.object(module, 'SYS', sysfs) if hasattr(module, 'SYS') else
-                 patch.object(module, 'glob', SimpleNamespace(glob=lambda pattern: glob.glob(sysfs + pattern.removeprefix('/sys')))))
-        with reads, patch.object(module, 'os', Os(bus)), patch.object(module, 'fcntl', bus), \
-                patch.object(module, 'time', bus.clock.time), patch.object(module, 'rng', random.Random(seed)), \
-                patch.object(module, 'night_now', lambda: night):
+    def on(self, bus, seed=20261202):
+        """ram.py on the made-up bus, clock and /sys."""
+        with patch.object(ram, 'SYS', self.sys or self.kernel()), patch.object(ram, 'os', Os(bus)), \
+                patch.object(ram, 'fcntl', bus), patch.object(ram, 'time', bus.clock.time), \
+                patch.object(ram, 'rng', random.Random(seed)):
             yield
 
-    def work(self, bus, seconds, module=ram, changes=(), **how):
+    def work(self, bus, seconds, changes=(), **how):
         """The worker from its start to its stop `seconds` later: (what it printed, what it
         reported of the two sticks). changes: (seconds after the start, a theme chosen then)."""
         state, telemetry, said = State(None), Telemetry(), io.StringIO()
@@ -340,8 +314,8 @@ class MadeUpPC(unittest.TestCase):
         stop = Stop(bus.clock, seconds)
         for after, scene in changes:
             bus.clock.at.append((bus.clock.now + after, lambda scene=scene: state.controls({'scene': scene})))
-        with self.on(bus, module, **how), contextlib.redirect_stdout(said):
-            module.run(stop, state, telemetry)
+        with self.on(bus, **how), contextlib.redirect_stdout(said):
+            ram.run(stop, state, telemetry)
         self.assertTrue(stop, 'the worker came back before its stop')
         outputs = telemetry.outputs()
         return said.getvalue().splitlines(), [outputs.get(f'ram-{dev}') for dev in (0, 1)]
@@ -558,7 +532,7 @@ class GateTests(MadeUpPC):
         self.assertIn('does not say that its memory sticks', self.refused('no file'))
 
     def test_a_config_that_says_nothing_of_the_sticks(self):
-        for text in ('{}', '{"night": false}', '{"ram": null}', '{"ram": false}', 'not JSON at all', ''):
+        for text in ('{}', '{"parts": ["trident-z-rgb-ddr4"]}', '{"ram": null}', '{"ram": false}', 'not JSON at all', ''):
             self.config(text=text)
             self.refused(text)
 
@@ -651,42 +625,21 @@ class GateTests(MadeUpPC):
         self.assertEqual(said[-1][:45], 'stopped — the sticks are left as they stand: ')
 
 
-class SameAsBeforeTests(MadeUpPC):
-    """Sticks the config names get what they got before: the file as it was and the file as it is,
-    each run from the worker's start to its stop over the same made-up bus, with the same
-    dice and the same clock. Every call on the bus is compared, in order, with its time."""
+class WorkerTests(MadeUpPC):
+    """Sticks the config names, from the worker's start to its stop over a made-up bus, with
+    the test's own dice and clock: what the worker says, and where it writes."""
 
-    @classmethod
-    def setUpClass(cls):
-        cls.before = before()
-
-    def test_the_file_kept_to_compare_with_is_the_one_git_has(self):
-        data = BEFORE.read_bytes()
-        self.assertEqual(hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest(), BEFORE_BLOB)
-        self.assertFalse(hasattr(self.before, 'allowed'))           # it asks nobody
-        self.assertEqual(self.before.ENEDirect.ADDR, {0: NEAR, 1: FAR})
-
-    def both(self, sticks, seconds=45, changes=((9.05, 'firefly'), (21.0, 'beads')), fails=(), **how):
+    def worked(self, sticks, seconds=45, changes=((9.05, 'firefly'), (21.0, 'beads')), fails=(), **how):
         self.config()                                               # the config's word: its two places
-        runs = []
-        for module in (self.before, ram):
-            bus = Bus(sticks(), fails=fails)
-            with WATCH.watching() as seen:
-                said, reported = self.work(bus, seconds, module, changes, **how)
-            self.assertEqual(seen, [])
-            self.assertEqual(bus.files, {}, 'a file of the bus was left open')
-            runs.append((bus, said, [(stick['status'], stick['rendered_colors']) for stick in reported]))
-        (old, old_said, old_reported), (new, new_said, new_reported) = runs
-        self.assertEqual(len(new.record), len(old.record))
-        for at, (was, now) in enumerate(zip(old.record, new.record)):
-            self.assertEqual(now, was, f'call {at} of {len(old.record)}')
-        self.assertEqual(new_said, old_said)
-        self.assertEqual(new_reported, old_reported)
-        self.assertEqual([thing.lights() for thing in new.things], [thing.lights() for thing in old.things])
-        return new, new_said
+        bus = Bus(sticks(), fails=fails)
+        with WATCH.watching() as seen:
+            said, _ = self.work(bus, seconds, changes, **how)
+        self.assertEqual(seen, [])
+        self.assertEqual(bus.files, {}, 'a file of the bus was left open')
+        return bus, said
 
     def test_after_a_cold_start_with_both_sticks_parked(self):
-        bus, said = self.both(parked)
+        bus, said = self.worked(parked)
         self.assertEqual(said[:3], ['remapped parked ENE (slot 1) to 0x73', 'remapped parked ENE (slot 3) to 0x74',
                                     'standing colors on — passes begin'])
         self.assertEqual(said[-1], 'stopped — standing colors restored')
@@ -698,23 +651,23 @@ class SameAsBeforeTests(MadeUpPC):
             self.assertNotIn(None, [part for light in stick.lights() for part in light])
 
     def test_after_a_warm_start_with_both_sticks_already_moved(self):
-        bus, said = self.both(moved)
+        bus, said = self.worked(moved)
         self.assertEqual(said[0], 'standing colors on — passes begin')
         self.assertEqual(bus.places(), {NEAR, FAR})                 # nothing is sent to the place they wake at
         self.assertGreater(len(bus.record), 2000)
 
-    def test_at_night_and_through_a_bus_that_fails_twice(self):
+    def test_through_a_bus_that_fails_twice(self):
         for sticks in (parked, moved):
-            bus, said = self.both(sticks, fails=(150, 900), night=True, seed=7)
+            bus, said = self.worked(sticks, fails=(150, 900), seed=7)
             self.assertEqual(sum(line.startswith('i2c error (') for line in said), 2)
             self.assertEqual(said[-1], 'stopped — standing colors restored')
 
     def test_with_one_stick_moved_and_one_still_parked(self):
-        bus, said = self.both(lambda: [Stick(1, NEAR), Stick(3)])
+        bus, said = self.worked(lambda: [Stick(1, NEAR), Stick(3)])
         self.assertEqual(said[0], 'remapped parked ENE (slot 3) to 0x74')
 
     def test_with_nothing_there_at_all(self):
-        bus, said = self.both(lambda: [], seconds=12)
+        bus, said = self.worked(lambda: [], seconds=12)
         self.assertEqual(said[0], 'i2c error (no ENE controllers found (neither mapped nor parked)) — retrying in 5s')
         self.assertEqual(bus.writes(), [])
 

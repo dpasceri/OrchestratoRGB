@@ -30,7 +30,7 @@ from orchestratorgb.engine.telemetry import Telemetry
 
 OWN = map_order.THIS_PC
 FOUND = [('C0DE-1', 'qx', 34), ('C0DE-2', 'lx', 18), ('C0DE-3', 'rx', 8), ('C0DE-13', 'titan', 20), ('C0DE-14', 'cap', 24)]
-HUBS = {'parts': ['hubs'], 'drawn': [], 'second': False}
+HUBS = {'parts': ['icue-link-hub'], 'drawn': [], 'second': False}
 ENTRY = {'machine': OWN, 'order': 'entry', 'device': 'C0DE-1', 'place': 'front-2', 'facing': 'out', 'turn': 135, 'layer': 'outer'}
 TEST = {'machine': OWN, 'order': 'test', 'picture': 'split', 'device': 'C0DE-1', 'minutes': 10}
 AIR = {'machine': OWN, 'order': 'air', 'device': 'C0DE-1', 'air': 'intake'}
@@ -326,7 +326,7 @@ class DoorTests(Rig):
     def test_a_pc_without_hubs_is_told_no_own_and_cannot_order_for_one(self):
         state = Path(self.enterContext(tempfile.TemporaryDirectory()))
         plain = fan_map.Server(('127.0.0.1', 0), f'http://127.0.0.1:{self.app.server_port}', layout_path=state / 'layout.json', sizes_path=state / 'sizes.json',
-                               display_path=state / 'displays.json', has={'parts': ['keyboard'], 'drawn': [], 'second': False})
+                               display_path=state / 'displays.json', has={'parts': ['galleon-100-sd'], 'drawn': [], 'second': False})
         self.addCleanup(plain.server_close)
         self.assertEqual(sorted(plain.read_machines()), ['machines'])        # no `own` at all
         # there this PC is no machine: the viewer refuses it and sends nothing on, and so does the app

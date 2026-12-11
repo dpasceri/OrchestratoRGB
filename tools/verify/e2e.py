@@ -16,11 +16,11 @@ fake device received, the deck's pictures, the stream's lights, the page.
 The map's features are the made-up PC `first`'s unless a feature names another made-up PC
 (`pc`: one of fakes.py's PCS). Each PC named is stood up in a sandbox of its own,
 one after another on the same ports, `first` first, and stopped before the
-next: a PC whose own iCUE LINK hub the app drives itself (`hubs`), that one with
-a keyboard too (`hubs-keyboard`), and that one with a hub of fans alone, no
-liquid cooler (`hubs-fans`). A PC that needs a part the tree's shelf has not
-(ledlab/parts.py) is not stood up, and a feature that needs a path the tree's
-API does not serve (`needs`), or a field that path's answer has not
+next: a PC whose own iCUE LINK hub the app drives itself (`hubs`, whose config names
+the part `icue-link-hub`), that one with a keyboard too (`hubs-keyboard`), and that
+one with a hub of fans alone, no liquid cooler (`hubs-fans`). A PC that needs a part
+the tree's shelf has not (ledlab/parts.py) is not stood up, and a feature that needs a
+path the tree's API does not serve (`needs`), or a field that path's answer has not
 (`needs_field`), is not run: each is said as skipped, so that a tree from
 before the part, the path or the field can still be judged.
 
@@ -107,7 +107,8 @@ NAMES = {'fans': 'the fans', 'keyboard': 'the keyboard', 'mouse': 'the mouse', '
          'own-hub': "the lights on the PC's own hub"}
 # The made-up PCs a feature can name (`pc`; fakes.py's PCS has each one's config), in the order they are stood
 # up, each with the parts the tree's shelf must have for it. A feature that names none is `first`'s.
-PCS = {'first': (), 'hubs': ('hubs',), 'hubs-keyboard': ('hubs', 'keyboard'), 'hubs-fans': ('hubs',)}
+PCS = {'first': (), 'hubs': ('icue-link-hub',), 'hubs-keyboard': ('icue-link-hub', 'galleon-100-sd'),
+       'hubs-fans': ('icue-link-hub',)}
 FAN_NAMES = {1: 'rear exhaust', 2: 'cold intake front', 3: 'floor intake by the PSU', 4: 'cold intake middle',
              5: 'floor intake front', 6: 'cold intake rear', 13: 'side bottom', 14: 'front top', 15: 'side top',
              16: 'front middle', 17: 'front bottom', 18: 'side middle'}
@@ -276,6 +277,10 @@ app_files = beside('layout')   # where a file of the app is, in a tree laid out 
 # that file, so that the checks have one sample layout and not two to keep alike. It is what a
 # made-up PC is given: nothing a check expects to see is taken from another tool.
 FAN_LAYOUT = beside('regress').FAN_LAYOUT
+# Each made-up PC's build.json, where it has one (fakes.py's BUILDS; the PCs' configs are fakes.py's to write).
+# It is written here, before the app and the viewer are started: a program reads its build once, as the first
+# file that needs it is loaded (ledlab/build.py), and the viewer reads which drawings stand from it.
+BUILDS = beside('fakes').BUILDS
 
 
 class Sandbox:
@@ -302,6 +307,8 @@ class Sandbox:
         # every theme in its new look (rig.py's trial file)
         (self.dir / 'state/rgb/looks.json').write_text(json.dumps({'new': ['ember', 'beads', 'firefly'], 'failed': {}}))
         (self.dir / 'state/rgb/fan-layout.json').write_text(json.dumps(FAN_LAYOUT, indent=1) + '\n')
+        if self.pc in BUILDS:
+            (self.dir / 'state/rgb/build.json').write_text(json.dumps(BUILDS[self.pc], indent=1) + '\n')
         # The deck's icon loops are drawn afresh (about 20 s of a core) unless --icons-cache
         # gives loops an earlier run drew: their names say what drew them, the tree's path
         # included, so they serve only the same tree. The live app's own cache is never read.
@@ -1098,14 +1105,14 @@ def handed_back(final, froze=None, since=None, parts=None):
                      'handed back cannot be told from what the features did before it')
     else:
         events = [(source, what) for seq, source, what in final['events'] if seq > since]
-        for part, source, what in (('keyboard', 'keyboard', 'handed back to its own lighting'),
-                                   ('headset-stand', 'headset-stand', 'handed back to its own lighting'),
-                                   ('mousepad', 'mousepad', 'handed back to its own lighting'),
-                                   ('mouse', 'mouse', 'handed back to its own lighting'),
-                                   ('deck', 'deck', 'reset to its logo'), ('hubs', 'own-hub', 'handed back')):
-            if (part != 'hubs' if parts is None else part in parts) and (source, what) not in events:
+        for part, source, what in (('galleon-100-sd', 'keyboard', 'handed back to its own lighting'),
+                                   ('st100-rgb', 'headset-stand', 'handed back to its own lighting'),
+                                   ('mm700-rgb', 'mousepad', 'handed back to its own lighting'),
+                                   ('nightsword-rgb', 'mouse', 'handed back to its own lighting'),
+                                   ('galleon-100-sd-deck', 'deck', 'reset to its logo'), ('icue-link-hub', 'own-hub', 'handed back')):
+            if (part != 'icue-link-hub' if parts is None else part in parts) and (source, what) not in events:
                 wrong.append(f'{source} not {what}')
-    if parts is not None and 'hubs' in parts and (final.get('own') or {}).get('mode') != 'its own':
+    if parts is not None and 'icue-link-hub' in parts and (final.get('own') or {}).get('mode') != 'its own':
         wrong.append("the PC's own hub was left taken: it does not drive itself again")
     for name, held in (final.get('integrated') or {}).items():
         if held:
@@ -1115,7 +1122,7 @@ def handed_back(final, froze=None, since=None, parts=None):
     elif froze:
         wrong.append(f'the fans could not be frozen before the stop, so their let-go was not tried ({froze})')
     modes = set((final.get('board_mode') or {}).values())
-    if modes != {"the chip's own cycle"} and (parts is None or 'board' in parts or 'case-strip' in parts):
+    if modes != {"the chip's own cycle"} and (parts is None or 'x570-aorus-xtreme' in parts or 'it8297-strip' in parts):
         wrong.append(f"the board's lights left as {sorted(map(str, modes))}")
     return wrong
 
@@ -1413,7 +1420,7 @@ def one_pc(args, tree, root, out, data, features, pc, log, page_tool, notes, res
                             'sentence': None if not back else 'When the app stops: ' + '; '.join(back), 'steps': []})
             log(f"  {'ok  ' if not back else 'FAIL'}  {results[-1]['id']:24s}        "
                 f"{results[-1]['sentence'] or results[-1]['name']}")
-        if box.final is not None and (first or 'keyboard' in parts):    # without it the hand-back has failed already, saying why
+        if box.final is not None and (first or 'galleon-100-sd' in parts):    # without it the hand-back has failed already, saying why
             short = whole_frames(box.final)
             title = f'Every frame the keyboard is sent is a colour frame of its whole {KEYBOARD_FRAME} bytes'
             results.append({'id': 'keyboard-frames' + named, 'name': title,
@@ -1423,7 +1430,7 @@ def one_pc(args, tree, root, out, data, features, pc, log, page_tool, notes, res
                             'steps': []})
             log(f"  {'ok  ' if not short else 'FAIL'}  {results[-1]['id']:24s}        "
                 f"{results[-1]['sentence'] or results[-1]['name']}")
-        if box.final is not None and (first or 'mousepad' in parts):
+        if box.final is not None and (first or 'mm700-rgb' in parts):
             odd = pad_reports(box.final)
             title = 'Every report the mouse pad is written is one of its five, on its lighting interface'
             results.append({'id': 'mousepad-reports' + named, 'name': title,
@@ -1431,7 +1438,7 @@ def one_pc(args, tree, root, out, data, features, pc, log, page_tool, notes, res
                             'ok': not odd, 'sentence': None if not odd else f'{title}: ' + '; '.join(odd), 'steps': []})
             log(f"  {'ok  ' if not odd else 'FAIL'}  {results[-1]['id']:24s}        "
                 f"{results[-1]['sentence'] or results[-1]['name']}")
-        if box.final is not None and (first or 'mouse' in parts):
+        if box.final is not None and (first or 'nightsword-rgb' in parts):
             odd = mouse_reports(box.final)
             title = 'Every report the mouse is written is one of its three, on its lighting interface'
             results.append({'id': 'mouse-reports' + named, 'name': title,

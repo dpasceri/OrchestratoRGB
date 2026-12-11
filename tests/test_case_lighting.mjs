@@ -191,8 +191,8 @@ test("a stick's light bar shows its observed colours from end to end as LEDs giv
   // A texel's light, back from its sRGB byte.
   const light = j => texel(j).map(v => {const s = v / 255; return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;});
   const near = (a, b, tolerance, message) => assert.ok(a.every((v, c) => Math.abs(v - b[c]) <= tolerance), `${message}: ${a.join()} vs ${b.join()}`);
-  // An LED's value is its share of full light: a stick dimmed to 28 of 255
-  // at night glows at 11 % of full, not the 1 % a screen colour of 28 gives.
+  // An LED's value is its share of full light: a stick lit at 28 of 255
+  // glows at 11 % of full, not the 1 % a screen colour of 28 gives.
   assert.equal(paintCaseRam(T, view, {status: 'ok', colors: Array(5).fill([0, 22, 28])}), true);
   near(light(texels / 2), [0, 22 / 255, 28 / 255], .004, 'a dimmed LED');
   assert.ok(view.material.emissiveIntensity > 0);

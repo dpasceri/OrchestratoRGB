@@ -112,10 +112,10 @@ BY_DRAWING = {
 }
 # The product on the desk that a part of this PC's drives (its config's `parts`; orchestratorgb/devices/parts.py).
 BY_PART = {
-    'keyboard': Product('GALLEON 100 SD keyboard', 349.99),      # its launch price; $299.99 on sale
-    'mouse': Product('NIGHTSWORD RGB mouse', 79.99),
-    'mousepad': Product('MM700 RGB Extended 3XL mousepad', 119.99),
-    'headset-stand': Product('ST100 RGB headset stand', 79.99),
+    'galleon-100-sd': Product('GALLEON 100 SD keyboard', 349.99),      # its launch price; $299.99 on sale
+    'nightsword-rgb': Product('NIGHTSWORD RGB mouse', 79.99),
+    'mm700-rgb': Product('MM700 RGB Extended 3XL mousepad', 119.99),
+    'st100-rgb': Product('ST100 RGB headset stand', 79.99),
 }
 # A mapped PC's case, by the kind of case its map names (orchestratorgb/map/kinds.py, CASES).
 BY_CASE = {'7000d': Product('7000D AIRFLOW case', 289.99)}
@@ -128,7 +128,7 @@ BY_BUILD = {
 }
 WHAT_STANDS = ('supply', 'board', 'memory', 'cooler', 'card')     # the build's places that hold a product
 
-# The X570 AORUS XTREME (the part `board`): its top-left cover is six lights the chip only
+# The X570 AORUS XTREME (the part `x570-aorus-xtreme`): its top-left cover is six lights the chip only
 # sets as one (docs/HARDWARE.md, "The board's light chip"), so the app lists the board as three.
 BOARD_COVER_LEDS = 6
 # A board a build stands in the other PC, by its name there: its own lights, which the
@@ -190,6 +190,30 @@ def from_the_code(strict=False):
     return SimpleNamespace(**code)
 
 
+def own_rpms(path=None):
+    """The fans' speeds on this PC's own hubs, as the app last wrote them down in its log
+    (keeper.log's reading line: "AB12 fans at 50 %: 1000 980 rpm", a pump's after the fans');
+    [] where none was written."""
+    try:
+        if path is None:
+            sys.path.insert(0, str(ROOT))
+            try:
+                from orchestratorgb.engine.state import STATE_DIR
+            finally:
+                sys.path.remove(str(ROOT))
+            path = STATE_DIR / 'keeper.log'
+        lines = Path(path).read_text(errors='ignore').splitlines()[-400:]
+    except Exception:
+        return []
+    for line in reversed(lines):
+        if ' fans at ' in line and line.rstrip().endswith(' rpm'):
+            speeds = []
+            for fans in re.findall(r'\w{4} fans at \S+ %: ([^;,]*?)(?:, pump [^;]*?)? rpm', line):
+                speeds += [int(n) for n in fans.split() if n.isdigit() and int(n) > 0]
+            return speeds
+    return []
+
+
 def new_looks():
     """The themes this PC plays in their new look, the one made for the whole rig
     (orchestratorgb/themes/rig.py's trial; the others play the kept look), or None when
@@ -198,6 +222,8 @@ def new_looks():
     try:
         from orchestratorgb.themes import rig
         from orchestratorgb.engine.state import STATE_DIR
+        if not (STATE_DIR / rig.TRIAL_FILE).exists():    # a PC that never chose has no look it kept
+            return None
         return set(rig.read_trial(STATE_DIR / rig.TRIAL_FILE)['new'])
     except Exception:
         return None
@@ -251,8 +277,8 @@ def stage_fans():
 
 # What a theme key changes, by the engine's name for it (engine.SWITCH_DELAYS): its words,
 # and the part of this PC's that has it.
-SWITCHED = {'deck': ('deck', 'deck'), 'kb': ('keyboard', 'keyboard'), 'mouse': ('mouse', 'mouse'),
-            'pad': ('pad', 'mousepad'), 'stand': ('the headset stand', 'headset-stand')}
+SWITCHED = {'deck': ('deck', 'galleon-100-sd-deck'), 'kb': ('keyboard', 'galleon-100-sd'), 'mouse': ('mouse', 'nightsword-rgb'),
+            'pad': ('pad', 'mm700-rgb'), 'stand': ('the headset stand', 'st100-rgb')}
 
 
 def switch_order(parts):
@@ -440,8 +466,11 @@ def measure():
     rpms = [c['rpm']['value'] for ch, c in channels.items()      # channel 25 is the power supply's own fan
             if ch != '25' and (c.get('rpm') or {}).get('status') == 'ok' and c['rpm']['value']]
     devices = (get('/v1/devices') or {}).get('devices')
-    tctl = next((s['value'] for s in (get('/v1/sensors') or {}).get('sensors', [])
-                 if s.get('chip') == 'k10temp' and s.get('name') == 'Tctl' and s.get('value') is not None), None)
+    # The processor's heat as its own driver names it: AMD's k10temp (its control temperature,
+    # Tctl) or Intel's coretemp (the whole package); none where neither says it.
+    sensors = (get('/v1/sensors') or {}).get('sensors') or []
+    tctl = next((s['value'] for chip, name in (('k10temp', 'Tctl'), ('coretemp', 'Package id 0')) for s in sensors
+                 if s.get('chip') == chip and s.get('name') == name and s.get('value') is not None), None)
 
     # What this PC is made of, as the 3D page's server says it: its parts and the drawings
     # on its page; every PC it leads and holds a map of (none when this PC is alone), each
@@ -453,7 +482,13 @@ def measure():
     draws = desk.get('draws') or []
     machines = get('/api/machines') or get('/v1/machines') or {}
     others = [one for one in machines.get('machines') or [] if one.get('map')]
-    own = (machines.get('own') or {}).get('map') if 'hubs' in parts else None
+    own = (machines.get('own') or {}).get('map') if 'icue-link-hub' in parts else None
+    # This PC's own hubs, where the app drives them: whether it holds them now, and what their
+    # fans go by (GET /v1/own: this PC's number, a master's dial or a cooler's coolant).
+    held = ((get('/v1/own') or {}).get('own') or {}) if 'icue-link-hub' in parts else {}
+    if not rpms and 'icue-link-hub' in parts:
+        rpms = own_rpms()
+    mapped = [d for d in (own or {}).get('devices') or []]
     told = others[0]['map'] if others else {}
     beside = ((get('/assets/case-build.js') or {}).get('second-pc') or {}) if told.get('case') == '7000d' else {}
     there = told.get('devices') or []
@@ -488,13 +523,15 @@ def measure():
     first = datetime.date.fromisoformat(git('log', '--reverse', '--format=%ad', '--date=short').split()[0])
     return SimpleNamespace(
         code=code, live=state1 is not None, fps=fps, rpms=rpms, tctl=tctl,
+        own_live=held.get('live'), own_fans=held.get('fans'),
+        own_placed=(sum(bool(d.get('place')) for d in mapped), len(mapped)) if mapped else None,
         frames=frames[1] if type(frames[1]) is int else None, late=engine.get('hub_latency_ms') or {},
         scene=((state1 or {}).get('desired') or {}).get('scene'), new_looks=new_looks(),
         hub_fps=(seen.get('hub_frames') or {}).get('per_s'),
         watts=(seen.get('psu') or {}).get('output_watts'),
         paired=bool(others), pcs=1 + len(others), linked=bool(others) and bool(others[0].get('live')),
         parts=tuple(parts), draws=tuple(draws), machines=pcs, other=other, order=switch_order(parts),
-        launchers=launchers() if 'deck' in parts else None,
+        launchers=launchers() if 'galleon-100-sd-deck' in parts else None,
         places=places, total_lights=sum(n for _, found in places for _, n in found),
         fans_here=sum(1 for d in devices or [] if d.get('id', '').startswith('fan-')),
         fans_there=sum(d.get('kind') in FAN_KINDS for d in there),
@@ -580,7 +617,7 @@ def corsair_pieces(m):
         items += [(product.name, 1, product.price) for product in gear if product.price is not None]
         if items:
             bill.append((place.upper(), items))
-    desk = [BY_PART[part] for part in BY_PART if part in m.parts or (part == 'keyboard' and 'deck' in m.parts)]
+    desk = [BY_PART[part] for part in BY_PART if part in m.parts or (part == 'galleon-100-sd' and 'galleon-100-sd-deck' in m.parts)]
     if desk:
         bill.append(('THE DESK', [(product.name, 1, product.price) for product in desk]))
     return bill, boxed
@@ -603,15 +640,15 @@ def makers_apps(m):
         icue.append("this PC's fans" if here_fans else f"{there}'s fans")
     if other.get('cooler_lit'):
         icue.append('the cooler and its screen' if other.get('screen') else 'the cooler')
-    icue += [what for part, what in (('mouse', 'mouse'), ('mousepad', 'pad'), ('headset-stand', 'stand')) if has(m, part)]
-    gigabyte = [what for part, what in (('board', 'board'), ('case-strip', 'case strip')) if has(m, part)]
+    icue += [what for part, what in (('nightsword-rgb', 'mouse'), ('mm700-rgb', 'pad'), ('st100-rgb', 'stand')) if has(m, part)]
+    gigabyte = [what for part, what in (('x570-aorus-xtreme', 'board'), ('it8297-strip', 'case strip')) if has(m, part)]
     gigabyte = ["this PC's " + ' and '.join(gigabyte)] if gigabyte else []
     if other.get('card') == 'aorus-9070xt':
         gigabyte.append(f"{there}'s graphics card")
     apps = [('iCUE', ', '.join(icue))] if icue else []
-    if has(m, 'keyboard', 'deck'):
+    if has(m, 'galleon-100-sd', 'galleon-100-sd-deck'):
         apps.append(('CORSAIR Web Hub', 'the keyboard\'s lights and settings, from a browser tab'))
-    if has(m, 'deck'):
+    if has(m, 'galleon-100-sd-deck'):
         apps.append(('Elgato Stream Deck', 'the keyboard\'s own Stream Deck: its keys, screen and dials'))
     if gigabyte:
         apps.append(('GIGABYTE Control Center', ', '.join(gigabyte)))
@@ -633,7 +670,8 @@ def masthead(m):
         stats.append(Stat(m.pcs, 'PCS, ONE BEAT', 'kept in step by', f'{word(m.code.beat_hz)} beats a second'))
     stats.append(Stat(0, 'LINES', 'of Corsair\'s code', 'in any of it'))
     if m.fps:
-        stats.append(Stat(round(m.fps), 'FRAMES A SECOND', 'to the fans,', 'measured just now'))
+        stats.append(Stat(round(m.fps), 'FRAMES A SECOND', 'to the fans,' if has(m, 'twelve-fans') else 'drawn by the engine,',
+                          'measured just now'))
     screen = monitor(m)
     if screen:
         stats.append(Stat(screen[2], 'TIMES A SECOND', f'a {screen[0] // 1000}K wallpaper,', 'painted live'))
@@ -684,12 +722,12 @@ def one_app(m):
     if any(app == 'iCUE' for app, _ in apps):
         rows += [('on Linux', 'iCUE does not exist', 'this PC runs it'),
                  ('installed', f'about {ICUE_DISK_MB / 1000:.1f} GB, iCUE alone', f'{m.app_bytes / 1e6:.0f} MB, all of it')]
-    if has(m, 'keyboard', 'deck'):
+    if has(m, 'galleon-100-sd', 'galleon-100-sd-deck'):
         rows.append(('the keyboard', '2 apps, neither is iCUE', 'the same app'))
-    if has(m, 'deck'):
+    if has(m, 'galleon-100-sd-deck'):
         rows += [('its number pad', 'gone once Web Hub runs it', 'a key on the deck, any time'),
                  ('its dial rings', 'one effect for both dials', 'four lights each, moving with the theme')]
-    rows.append(('a change of theme', 'app by app', 'one key, and everything turns together' if has(m, 'deck')
+    rows.append(('a change of theme', 'app by app', 'one key, and everything turns together' if has(m, 'galleon-100-sd-deck')
                  else 'one word to the app, and everything turns together'))
     a = max(len(r[0]) for r in rows) + 2
     b = max(len(r[1]) for r in rows) + 3
@@ -704,8 +742,8 @@ def lights(m):
                   f'Everything that glows on {every_pc(m)} and the desk, painted to one show clock.')
     for place, parts in m.places:
         panel.row(place, f'{sum(n for _, n in parts):,}', ' · '.join(f'{name} {n}' for name, n in parts))
-    panel.row('a theme key' if has(m, 'deck') else 'a new theme', f'{m.code.switch_s:.1f} s',
-              ('for a change to roll out from the key' if has(m, 'deck') else 'for the change to roll out')
+    panel.row('a theme key' if has(m, 'galleon-100-sd-deck') else 'a new theme', f'{m.code.switch_s:.1f} s',
+              ('for a change to roll out from the key' if has(m, 'galleon-100-sd-deck') else 'for the change to roll out')
               + (f', on {every_pc(m)} at once' if m.paired else ''))
     if m.order and len(m.order) > 1:
         panel.row('in this order', '', ', '.join(m.order))
@@ -721,18 +759,18 @@ def lights(m):
 def reach(m):
     """How the app speaks to each kind of device this PC has (docs/HARDWARE.md, docs/ENGINE.md)."""
     panel = Panel('HOW IT REACHES THEM', 'No maker\'s kit: each device is spoken to in its own tongue.')
-    if has(m, 'twelve-fans', 'hubs'):
+    if has(m, 'twelve-fans', 'icue-link-hub'):
         panel.row('the fans', '', 'colour frames to their hubs, the newest frame always winning')
-    if has(m, 'keyboard'):
+    if has(m, 'galleon-100-sd'):
         panel.row('the keyboard', '', '440 bytes a frame, on the one USB interface that carries no keys')
-    if has(m, 'deck'):
+    if has(m, 'galleon-100-sd-deck'):
         panel.row('the deck', '', 'a JPEG for every key and for its screen')
-    if has(m, 'ram'):
+    if has(m, 'trident-z-rgb-ddr4'):
         panel.row('the RAM', '', 'over the motherboard\'s SMBus, one byte at a time')
-    chip = [what for part, what in (('case-strip', 'strip'), ('board', 'board')) if has(m, part)]
+    chip = [what for part, what in (('it8297-strip', 'strip'), ('x570-aorus-xtreme', 'board')) if has(m, part)]
     if chip:
         panel.row(' and '.join(chip) if len(chip) > 1 else f'the {chip[0]}', '', 'through the motherboard\'s own light chip')
-    if has(m, 'headset-stand'):
+    if has(m, 'st100-rgb'):
         panel.row('headset stand', '', 'written straight to its USB node')
     if m.paired and m.other.get('screen'):
         panel.row('cooler\'s screen', '', f'480 × 480 JPEGs, on {the_other(m)}')
@@ -773,7 +811,7 @@ def themes(m):
                                        + (f'; {the_other(m)} plays this' if m.paired else '')))
         else:
             panel.add(('', ' ' * 9), (TEXT, towers))
-        rest = ([f'keyboard: {keys}'] if has(m, 'keyboard') else []) + ([f'cooler\'s screen: {screen}'] if m.other.get('screen') else [])
+        rest = ([f'keyboard: {keys}'] if has(m, 'galleon-100-sd') else []) + ([f'cooler\'s screen: {screen}'] if m.other.get('screen') else [])
         if rest:
             panel.add(('', ' ' * 9), (NOTE, ' · '.join(rest)))
     panel.add((LABEL, 'THE RULE '), (TEXT, 'no gimmicks: nothing reacts to sound, and no light blacks out to make a point'))
@@ -811,16 +849,28 @@ def speed(m):
     elif m.fps is None:
         panel.row('the engine', 'no frames', 'the app answers, but counted none this second')
     else:
-        panel.row('frames to the fans', f'{m.fps:.1f} a second', 'the hub tops out near 100')
+        if has(m, 'twelve-fans'):
+            panel.row('frames to the fans', f'{m.fps:.1f} a second', 'the hub tops out near 100')
+        else:
+            panel.row('frames drawn', f'{m.fps:.1f} a second', 'by the engine, for every light it lights')
         if m.late.get('p50') is not None and m.late.get('max') is not None:
             panel.row('a frame arrives in', f'{m.late["p50"]:.1f} ms', f'typically; {m.late["max"]:.1f} ms at the slowest lately')
         if m.hub_fps:
             panel.row('the hub confirms', f'{m.hub_fps:.0f} a second')
-        if m.fps > 60 and has(m, 'mouse'):     # at the fans' rate the mouse takes every second fan frame (engine.mouse_every)
+        if m.fps > 60 and has(m, 'nightsword-rgb'):     # at the fans' rate the mouse takes every second fan frame (engine.mouse_every)
             panel.row('frames to the mouse', f'{m.fps / 2:.1f} a second', 'every second fan frame, evenly spaced')
         panel.row('drawn so far', f'{m.frames:,}', 'frames since the app last started')
     if m.rpms:
         panel.row('the fans turn at', f'{sum(m.rpms) / len(m.rpms):,.0f} RPM', f'the average of {len(m.rpms)}')
+    if has(m, 'icue-link-hub'):
+        panel.row('the hubs', 'held' if m.own_live else 'not held',
+                  'the app lights them and sets their fans' if m.own_live else 'keeper.log says why')
+        by = (m.own_fans or {}).get('by')
+        if by == 'coolant':
+            panel.row('the fans go by', 'the coolant', 'the cooler\'s own temperature')
+        elif by in ('number', 'dial') and type(m.own_fans.get('percent')) in (int, float):
+            panel.row('the fans go by', f'{m.own_fans["percent"]:.0f} %',
+                      'this PC\'s fan number' if by == 'number' else 'the master\'s dial')
     if m.memory:
         panel.row('memory', f'{sum(m.memory.values()) / 1e6:.0f} MB',
                   ' · '.join(f'{k} {v / 1e6:.0f}' for k, v in m.memory.items()))
@@ -836,7 +886,7 @@ def time_warp(m):
     panel = Panel('TIME WARP', f'Every fan frozen mid-spin: the blades stand still while {turning}.')
     panel.row('how', '', 'a chip in each fan flashes its lights in step with its own blades')
     panel.row('the switch', '4 bytes a fan', 'channel, mode, speed, blades')
-    if has(m, 'deck'):
+    if has(m, 'galleon-100-sd-deck'):
         panel.row('on the deck', f'{c.warp_colours} colours', 'in a U around Back, Off and Theme')
         panel.row('the left dial', f'{c.warp_places} places', 'from fast backwards, through still, to fast forwards')
     panel.row('the catch', f'{c.warp_gain}× dimmer', f'so the engine sends a frozen fan up to {c.warp_gain}× the light')
@@ -847,7 +897,7 @@ def time_warp(m):
         cannot = m.fans_there - m.warp_there
         panel.row(f'on {every_pc(m)}', f'{here + m.warp_there} fans freeze',
                   f'the cooler\'s {cannot} RX fans can\'t' if cannot else '')
-    matched = [what for part, what in (('ram', 'RAM'), ('board', 'board')) if has(m, part)]
+    matched = [what for part, what in (('trident-z-rgb-ddr4', 'RAM'), ('x570-aorus-xtreme', 'board')) if has(m, part)]
     if matched:
         panel.row('matched', ' and '.join(matched), 'take the picked colour with the fans')
     return panel
@@ -889,7 +939,7 @@ def wallpaper(m):
         panel.row('painted at', 'the monitor\'s own size', 'as often as it shows a new frame')
     panel.row('frame budget', f'{WALLPAPER_BUDGET_MS} ms', 'for the middle frame, on the display card')
     panel.row('while unseen', '1 frame a second', 'so the card rests until the screen is back')
-    if has(m, 'deck'):
+    if has(m, 'galleon-100-sd-deck'):
         panel.row('it holds', 'keyboard and pointer', 'until the deck\'s key ends it')
     panel.row('after', f'{m.code.rest_min} minutes', 'it puts the monitor to sleep, to rest the '
               + ('OLED' if screen and screen[3] else 'screen'))
@@ -912,8 +962,9 @@ def twin(m):
     cards = sum(name.startswith('card-') for name in m.draws)
     drawn_here += [f'{cards} graphics card{"s" if cards > 1 else ""}'] if cards else []
     drawn_here += ['RAM'] if 'memory' in m.draws else []
-    fans_here = sum(m.machines[0][2].values()) if has(m, 'twelve-fans', 'hubs') else 0
+    fans_here = sum(m.machines[0][2].values()) if has(m, 'twelve-fans', 'icue-link-hub') else 0
     drawn_here += [f'{fans_here} fans'] if fans_here else []
+    placed = (m.own_placed or (0, 0)) if has(m, 'icue-link-hub') else (0, 0)
     on_desk = [what for name, what in ON_THE_DESK if name in m.draws]
     who = every_pc(m) if m.paired else 'the whole PC'
     panel = Panel('THE DIGITAL TWIN', f'{who[0].upper()}{who[1:]}' + (' and the desk' if on_desk else '')
@@ -921,6 +972,8 @@ def twin(m):
     panel.row('drawn from', '', 'the makers\' own drawings, manuals and photographs, part by part')
     if drawn_here:
         panel.row('this PC', '', ', '.join(drawn_here))
+    if placed[1]:
+        panel.row('its map', f'{placed[0]} of {placed[1]}', 'of what is on its hubs has its place')
     if on_desk:
         panel.row('the desk', '', ', '.join(on_desk))
     if m.paired:
@@ -937,7 +990,7 @@ def twin(m):
         panel.row('its glass', '', 'plays a small copy of the wallpaper; black while the monitor sleeps')
     if m.paired and m.other.get('screen'):
         panel.row('cooler\'s screen', '', 'shows the very frame the real one is showing')
-    if has(m, 'deck'):
+    if has(m, 'galleon-100-sd-deck'):
         panel.row('the deck', '', 'works: tap a theme or a Time Warp colour and the real deck flips too')
     now = [f'{m.watts:.0f} W at the power supply'] if m.watts is not None else []
     now += [f'the processor at {m.tctl:.0f} °C'] if m.tctl is not None else []
@@ -957,7 +1010,7 @@ def cannot(m):
     if m.paired:
         panel.row('the line', 'runs nothing', 'between the PCs it carries no program and no command')
         panel.row('the other PC' if m.pcs == 2 else 'a slave', 'is never heard', 'so nothing there can tell this PC what to do')
-    if has(m, 'deck'):
+    if has(m, 'galleon-100-sd-deck'):
         panel.row('the 3D deck', 'lights and fans', 'it starts no app and types nothing')
     return panel
 
@@ -996,7 +1049,7 @@ def panels(m):
     made.append(speed(m))
     if m.fans_here:
         made.append(time_warp(m))
-    if has(m, 'deck'):
+    if has(m, 'galleon-100-sd-deck'):
         made.append(deck(m))
     return made + [wallpaper(m), twin(m), cannot(m), built(m)]
 

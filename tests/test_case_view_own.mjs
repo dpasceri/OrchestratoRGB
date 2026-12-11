@@ -1,4 +1,4 @@
-// A PC whose own fan hubs the app drives (the part `hubs`) stands in the main place of the 3D
+// A PC whose own fan hubs the app drives (the part `icue-link-hub`) stands in the main place of the 3D
 // page, drawn as a mapped PC is: the case its own map names, with what is on those hubs where
 // the map puts each, lit by the stream's frames for the machine `own`. The page's own script
 // (orchestratorgb/page/case-view.js) is run here whole, headless (tests/case_page.mjs), and told what the
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { ranPage, lightingOf } from './case_page.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const OWN = {parts: ['hubs'], draws: ['own-pc']};
+const OWN = {parts: ['icue-link-hub'], draws: ['own-pc']};
 const device = (name, kind, lights, place = null, facing = null, turn = null, layer = null, air = null) => ({name, kind, lights, place, facing, turn, layer, air});
 // A hub's devices as the app tells them in GET /v1/own, in the hub's order.
 const FIVE = [device('C0DE-1', 'qx', 34, 'front-1', 'out', 135, 'outer', 'intake'), device('C0DE-2', 'qx', 34, 'front-2', 'out', 135, 'outer', 'intake'),

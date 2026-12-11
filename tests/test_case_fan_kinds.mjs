@@ -199,3 +199,24 @@ const vane140 = r => {
   let j = 0; while (j + 2 < line.length && line[j + 1][0] < r) j++;
   const [r0, c0] = line[j], [r1, c1] = line[j + 1]; return c0 + (c1 - c0) * (r - r0) / (r1 - r0);
 };
+
+test('a QX or an LX at 200 is its kind\'s model drawn at that size, as a QX at 140 is; an RX is a 120 alone', () => {
+  // The three sizes a fan's owner can say it is. No 200 is traced: a QX or an LX at 200 is FAN_MODELS'
+  // drawing at that size, its frame 200 across and its lights and blades where those proportions put them.
+  assert.deepEqual([...fans.FAN_SIZES], [120, 140, 200]);
+  const glow = view => [view.light.uniforms.uHub.value, view.light.uniforms.uTip.value];
+  for (const [kind, leds] of [['QX', 34], ['LX', 18]]) {
+    const view = createFan(T, {kind, size: 200, ledCount: leds}, pose(-1)), at140 = createFan(T, {kind, size: 140}, pose(-1));
+    assert.deepEqual([view.size, view.mount.size, view.kind ?? null, view.ledCount, view.root.name], [200, 200, null, leds, `${kind}200`]);
+    assert.deepEqual(view.segments, FAN_MODELS[kind].segments);
+    const frame = boxOf(view.frame), pick = boxOf(view.pick);
+    assert.ok(Math.abs(frame.x - 200) < .01 && Math.abs(frame.y - 200) < .01, `${kind}200's frame: ${frame.x} by ${frame.y}`);
+    assert.deepEqual([pick.x, pick.y], [200, 200]);
+    // The blades take the loops' light between a 140's two radii, each at 200 / 140 of it (an LX140 is traced, its lights the drawing's own).
+    glow(view).forEach((r, i) => assert.ok(Math.abs(r - glow(at140)[i] * 200 / 140) < 1e-9, `${kind}200's glow at ${glow(view)}`));
+    // Its rings are painted as any fan's are.
+    assert.equal(paintCaseFan(T, view, {status: 'ok', colors: testColours(leds)}), true);
+  }
+  assert.throws(() => createFan(T, {kind: 'RX', size: 200}, pose(-1)), /No model of a RX200/);
+  for (const size of [92, 180, 240]) assert.throws(() => createFan(T, {kind: 'QX', size}, pose(-1)), /No model of a QX/);
+});

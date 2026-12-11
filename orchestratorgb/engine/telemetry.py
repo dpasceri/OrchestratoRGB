@@ -26,7 +26,7 @@ class Telemetry:
         # lights, and whether a power supply's readings are among its devices (devices).
         # Not told (None), every part.
         self.lights = shelf.lights(parts)
-        self.psu = parts is None or 'power-supply' in parts
+        self.psu = parts is None or 'icue-link-psu' in parts
         self.lock = threading.RLock()
         self.hub_latency = HubLatency()     # engine sends + the hub's answers (sync_probe.py)
         # What the engine is playing, set whole once a frame: (the theme, the stopwatch time it
@@ -218,7 +218,7 @@ class Telemetry:
         if self.psu:
             # Its name is this PC's own (build.py). The channel it is read from is no PC's: it is the one a
             # hub is asked for a power supply by (linkhub.SUPPLY), and stays here.
-            devices.append({'id': 'psu', 'name': build.get()['names']['power-supply'], 'capabilities': ['power', 'rpm', 'temperature'],
+            devices.append({'id': 'psu', 'name': build.get()['names']['icue-link-psu'], 'capabilities': ['power', 'rpm', 'temperature'],
                             'telemetry': data['psu'], 'rpm': sensors.get('25', {}).get('rpm', {}).get('value'),
                             'temperature_c': sensors.get('25', {}).get('temperature_c', {}).get('value')})
         gpus = {}

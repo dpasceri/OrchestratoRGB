@@ -62,7 +62,7 @@ h2 { font-size: 14px; font-weight: 500; margin: 18px 0 8px; color: #dedede; }
   <h1 id="heading">Map the other PC's lights</h1>
   <div id="status" role="status" aria-live="polite">Looking for the other PC…</div>
 </header>
-<p class="steps">1. Click a fan in the list: it lights up on <span id="steps-pc">the other PC</span>, the rest go dark. &nbsp;2. Click the ring where you see it, and say Intake or Exhaust (and 140 mm for a 140). &nbsp;3. Press Turn until its white light is at the bottom, with the short green tail on the glass side, as on the drawn one.</p>
+<p class="steps">1. Click a fan in the list: it lights up on <span id="steps-pc">the other PC</span>, the rest go dark. &nbsp;2. Click the ring where you see it, and say Intake or Exhaust (and 140 mm or 200 mm for a 140 or a 200). &nbsp;3. Press Turn until its white light is at the bottom, with the short green tail on the glass side, as on the drawn one.</p>
 <div class="toolbar">
   <span id="machines" class="group" hidden title="Which PC is mapped: this one's own fan hubs, or the other PC"></span>
   <span>Look from</span>
@@ -93,8 +93,10 @@ h2 { font-size: 14px; font-weight: 500; margin: 18px 0 8px; color: #dedede; }
     <div class="row" id="size-row" hidden>
       <button type="button" data-size="120" aria-pressed="false" title="This fan is a 120 mm one (every fan is, until you say otherwise)">120 mm</button>
       <button type="button" data-size="140" aria-pressed="false" title="This fan is a 140 mm one">140 mm</button>
+      <button type="button" data-size="200" aria-pressed="false" title="This fan is a 200 mm one">200 mm</button>
     </div>
     <p class="note" id="match"></p>
+    <p class="note" id="tip" hidden></p>
     <div class="row">
       <button type="button" id="turn-left" disabled title="Move the real fan's lights round by one light (left arrow)">◀ Turn the lights</button>
       <button type="button" id="turn-right" disabled title="Move the real fan's lights round by one light, the other way (right arrow)">Turn the lights ▶</button>

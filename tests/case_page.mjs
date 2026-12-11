@@ -3,12 +3,13 @@
 // that answer what a test says.
 //
 //   import { openPage } from './case_page.mjs';
-//   const page = await openPage({desk: {parts: ['keyboard'], draws: ['keyboard']}});
+//   const page = await openPage({desk: {parts: ['galleon-100-sd'], draws: ['keyboard']}});
 //   page.scene, page.tabs(), page.el('nothing-drawn').hidden       what it built and shows
 //   page.groups(), page.words()                                    what its groups of tabs are called, and its tabs' words
 //   page.say('usb', {devices: []})                                 a stream event, as the viewer sends it
 //   page.frame()                                                   one frame of its drawing loop
 //   page.tap(800, 450); page.press('desk')                         a tap on the 3D view; a click on a tab
+//   page.window.__case.places()                                    what the page tells a browser that drives it
 //   page.close()                                                   the page goes away (its stream and timers stop)
 //
 // The script's own lines run, every one, with the modules it imports (the drawings are
@@ -191,6 +192,8 @@ export const SAVED_FANS = {version: 2, fans: Object.fromEntries(Object.entries(C
 export async function openPage({desk, layout = SAVED_FANS, size = {width: 1600, height: 900}, answers = null} = {}) {
   const {document, byId, groups, tabs} = pageOf(size);
   const later = [], asked = [], windowListeners = {}, keyListeners = {}, thrown = [];
+  // The page's window: what the script listens for on it, and what it leaves on it for a browser that drives it (window.__case).
+  const window = {addEventListener: (type, listener) => {(windowListeners[type] ??= []).push(listener);}};
   const origin = `http://viewer-${++opened}.test`, PAGE_URL = `${origin}/assets/case-view.js`;
   let renderer = null, scene = null, asking = -1;
   // What a handler of the stream throws is kept before the script swallows it (case-live.js closes the stream on it).
@@ -227,10 +230,10 @@ export async function openPage({desk, layout = SAVED_FANS, size = {width: 1600, 
     IntersectionObserver: class {constructor(seen) {this.seen = seen;} observe() {this.seen([{isIntersecting: true}]);}},
     Image: class {set src(url) {setImmediate(() => this.onload?.());}},
     addEventListener: (type, listener) => {(keyListeners[type] ??= []).push(listener);},
-    window: {addEventListener: (type, listener) => {(windowListeners[type] ??= []).push(listener);}}};
+    window};
   const running = new AsyncFunction(...Object.keys(given), BODY)(...Object.values(given));
   const page = {
-    document, renderer: () => renderer, later, asked,
+    document, window, renderer: () => renderer, later, asked,
     get scene() {return scene;},
     get stream() {return streams().at(-1) ?? null;},
     get streams() {return streams().length;},
@@ -295,20 +298,20 @@ const LIGHTS = {
   'twelve-fans': FANS.map(fan => ({id: fan.id, kind: 'fan', name: fan.name, led_count: fan.led_count, channel: fan.channel, model: fan.model,
     zones: (fan.model === 'QX' ? [['front outer ring', 12], ['back outer ring', 12], ['front inner ring', 6], ['back inner ring', 4]] : [['outer ring', 12], ['inner ring', 6]])
       .reduce((zones, [name, count]) => [...zones, {name, start: zones.reduce((sum, zone) => sum + zone.count, 0), count}], [])})),
-  keyboard: [{id: 'keyboard', kind: 'keyboard', name: 'GALLEON 100 SD keyboard', led_count: 146,
+  'galleon-100-sd': [{id: 'keyboard', kind: 'keyboard', name: 'GALLEON 100 SD keyboard', led_count: 146,
     keys: Array.from({length: 146}, (_, slot) => KEYMAP[slot] === 'none' ? null : KEYMAP[slot]), bar: [139, 140, 141, 142, 143, 144, 145]}],
-  deck: [{id: 'deck-keys', kind: 'keypad', name: 'Stream Deck keys', led_count: 12, grid: {columns: 3, rows: 4, order: 'row-major'}},
+  'galleon-100-sd-deck': [{id: 'deck-keys', kind: 'keypad', name: 'Stream Deck keys', led_count: 12, grid: {columns: 3, rows: 4, order: 'row-major'}},
     {id: 'deck-rings', kind: 'dial-rings', name: 'Stream Deck dial rings', led_count: 8,
       led_names: ['left', 'right'].flatMap(dial => ['top', 'left', 'bottom', 'right'].map(side => `${dial} dial ${side}`))},
     {id: 'deck-lcd', kind: 'lcd', name: 'Stream Deck LCD background', led_count: 1}],
-  mouse: [{id: 'mouse', kind: 'mouse', name: 'NIGHTSWORD RGB mouse', led_count: 4, led_names: ['front', 'wheel', 'logo', 'back']}],
-  'case-strip': [{id: 'case-strip', kind: 'strip', name: 'FRAME 5000D front ARGB strip', led_count: 64,
+  'nightsword-rgb': [{id: 'mouse', kind: 'mouse', name: 'NIGHTSWORD RGB mouse', led_count: 4, led_names: ['front', 'wheel', 'logo', 'back']}],
+  'it8297-strip': [{id: 'case-strip', kind: 'strip', name: 'FRAME 5000D front ARGB strip', led_count: 64,
     zones: [{name: 'strip', start: 0, count: 13}, {name: 'downstream', start: 13, count: 51, mapped: false}]}],
-  ram: [{id: 'ram-0', kind: 'ram', name: 'Trident Z RGB in DDR4_A2', led_count: 5, slot: 'DDR4_A2', model: 'Trident Z RGB'},
+  'trident-z-rgb-ddr4': [{id: 'ram-0', kind: 'ram', name: 'Trident Z RGB in DDR4_A2', led_count: 5, slot: 'DDR4_A2', model: 'Trident Z RGB'},
     {id: 'ram-1', kind: 'ram', name: 'Trident Z RGB in DDR4_B2', led_count: 5, slot: 'DDR4_B2', model: 'Trident Z RGB'}],
-  'headset-stand': [{id: 'headset-stand', kind: 'headset-stand', name: 'ST100 RGB headset stand', led_count: 9}],
-  mousepad: [{id: 'mousepad', kind: 'mousepad', name: 'MM700 RGB mousepad', led_count: 3}],
-  board: [{id: 'board', kind: 'board', name: 'X570 AORUS XTREME board lights', led_count: 3}],
+  'st100-rgb': [{id: 'headset-stand', kind: 'headset-stand', name: 'ST100 RGB headset stand', led_count: 9}],
+  'mm700-rgb': [{id: 'mousepad', kind: 'mousepad', name: 'MM700 RGB mousepad', led_count: 3}],
+  'x570-aorus-xtreme': [{id: 'board', kind: 'board', name: 'X570 AORUS XTREME board lights', led_count: 3}],
 };
 export function lightingOf(parts, revision = '0badf00d') {
   let first = 0;

@@ -167,6 +167,13 @@ const SLOT = [10.7, 140.27, 364.39, 146.25], SLOT_DEPTH = .6;       // the bar
 // too (11.9 by 14.4).
 const CAP = {gap: .4, bottom: .4, side: 3.3, front: 3.29, back: .44, round: 1.3, topRound: 2};
 const ROW_TOP = [[8.4, 9.8], [8.4, 9.8], [7.3, 8], [6.9, 6.7], [8.3, 7.3], [8.3, 7.3]];
+// A key's cap in sheet millimetres: its foot (x0 to x1, y0 to y1), its top (tx0 to
+// tx1, ty0 to ty1) and the top's height at its front and at its back (hf, hb).
+function capOf(key) {
+  const x0 = key.x - key.w / 2 + CAP.gap, x1 = key.x + key.w / 2 - CAP.gap, y0 = key.y - key.d / 2 + CAP.gap, y1 = key.y + key.d / 2 - CAP.gap;
+  const tx0 = x0 + CAP.side, tx1 = x1 - CAP.side, ty0 = y0 + CAP.front, ty1 = y1 - CAP.back, [hf, hb] = ROW_TOP[key.row];
+  return {x0, x1, y0, y1, tx0, tx1, ty0, ty1, hf, hb};
+}
 
 // The deck: the glass window with the S in its right edge, the screen's strip,
 // the keys' centres (rows from the back), the dials' centres.
@@ -885,8 +892,7 @@ export function createCaseKeyboard(T, {print, faces, strip} = {}) {
 
   // -- the keys: a cap each, its legend, the light on its sides
   KEYS.forEach((key, i) => {
-    const x0 = key.x - key.w / 2 + CAP.gap, x1 = key.x + key.w / 2 - CAP.gap, y0 = key.y - key.d / 2 + CAP.gap, y1 = key.y + key.d / 2 - CAP.gap;
-    const tx0 = x0 + CAP.side, tx1 = x1 - CAP.side, ty0 = y0 + CAP.front, ty1 = y1 - CAP.back, [hf, hb] = ROW_TOP[key.row];
+    const {x0, x1, y0, y1, tx0, tx1, ty0, ty1, hf, hb} = capOf(key);
     const rise = y => hf + (hb - hf) * (y - ty0) / (ty1 - ty0);
     const foot = roundRect(x0, y0, x1, y1, CAP.round), face = roundRect(tx0, ty0, tx1, ty1, CAP.topRound);
     const mid = [key.x, key.y];
@@ -1002,6 +1008,42 @@ export function paintCaseKeyboard(T, view, lights) {
   if (view.lcd && !view.strip) view.lcd.emissiveIntensity = deckLive ? LCD_ON : 0;      // no picture of the screen: a faint backlight
   view.live = live; view.deckLive = deckLive;
   return live;
+}
+
+// Where each of its lights shows on the drawing, by the lights' layout (`devices`: the
+// page's Map of id -> its entry in the layout), picked as paintCaseKeyboard picks them:
+// {keyboard, 'deck-keys', 'deck-rings'}, each of those the layout describes as it paints
+// them, a list for each single light, in its own order, of its spots ({of: the
+// keyboard's root, at: a point in its frame}). A key the drawing has shows at the middle
+// of its cap's top (its light under the cap lights the legend and the sides round it);
+// a block of the bar at its middle on the slot's floor; a deck key at the top of its
+// cushion; a dial's light on its collar, round it as the owner sees the knob. A slot no
+// drawn key and no block is lit by has none. Only read: nothing on the page changes.
+export function keyboardLightSpots(view, devices) {
+  const kb = devices?.get?.('keyboard'), keys = devices?.get?.('deck-keys'), rings = devices?.get?.('deck-rings'), out = {};
+  const at = point => ({of: view.root, at: point});
+  if (kb && Number.isInteger(kb.led_count) && kb.led_count >= 0 && Array.isArray(kb.keys) && kb.keys.length === kb.led_count) {
+    const slot = new Map(kb.keys.map((name, i) => [name, i])), lights = Array.from({length: kb.led_count}, () => []);
+    KEYS.forEach(key => {
+      if (!slot.has(key.name)) return;
+      const {tx0, tx1, ty0, ty1, hf, hb} = capOf(key);
+      lights[slot.get(key.name)].push(at(top((tx0 + tx1) / 2, (ty0 + ty1) / 2, (hf + hb) / 2)));
+    });
+    if (Array.isArray(kb.bar) && kb.bar.length === KEYBOARD_BAR && kb.bar.every(s => Number.isInteger(s) && s >= 0 && s < kb.led_count))
+      kb.bar.forEach((s, j) => lights[s].push(at(top(SLOT[0] + (j + .5) / KEYBOARD_BAR * (SLOT[2] - SLOT[0]), (SLOT[1] + SLOT[3]) / 2, -SLOT_DEPTH))));
+    out.keyboard = lights;
+  }
+  const grid = keys?.grid;
+  if (keys?.led_count === 12 && grid?.columns === 3 && grid?.rows === 4 && grid?.order === 'row-major')
+    out['deck-keys'] = Array.from({length: 12}, (_, k) => [at(top(DECK_X[k % 3], DECK_Y[Math.floor(k / 3)], -GLASS.drop + PILLOW_TOP))]);
+  if (rings?.led_count === 2 * RING_LEDS) {
+    const r = (DIAL.body + DIAL.ring) / 2, h = -GLASS.drop + DIAL.collar;
+    out['deck-rings'] = Array.from({length: 2 * RING_LEDS}, (_, i) => {
+      const [cx, cy] = DIALS[Math.floor(i / RING_LEDS)], a = 2 * Math.PI * RING_AT[i % RING_LEDS];
+      return [at(top(cx + r * Math.sin(a), cy + r * Math.cos(a), h))];
+    });
+  }
+  return out;
 }
 
 // The deck's pictures, as the page last drew them into the textures it handed

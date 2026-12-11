@@ -41,7 +41,7 @@ START_LINES = [
     (3.39, 'pacing: the hub acknowledged 87 of 95 frames a second — running the fans at 95 fps', False),
     (3.75, 'strip claimed — the register is computing (board lights claimed)', False),
     (40.0, 'deck: theme -> ember', False),
-    (40.1, 'day/night or theme change — retinting', False),
+    (40.1, 'theme change — retinting', False),
     (90.0, 'deck: theme -> beads (remote)', False),
 ]
 

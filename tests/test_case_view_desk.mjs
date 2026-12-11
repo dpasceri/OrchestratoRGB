@@ -19,7 +19,8 @@ import { openPage, ranPage, lightingOf, FANS, SAVED_FANS } from './case_page.mjs
 const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const {DRAWS} = await import(new URL('case-desk.js', assets));
 const html = readFileSync(new URL('case-view.html', assets), 'utf8');
-const PARTS = ['twelve-fans', 'keyboard', 'deck', 'mouse', 'case-strip', 'ram', 'headset-stand', 'mousepad', 'board', 'power-supply', 'card-fans'];
+const PARTS = ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip', 'trident-z-rgb-ddr4', 'st100-rgb',
+  'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu', 'card-fans'];
 const FAN_ROOTS = ['Fan 1 · Rear exhaust', 'Fan 2 · Lower intake · front', 'Fan 3 · Floor · rear / PSU end', 'Fan 4 · Lower intake · middle', 'Fan 5 · Floor · front',
   'Fan 6 · Lower intake · rear', 'Fan 13 · Side · bottom', 'Fan 14 · Front · top', 'Fan 15 · Side · top', 'Fan 16 · Front · middle', 'Fan 17 · Front · bottom', 'Fan 18 · Side · middle'];
 // What each drawing puts at the top of the scene, by the name the viewer says it by.
@@ -132,7 +133,7 @@ test('the viewer says a drawing without what it stands in: nothing is built on n
 test('nothing is built before the viewer has said what this PC has, and the page asks again until it does', async () => {
   const down = new Error('no answer'), fans = {fans: structuredClone(FANS)};
   const answers = [{topology: down, layout: down}, {topology: fans, layout: SAVED_FANS}, {topology: {...fans, desk: null}, layout: SAVED_FANS},
-    {topology: {...fans, desk: {parts: ['mouse'], draws: ['mouse']}}, layout: null}];
+    {topology: {...fans, desk: {parts: ['nightsword-rgb'], draws: ['mouse']}}, layout: null}];
   const waiting = await openPage({answers: asking => answers[Math.min(asking, answers.length - 1)]});
   try {
     const settle = () => new Promise(resolve => setImmediate(() => setImmediate(resolve)));

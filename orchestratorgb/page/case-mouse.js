@@ -583,3 +583,15 @@ export function paintCaseMouse(T, view, source) {
   view.leds.forEach((material, i) => {const c = live ? source.colors[i] : [0, 0, 0]; material.color.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, T.SRGBColorSpace);});
   return live;
 }
+
+// Where each of its four lights shows, for its entry in the lights' layout (`device`):
+// a list for each, in its own order, of its spots, one at the middle of each window,
+// slot or print it lights ({of: that part}): the front's three windows, the wheel's two
+// walls of its slot, the palm logo, the rear's bar and its two windows. None when the
+// layout does not say four. Only read.
+export function mouseLightSpots(view, device) {
+  if (device?.led_count !== view.leds.length) return null;
+  const spots = view.leds.map(() => []);
+  view.root.traverse(object => {const i = object.isMesh ? view.leds.indexOf(object.material) : -1; if (i >= 0) spots[i].push({of: object});});
+  return spots;
+}

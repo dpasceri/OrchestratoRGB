@@ -431,10 +431,10 @@ box = fakes.Box(Path(args.dir), ports)
 box.facts = {'STRAND_ORDER': [1, 2]}
 box.pc = args.pc or 'first'             # which PC e2e.py asked for, and its parts as the real fakes.py has them
 box.parts = list(fakes.PCS[box.pc]['parts'])
-for part in ('mousepad', 'mouse'):      # what the made-up pad and mouse counted all run long, as the real fakes.py keeps it
-    if part in box.parts:
-        setattr(box, 'pad' if part == 'mousepad' else 'mouse', {'taken': 1, 'frames': 9, 'strange': 0, 'first': None})
-if 'hubs' in box.parts:                 # the app took the hub of its own, as it does on such a PC
+for part, kept in (('mm700-rgb', 'pad'), ('nightsword-rgb', 'mouse')):     # what the made-up pad and mouse counted all run long,
+    if part in box.parts:                                                    # as the real fakes.py keeps it
+        setattr(box, kept, {'taken': 1, 'frames': 9, 'strange': 0, 'first': None})
+if 'icue-link-hub' in box.parts:        # the app took the hub of its own, as it does on such a PC
     box.own['mode'], box.own['taken'] = 'the app', 1
     box.rec.event('own-hub', 'taken over')
 for name, rows in (('guard.log', [json.dumps({'what': what, 'when': 0, 'stack': ''}) for what in scenario.get('guard', [])]),
@@ -534,7 +534,7 @@ steps = [
 ]
 '''
 NEEDS_FIELD = NEEDS.replace('id = "needs-a-path"', 'id = "needs-a-field"\nneeds_field = "own.fans"')
-SHELF_WITH_HUBS = 'SHELF = {"keyboard": Part({"keyboard": 146}, "its lights"), "hubs": Part({}, "the hubs")}\n'
+SHELF_WITH_HUBS = 'SHELF = {"galleon-100-sd": Part({"keyboard": 146}, "its lights"), "icue-link-hub": Part({}, "the hubs")}\n'
 
 
 class EndToEndTests(unittest.TestCase):

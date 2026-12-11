@@ -30,9 +30,9 @@ docs/HARDWARE.md), so it steps, when the fans are half turned (Tint.step).
 Each worker keeps a Tint of its own and shows it what the engine says it plays
 (Tint.see with telemetry.playing, set whole once a frame), so nothing is shared between
 threads but that one value. How bright the colour stands is each light's own
-business: its night rule and the brightness set for it through the API stay as
-they are, and a light the owner set some other way through the API is left
-alone (ram.RamOutput, case_strip.board_wanted).
+business: the brightness set for it through the API stays as it is, and a
+light the owner set some other way through the API is left alone
+(ram.RamOutput, case_strip.board_wanted).
 """
 from . import fanhold, timewarp
 from ..themes.looks import smoothstep
@@ -105,13 +105,12 @@ class Tint:
         p, q = self.before, self.colour
         return (q if p == q else tuple(c + (d - c) * x for c, d in zip(p, q))), self.a + (self.b - self.a) * x
 
-    def over(self, colors, now, k=1.0):
-        """`colors` (a light's own look) with the tint laid over them at `now`,
-        the tint's colour times k (the light's own dimness)."""
+    def over(self, colors, now):
+        """`colors` (a light's own look) with the tint laid over them at `now`."""
         colour, share = self.at(now)
         if colour is None or share <= 0.0:
             return colors
-        r, g, b = (part * k for part in colour)
+        r, g, b = colour
         if share >= 1.0:
             return [(r, g, b)] * len(colors)
         rest = 1.0 - share

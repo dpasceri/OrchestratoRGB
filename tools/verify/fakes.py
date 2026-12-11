@@ -34,11 +34,13 @@ REST_S, not 30 minutes. Nothing is paired, so the beat has nobody to call. A
 control door (`control`) lets e2e.py press the fake deck, wait for what the
 fakes receive, and read it.
 
-The PC that is made up is `first`, with every part SAMPLE_CONFIG names, unless `--pc`
-names another (PCS): `hubs` is a PC whose config names only the part `hubs`, a
-PC with an iCUE LINK hub that no hub service holds, which the app drives itself
-(ledlab/linkhub.py, ledlab/keeper.py); `hubs-keyboard` has the keyboard as well;
-`hubs-fans` is the first of them with a hub of fans alone, no liquid cooler.
+The PC that is made up is `first`, with every part SAMPLE_CONFIG names and every drawing
+SAMPLE_BUILD names, unless `--pc` names another (PCS): `hubs` is a PC whose config names
+only the part `icue-link-hub`, a PC with an iCUE LINK hub that no hub service holds, which
+the app drives itself (ledlab/linkhub.py, ledlab/keeper.py); `hubs-keyboard` has the
+keyboard as well; `hubs-fans` is the first of them with a hub of fans alone, no liquid
+cooler. A PC's build.json (BUILDS) is written by e2e.py before the app and the viewer start,
+since a program reads its build once, as it starts; its config.json is written here.
 On each of them a made-up hub stands behind the hub file's own way to one
 (OwnHub): it answers as a real hub was heard to, keeps what it is told, and
 records each colour frame as the light `own-hub`. Such a PC is given a map of
@@ -561,6 +563,7 @@ THEMES = ('ember', 'beads', 'firefly')
 # The first commits whose app drives the fans' hub, the mouse pad and the mouse itself: an older
 # tree handed them to a second program, which nothing here stands up (patch_app refuses it).
 OWN_HUB_SINCE, OWN_PAD_SINCE, OWN_MOUSE_SINCE = 'b0ee5fc', '2a0eaf5', 'e21b7ea'
+NAMED_BY_PRODUCT_SINCE = '3bbe6e5'        # the parts named by their products, the 3D list in the build
 # The sandbox PC's own config (config.json in its state folder, ledlab/config.py): the deck's
 # three launcher keys. An older tree has the same three
 # written into shortcuts.py and does not read the file's launchers.
@@ -568,13 +571,12 @@ OWN_HUB_SINCE, OWN_PAD_SINCE, OWN_MOUSE_SINCE = 'b0ee5fc', '2a0eaf5', 'e21b7ea'
 # asks for that word before it writes to the sticks asks for it before it lights their stand-in
 # here too (FakeENE). A tree from before then lights them unasked, does not know the part, and
 # says so once in its log. The board's name is made up: nothing here reads a board's.
-# And every part the project knows, by name: the sandbox PC has them all,
-# so that every feature has its devices. A tree that drives every part whatever a config says
-# does not read the list (one whose config knows no `parts` says so in a line and goes on).
-# And every drawing of a thing the app lights nothing of, by name (`drawn`): the sandbox PC's
-# page draws them all, so that the page's tabs are all there to draw.
-# A tree whose page draws the whole desk on any PC does not read the list (one whose config
-# knows no `drawn` says so in a line and goes on).
+# And every part the project knows, by name (each by its product: ledlab/parts.py): the sandbox PC
+# has them all, so that every feature has its devices. A tree that drives every part whatever a
+# config says does not read the list (one whose config knows no `parts` says so in a line and goes on).
+# The sandbox PC's own build (build.json in its state folder, ledlab/build.py) names every drawing of a
+# thing the app lights nothing of (`drawn`): the sandbox PC's page draws them all, so that the page's
+# tabs are all there to draw. A tree whose page draws the whole desk on any PC does not read it.
 # The launchers, the parts and the drawings are written out here and again in
 # tools/verify/regress.py, on purpose: tests/test_parts.py and tests/test_drawings.py read each
 # from its file's text, without loading the file, and hold both and the tests' own made-up PC
@@ -584,20 +586,22 @@ SAMPLE_CONFIG = {'launchers': [{'picture': 'claude', 'run': ['gtk-launch', 'com.
                                {'picture': 'terminal', 'run': ['ptyxis', '--new-window']},
                                {'picture': 'chatgpt', 'run': ['gtk-launch', 'chatgpt']}],
                  'ram': {'kind': 'trident-z-rgb-ddr4', 'board': 'the sandbox PC', 'addresses': ['0x73', '0x74']},
-                 'parts': ['twelve-fans', 'keyboard', 'deck', 'mouse', 'case-strip', 'ram', 'headset-stand',
-                           'mousepad', 'board', 'power-supply', 'card-fans'],
-                 'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
-                           'monitor', 'palm-rest', 'antenna']}
+                 'parts': ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip',
+                           'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu', 'card-fans']}
+SAMPLE_BUILD = {'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
+                          'monitor', 'palm-rest', 'antenna']}
 # The PCs that can be made up, by name (--pc), each as its config.json: the sandbox PC with every
 # part above (`first`); a PC whose own iCUE LINK hub the app drives itself and nothing else (`hubs`); and
-# that one with a keyboard too. (`hubs` and `twelve-fans` are never one PC's:
+# that one with a keyboard too. (`icue-link-hub` and `twelve-fans` are never one PC's:
 # one hub cannot be driven two ways.) And that PC with a hub of fans alone (`hubs-fans`): most
 # people's, a hub and some fans and no liquid cooler. Those with a hub name no drawing: no
-# feature of theirs looks at the page.
-PCS = {'first': SAMPLE_CONFIG, 'hubs': {'parts': ['hubs']}, 'hubs-keyboard': {'parts': ['keyboard', 'hubs']},
-       'hubs-fans': {'parts': ['hubs']}}
+# feature of theirs looks at the page, and they have no build.json (BUILDS), so the sample's stands.
+PCS = {'first': SAMPLE_CONFIG, 'hubs': {'parts': ['icue-link-hub']},
+       'hubs-keyboard': {'parts': ['galleon-100-sd', 'icue-link-hub']}, 'hubs-fans': {'parts': ['icue-link-hub']}}
+# Each made-up PC's build.json, by its name (PCS), where it has one.
+BUILDS = {'first': SAMPLE_BUILD}
 
-# An iCUE LINK hub of the PC's own (the part `hubs`), in a hub's own words, written out here and
+# An iCUE LINK hub of the PC's own (the part `icue-link-hub`), in a hub's own words, written out here and
 # never taken from the hub file (ledlab/linkhub.py), whose numbers are what is checked;
 # docs/windows/hub.md has what the real hubs were heard to say. A packet to a hub is 513 bytes:
 # a zero, whom it is for, a one, then the command. A reply is 512: who answers, an error, the
@@ -888,6 +892,9 @@ def patch_app(box, tree):
         if theirs:
             raise SystemExit(f"this tree's app does not drive {what} itself: it hands its frames to another program, which the "
                              f'whole-app check no longer stands up. A tree can be run here from {since} on')
+    if 'galleon-100-sd' not in mod('parts', tree).SHELF:
+        raise SystemExit("this tree names its parts otherwise (before they were named by their products), and the made-up PCs "
+                         f'here name them by product. A tree can be run here from {NAMED_BY_PRODUCT_SINCE} on')
     try:                                # Tornado Mode and the cards' helper: a tree before them has neither
         cardfans, tornado = mod('cardfans', tree), mod('tornado', tree)
     except ImportError:
@@ -962,9 +969,9 @@ def patch_app(box, tree):
     timewarp.Link.answered = answered
 
     # -- the mouse pad and the mouse: each a made-up node on a made-up PC -------------------
-    if 'mousepad' in box.parts:
+    if 'mm700-rgb' in box.parts:
         MadeUpPad(box, mm700).stand()
-    if 'mouse' in box.parts:
+    if 'nightsword-rgb' in box.parts:
         MadeUpMouse(box, nightsword).stand()
 
 
@@ -1143,8 +1150,6 @@ def patch_app(box, tree):
             rec.event('ram', 'closed')
 
     ram.ENEDirect = FakeENE
-    # the day, always: the strip and the RAM dim at night by the wall clock
-    case_strip.night_now = ram.night_now = lambda: False
 
     # -- kernel sensors: a small hwmon tree of the sandbox's own ------------------------------
     root = sandbox / 'sys' / 'class' / 'hwmon'
@@ -1249,7 +1254,7 @@ def patch_app(box, tree):
         box.cards = cards
     # -- an iCUE LINK hub of the PC's own: the hub file's way to one leads to the made-up hub ----
     # (an older tree has no hub file; one that has it asks it only where the PC's
-    # config names `hubs`, or never, as `first`'s does not)
+    # config names `icue-link-hub`, or never, as `first`'s does not)
     try:
         linkhub = mod('linkhub', tree)
     except ImportError:
@@ -1921,10 +1926,10 @@ class Control:
         part's own, and `own-hub` for a hub the app drives itself."""
         box, parts = self.box, self.box.parts
         lights = ['fans'] + [f'fan-{ch}' for ch in box.facts['STRAND_ORDER']] if 'twelve-fans' in parts else []
-        for part, its in (('keyboard', ['keyboard']), ('mouse', ['mouse']), ('mousepad', ['mousepad']),
-                          ('headset-stand', ['headset-stand']), ('deck', ['deck-free-keys', 'deck-rings', 'deck-lcd']),
-                          ('case-strip', ['case-strip']), ('ram', ['ram-0', 'ram-1']), ('board', ['board']),
-                          ('hubs', ['own-hub'])):
+        for part, its in (('galleon-100-sd', ['keyboard']), ('nightsword-rgb', ['mouse']), ('mm700-rgb', ['mousepad']),
+                          ('st100-rgb', ['headset-stand']), ('galleon-100-sd-deck', ['deck-free-keys', 'deck-rings', 'deck-lcd']),
+                          ('it8297-strip', ['case-strip']), ('trident-z-rgb-ddr4', ['ram-0', 'ram-1']),
+                          ('x570-aorus-xtreme', ['board']), ('icue-link-hub', ['own-hub'])):
             if part in parts:
                 lights += its
         return lights
@@ -1936,9 +1941,10 @@ class Control:
         missing = []
         if box.ctl is None or box.state is None or box.telemetry is None:
             return {'ready': False, 'missing': ['the engine']}
-        for name in ('keyboard', 'deck', 'mouse', 'headset-stand', 'mousepad'):
+        for name, part in (('keyboard', 'galleon-100-sd'), ('deck', 'galleon-100-sd-deck'), ('mouse', 'nightsword-rgb'),
+                           ('headset-stand', 'st100-rgb'), ('mousepad', 'mm700-rgb')):        # each device by its part
             p = box.peripherals.get(name)
-            if name in parts and (p is None or p.dev is None):
+            if part in parts and (p is None or p.dev is None):
                 missing.append(name)
         if 'twelve-fans' in parts:
             if box.hub_link is None or box.hub_link.client is None:
@@ -1948,7 +1954,7 @@ class Control:
                 missing.append(f'pacing at {box.facts["engine"].PACED_FPS} fps (now {fps})')
         busy = [t.name for t in threading.enumerate() if t.name in ('deck-icons', 'deck-backdrops', 'warp-keys', 'pad-keys')]
         missing += [f'{name} still building' for name in busy]
-        if 'deck' in parts:
+        if 'galleon-100-sd-deck' in parts:
             answer = box.telemetry.deck.answer()
             stills = [i for i, k in enumerate(answer['keys']) if k]
             if answer['page'] != 'main' or stills != [0, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
@@ -1957,7 +1963,7 @@ class Control:
         for light in ('case-strip', 'ram-0', 'ram-1', 'board', 'keyboard', 'mouse', 'mousepad', 'headset-stand'):
             if light in mine and not box.rec.counts.get(light):
                 missing.append(light)
-        if 'hubs' in parts:                         # taken by the app, and lit by a theme: no longer the keeper's still colour
+        if 'icue-link-hub' in parts:                # taken by the app, and lit by a theme: no longer the keeper's still colour
             newest = box.rec.latest('own-hub')
             if box.own['mode'] != 'the app':
                 missing.append('the hub of its own, taken by the app')
@@ -2011,7 +2017,7 @@ class Control:
             wait_s = max(wait_s, facts['engine'].SWITCH_S + 0.3)
         if held:
             wait_s = max(wait_s, 1.6)
-        if 'hubs' in box.parts and (changed_scene or changed_level):     # its fade begins later and lasts longer (OWN_SETTLE_S)
+        if 'icue-link-hub' in box.parts and (changed_scene or changed_level):     # its fade begins later and lasts longer (OWN_SETTLE_S)
             wait_s = max(wait_s, OWN_SETTLE_S)
         end = time.monotonic() + wait_s
         while time.monotonic() < end:
@@ -2037,7 +2043,7 @@ class Control:
         window of every light's frames; and the drawn deck's stills' revision."""
         box, facts = self.box, self.box.facts
         lights = self.lights()
-        settle = max(facts['engine'].SWITCH_S + 1.2, OWN_SETTLE_S if 'hubs' in box.parts else 0.0)
+        settle = max(facts['engine'].SWITCH_S + 1.2, OWN_SETTLE_S if 'icue-link-hub' in box.parts else 0.0)
         for theme in THEMES:
             box.state.controls({'scene': theme})
             time.sleep(settle)
@@ -2259,7 +2265,7 @@ def run_app(args):
     if not (own / 'config.json').exists():
         (own / 'config.json').write_text(json.dumps(PCS[args.pc], indent=1) + '\n')
         (own / 'config.json').chmod(0o600)
-    if 'hubs' in box.parts and not (own / 'devices.json').exists():        # its map, as a person would have made it
+    if 'icue-link-hub' in box.parts and not (own / 'devices.json').exists():        # its map, as a person would have made it
         placed = {name: entry for name, entry in OWN_MAP['devices'].items() if int(name.split('-')[1]) in box.plugged}
         (own / 'devices.json').write_text(json.dumps(dict(OWN_MAP, devices=placed), indent=1, sort_keys=True) + '\n')
     sys.argv = ['ledlab', '--port', str(ports['api']), '--state-dir', str(own)]

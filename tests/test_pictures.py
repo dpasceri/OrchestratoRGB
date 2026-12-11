@@ -85,7 +85,7 @@ class PicturesTests(unittest.TestCase):
         found = pictures.look(self.folder)
         self.assertEqual((found.whole, found.playwright, found.chromium), (False, None, None))
         for words in (str(self.spot), f'playwright-core {pictures.VERSION} is not there', 'python3 -m orchestratorgb.pc.pictures install puts them there',
-                      "running it is the person's yes"):
+                      "the setup runs it at its step 1"):
             self.assertIn(words, found.words())
         said = []
         self.assertEqual(pictures.main(['--json', '--state-dir', str(self.folder)], say=said.append), 1)

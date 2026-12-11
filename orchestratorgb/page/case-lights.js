@@ -1,13 +1,13 @@
 // What the Fans view does with the lighting stream, apart from drawing: which
-// lights it draws, what the strip's two zones mean, how each light reads in
-// words, and a live swatch for the list. Pure: no DOM, network or WebGL.
+// lights it draws and where each shows, what the strip's two zones mean, how each
+// light reads in words, and a live swatch for the list. Pure: no DOM, network or WebGL.
 import { paintCaseFan, kneeScale } from './case-fans.js';
-import { paintCaseLighting } from './case-model.js';
-import { paintCaseMouse } from './case-mouse.js';
-import { paintCaseRam } from './case-ram.js';
-import { paintCaseStand } from './case-stand.js';
-import { paintCaseMousepad } from './case-mousepad.js';
-import { paintCaseKeyboard } from './case-keyboard.js';
+import { paintCaseLighting, stripLightSpots } from './case-model.js';
+import { paintCaseMouse, mouseLightSpots } from './case-mouse.js';
+import { paintCaseRam, ramLightSpots } from './case-ram.js';
+import { paintCaseStand, standLightSpots } from './case-stand.js';
+import { paintCaseMousepad, padLightSpots } from './case-mousepad.js';
+import { paintCaseKeyboard, keyboardLightSpots } from './case-keyboard.js';
 
 const rgb = c => Array.isArray(c) && c.length === 3 && c.every(v => Number.isInteger(v) && v >= 0 && v <= 255);
 
@@ -36,6 +36,52 @@ export function paintLights(T, {fanViews, model, mouse, rams = new Map(), stand,
   return {fans, strip: strip.strip, tail: strip.tail, mouse: mouse ? paintCaseMouse(T, mouse, lights.get('mouse')) : false, ram,
     stand: stand ? paintCaseStand(T, stand, lights.get('headset-stand')) : false, pad: pad ? paintCaseMousepad(T, pad, lights.get('mousepad')) : false,
     keyboard: keyboard ? paintCaseKeyboard(T, keyboard, lights) : false};
+}
+
+// Where each light this view draws shows, read off its drawing as it stands: the
+// same things paintLights paints (the twelve fans aside), and for each light the
+// lights' layout describes as it paints it ({id: a list for each single light, in
+// its own order, of its spots}), each spot a point [x, y, z] in the page's own
+// millimetres (case-model.js: from the middle of the floor under the case in the main
+// place, +X toward its front, +Y up, +Z toward its glass), to a tenth. A light seen in
+// more than one place has a spot for each, one that lights a stretch a spot along it
+// at each step its drawing gives, and a single light the view does not draw none. Each
+// drawing's own ...LightSpots says where on it. Only read: nothing on the page is
+// changed, worked out anew or drawn.
+export function lightPlaces(T, {model, mouse, rams = new Map(), stand, pad, keyboard}, layout) {
+  const devices = new Map((Array.isArray(layout?.devices) ? layout.devices : []).filter(d => typeof d?.id === 'string').map(d => [d.id, d]));
+  const found = new Map();
+  if (model) found.set('case-strip', stripLightSpots(model, devices.get('case-strip')));
+  if (mouse) found.set('mouse', mouseLightSpots(mouse, devices.get('mouse')));
+  rams.forEach((view, id) => found.set(id, ramLightSpots(view, devices.get(id))));
+  if (stand) found.set('headset-stand', standLightSpots(stand, devices.get('headset-stand')));
+  if (pad) found.set('mousepad', padLightSpots(pad, devices.get('mousepad')));
+  if (keyboard) for (const [id, lights] of Object.entries(keyboardLightSpots(keyboard, devices))) found.set(id, lights);
+  const out = {};
+  for (const id of devices.keys()) if (Array.isArray(found.get(id))) out[id] = found.get(id).map(spots => spots.map(spot => spotAt(T, spot)));
+  return out;
+}
+
+// Where a part of the scene stands: the matrix from its own millimetres to the page's,
+// made of its own place and those of what holds it, as three.js would make it, without
+// asking three.js to work out or keep anything.
+export function frameOf(T, object) {
+  const matrix = new T.Matrix4(), local = new T.Matrix4();
+  for (let o = object; o; o = o.parent) matrix.premultiply(o.matrixAutoUpdate ? local.compose(o.position, o.quaternion, o.scale) : local.copy(o.matrix));
+  return matrix;
+}
+const tenth = v => Math.round(v * 10) / 10 + 0;        // + 0: no -0
+// A point of `object`'s own (its middle when none is given) in the page's millimetres, to a tenth.
+export function placeOf(T, object, at = [0, 0, 0]) {
+  return new T.Vector3(...at).applyMatrix4(frameOf(T, object)).toArray().map(tenth);
+}
+// A spot: {of, at} a point in the frame of `of`, or {of} the middle of that mesh as drawn
+// (the middle of the box its own points fill).
+function spotAt(T, {of, at}) {
+  if (at) return placeOf(T, of, at);
+  const p = of.geometry.attributes.position, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.count; i++) for (let c = 0; c < 3; c++) {lo[c] = Math.min(lo[c], p.getComponent(i, c)); hi[c] = Math.max(hi[c], p.getComponent(i, c));}
+  return placeOf(T, of, lo.map((v, c) => (v + hi[c]) / 2));
 }
 
 // One light in plain words, from its frame and its lighting-state entry.

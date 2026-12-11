@@ -22,17 +22,19 @@ The app drives and lists only the parts this PC's config names (`parts` in its
 `config.json`: names from the project's shelf, `orchestratorgb/devices/parts.py`; `python3 -m
 orchestratorgb.pc.found` prints the line for what it can see on a PC, `python3 -m
 orchestratorgb.pc.config` says what the file holds). `/v1/state` carries them as `parts`.
+A part is named by its product (`galleon-100-sd`); its lights have names of
+their own (`keyboard`, "Lighting" below).
 `/v1/lighting`, `/v1/devices`, `/openapi.json` and the
 frames' `lights` hold this PC's lights and no other: a light of a part the PC has
 not is answered as one nobody knows (404), a fan of it too, and what an older
 settings file holds for it stays in the file, through every later command, and
 is not shown. `psu` is among
-`/v1/devices` only with `power-supply`. With no parts named `/v1/lighting` is
+`/v1/devices` only with `icue-link-psu`. With no parts named `/v1/lighting` is
 empty, `/v1/devices` and `/v1/fans` hold only what the kernel shows by itself
 (a graphics card as `gpu-PCI_ADDRESS`), and the API still answers. The examples
-on this page are those of a PC that has every part but `hubs`.
+on this page are those of a PC that has every part but `icue-link-hub`.
 
-`hubs` is a PC's own iCUE LINK hubs, taken by the app itself
+The part `icue-link-hub` is a PC's own iCUE LINK hubs, taken by the app itself
 (`orchestratorgb/engine/ownshow.py`). It brings none of the lights
 above: what is on such a hub is read from the hub when it is taken and lit by
 this PC's own map, from `scene` and `brightness_percent` as every other light
@@ -52,7 +54,7 @@ and its pump are set by the app's own rule (`orchestratorgb/engine/keeper.py`), 
 
 A pump is at 70 %. One fan by itself (`/v1/fans/{id}`), a fan profile and Time
 Warp reach none of these fans. `GET /v1/own` says which of the two holds
-(`fans`). A config never has `hubs` together with `twelve-fans`.
+(`fans`). A config never has `icue-link-hub` together with `twelve-fans`.
 
 `/v1/state` separates `desired` from `observed`. Fan commands have an
 `acknowledged` desired snapshot; an older acknowledgement is reported as pending.
@@ -118,9 +120,9 @@ end, or at 50 for a press) leaves a fan's own setting as it is.
 The left dial controls the same `brightness_percent` as `/v1/controls` and resets
 to 100%, except while Time Warp is on (the deck's page, below): then it turns the
 held fans' blades and the main brightness is full, while `brightness_percent` keeps
-what was set and applies again once Time Warp is off. This main brightness preserves the existing scope: fans, keyboard,
-mouse, mousepad, headset stand, deck keys and LCD background. Dial rings and gauge text remain legible, and the
-case strip/RAM keep their independent day/night brightness. Use per-device
+what was set and applies again once Time Warp is off. The main brightness dims the fans, keyboard,
+mouse, mousepad, headset stand, deck keys and LCD background. Dial rings and gauge text stay legible, and the
+case strip, the RAM and the board do not follow it. Use per-device
 `brightness_percent` for those lights or to dim one main output further.
 
 `GET /v1/scenes` lists scene names. Scene selection preserves explicit per-device
@@ -336,11 +338,11 @@ With it the viewer draws a slave's lights by the code the slave runs
 lights)`), for the moment of a frame: its monotonic milliseconds over 1000,
 plus `ahead`. It names no slave and no address. It is for
 the viewer service; poll `/v1/lighting` otherwise.
-On a PC whose own hubs the app drives (the part `hubs`) it also carries
+On a PC whose own hubs the app drives (the part `icue-link-hub`) it also carries
 `event: own`, at its start and whenever it changes: `data:
 null` while those hubs are not held, or show the still colour because nothing
 can be played, else what their lights stand on, in the `beat` event's own shape
-("This PC's own hubs" below). A PC without `hubs` is never sent it.
+("This PC's own hubs" below). A PC without `icue-link-hub` is never sent it.
 
 `GET /v1/lighting` and `GET /v1/lighting/{id}` expose settings and recent rendered
 colors. These are software observations of the submitted output, not optical
@@ -516,7 +518,7 @@ Nothing of such an order goes on the network.
 
 ## This PC's own hubs
 
-For a PC whose config names the part `hubs`: the app takes
+For a PC whose config names the part `icue-link-hub`: the app takes
 its iCUE LINK hubs itself (`orchestratorgb/engine/ownshow.py`), and none of what is on them is
 among the lights above. For whoever draws them:
 

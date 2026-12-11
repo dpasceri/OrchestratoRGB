@@ -62,7 +62,7 @@
 #   level      light most least frames: the light's brightest byte over its newest frames,
 #              in percent of full
 #   own-hub    mode ("the app" | "its own") taken fans pump never: who drives the made-up
-#              hub of a PC that has `hubs`, how often it was taken over since the app
+#              hub of a PC that has `icue-link-hub`, how often it was taken over since the app
 #              started, the percent every fan of it and its pump were last set to since,
 #              and a percent no fan of it was ever sent since the app started
 #   deck       page stills names dials theme: GET /v1/deck, the drawn deck's stills
@@ -736,8 +736,8 @@ steps = [
   { expect = "api", path = "/v1/psu", field = "rails.12V.volts", equals = 12.0, fail = "the 12 V rail does not read the made-up 12.000 V: {saw}" },
 ]
 
-# -- a PC whose own hub the app drives itself (the part `hubs`) ------------------------------
-# Another made-up PC, stood up once the first one has stopped. Its config names `hubs` and
+# -- a PC whose own hub the app drives itself (the part `icue-link-hub`) ---------------------
+# Another made-up PC, stood up once the first one has stopped. Its config names `icue-link-hub` and
 # nothing else, a made-up iCUE LINK hub stands behind the hub file's way to one
 # (fakes.OwnHub: four QX fans, an LX fan and a cooler with its pump, 174 lights), and its map
 # places all six in a 7000D. Everything on that hub is one light here, `own-hub`: the hub's
@@ -750,11 +750,11 @@ steps = [
 id = "own-hub-taken"
 pc = "hubs"
 name = "A PC with a hub of its own: the app takes the hub, sets its fans and its pump, and lights it"
-how = "the whole app, started on a PC whose config names hubs and nothing else"
+how = "the whole app, started on a PC whose config names icue-link-hub and nothing else"
 steps = [
   { expect = "own-hub", mode = "the app", taken = 1, fans = 35, pump = 70, within_s = 12, fail = "the hub was not taken once and kept, or its fans were not set by the keeper's curve and its pump to 70 %: {saw}" },
   { expect = "moving", light = "own-hub", frames = 30, within_s = 4, fail = "the hub's lights stand still: {saw}" },
-  { expect = "api", path = "/v1/state", field = "parts", equals = ["hubs"] },
+  { expect = "api", path = "/v1/state", field = "parts", equals = ["icue-link-hub"] },
   { expect = "api", path = "/v1/lighting", equals = {}, fail = "the API lists a light on a PC that has none of the shelf's: {saw}" },
   { expect = "quiet-network", fail = "the beat has a caller: {saw}" },
 ]
@@ -822,7 +822,7 @@ how = "PUT scene ember"
 steps = [
   { expect = "own-hub", mode = "the app", taken = 1, fans = 35, pump = 70, within_s = 12, fail = "the hub was not taken beside the keyboard: {saw}" },
   { expect = "open", open = ["keyboard"], within_s = 2 },
-  { expect = "api", path = "/v1/state", field = "parts", equals = ["keyboard", "hubs"] },
+  { expect = "api", path = "/v1/state", field = "parts", equals = ["galleon-100-sd", "icue-link-hub"] },
   { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
   { expect = "theme", theme = "ember", from = "beads", light = "keyboard", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
   { expect = "theme", theme = "ember", from = "beads", light = "own-hub", within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },

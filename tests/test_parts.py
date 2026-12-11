@@ -8,8 +8,8 @@ them all, light for light.
 Every device here is a recorder made in the test, and no worker that could reach a real one
 is ever run: the app's workers are stand-ins, the engine's hub and peripherals are recorders,
 the board's chip is tests/test_board.py's. The beat's worker is always a stand-in. The hub
-of a PC that has `hubs` is the hub file's own made-up hub (tests/test_linkhub.py), stood
-behind the hub file's way to one."""
+of a PC that has `icue-link-hub` is the hub file's own made-up hub (tests/test_linkhub.py),
+stood behind the hub file's way to one."""
 import ast
 import base64
 import collections
@@ -68,15 +68,28 @@ def sample_config(tool):
 class ShelfTests(unittest.TestCase):
     def test_the_lights_of_some_parts_are_in_the_shelfs_order_whatever_order_they_are_named_in(self):
         self.assertEqual(parts.lights(()), {})
-        self.assertEqual(list(parts.lights(['deck'])), DECK_LIGHTS)
-        self.assertEqual(list(parts.lights(['board', 'keyboard', 'deck'])), ['keyboard', *DECK_LIGHTS, 'board'])
-        self.assertEqual(parts.lights(['power-supply', 'card-fans', 'hubs']), {})       # they bring no light of the shelf's
+        self.assertEqual(list(parts.lights(['galleon-100-sd-deck'])), DECK_LIGHTS)
+        self.assertEqual(list(parts.lights(['x570-aorus-xtreme', 'galleon-100-sd', 'galleon-100-sd-deck'])),
+                         ['keyboard', *DECK_LIGHTS, 'board'])
+        self.assertEqual(parts.lights(['icue-link-psu', 'card-fans', 'icue-link-hub']), {})       # they bring no light of the shelf's
 
-    def test_the_made_up_pcs_of_the_tests_and_the_checks_name_every_part_but_hubs(self):
-        """Every part but `hubs`: twelve fans are lit by `twelve-fans`, and
-        one hub is never driven two ways. The PCs that have `hubs` are made up apart
+    def test_a_part_is_named_by_its_product_and_its_lights_keep_their_own_names(self):
+        """The names a config says (parts.py) are the products' own; the lights' names, which the API and the
+        stream carry and other programs read, are what they always were (AS_EVER)."""
+        self.assertEqual(parts.NAMES, ('twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip',
+                                       'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu',
+                                       'card-fans', 'icue-link-hub'))
+        self.assertEqual(list(parts.lights().items()), AS_EVER)
+        for old in ('keyboard', 'deck', 'mouse', 'case-strip', 'ram', 'headset-stand', 'mousepad', 'board', 'power-supply', 'hubs'):
+            with self.subTest(old=old):
+                said, faults = config.check({'parts': [old]})
+                self.assertEqual((said['parts'], len(faults)), ((), 1))     # an old name is no part: said, and left out
+
+    def test_the_made_up_pcs_of_the_tests_and_the_checks_name_every_part_but_icue_link_hub(self):
+        """Every part but `icue-link-hub`: twelve fans are lit by `twelve-fans`, and
+        one hub is never driven two ways. The PCs that have `icue-link-hub` are made up apart
         (tools/verify/fakes.py, PCS)."""
-        first = [name for name in parts.NAMES if name != 'hubs']
+        first = [name for name in parts.NAMES if name != 'icue-link-hub']
         self.assertEqual(sample.PARTS, first)
         for tool in ('regress.py', 'fakes.py'):
             self.assertEqual(sample_config(tool)['parts'], first, tool)
@@ -93,26 +106,27 @@ class ConfigTests(unittest.TestCase):
     def test_every_part_a_pc_can_have_may_be_named_and_comes_back_in_the_shelfs_order(self):
         said, faults = config.check({'parts': list(reversed(sample.PARTS))})
         self.assertEqual((said['parts'], faults), (tuple(sample.PARTS), []))
-        said, faults = config.check({'parts': ['deck', 'keyboard']})
-        self.assertEqual((said['parts'], faults), (('keyboard', 'deck'), []))
-        every_other = [name for name in parts.NAMES if name != 'twelve-fans']     # with hubs in the fans' place
+        said, faults = config.check({'parts': ['galleon-100-sd-deck', 'galleon-100-sd']})
+        self.assertEqual((said['parts'], faults), (('galleon-100-sd', 'galleon-100-sd-deck'), []))
+        every_other = [name for name in parts.NAMES if name != 'twelve-fans']     # with icue-link-hub in the fans' place
         said, faults = config.check({'parts': list(reversed(every_other))})
         self.assertEqual((said['parts'], faults), (tuple(every_other), []))
 
-    def test_hubs_beside_twelve_fans_is_said_in_words_and_hubs_is_left_out(self):
+    def test_icue_link_hub_beside_twelve_fans_is_said_in_words_and_left_out(self):
         """One hub cannot be driven two ways. A config with `twelve-fans` can never lose its fans
         to this: whatever else is named, and in whatever order, `twelve-fans` stands."""
-        for names in (['hubs', 'twelve-fans'], ['twelve-fans', 'hubs'], list(parts.NAMES), list(reversed(parts.NAMES)),
-                      ['hubs', 'keyboard', 'twelve-fans', 'hubs']):
+        for names in (['icue-link-hub', 'twelve-fans'], ['twelve-fans', 'icue-link-hub'], list(parts.NAMES), list(reversed(parts.NAMES)),
+                      ['icue-link-hub', 'galleon-100-sd', 'twelve-fans', 'icue-link-hub']):
             said, faults = config.check({'parts': names})
-            self.assertEqual(said['parts'], tuple(name for name in parts.NAMES if name in names and name != 'hubs'), names)
+            self.assertEqual(said['parts'], tuple(name for name in parts.NAMES if name in names and name != 'icue-link-hub'), names)
             self.assertIn('twelve-fans', said['parts'])
             mine = [fault for fault in faults if 'two ways' in fault]
             self.assertEqual(len(mine), 1, faults)
-            self.assertTrue(mine[0].startswith('parts: hubs and twelve-fans are both named'), mine)
-            self.assertIn('hubs is left out', mine[0])
+            self.assertTrue(mine[0].startswith('parts: icue-link-hub and twelve-fans are both named'), mine)
+            self.assertIn('icue-link-hub is left out', mine[0])
             self.assertNotIn('\n', mine[0])
-        for names in (['hubs'], ['keyboard', 'hubs'], ['hubs', 'power-supply', 'mouse']):      # without the fans it is no fault
+        for names in (['icue-link-hub'], ['galleon-100-sd', 'icue-link-hub'],      # without the fans it is no fault
+                      ['icue-link-hub', 'icue-link-psu', 'nightsword-rgb']):
             said, faults = config.check({'parts': names})
             self.assertEqual((said['parts'], faults), (parts.named(names), []), names)
 
@@ -120,7 +134,7 @@ class ConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             self.addCleanup(config.use, None)
             config.use(folder)
-            (Path(folder) / 'config.json').write_text(json.dumps({'parts': [*sample.PARTS, 'hubs']}))
+            (Path(folder) / 'config.json').write_text(json.dumps({'parts': [*sample.PARTS, 'icue-link-hub']}))
             lines = []
             self.assertEqual(config.main(['check'], lines.append), 1)
             self.assertEqual(len([line for line in lines if 'one hub cannot be driven two ways' in line]), 1, lines)
@@ -128,21 +142,22 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(config.read()[0]['parts'], tuple(sample.PARTS))
 
     def test_a_name_the_shelf_has_not_is_said_and_left_out_and_the_others_stand(self):
-        for wrong in ('fans', 'Keyboard', '', 5, None, True, ['keyboard'], {'keyboard': True}, 'key\nboard'):
-            said, faults = config.check({'parts': ['deck', wrong, 'mouse']})
-            self.assertEqual(said['parts'], ('deck', 'mouse'), wrong)
+        for wrong in ('fans', 'keyboard', 'Galleon-100-sd', '', 5, None, True, ['galleon-100-sd'], {'galleon-100-sd': True},
+                      'galleon-100\n-sd'):
+            said, faults = config.check({'parts': ['galleon-100-sd-deck', wrong, 'nightsword-rgb']})
+            self.assertEqual(said['parts'], ('galleon-100-sd-deck', 'nightsword-rgb'), wrong)
             self.assertEqual(len(faults), 1, wrong)
             self.assertTrue(faults[0].startswith('parts: '), faults)
             self.assertNotIn('\n', faults[0])
-        said, faults = config.check({'parts': ['keyboard'], 'night': 'noon'})     # another part's fault is its own
-        self.assertEqual((said['parts'], len(faults)), (('keyboard',), 1))
+        said, faults = config.check({'parts': ['galleon-100-sd'], 'launchers': 'noon'})     # another part's fault is its own
+        self.assertEqual((said['parts'], len(faults)), (('galleon-100-sd',), 1))
 
     def test_a_name_twice_is_said_and_taken_once(self):
-        said, faults = config.check({'parts': ['deck', 'deck']})
-        self.assertEqual((said['parts'], len(faults)), (('deck',), 1))
+        said, faults = config.check({'parts': ['galleon-100-sd-deck', 'galleon-100-sd-deck']})
+        self.assertEqual((said['parts'], len(faults)), (('galleon-100-sd-deck',), 1))
 
     def test_what_is_no_list_names_none(self):
-        for wrong in ('keyboard', {'keyboard': True}, 3, True, None):
+        for wrong in ('galleon-100-sd', {'galleon-100-sd': True}, 3, True, None):
             said, faults = config.check({'parts': wrong})
             self.assertEqual((said['parts'], len(faults)), ((), 1), wrong)
 
@@ -159,10 +174,10 @@ class ConfigTests(unittest.TestCase):
             lines.clear()
             self.assertEqual(config.main([], lines.append), 0)
             self.assertIn('parts: ' + ', '.join(sample.PARTS), lines)
-            (Path(folder) / 'config.json').write_text('{"night": false}')
+            (Path(folder) / 'config.json').write_text('{"launchers": []}')
             lines.clear()
             self.assertEqual(config.main([], lines.append), 0)
-            self.assertTrue(lines[-2].startswith('parts: none'), lines)
+            self.assertTrue(lines[-1].startswith('parts: none'), lines)
             lines.clear()
             self.assertEqual(config.main(['check'], lines.append), 0)       # right, and said all the same
             self.assertEqual(len([line for line in lines if 'lights nothing' in line]), 1, lines)
@@ -172,7 +187,7 @@ class ConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             self.addCleanup(config.use, None)
             config.use(folder)
-            (Path(folder) / 'config.json').write_text('{"parts": ["keyboard"], "night": {"from": "22:30" "to": "09:00"}}')
+            (Path(folder) / 'config.json').write_text('{"parts": ["galleon-100-sd" "nightsword-rgb"]}')
             said, faults = config.read()
             self.assertEqual(said['parts'], ())
             self.assertEqual(len(faults), 1)
@@ -186,10 +201,10 @@ class StateTests(unittest.TestCase):
         self.assertEqual((State(None).parts, State(None).lights), (parts.NAMES, LIGHTS))
         bare = State(None, parts=())
         self.assertEqual((bare.parts, bare.lights), ((), {}))
-        self.assertEqual(list(State(None, ['deck', 'keyboard', 'a-toaster']).lights), ['keyboard', *DECK_LIGHTS])
+        self.assertEqual(list(State(None, ['galleon-100-sd-deck', 'galleon-100-sd', 'a-toaster']).lights), ['keyboard', *DECK_LIGHTS])
 
     def test_a_light_that_is_not_this_pcs_is_one_it_does_not_know(self):
-        state = State(None, ['keyboard', 'deck'])
+        state = State(None, ['galleon-100-sd', 'galleon-100-sd-deck'])
         state.lighting({'keyboard': {'mode': 'solid', 'color': [1, 2, 3]}, 'deck-rings': {'mode': 'off'}})
         for light in ('mouse', 'fan-1', 'ram-0', 'board', 'case-strip', 'a-toaster'):
             with self.subTest(light=light), self.assertRaises(KeyError):
@@ -222,7 +237,7 @@ class StateTests(unittest.TestCase):
             whole.fan('fan-13', {'percent': 45})
             kept = json.loads(path.read_text())
 
-            fewer = State(path, ['keyboard'])
+            fewer = State(path, ['galleon-100-sd'])
             self.assertEqual(json.loads(path.read_text()), kept)            # loading rewrote it as it was
             self.assertEqual(set(fewer.snapshot()['lighting']), {'keyboard'})
             self.assertEqual(fewer.snapshot()['fans'], {})
@@ -258,11 +273,11 @@ class ApiTests(unittest.TestCase):
         return AppAPI(state, Telemetry(state.parts), hardware=False)
 
     def test_the_api_lists_this_pcs_lights_and_no_other(self):
-        api = self.api(['keyboard', 'deck'])
+        api = self.api(['galleon-100-sd', 'galleon-100-sd-deck'])
         self.assertEqual(list(api.dispatch('GET', '/v1/lighting')[1]), ['keyboard', *DECK_LIGHTS])
         self.assertEqual([d['id'] for d in api.dispatch('GET', '/v1/devices')[1]['devices']], ['keyboard', *DECK_LIGHTS])
         self.assertEqual(api.dispatch('GET', '/v1/lighting/keyboard')[1]['led_count'], 146)
-        self.assertEqual(api.dispatch('GET', '/v1/state')[1]['parts'], ['keyboard', 'deck'])
+        self.assertEqual(api.dispatch('GET', '/v1/state')[1]['parts'], ['galleon-100-sd', 'galleon-100-sd-deck'])
         for light in ('mouse', 'fan-1', 'a-toaster'):
             with self.subTest(light=light):
                 with self.assertRaises(KeyError):
@@ -285,14 +300,14 @@ class ApiTests(unittest.TestCase):
 
     def test_the_power_supply_is_a_device_only_where_the_pc_has_one(self):
         ids = lambda names: [d['id'] for d in self.api(names).dispatch('GET', '/v1/devices')[1]['devices']]
-        self.assertEqual(ids(['keyboard', 'power-supply']), ['keyboard', 'psu'])
+        self.assertEqual(ids(['galleon-100-sd', 'icue-link-psu']), ['keyboard', 'psu'])
         self.assertEqual(ids(['twelve-fans']), FAN_LIGHTS)
         self.assertIn('psu', [d['id'] for d in Telemetry().devices(State(None).snapshot())])     # not told: every part
 
     def test_a_fan_profile_is_refused_on_every_pc_and_none_is_listed(self):
         """A profile is a fan curve a hub service keeps. The app sets the fans' speeds on their hub itself
         and keeps no curves: no program is asked for one, there is none to name, and none is listed."""
-        for names in (['keyboard'], ['twelve-fans']):
+        for names in (['galleon-100-sd'], ['twelve-fans']):
             state = State(None, names)
             api = AppAPI(state, Telemetry(state.parts), hardware=True)
             with patch('urllib.request.urlopen', side_effect=AssertionError('something was asked over the network')):
@@ -305,7 +320,7 @@ class ApiTests(unittest.TestCase):
         whole = schema.document()
         self.assertEqual(whole, schema.document(LIGHTS))
         self.assertEqual(whole['paths']['/v1/lighting/{id}']['get']['parameters'][0]['schema']['enum'], list(LIGHTS))
-        mine = self.api(['twelve-fans', 'mouse']).dispatch('GET', '/openapi.json')[1]
+        mine = self.api(['twelve-fans', 'nightsword-rgb']).dispatch('GET', '/openapi.json')[1]
         self.assertEqual(mine['paths']['/v1/lighting/{id}']['get']['parameters'][0]['schema']['enum'], [*FAN_LIGHTS, 'mouse'])
         self.assertEqual(mine['paths']['/v1/fans/{id}']['put']['parameters'][0]['schema']['enum'], FAN_LIGHTS)
         self.assertEqual(list(mine['paths']), list(whole['paths']))
@@ -380,15 +395,16 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(telemetry.playing[0], 'beads')
 
     def test_one_part_is_one_device(self):
-        for name, device, lights in (('keyboard', 'keyboard', ['keyboard']), ('mouse', 'mouse', ['mouse']),
-                                     ('headset-stand', 'headset-stand', ['headset-stand']),
-                                     ('mousepad', 'mousepad', ['mousepad']), ('twelve-fans', 'fans', FAN_LIGHTS)):
+        for name, device, lights in (('galleon-100-sd', 'keyboard', ['keyboard']), ('nightsword-rgb', 'mouse', ['mouse']),
+                                     ('st100-rgb', 'headset-stand', ['headset-stand']),
+                                     ('mm700-rgb', 'mousepad', ['mousepad']), ('twelve-fans', 'fans', FAN_LIGHTS)):
             with self.subTest(part=name):
                 devices, lit, started, _ = engine_frames(State(None, [name]))
                 self.assertEqual((devices, lit, started), ([device], lights, []))
 
     def test_two_parts_are_two_devices_and_what_the_engine_does_not_drive_is_not_its_to_report(self):
-        devices, lit, _, _ = engine_frames(State(None, ['twelve-fans', 'deck', 'ram', 'case-strip', 'board', 'power-supply']))
+        devices, lit, _, _ = engine_frames(State(None, ['twelve-fans', 'galleon-100-sd-deck', 'trident-z-rgb-ddr4', 'it8297-strip',
+                                                        'x570-aorus-xtreme', 'icue-link-psu']))
         self.assertEqual((devices, lit), (['fans', 'deck'], [*FAN_LIGHTS, *DECK_LIGHTS]))
 
     def test_a_device_that_is_not_here_is_never_opened_and_takes_nothing(self):
@@ -410,8 +426,7 @@ class StripTests(unittest.TestCase):
             chips.append(PacedChip(clock))
             return chips[-1]
         with patch.object(case_strip, 'IT8297', chip), patch.object(case_strip, 'time', clock), \
-                patch.object(board, 'time', clock), patch.object(case_strip, 'night_now', return_value=False), \
-                patch('builtins.print') as said:
+                patch.object(board, 'time', clock), patch('builtins.print') as said:
             case_strip.run(Until(clock, clock.now + seconds), state, telemetry)
         calls = [call for chip in chips for call in chip.calls]
         return calls, telemetry.outputs(), [line.args[0] for line in said.call_args_list]
@@ -431,7 +446,7 @@ class StripTests(unittest.TestCase):
                 or (name == 'apply' and (not args or args[0] != 1 << it8297.HDR_STRIP))]
 
     def test_a_pc_with_the_strip_alone_never_writes_the_boards_sections(self):
-        calls, outputs, said = self.run_worker(['case-strip'])
+        calls, outputs, said = self.run_worker(['it8297-strip'])
         self.assertTrue(self.strip_writes(calls))
         self.assertEqual(self.board_writes(calls), [])
         self.assertEqual(list(outputs), ['case-strip'])
@@ -466,7 +481,7 @@ class ViewerTests(unittest.TestCase):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.addCleanup(config.use, None)
         config.use(folder)
-        (folder / 'config.json').write_text(json.dumps({'parts': ['mouse', 'keyboard', 'power-supply']}))
+        (folder / 'config.json').write_text(json.dumps({'parts': ['nightsword-rgb', 'galleon-100-sd', 'icue-link-psu']}))
         handed = {}
 
         class Stand:
@@ -689,9 +704,10 @@ class AppTests(unittest.TestCase):
                 self.assertIn('orchestratorgb.pc.found', said[0])
 
     def test_one_part_starts_its_own_worker_and_no_other(self):
-        for names, more in ((['keyboard'], []), (['ram'], ['ram']), (['case-strip'], ['case-strip']), (['board'], ['case-strip']),
-                            (['card-fans'], ['card-fans']), (['twelve-fans'], ['hub-control', 'psu-listener', 'hubs']),
-                            (['power-supply'], ['psu-listener']), (['mouse', 'mousepad', 'deck', 'headset-stand'], [])):
+        for names, more in ((['galleon-100-sd'], []), (['trident-z-rgb-ddr4'], ['ram']), (['it8297-strip'], ['case-strip']),
+                            (['x570-aorus-xtreme'], ['case-strip']), (['card-fans'], ['card-fans']),
+                            (['twelve-fans'], ['hub-control', 'psu-listener', 'hubs']), (['icue-link-psu'], ['psu-listener']),
+                            (['nightsword-rgb', 'mm700-rgb', 'galleon-100-sd-deck', 'st100-rgb'], [])):
             with self.subTest(names=names):
                 handed, log = self.workers(names)
                 self.assertEqual(sorted(handed), sorted(['beat', 'hwmon', 'lighting', *more]))
@@ -765,7 +781,7 @@ class AppTests(unittest.TestCase):
         self.assertFalse([line for line in log if 'failed' in line or 'did not stop' in line], log)
 
     def test_a_pc_with_hubs_alone_lights_its_hub_from_what_the_api_sets_and_hands_it_back_when_the_app_stops(self):
-        """The whole app, its engine and its keeper, on a PC whose config names `hubs` and
+        """The whole app, its engine and its keeper, on a PC whose config names `icue-link-hub` and
         nothing else, in real time. A made-up hub stands behind the hub file's way to one, the
         PC's map places what is on it, and every theme has a made-up look that stands still
         (Flat). What the hub is sent once a change has settled is then, byte for byte, the look
@@ -775,7 +791,7 @@ class AppTests(unittest.TestCase):
         hub's fans and pump are set by the keeper's curves, the API lists no light, the engine
         opens no device, and the app's stop hands the hub back."""
         hub = QuietHub(PLAIN_A, PLAIN_A_SPEEDS, degrees(33.0))      # a coolant at which the keeper's curve is above the least a fan is set
-        self.write(['hubs'])
+        self.write(['icue-link-hub'])
         machine.write(HUB_MAP, self.folder)
         # every set of settings the app's keeper took, with the show time it took them at: a handful in such a run
         # (kept to the newest hundred, so that nothing here could grow whatever went wrong)
@@ -929,7 +945,7 @@ class AppTests(unittest.TestCase):
         # the API: no light of the shelf, no device
         self.assertEqual(seen['/v1/lighting'], (200, {}))
         self.assertEqual(seen['/v1/devices'], (200, {'devices': []}))
-        self.assertEqual(seen['/v1/state'][1]['parts'], ['hubs'])
+        self.assertEqual(seen['/v1/state'][1]['parts'], ['icue-link-hub'])
         self.assertEqual(sorted(path.name for path in self.folder.iterdir()),
                          ['config.json', 'devices.json', 'fan-dial.json', 'found.json', 'keeper.log', 'settings.json'])
         said = (self.folder / 'keeper.log').read_text(encoding='utf-8')
@@ -948,7 +964,7 @@ class AppTests(unittest.TestCase):
         The lights play all the while, and the app's stop hands the hub back."""
         hub = QuietHub(PLAIN_B, PLAIN_B_SPEEDS, PLAIN_B_TEMPERATURES)
         fans = sorted(channel for channel in PLAIN_B)
-        self.write(['hubs'])
+        self.write(['icue-link-hub'])
         seen = {}
 
         def sent(percent, within=30.0):

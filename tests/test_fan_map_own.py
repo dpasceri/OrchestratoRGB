@@ -1,6 +1,6 @@
 """The viewer tells the page of a PC's own hubs as it tells it of a slave (orchestratorgb/page/fan_map.py).
 
-On a PC whose config names the part `hubs` the app drives its own iCUE LINK hubs, lit by that
+On a PC whose config names the part `icue-link-hub` the app drives its own iCUE LINK hubs, lit by that
 PC's own map, and says what stands on them (GET /v1/own: orchestratorgb/engine/ownshow.py). Held here: the
 viewer makes the `machines` event's `own` of it in a slave's shape, every device with lights in
 its hub's order, the placed ones with their pose, and the plan the frames run over.
@@ -27,7 +27,7 @@ from orchestratorgb.engine.state import State
 from orchestratorgb.engine.telemetry import Telemetry
 from tests import sample
 
-HUBS = {'parts': ['hubs'], 'drawn': [], 'second': False}
+HUBS = {'parts': ['icue-link-hub'], 'drawn': [], 'second': False}
 # One hub's devices as its keeper finds them: three fans placed in a plain case, one fan nobody has placed, one device with no lights.
 FOUND = [('C0DE-1', 'qx', 34), ('C0DE-2', 'lx', 18), ('C0DE-3', 'rx', 8), ('C0DE-4', 'lx', 18), ('C0DE-25', 'other', 0)]
 PLACED = {'C0DE-1': ('front-1', 'out', 135), 'C0DE-2': ('top-2', 'in', 0), 'C0DE-3': ('rear-1', 'out', 0)}

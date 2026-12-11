@@ -115,7 +115,7 @@ QUIET_S = 3.0
 # rgb-app's, 354 of rgb-viewer's). Lines like these are counted and never fail the check.
 USUAL = tuple(re.compile(p) for p in (
     r'deck: theme -> ',                     # a theme key, or a press on the drawn deck: "(remote)"
-    r'day/night (or theme change|flip) — retinting',
+    r'theme change — retinting',
     r'deck: Galleon Stream Deck on ', r'keyboard: GALLEON ', r'headset stand: ', r'mouse: NIGHTSWORD ',
     r'mousepad: MM700 ', r'streaming to controller \d+: ',       # a device opened
     r'strip claimed — ', r'stopped — ', r'standing colors on — ', r'remapped parked ENE ',

@@ -88,6 +88,25 @@ export function mergeGeometries(T, parts) {
   return merged;
 }
 
+// Where a light shows, read off its drawing: the point `s` along a run of [x, z, s]
+// points (an outline, `s` the distance along it and rising) as [x, z], straight
+// between two of them; and the place along `axis` (0 x, 1 y, 2 z) of a geometry
+// where its texture's `u` is `u`, for a geometry whose u runs straight along that
+// axis (a light line's, a light bar's), from its own two points furthest apart in u.
+export function pointAlong(points, s) {
+  let i = 0;
+  while (i < points.length - 2 && points[i + 1][2] < s) i++;
+  const [x0, z0, s0] = points[i], [x1, z1, s1] = points[i + 1], k = s1 === s0 ? 0 : (s - s0) / (s1 - s0);
+  return [x0 + (x1 - x0) * k, z0 + (z1 - z0) * k];
+}
+export function alongU(geometry, axis, u) {
+  const p = geometry.attributes.position, uv = geometry.attributes.uv;
+  let lo = 0, hi = 0;
+  for (let i = 1; i < uv.count; i++) {if (uv.getX(i) < uv.getX(lo)) lo = i; if (uv.getX(i) > uv.getX(hi)) hi = i;}
+  const u0 = uv.getX(lo), u1 = uv.getX(hi), a = p.getComponent(lo, axis), b = p.getComponent(hi, axis);
+  return u1 === u0 ? a : a + (u - u0) * (b - a) / (u1 - u0);
+}
+
 // World-scale texture coordinates for the PSU's powder-coat grain: each triangle
 // is projected along its dominant axis, so the grain is the same size on a
 // screw head and on a side panel.
@@ -709,12 +728,12 @@ gl_FragColor = vec4( totalDiffuse * diffuseColor.a + totalSpecular, 1. - glassTh
 // mapped zone of another length is spread along them rather than refused.
 // Light is mixed as light (not as stored numbers).
 // On the button an LED's number is how long it is on (its PWM duty), so its
-// light is in proportion to the number, with no screen gamma: at the third of
-// full the engine gives the strip at night the button still glows at a third,
-// as it is seen by eye on a real one (bright red in ember, bright blue in beads, a dimmer
-// blue in firefly), not at the tenth a screen colour of that number would
-// give. The RAM is drawn the same way (case-ram.js). `knee` is the fans'
-// display knee (case-fans.js), which keeps a bright light its own colour.
+// light is in proportion to the number, with no screen gamma: at a third of
+// full the button still glows at a third, as it is seen by eye on a real one
+// (bright red in ember, bright blue in beads, a dimmer blue in firefly), not
+// at the tenth a screen colour of that number would give. The RAM is drawn
+// the same way (case-ram.js). `knee` is the fans' display knee
+// (case-fans.js), which keeps a bright light its own colour.
 const RING_GAIN = 3.1, TABS_GAIN = .78;
 const encode = v => Math.round(255 * Math.min(1, Math.max(0, v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055)));
 export function paintCaseLighting(T, model, source, knee = () => 1) {
@@ -756,4 +775,39 @@ export function paintCaseLighting(T, model, source, knee = () => 1) {
   button.tabs.emissiveIntensity = lit ? TABS_GAIN : 0;
   model.lighting.average = sum;
   return {strip: live, tail};
+}
+
+// Where each of the strip's lights shows on the case, by the strip's entry in the
+// lights' layout (`device`: its zones, as stripReadout reads them), laid out as
+// paintCaseLighting lays them: a list for each single light, in its own order, of its
+// spots. Along the front light line each position shows at its middle on the line
+// ({of: the line, at: a point in its frame}), left to right facing the front: the
+// first positions after the strip, then the strip's own LEDs from its last to its first
+// (a zone of another length spread over the strip's places as paintCaseLighting spreads
+// it). The strip's first three LEDs also show on the power button's ring, each at its
+// clock seen from the front ({of: the ring}). The rest of the strip shows nowhere on the
+// case and has none. Only read: nothing of the case changes.
+export function stripLightSpots(model, device) {
+  const count = device?.led_count, line = model?.lighting?.strip?.mesh, band = model?.lighting?.button?.material;
+  if (!line || !Number.isInteger(count) || count < 1) return null;
+  const zone = Array.isArray(device.zones) ? device.zones.find(z => z?.name === 'strip') : null;
+  const start = Number.isInteger(zone?.start) ? zone.start : 0, length = Number.isInteger(zone?.count) ? zone.count : count;
+  const own = Math.max(0, Math.min(length, count - start)), after = zone ? Math.max(0, count - start - length) : 0;
+  const {tail: shown, strip: leds} = FRONT_LINE, n = shown + leds, lights = Array.from({length: count}, () => []);
+  for (let k = 0; k < n; k++) {
+    const spot = {of: line, at: [0, 0, alongU(line.geometry, 2, (k + .5) / n)]};
+    if (k >= shown) {if (own) lights[start + Math.floor((n - 1 - k) * own / leds)].push(spot);}
+    else if (shown - 1 - k < after) lights[start + length + shown - 1 - k].push(spot);
+  }
+  let ring = null;
+  model.root.traverse(object => {if (object.isMesh && band && object.material === band) ring = object;});
+  if (ring && FRONT_LINE.button.every(({led}) => led < own)) {
+    // round the ring from three o'clock anticlockwise, seen from the front, as its texture runs
+    const r = ring.geometry.parameters.radius;
+    for (const {led, clock} of FRONT_LINE.button) {
+      const a = (90 - clock * 30) * Math.PI / 180;
+      lights[start + led].push({of: ring, at: [r * Math.cos(a), r * Math.sin(a), 0]});
+    }
+  }
+  return lights;
 }

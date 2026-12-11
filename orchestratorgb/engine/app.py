@@ -125,7 +125,7 @@ def main():
         slaves = leading.Slaves()
         # this PC's own hubs, where the app drives them itself, for the API and whoever draws them (ownshow.Shown)
         # (its map is the mapper's to work on too, at the rate the slaves' orders have: one rate for every order)
-        own = ownshow.Shown(slaves.rate) if 'hubs' in have and not args.no_hardware else None
+        own = ownshow.Shown(slaves.rate) if 'icue-link-hub' in have and not args.no_hardware else None
         api = AppAPI(state, telemetry, hardware=not args.no_hardware, presses=presses, slaves=slaves, own=own)
         token = args.token_file.read_text().strip() if args.token_file else None
         server = Server((args.host, args.port), api, token)
@@ -150,10 +150,10 @@ def main():
 
         start('api', server.serve_forever, 0.25)
         if not args.no_hardware:
-            fans, power = 'twelve-fans' in have, 'power-supply' in have
+            fans, power = 'twelve-fans' in have, 'icue-link-psu' in have
             # The twelve fans' hub is the app's own to take (the keeper, started below), and the engine paints it:
             # the stage is where the two meet, one object handed to both. What the keeper reads of the hub once a
-            # second (the fans' speeds, its temperatures and, where the PC has `power-supply`, the watts of the
+            # second (the fans' speeds, its temperatures and, where the PC has `icue-link-psu`, the watts of the
             # power supply behind it) is kept in `heard` for the API; the keeper asks a power supply only where
             # the stage has one.
             stage = engine.Hub(timed=telemetry.hub_latency.answered) if fans else None
@@ -171,9 +171,9 @@ def main():
                     lambda channels: telemetry.put('link_sensors', {'updated_unix': time.time(), 'channels': channels}),
                     lambda per_s: telemetry.put('hub_frames', {'updated_unix': time.time(), 'per_s': per_s}),
                     psu.DEFAULT_OUTPUT if power else None, stage.frames if fans else None))
-            if 'case-strip' in have or 'board' in have:     # one chip, one worker: it writes the share the state holds
+            if 'it8297-strip' in have or 'x570-aorus-xtreme' in have:     # one chip, one worker: it writes the share the state holds
                 start('case-strip', case_strip.run, stop, state, telemetry)
-            if 'ram' in have:
+            if 'trident-z-rgb-ddr4' in have:
                 start('ram', ram.run, stop, state, telemetry)
             # the real app alone is handed the number pad's way to type (numpad.py)
             # the show's clock: one for this machine's own lights and for the beat to its slaves, so a look
@@ -204,7 +204,7 @@ def main():
                          state_dir / 'keeper.log')
                 start('hubs', functools.partial(ownshow.run, stop, state_dir, lambda: telemetry.playing, show, None,
                                                 state.fan_number, stage=stage, own_each=state.fan_numbers))
-            if 'hubs' in have:
+            if 'icue-link-hub' in have:
                 # This PC's own iCUE LINK hubs, taken by the app itself (ownshow.py): the keeper, one more worker
                 # beside the engine. It is handed what the engine says it plays and the show's one clock, so the
                 # hubs' lights, the engine's and a slave's show the same moment; the fans and the pump on those

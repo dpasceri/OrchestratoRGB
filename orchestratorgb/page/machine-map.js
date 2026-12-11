@@ -26,7 +26,7 @@
 // page's own shortcuts while it has the focus (arrows, F), and none is sent.
 //
 // The PC it runs on, the same way. Where the app drives that PC's
-// own fan hubs (the part `hubs`), GET /api/machines also says `own`: its own
+// own fan hubs (the part `icue-link-hub`), GET /api/machines also says `own`: its own
 // map, in a slave's shape, as the app reads it from the map's file. The page
 // lists those devices and maps them by the same clicks, pictures and rules,
 // with the machine `own` in each order; the app does such an order on this
@@ -74,6 +74,11 @@ const WORDS = {
     label: 'The other PC\'s case with a ring at every place a fan can sit. Choose a device in the list, then click the ring where it sits.'},
   own: {heading: 'Map this PC\'s lights', pc: 'this PC', has: 'What is on this PC\'s fan hubs',
     label: 'This PC\'s case with a ring at every place a fan can sit. Choose a device in the list, then click the ring where it sits.'}};
+// A word on a kind's lights, said under what to look for while the chosen one is in a place: `bottom`
+// is where its white light goes, in the place's words (bottomWords). A QX screwed on square has no
+// light there: the two nearest stand 15° either side of the line (kinds.py: its first light at 135°,
+// one every 30°), and the white one is the one of the two on its tail's side (machine.split_colour).
+const TIPS = {qx: bottom => `On a QX no light is exactly ${bottom}: the white one should be the one just off the line, on the green tail's side.`};
 
 // ---- the scene --------------------------------------------------------------------
 const viewport = $('viewport');
@@ -285,7 +290,7 @@ function showStatus() {
   const status = $('status');
   let text, state = 'bad';
   if (mine()) [text, state] = ownStatus();
-  else if (!machine) text = ownMeant() ? 'The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named hubs?'
+  else if (!machine) text = ownMeant() ? 'The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named icue-link-hub?'
     : 'No other PC is paired with this one, or the lighting app is not running.';
   else if (!machine.live) text = 'No line to the other PC right now. Is it on?';
   else if (!machine.map) text = 'This PC holds no map of the other PC yet.';
@@ -359,6 +364,8 @@ function showChosen() {
   const place = placed ? machine.drawn.places[d.place] : null;
   $('match').textContent = !d ? '' : !placed ? `It is lit on ${words().pc} now. Click the ring where you see it.`
     : lookFor(d, place);
+  const tip = placed && Object.hasOwn(TIPS, d.kind) ? TIPS[d.kind](bottomWords(place)) : '';
+  $('tip').textContent = tip; $('tip').hidden = !tip;
 }
 // The case, once for each kind; the rings and the devices whenever what was told changes.
 function showScene() {
@@ -531,7 +538,7 @@ async function say(air) {
   if (await order({order: 'air', device: d.name, air}) && facing !== d.facing)
     order({order: 'entry', device: d.name, place: d.place, facing, turn: d.turn, layer: d.layer}, to);
 }
-// How big a fan is: the owner's word, 120 or 140 as its two buttons say, which the viewer keeps
+// How big a fan is: the owner's word, 120, 140 or 200 as its three buttons say, which the viewer keeps
 // for drawing and sends nowhere else (map_order's `size`). Nothing is worked out for it: a fan is
 // a 120 until they say otherwise, and what the buttons show is what the viewer tells back.
 function sayFanSize(size) {

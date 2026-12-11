@@ -53,7 +53,7 @@ import { createSecondFans } from './case-second-fans.js';
 import { createCoolerPainters, createCardPainters } from './case-second-lights.js';
 import { createSecondScreen } from './case-second-screen.js';
 import { CASE_7000D_BODY } from './case-7000d.js';
-import { paintLights, lightWords, lightSwatch, listedLights } from './case-lights.js';
+import { paintLights, lightWords, lightSwatch, listedLights, lightPlaces, placeOf, frameOf } from './case-lights.js';
 import { validLayout } from './fan-layout.js';
 import { DeckPictures, FramePlayout, LiveConnection, MachineLighting, MachineScreen, ViewerActivity, pressWords } from './case-live.js';
 import { HOME_VIEW, ORBIT, viewPose as framedPose } from './case-views.js';
@@ -1498,3 +1498,19 @@ window.addEventListener('pagehide', () => activity.update({pageVisible: false}))
 window.addEventListener('pageshow', () => activity.update({pageVisible: !document.hidden}));
 activity.update({pageVisible: !document.hidden});
 updateStatus();
+
+// ---- for a browser that drives the page ---------------------------------------
+// Where things stand on this page, in its own millimetres, for tools/twin.py map (it
+// asks through tools/twin_shot.mjs): `layout`, whether the lights' layout has come;
+// `lights`, where each light the page draws shows, read off its drawing as it stands
+// (case-lights.js, lightPlaces); `fans`, the middle of each of the twelve fans where
+// the page stands it; `cases`, for each mapped PC that stands here (`own`, this PC in
+// the main place; `second`, the other PC on the desk), the matrix, column by column,
+// that takes its case's own millimetres to the page's. Only read: nothing on the page
+// calls it, and calling it changes and draws nothing.
+window.__case = Object.freeze({places: () => ({
+  layout: lightingLayout !== null,
+  lights: lightPlaces(T, {model, mouse, rams: rack?.sticks, stand, pad, keyboard}, lightingLayout),
+  fans: Object.fromEntries([...fanViews].map(([id, view]) => [id, placeOf(T, view.root)])),
+  cases: Object.fromEntries([['own', ownPc], ['second', second]].filter(([, pc]) => pc).map(([name, pc]) => [name, frameOf(T, pc.root).toArray()])),
+})});
