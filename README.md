@@ -47,7 +47,7 @@ lit. A person looks at it in a browser. An agent looks at it the same way:
   changes for it.
 
 Both draw in Chromium, driven by playwright-core under node: `python3 -m
-ledlab.pictures install` puts the two in a folder of the project's own on the
+orchestratorgb.pc.pictures install` puts the two in a folder of the project's own on the
 PC.
 
 So an agent can design a theme or change one, look at what it made and
@@ -79,20 +79,20 @@ The project is the tools an agent does that with:
   fans' speeds, and answers on a local port. It takes lights and cooling
   only: it never reads or sets a key, a button or a macro.
 - **A driver for each device.** One file that finds a device, lights it and
-  hands it back (`ledlab/<device>.py`).
+  hands it back (`orchestratorgb/devices/<device>.py`; the Stream Deck's in `orchestratorgb/devices/deck/`).
 - **The map.** Where each fan and each light sits in the case, made fan by
   fan with test lights to tell them apart, by clicks on a page
   (`http://127.0.0.1:27602/map`) or by typed commands
-  (`python3 -m ledlab.machine`).
+  (`python3 -m orchestratorgb.map.machine`).
 - **The 3D page and its drawings.** A case, a part or a thing on a desk is
-  one file of geometry in millimetres (`ledlab/case-<thing>.js`), lit from
+  one file of geometry in millimetres (`orchestratorgb/page/case-<thing>.js`), lit from
   the stream the real lights are lit from. A new one is written beside the
   nearest one already made.
 - **Themes.** A theme's look for a mapped PC gives every light its colour
   from the show's time and the light's place in that PC's map
-  (`ledlab/rig_<theme>.py`).
+  (`orchestratorgb/themes/<theme>/look.py`).
 - **The build.** One PC's composition as data, every value checked
-  (`python3 -m ledlab.build`).
+  (`python3 -m orchestratorgb.pc.build`).
 - **The checks.** Every test in a sandbox that cannot reach the real PC, old
   against new byte for byte, the whole app on made-up devices, and the 3D
   page drawn and compared (`tools/verify/`): an agent's change is proven
@@ -100,7 +100,7 @@ The project is the tools an agent does that with:
 
 What has been made with them so far, each driver, kind of fan, case, drawing
 and theme with its file, what it was learned or drawn from and how sure it
-is, is in [docs/PARTS.md](docs/PARTS.md); `python3 -m ledlab.modules` lists
+is, is in [docs/PARTS.md](docs/PARTS.md); `python3 -m orchestratorgb.modules` lists
 it as the code has it. It ships with the project. An agent uses what a PC
 has and takes the rest as patterns.
 
@@ -127,8 +127,9 @@ systemctl --user status rgb-app
 journalctl --user -u rgb-app -f
 ```
 
+[Every page, with what it is for](docs/README.md) ·
 [API and examples](docs/API.md) · [Hardware constraints](docs/HARDWARE.md) ·
-[Viewer API](docs/VIEWER_API.md) · [Engine internals](ledlab/README.md) ·
+[Viewer API](docs/VIEWER_API.md) · [Engine internals](docs/ENGINE.md) ·
 [PSU consumer compatibility](docs/psu-telemetry/INTEGRATION.md) ·
 [Time Warp findings](docs/TIMEWARP.md) ·
 [More than one machine, and anyone's PC](docs/MULTI_MACHINE.md) ·
@@ -151,11 +152,11 @@ or is set to start; a hub service that is still installed is neither started nor
 stopped. While the app lights the mouse, its DPI and sniper buttons rest
 ([docs/HARDWARE.md](docs/HARDWARE.md), "The mouse, lit by the app itself"). Python 3.11+ and Pillow 10–12 are required.
 
-For development, `python3 -m ledlab --no-hardware --port 27601` starts an isolated
+For development, `python3 -m orchestratorgb --no-hardware --port 27601` starts an isolated
 API with temporary settings and unavailable hardware. It never opens devices.
 Use `--state-dir /some/directory` to retain development settings. Stop with Ctrl-C.
 It lists the lights of the parts the `config.json` in its folder names
-(`ledlab/parts.py`): with temporary settings there is no such file and no light.
+(`orchestratorgb/devices/parts.py`): with temporary settings there is no such file and no light.
 For a packaged installation, `pip install .` supplies the `rgb-app` command.
 
 The source service uses the project's actual path; the folder can move if you
@@ -167,7 +168,7 @@ Tests: `python3 tools/verify/check.py` (above). Before changing a scene, a
 look or anything the app draws or sends, `python3 tools/verify/regress.py` proves
 what was meant to stay the same did (HEAD against the working tree, every surface it
 has: `--list` says what each holds).
-The `ledlab/` package contains the engine, adapters and API; `deploy/` contains
+The `orchestratorgb/` package contains the engine, adapters and API; `deploy/` contains
 service installation and the optional boot-time HID permission setup.
 
 ## Thanks and licence

@@ -24,8 +24,8 @@ from unittest import mock
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ledlab import backdrops, gauges      # noqa: E402
-from ledlab.stretch import nearest        # noqa: E402
+from orchestratorgb.devices.deck import backdrops, gauges      # noqa: E402
+from orchestratorgb.engine.stretch import nearest        # noqa: E402
 
 DT = 1 / 18
 CENTER = gauges.CENTERS[1]

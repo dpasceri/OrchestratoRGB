@@ -3,7 +3,7 @@
     .venv\\Scripts\\python.exe tools\\windows\\beat_test.py --out <a file outside the repository> --frames <another>
 
 It proves by a log, not by eye, that the two PCs' lights are together. The two PCs keep one
-clock, the show time (ledlab/beat.py; docs/MULTI_MACHINE.md, "How machines stay in step"). This
+clock, the show time (orchestratorgb/link/beat.py; docs/MULTI_MACHINE.md, "How machines stay in step"). This
 lights the hubs from that clock and from nothing else, and writes down for every frame
 the show time it was drawn for and the show time at which the hub had acknowledged it.
 The difference is how late that frame's light is.
@@ -13,7 +13,7 @@ colour the keeper shows, in full at each whole second of the show time and fadin
 to dark over half a second (`look`). No theme and no map.
 
 **The line** is the one the pairing made: the key file and the master's address are what
-`ledlab/pair.py` kept in this machine's own folder, and this PC listens on its one wired
+`orchestratorgb/link/pair.py` kept in this machine's own folder, and this PC listens on its one wired
 address (`--bind` when it has more than one). A `beatlink.Listener` is started first and
 the first beat is waited for, thirty seconds at most. Until a beat has come no hub is
 touched and the keeper is left running; with no beat this ends there and says what the
@@ -46,7 +46,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
 sys.path.insert(0, str(Path(__file__).resolve().parent))            # the tools beside this one
-from ledlab import beatlink, keeper, linkhub, pair     # noqa: E402
+from orchestratorgb.link import beatlink, pair
+from orchestratorgb.engine import keeper
+from orchestratorgb.devices import linkhub     # noqa: E402
 import frame_test                                       # noqa: E402  (the hub's thread, the waits, the keeper's work)
 
 FADE = 0.5                      # seconds a flash takes to fade to dark
@@ -77,7 +79,7 @@ def line(folder=None, bind=None):
     key_file = pair.leader_key_file(folder)
     leader = pair.kept(key_file)
     if leader is None:
-        raise pair.Wrong(f'this PC holds no pairing (nothing kept beside {key_file}): python -m ledlab.role')
+        raise pair.Wrong(f'this PC holds no pairing (nothing kept beside {key_file}): python -m orchestratorgb.link.role')
     if bind is None:
         found = pair.wired_networks()
         if len(found) != 1:

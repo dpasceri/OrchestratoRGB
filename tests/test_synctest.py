@@ -74,7 +74,7 @@ def popen(self, args, *more, **kwargs):
 
 subprocess.Popen.__init__ = popen
 
-from ledlab import mm700, nightsword, st100
+from orchestratorgb.devices import mm700, nightsword, st100
 
 
 def stand():

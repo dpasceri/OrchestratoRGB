@@ -4,7 +4,7 @@
 // still. Made-up frames only; no browser, network or household data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {machineFrame, MachineLighting} from '../ledlab/case-live.js';
+import {machineFrame, MachineLighting} from '../orchestratorgb/page/case-live.js';
 
 const bytes = list => Buffer.from(list).toString('base64');
 const frame = (machine, key, list) => ({machines: [{machine, key, rgb: bytes(list)}]});

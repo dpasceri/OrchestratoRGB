@@ -20,6 +20,7 @@ name is kept byte for byte as the file system has it, so one that is not UTF-8 i
 still left out of what git is asked for.
 """
 import fnmatch
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -27,8 +28,18 @@ import subprocess
 import sys
 import tomllib
 
+# Where a file of the app is in a tree laid out either way (layout.py beside this file): an item's
+# paths (and skips) match a changed file under any name it has had or came to have, so an item
+# written with the names of before the app's code had folders fires for the files where they are
+# now, and the reverse (an item's incident is a commit of its own time). NEVER is matched by the
+# exact name alone.
+_SPEC = importlib.util.spec_from_file_location('verify_layout', Path(__file__).resolve().with_name('layout.py'))
+app_files = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(app_files)
+
 HERE = 'tools/verify/checklist.toml'
-NEVER = (HERE, 'ledlab/vendor/*', 'THANKS.md', 'docs/REVIEW.md')     # text that names the triggers itself
+NEVER = (HERE, 'ledlab/vendor/*', 'ledlab/page/vendor/*', 'orchestratorgb/page/vendor/*',
+         'THANKS.md')     # text that names the triggers itself (by its exact name: never another's)
 # The files the beat's key, a player's key, the PIN and the pairing are kept in (ledlab/pair.py,
 # ledlab/role.py). A model should never be able to read them.
 SECRET_NAMES = re.compile(r'(^|/)(beat\.key|beat-pin|beat-pairing\.json|role\.json)$|(^|/)players/[^/]+\.key$')
@@ -154,13 +165,18 @@ def _matches(path, globs):
     return any(fnmatch.fnmatchcase(path, glob) for glob in globs)
 
 
+def _named(path, globs):
+    """Whether a changed file matches an item's paths under any name it has had or came to have."""
+    return any(_matches(name, globs) for name in app_files.names(path))
+
+
 def fire(items, change):
     """The items a change fires, each with `because`: the files that fired it."""
     fired = []
     for item in items:
-        files = [p for p in change if not _matches(p, NEVER) and not _matches(p, item['skip'])]
+        files = [p for p in change if not _matches(p, NEVER) and not _named(p, item['skip'])]
         if item['paths']:
-            files = [p for p in files if _matches(p, item['paths'])]
+            files = [p for p in files if _named(p, item['paths'])]
         if not files:
             continue
         because = files

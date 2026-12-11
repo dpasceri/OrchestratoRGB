@@ -6,20 +6,20 @@ has drawn, a thing the 3D page cannot stand on the desk, a theme with no look
 for a mapped PC. Until someone adds it, that part is not lit and not drawn,
 and the rest of the PC works without it ([SETUP.md](../SETUP.md)).
 
-**The list.** `ledlab/known.py` holds every device the project knows by
+**The list.** `orchestratorgb/devices/known.py` holds every device the project knows by
 name, each with its USB ids and marked `added` (the app drives it) or `not
 yet` (the app knows what it is and sends it nothing). `python3 -m
-ledlab.known` prints it kind by kind, and `python3 -m ledlab.found` names
+orchestratorgb.devices.known` prints it kind by kind, and `python3 -m orchestratorgb.pc.found` names
 each `not yet` device it sees plugged into this PC.
 
 **Three places, kept apart.** A module is code in the checkout: a driver, a
 drawing, a kind of fan or of case, a look. One that is not there is made in
 the person's own checkout of the project, under its checks, and is worth
-offering back from there; `python3 -m ledlab.modules` lists the ones there
+offering back from there; `python3 -m orchestratorgb.modules` lists the ones there
 are. How one PC is put together of them is that PC's `build.json`, beside
-its config in the PC's own folder (`ledlab/build.py` says what it holds).
+its config in the PC's own folder (`orchestratorgb/pc/build.py` says what it holds).
 What was said, tried and seen on one PC is that PC's notes, in the folder
-`python3 -m ledlab.notes` prints. No code goes into the PC's folder, and
+`python3 -m orchestratorgb.pc.notes` prints. No code goes into the PC's folder, and
 nothing true of one PC alone goes into the code.
 
 What this project hands on is instructions for an agent, and with them what
@@ -49,20 +49,20 @@ written from how the mousepad was added; nobody has followed them yet.
    repository, and what stays on the PC").
 
 What can do harm stays code with its checks, and is not this page's to
-loosen: the memory bus's lock (`ledlab/ram.py`), a pump's and a fan's floors
-(`ledlab/linkhub.py`), the keyboard's typing interface (`deploy/99-rgb-app.rules`),
+loosen: the memory bus's lock (`orchestratorgb/devices/ram.py`), a pump's and a fan's floors
+(`orchestratorgb/devices/linkhub.py`), the keyboard's typing interface (`deploy/99-rgb-app.rules`),
 the line between PCs.
 
 ## A device on the list as `not yet`
 
-For a device that `python3 -m ledlab.found` named in a line ending
-"docs/ADDING.md says how it is added", or whose row `python3 -m ledlab.known`
+For a device that `python3 -m orchestratorgb.pc.found` named in a line ending
+"docs/ADDING.md says how it is added", or whose row `python3 -m orchestratorgb.devices.known`
 prints as `not yet`. Nobody who built the project owns one, so nothing was
 written for it ahead of time: a device the project knows has either its
 driver or these instructions. These are the instructions, in
 order; each step needs only the ones before it.
 
-1. **Find its row** in `python3 -m ledlab.known`. It gives the device's name,
+1. **Find its row** in `python3 -m orchestratorgb.devices.known`. It gives the device's name,
    its USB ids and, as its last word, a folder. A device that works through a
    wireless receiver has a row for the receiver, which is what `/sys` shows,
    and a row of its own with no USB ids that names the receiver's folder: both
@@ -115,9 +115,9 @@ order; each step needs only the ones before it.
    for lighting commands starts with a maker's own page (06 xx FF); a mouse,
    a keyboard or a media control starts 05. Hold that against what the source
    says.
-5. **Write the one file that speaks to it, `ledlab/<device>.py`, with its
-   tests first.** Read two as the pattern: `ledlab/mm700.py`, which has every
-   guard, and `ledlab/st100.py`, the smallest, written before the guards
+5. **Write the one file that speaks to it, `orchestratorgb/devices/<device>.py`, with its
+   tests first.** Read two as the pattern: `orchestratorgb/devices/mm700.py`, which has every
+   guard, and `orchestratorgb/devices/st100.py`, the smallest, written before the guards
    were the rule. A new file has mm700.py's shape:
    - the device is found in `/sys` by its two USB ids and the interface's
      number, never by a node's name, which changes between starts;
@@ -139,15 +139,15 @@ order; each step needs only the ones before it.
      every re-plug);
    - run as a command, the file says what the PC says of the device and
      opens nothing, and with `show` it lights the device for some seconds
-     and hands it back, as `python3 -m ledlab.mm700` does for the pad.
+     and hands it back, as `python3 -m orchestratorgb.devices.mm700` does for the pad.
 
    The tests stand up a made-up device in a folder of their own
    (`tests/test_mm700.py`, `MadeUpPC`: a made-up `/sys`, `/dev` and `/proc`),
    so every byte the file would send is known before a real device gets one.
 6. **Give it its place in the app.** The first row of the table under "Where
    each kind of thing goes" names every file: the part on the shelf
-   (`ledlab/parts.py`, after the last part that brings lights), how it is
-   found (`USB` in `ledlab/found.py`), its worker in the engine, the
+   (`orchestratorgb/devices/parts.py`, after the last part that brings lights), how it is
+   found (`USB` in `orchestratorgb/pc/found.py`), its worker in the engine, the
    description of its lights, and a fake of it for the whole-app check.
 7. **Add the one line for its node** to `deploy/99-rgb-app.rules`: the app's
    group may write the one interface, and nothing else of the device is
@@ -170,12 +170,12 @@ order; each step needs only the ones before it.
    device's own lighting is back. Write "seen" only for what they said. What
    is true of every unit of the part goes into the pages; the person's
    words, the day and what was seen on their PC go into that PC's notes, in
-   the folder `python3 -m ledlab.notes` prints ([AGENTS.md](../AGENTS.md),
+   the folder `python3 -m orchestratorgb.pc.notes` prints ([AGENTS.md](../AGENTS.md),
    "What goes in the repository, and what stays on the PC").
-10. **Tick the row over.** In `ledlab/known.py` the row gets the part's name
+10. **Tick the row over.** In `orchestratorgb/devices/known.py` the row gets the part's name
     after its folder, as the rows that are `added` have theirs, and
     `tests/test_known.py` holds that the name is a real part. From then on
-    `python3 -m ledlab.found` finds the part and no longer names the device
+    `python3 -m orchestratorgb.pc.found` finds the part and no longer names the device
     as not added. The device gets its row in [PARTS.md](PARTS.md), with what
     was seen and what was only read.
 
@@ -183,10 +183,10 @@ order; each step needs only the ones before it.
 
 A person says which case their PC is in, and where the project does not have
 that case yet, their agent makes it from the two that are there.
-`python3 -m ledlab.machine cases` lists the ones it has. A case is two
+`python3 -m orchestratorgb.map.machine cases` lists the ones it has. A case is two
 things, and the first alone is enough for the map and the lights.
 
-**1. Its places for a fan**, in `CASES` in `ledlab/kinds.py`, with a line of
+**1. Its places for a fan**, in `CASES` in `orchestratorgb/map/kinds.py`, with a line of
 words for it in `ABOUT` beside it.
 
 - A place is where the middle of a fan sits, in millimetres, and which way is
@@ -204,30 +204,30 @@ words for it in `ABOUT` beside it.
   and `plain`, a box of rows on one step.
 - Where another PC leads this one, the entry goes into both PCs' checkouts: a
   master places a slave's lights by the places it has itself for the case
-  the slave's map names (`ledlab/rig.py`), and a case it does not have gets
+  the slave's map names (`orchestratorgb/themes/rig.py`), and a case it does not have gets
   none there.
 
-With the entry in, `python3 -m ledlab.machine case NAME` sets it and
-`python3 -m ledlab.machine places` shows it, and from then on the map, the
+With the entry in, `python3 -m orchestratorgb.map.machine case NAME` sets it and
+`python3 -m orchestratorgb.map.machine places` shows it, and from then on the map, the
 themes' looks and the mapper's page have each fan at its real place in that
 case. Until the case also has a drawing, the pages stand the PC in the plain
 box: the mapper's page with its rings at the case's own places, in or out of
 the box, and the 3D page with each fan on its side and in its turn.
 
-**2. Its drawing**, `ledlab/case-<name>.js`, made as any drawing is (below),
-with the same places as `ledlab/kinds.py` has (`tests/test_machine.py` holds
+**2. Its drawing**, `orchestratorgb/page/case-<name>.js`, made as any drawing is (below),
+with the same places as `orchestratorgb/map/kinds.py` has (`tests/test_machine.py` holds
 the plain case's two alike; a new case gets the same short test).
 
-- `ledlab/case-plain.js` is the smallest pattern: a frame, a pane and holed
+- `orchestratorgb/page/case-plain.js` is the smallest pattern: a frame, a pane and holed
   sides from one size and rows of places. For most towers a copy of it with
   the case's own size and places is most of the work.
-- `ledlab/case-7000d.js` is a traced one: its top says what is traced from
+- `orchestratorgb/page/case-7000d.js` is a traced one: its top says what is traced from
   the maker's pictures and what is an estimate.
 - The mapper's page has a table of the cases it has a drawing of: `CASES` in
-  `ledlab/machine-map.js`. A new drawing is a line there.
+  `orchestratorgb/page/machine-map.js`. A new drawing is a line there.
 - The 3D page stands a mapped PC in one drawn case or in the plain box
   (`secondCaseDrawing`, `SECOND_PC_TABS` and `createMappedPC` in
-  `ledlab/case-second-pc.js`). A further drawn case there is a change to that
+  `orchestratorgb/page/case-second-pc.js`). A further drawn case there is a change to that
   code, not a line in a table: read the file's top first, and draw every tab
   old against new when it is done (`python3 tools/verify/page.py compare`).
 
@@ -246,13 +246,17 @@ nothing limits how many.
   `python3 tools/twin.py look` is the drawn PC to paint on, which gives
   pictures back and changes no real light. Then the person sees it on the
   real PC and says what they see.
-- **Its look for a mapped PC** is `ledlab/rig_<theme>.py`: a class `Look`,
+- **Its look for a mapped PC** is `orchestratorgb/themes/<theme>/look.py`: a class `Look`,
   handed every light with its place in that PC's map (the table below; the
-  top of `ledlab/rig.py` is the whole agreement). Its name goes into `THEMES`
-  in `ledlab/rig.py`: only a name in that table is ever loaded. Where PCs
+  top of `orchestratorgb/themes/rig.py` is the whole agreement). Its name goes into `THEMES`
+  in `orchestratorgb/themes/rig.py`: only a name in that table is ever loaded. Where PCs
   keep time together, each PC's checkout has the file and the name.
 - **Its scene for the lights the engine paints itself** is a class in
-  `SCENES` in `ledlab/anims.py`, which the API picks by name.
+  `SCENES` in `orchestratorgb/themes/anims.py`, which the API picks by name.
+- **Its folder**, `orchestratorgb/themes/<theme>/`, holds what is the theme's alone, each
+  file named for its job as in the three that are there; it has an empty
+  `__init__.py`, and `pyproject.toml` names it among the packages and its
+  pictures as its data (`tests/test_packaging.py` says what is missing).
 - **What else shows a theme** keeps the theme's name in a list of its own:
   the deck's key pictures, the keyboard's looks, the backdrops, the screen
   saver's scenes, a cooler screen's pictures ([PARTS.md](PARTS.md), "Themes
@@ -267,18 +271,18 @@ page.
 A drawing is a module like a driver, and is made the same way: in the
 person's own checkout, under the checks.
 
-- **Its file** is `ledlab/case-<thing>.js`: geometry alone, no page, network
+- **Its file** is `orchestratorgb/page/case-<thing>.js`: geometry alone, no page, network
   or device, in the page's millimetres (+X toward the case's front, +Y up, +Z
   toward its glass) or in a frame of its own that its top names. It is traced
   from its maker's own pictures and drawings (below, "A drawing is traced,
   not imagined"), and its top comment says what is traced from what and what
   is an estimate. It gives what the drawings beside it give:
-  `ledlab/case-antenna.js` gives its builder (`createCaseAntenna`), its size
+  `orchestratorgb/page/case-antenna.js` gives its builder (`createCaseAntenna`), its size
   (`ANTENNA_DIMENSIONS`), where it stands (`ANTENNA_POSE`) and its card
   (`ANTENNA_INFO`, and `antennaStatus` for what the card says of it now); a
   lit thing also paints its lights from the stream (`paintCaseStand` in
-  `ledlab/case-stand.js`).
-- **Its name** goes on the shelf of drawings, `ledlab/drawings.py`: in
+  `orchestratorgb/page/case-stand.js`).
+- **Its name** goes on the shelf of drawings, `orchestratorgb/page/drawings.py`: in
   `BROUGHT` where a part brings it, in `SHELF` with what it `needs` where the
   app lights nothing of it. The page's own files take the same name, as
   [AGENTS.md](../AGENTS.md), "Anyone's PC: what the app knows for sure, and
@@ -289,9 +293,9 @@ person's own checkout, under the checks.
   desk takes its spot and its turn from the PC's build (`ANTENNA_POSE` is the
   build's `poses` for the antenna), or has them worked out from another
   thing's and the build's `distances`; which card a slot holds is the build's
-  `cards`. A new spot is a new name in a part of the build: `ledlab/build.py`
-  says what each name is, `ledlab/sample-build.json` has a value for each,
-  and `ledlab/case-build.js` is the page's copy of the sample, as
+  `cards`. A new spot is a new name in a part of the build: `orchestratorgb/pc/build.py`
+  says what each name is, `orchestratorgb/pc/sample-build.json` has a value for each,
+  and `orchestratorgb/page/case-build.js` is the page's copy of the sample, as
   `fan_map.build_module` writes it. The person's own numbers go into their
   PC's `build.json` ([SETUP.md](../SETUP.md), step 12).
 - **Its entry** goes into [PARTS.md](PARTS.md): what it is, its file, what it
@@ -316,14 +320,14 @@ person's own checkout, under the checks.
 - **Then the real one, with the person looking.** The fans' channels were
   found by lighting one fan red at a time. The headset stand's nine lights
   were confirmed one by one, "a bright red over dim white"
-  (`ledlab/st100.py`). The keyboard's frame was settled by photos of test
+  (`orchestratorgb/devices/st100.py`). The keyboard's frame was settled by photos of test
   frames.
 - **A drawing is traced, not imagined.** Each model is traced from its
   maker's own pictures and drawings, laid over them through a fitted camera,
   and then checked again by an agent that had only the pictures and flagged
   the differences. A maker's product picture is not flat: it is taken from a
   meter away, so a part set back shows smaller. Each model's top comment says
-  what is traced and what is an estimate (`ledlab/case-7000d.js`).
+  what is traced and what is an estimate (`orchestratorgb/page/case-7000d.js`).
 - **Each line says how sure it is**: seen, measured, or built from a reading
   ([PARTS.md](PARTS.md) has the words). A part built from a reading is said
   to be that, until a person has seen it.
@@ -332,11 +336,11 @@ person's own checkout, under the checks.
 
 | The thing | Where it goes | Read as the pattern | What the checks ask |
 | --- | --- | --- | --- |
-| A device the app lights | The one file that speaks to it, `ledlab/<device>.py`: find it, open it, `send(payload)`, `close(restore)`. Its name, lights and one-line description on the shelf, `ledlab/parts.py`, after the last part that brings lights. How it is found without touching it, in `ledlab/found.py`. Its place in the engine (`engine.Peripheral`) and its lights' description (`ledlab/lighting_layout.py`). On Linux a line for its node in `deploy/99-rgb-app.rules`. | `ledlab/st100.py`, the smallest: software mode, nine colours, back to its own lighting | `tests/test_parts.py` and `tests/test_found.py` hold the shelf and the finding. `tests/test_loads_anywhere.py`: the file loads on a PC without the device, and on Windows. The whole app on fake devices needs a fake of it in `tools/verify/fakes.py`, in a commit of its own before the device's. `python3 tools/verify/regress.py` holds the bytes a driver sends. A row in [PARTS.md](PARTS.md) |
-| A kind of fan, cooler or pump on a hub | What the hub calls it, its lights and whether it is a pump: `KINDS` in `ledlab/linkhub.py`. Its rings of lights for the map: `KINDS` and `OF_HUB` in `ledlab/kinds.py` | `qx` in `ledlab/kinds.py`, which is seen; `rx` there, which says what nobody has seen | `tests/test_linkhub.py`, `tests/test_machine.py`. A pump keeps its floor: an unknown model of a known kind is taken for that kind "so that a pump is never missed" |
-| A case ("A case", above) | Its places for a fan, in millimetres, and which way is out at each: `CASES` and `ABOUT` in `ledlab/kinds.py`. Its model for the pages, `ledlab/case-<name>.js`, with the same places | `ledlab/case-plain.js`, the smallest; `ledlab/case-7000d.js`, a traced one | `tests/test_machine.py` holds the plain case's model and places alike (a new case gets the same short test); `tests/test_case_plain.mjs` |
-| A drawing for the 3D page | The model, `ledlab/case-<thing>.js`. Its name on the shelf of drawings, `ledlab/drawings.py`: in `BROUGHT` when a part brings it, in `SHELF` with what it `needs` when the app lights nothing of it. The same name in the page's own list, `DRAWS` in `ledlab/case-desk.js`. How it is found, in `found.look_drawn` | `ledlab/case-stand.js` for a lit thing on the desk; `ledlab/case-antenna.js` for one that is only drawn | `tests/test_drawings.py`, `tests/test_found_drawn.py`, `tests/test_case_desk.mjs`. A new part is built in its own guard: one that cannot be built is left out and the rest of the page stands. `python3 tools/verify/page.py compare` draws every tab, old against new. A maker's name or mark on it goes into [MARKS.md](MARKS.md) |
-| A theme's look for a mapped PC | A class `Look` in `ledlab/rig_<theme>.py`: it is handed every light with its place in that PC's map and gives the colours for a show time. `ledlab/rig.py`'s top is the whole agreement | `ledlab/rig_beads.py` | `tests/test_rig_beads.py` and `tests/test_prop_looks.py`: a colour comes only from the show time and where the light is. No dice while it runs, no memory between frames. A theme with no look, and a look that fails, show the plain picture: nothing goes dark |
+| A device the app lights | The one file that speaks to it, `orchestratorgb/devices/<device>.py`: find it, open it, `send(payload)`, `close(restore)`. Its name, lights and one-line description on the shelf, `orchestratorgb/devices/parts.py`, after the last part that brings lights. How it is found without touching it, in `orchestratorgb/pc/found.py`. Its place in the engine (`engine.Peripheral`) and its lights' description (`orchestratorgb/map/lighting_layout.py`). On Linux a line for its node in `deploy/99-rgb-app.rules`. | `orchestratorgb/devices/st100.py`, the smallest: software mode, nine colours, back to its own lighting | `tests/test_parts.py` and `tests/test_found.py` hold the shelf and the finding. `tests/test_loads_anywhere.py`: the file loads on a PC without the device, and on Windows. The whole app on fake devices needs a fake of it in `tools/verify/fakes.py`, in a commit of its own before the device's. `python3 tools/verify/regress.py` holds the bytes a driver sends. A row in [PARTS.md](PARTS.md) |
+| A kind of fan, cooler or pump on a hub | What the hub calls it, its lights and whether it is a pump: `KINDS` in `orchestratorgb/devices/linkhub.py`. Its rings of lights for the map: `KINDS` and `OF_HUB` in `orchestratorgb/map/kinds.py` | `qx` in `orchestratorgb/map/kinds.py`, which is seen; `rx` there, which says what nobody has seen | `tests/test_linkhub.py`, `tests/test_machine.py`. A pump keeps its floor: an unknown model of a known kind is taken for that kind "so that a pump is never missed" |
+| A case ("A case", above) | Its places for a fan, in millimetres, and which way is out at each: `CASES` and `ABOUT` in `orchestratorgb/map/kinds.py`. Its model for the pages, `orchestratorgb/page/case-<name>.js`, with the same places | `orchestratorgb/page/case-plain.js`, the smallest; `orchestratorgb/page/case-7000d.js`, a traced one | `tests/test_machine.py` holds the plain case's model and places alike (a new case gets the same short test); `tests/test_case_plain.mjs` |
+| A drawing for the 3D page | The model, `orchestratorgb/page/case-<thing>.js`. Its name on the shelf of drawings, `orchestratorgb/page/drawings.py`: in `BROUGHT` when a part brings it, in `SHELF` with what it `needs` when the app lights nothing of it. The same name in the page's own list, `DRAWS` in `orchestratorgb/page/case-desk.js`. How it is found, in `found.look_drawn` | `orchestratorgb/page/case-stand.js` for a lit thing on the desk; `orchestratorgb/page/case-antenna.js` for one that is only drawn | `tests/test_drawings.py`, `tests/test_found_drawn.py`, `tests/test_case_desk.mjs`. A new part is built in its own guard: one that cannot be built is left out and the rest of the page stands. `python3 tools/verify/page.py compare` draws every tab, old against new. A maker's name or mark on it goes into [MARKS.md](MARKS.md) |
+| A theme's look for a mapped PC | A class `Look` in `orchestratorgb/themes/<theme>/look.py`: it is handed every light with its place in that PC's map and gives the colours for a show time. `orchestratorgb/themes/rig.py`'s top is the whole agreement | `orchestratorgb/themes/beads/look.py` | `tests/test_rig_beads.py` and `tests/test_prop_looks.py`: a colour comes only from the show time and where the light is. No dice while it runs, no memory between frames. A theme with no look, and a look that fails, show the plain picture: nothing goes dark |
 
 ## The steps, for any of them
 
@@ -347,10 +351,10 @@ steps in full.
    them: looking at lights, a photo, a yes before each first write.
 2. Read the pattern file's top, and the page of the device that was learned
    the same way.
-3. For a device: `python3 -m ledlab.found` and what `/sys` says, first. For
+3. For a device: `python3 -m orchestratorgb.pc.found` and what `/sys` says, first. For
    something on a hub: the app shows it as kind `other`
    (`curl -s http://127.0.0.1:27600/v1/own`, and "found:" in `keeper.log`).
-   The hub's own numbers for it come from `python3 -m ledlab.linkhub ask`,
+   The hub's own numbers for it come from `python3 -m orchestratorgb.devices.linkhub ask`,
    which prints "not known to this file" beside them. A hub answers that
    only for some minutes after a program has driven it, so stop the app and
    ask at once; a hub that has been driving itself says only its firmware.
@@ -363,9 +367,9 @@ steps in full.
    as a row in [PARTS.md](PARTS.md). The person's words and the day go into
    that PC's notes.
 7. A new part's name goes into that PC's `config.json` by hand
-   (`python3 -m ledlab.config check`), or `python3 -m ledlab.found` learns to
+   (`python3 -m orchestratorgb.pc.config check`), or `python3 -m orchestratorgb.pc.found` learns to
    find it. Where it stands on that PC, and what it is called there, go into
-   that PC's `build.json` (`python3 -m ledlab.build` says whether it is
+   that PC's `build.json` (`python3 -m orchestratorgb.pc.build` says whether it is
    whole).
 
 [AGENTS.md](../AGENTS.md) holds the project's rules for whoever changes it.

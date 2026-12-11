@@ -29,11 +29,16 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ledlab import anims, beat, engine, follow, kb_looks, kinds, looks, rig, state
-from ledlab import rig_beads_screen, rig_ember_screen, rig_firefly_screen
-from ledlab.controls import Dials
-from ledlab.engine import DESK_LIGHTS, Frame, desk_hooks
-from ledlab.linkmap import STRAND_LEN
+from orchestratorgb.themes import anims, kb_looks, looks, rig
+from orchestratorgb.engine import engine, state
+from orchestratorgb.link import beat, follow
+from orchestratorgb.map import kinds
+from orchestratorgb.themes.beads import cooler_screen as rig_beads_screen
+from orchestratorgb.themes.ember import cooler_screen as rig_ember_screen
+from orchestratorgb.themes.firefly import cooler_screen as rig_firefly_screen
+from orchestratorgb.devices.deck.controls import Dials
+from orchestratorgb.engine.engine import DESK_LIGHTS, Frame, desk_hooks
+from orchestratorgb.map.linkmap import STRAND_LEN
 from tests.props import Gen, booleans, colours, floats, forall, ints, just, lists, one_of, sampled, steps, times, tuples
 
 
@@ -343,7 +348,7 @@ class BeadsGatherProps(unittest.TestCase):
     where the light is" (rig.py): a cooler, a QX lying flat right over it (the eave) and another
     flat QX along the top. A light of that other QX asked alone was not the one the whole machine
     shows while a bead gathers (at show time 0.5 its first light was (2.9, 209.2, 252.9) alone
-    and (4.5, 191.1, 252.9) in the whole machine); so rig_beads.Look.frame draws the radiator's
+    and (4.5, 191.1, 252.9) in the whole machine); so beads.look.Look.frame draws the radiator's
     run whenever any of the radiator is asked. Twenty show times: a bead gathers at about two in
     five."""
     TOLD = {'case': '7000d', 'devices': [device('AB12-1', 'qx', 34, 'top-1', 'in', 16, 'inner'),
@@ -396,7 +401,7 @@ class ScreenPickerProps(unittest.TestCase):
 
 
 class KeyboardProps(unittest.TestCase):
-    """ledlab/README.md: the keyboard is drawn only when something reads it, "so render_kb is
+    """docs/ENGINE.md: the keyboard is drawn only when something reads it, "so render_kb is
     not called every frame: a look is worked out from the time handed in and the scene's own
     state, never added up from one call to the next". Two scenes made alike are drawn through
     the same frames; one draws its keyboard every frame, the other on some of them only. Where

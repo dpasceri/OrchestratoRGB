@@ -23,7 +23,7 @@ class Rules(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix='rules-test-'))
         self.git('init', '-q', '-b', 'main')
-        self.write('ledlab/net.py', 'HOST = "127.0.0.1"\n')
+        self.write('orchestratorgb/net.py', 'HOST = "127.0.0.1"\n')
         self.git('add', '-A')
         self.git('commit', '-qm', 'base')
 
@@ -43,10 +43,12 @@ class Rules(unittest.TestCase):
 
     def test_key_files_and_key_blocks_stop(self):
         self.write('state/beat.key', 'x\n')
-        self.write('ledlab/k.py', f'K = """{KEY_BLOCK}"""\n')
+        self.write('orchestratorgb/page/vendor/three/beat.key', 'x\n')
+        self.write('orchestratorgb/k.py', f'K = """{KEY_BLOCK}"""\n')
         found = self.found()
         self.assertIn(('no-keys-in-git', 'stop', 'state/beat.key'), found)
-        self.assertIn(('no-keys-in-git', 'stop', 'ledlab/k.py'), found)
+        self.assertIn(('no-keys-in-git', 'stop', 'orchestratorgb/page/vendor/three/beat.key'), found)
+        self.assertIn(('no-keys-in-git', 'stop', 'orchestratorgb/k.py'), found)
 
 
 class TheirOwnText(unittest.TestCase):

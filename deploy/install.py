@@ -13,7 +13,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from ledlab.state import State, STATE_DIR
+from orchestratorgb.engine.state import State, STATE_DIR
 
 UNITS = Path.home() / '.config/systemd/user'
 APPLICATIONS = Path.home() / '.local/share/applications'

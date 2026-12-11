@@ -84,6 +84,12 @@ import time
 import traceback
 import zlib
 
+# Where a file of the app is in a tree laid out either way (layout.py beside this file), loaded
+# by its path: a side's Python has the tree, not this folder, on its path.
+_SPEC = importlib.util.spec_from_file_location('verify_layout', Path(__file__).resolve().with_name('layout.py'))
+app_files = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(app_files)
+
 FRAMES = 2000               # light frames a surface draws (--frames)
 DT = 1 / 36                 # seconds from one light frame to the next, as tools/regress.py has always stepped
 LOOK_STEP = 0.173           # seconds of show time between two frames of a look over minutes: 2,000 cover 346 s
@@ -449,7 +455,8 @@ def app(*names):
             if name not in Side.needs:
                 raise HarnessError(f'the surface draws ledlab/{name} without naming it among its needs')
     flat = Side.flat
-    return [importlib.import_module(name if flat else f'ledlab.{name}') for name in names]
+    return [importlib.import_module(name if flat else (app_files.module(Side.root, name) or f'{Side.package}.{name}'))
+            for name in names]
 
 
 def install(module, name, value):
@@ -462,6 +469,8 @@ def install(module, name, value):
 class Side:
     flat = False                # the tree is a ledlab folder of plain modules (tools/regress.py takes those)
     needs = None                # the modules the surface being drawn may ask for
+    root = None                 # the tree a side draws from
+    package = 'ledlab'          # its app folder's name (app_files.PACKAGES)
 
 
 def worker(argv):
@@ -476,7 +485,8 @@ def worker(argv):
     started = time.process_time()
     try:
         root = os.path.abspath(root)
-        Side.flat = not os.path.isfile(os.path.join(root, 'ledlab', '__init__.py'))
+        Side.root, Side.package = root, app_files.package(root) or 'ledlab'
+        Side.flat = app_files.package(root) is None
         sys.path[:0] = [root]
         os.chdir(folder)
         _take_the_clock()
@@ -495,7 +505,7 @@ def worker(argv):
             missing = [m for m in needs if m not in ('anims', 'engine') or importlib.util.find_spec(m) is None]
         else:
             Side.needs = frozenset(surface.needs) | frozenset(surface.optional)
-            missing = [m for m in surface.needs if importlib.util.find_spec(f'ledlab.{m}') is None]
+            missing = [m for m in surface.needs if app_files.module(root, m) is None]
         if missing:
             out.send(('absent', 'has no ' + ', '.join(f'ledlab/{m.replace(".", "/")}' for m in missing)))
             return 0
@@ -584,7 +594,7 @@ def own_mouse(nightsword):
 
 
 def _no_hub():
-    if importlib.util.find_spec('stage' if Side.flat else 'ledlab.stage') is not None:
+    if (importlib.util.find_spec('stage') if Side.flat else app_files.module(Side.root, 'stage')) is not None:
         return None
     return "has no way of its own to the fans' hub (no ledlab/stage)"
 
@@ -1189,7 +1199,7 @@ def draw_pad_keys(out, shard, frames):
             for label in pad_keys.LABELS:
                 out.image(pad_keys.picture(style, label), label)
         elif channel.endswith(' signs'):
-            family = importlib.import_module(f'{pad_keys.__name__}.{style}')
+            family = importlib.import_module(app_files.module(Side.root, f'pad_keys.{style}'))
             for label in pad_keys.LABELS:
                 out.image(family.sign(label), label)
         elif channel == 'plain':
@@ -3378,11 +3388,17 @@ def git_tree(path):
 
 
 def tree_root(path):
-    """A folder to compare: one that holds ledlab/ (or a ledlab folder itself)."""
+    """A folder to compare: one that holds the app's folder (ledlab/, or orchestratorgb/ in a
+    tree that gave it the project's name), or that folder itself."""
     path = Path(path).resolve()
-    if path.name == 'ledlab' and not (path / 'ledlab').is_dir():
+    if path.name in app_files.PACKAGES and not (path / path.name).is_dir():
         return path.parent if (path / '__init__.py').is_file() else path
     return path
+
+
+def holds_app(root):
+    """Whether the folder `root` holds the app's folder under one of its names."""
+    return any((Path(root) / name).is_dir() for name in app_files.PACKAGES)
 
 
 def export(repo, revision, into, workers=1):
@@ -3390,11 +3406,13 @@ def export(repo, revision, into, workers=1):
     writes no bytecode, into a tree it did not make least of all): (its root, its short name)."""
     import compileall
     short = _git(repo, 'rev-parse', '--short', f'{revision}^{{commit}}')
-    data = _git(repo, 'archive', '--format=tar', short, '--', 'ledlab', binary=True)
+    listed = _git(repo, 'ls-tree', '--name-only', short).split()
+    name = next((name for name in reversed(app_files.PACKAGES) if name in listed), app_files.PACKAGES[0])
+    data = _git(repo, 'archive', '--format=tar', short, '--', name, binary=True)
     into.mkdir(parents=True)
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         archive.extractall(into, filter='data')
-    compileall.compile_dir(into / 'ledlab', quiet=1, workers=workers)
+    compileall.compile_dir(into / name, quiet=1, workers=workers)
     return into, short
 
 
@@ -4001,11 +4019,11 @@ def main(argv=None, say=print):
     started = time.monotonic()
     here = Path(__file__).resolve()
     new_root = tree_root(args.new) if args.new else (git_tree(Path.cwd()) or here.parents[2])
-    if not (new_root / 'ledlab').is_dir():
+    if not holds_app(new_root):
         say(f'regress: {new_root} holds no ledlab folder')
         return 2
     old_folder = Path(args.old).is_dir()
-    if old_folder and not (tree_root(args.old) / 'ledlab').is_dir():
+    if old_folder and not holds_app(tree_root(args.old)):
         say(f'regress: {tree_root(args.old)} holds no ledlab folder')
         return 2
     working = git_tree(new_root) == new_root

@@ -64,11 +64,11 @@ class Sweep(unittest.TestCase):
 
     def test_a_home_networks_address_stops_everywhere_and_a_public_one_is_asked_only_in_a_doc(self):
         self.write('tests/test_x.py', f'FAKE = "{AT_HOME}"\nNAMES = "{ON_THE_INTERNET}"\n')
-        self.write('ledlab/net.py', f'# the player is at {AT_HOME}.\n')
+        self.write('orchestratorgb/net.py', f'# the player is at {AT_HOME}.\n')
         self.write('docs/x.md', f'Drivers {ON_THE_INTERNET} are installed.\nThe router is {AT_HOME}\n')
         self.write('notes.txt', f'version {ON_THE_INTERNET}\n')
         self.assertEqual(self.found(), [('real-address', 'ask', 'docs/x.md', 1), ('real-address', 'stop', 'docs/x.md', 2),
-                                        ('real-address', 'stop', 'ledlab/net.py', 1), ('real-address', 'ask', 'notes.txt', 1),
+                                        ('real-address', 'ask', 'notes.txt', 1), ('real-address', 'stop', 'orchestratorgb/net.py', 1),
                                         ('real-address', 'stop', 'tests/test_x.py', 1),
                                         ('real-address', 'stop', 'tests/test_x.py', 2)])
         said = sweep.check(self.root)
@@ -108,7 +108,7 @@ class Sweep(unittest.TestCase):
     def test_a_home_folder_with_a_name_in_it_stops_and_the_made_up_one_does_not(self):
         linux, windows, mac = '/home/' + 'alex/Desktop/RGB', 'C:\\Users\\' + 'alex\\rgb', '/Users/' + 'alex'
         self.write('tests/test_x.py', f'A = "{linux}"\nB = r"{windows}"\nC = "{mac}"\n'
-                                      'D = "/home/owner/RGB/ledlab/anims.py"\nE = "C:\\\\Users\\\\owner"\n'
+                                      'D = "/home/owner/RGB/orchestratorgb/themes/anims.py"\nE = "C:\\\\Users\\\\owner"\n'
                                       'F = "/tmp/t-1/home/x.json"\nG = "C:/Users/..."\nH = "/home/$USER/x"\nI = "~/home/thing"\n')
         self.assertEqual(self.found(), [('home-folder', 'stop', 'tests/test_x.py', n) for n in (1, 2, 3)])
 
@@ -116,9 +116,9 @@ class Sweep(unittest.TestCase):
         token = 'gh' + 'p_' + 'a1B2' * 9
         web = 'ey' + 'J' + 'hbGciOiJIUzI1NiIsInR5cCI6' + '.' + 'ey' + 'J' + 'zdWIiOiIxMjM0NTY3ODkw' + '.' + 'abcdefghijk'
         an_id = '-'.join(('01234567', '89ab', '4def', '8123', '456789abcdef'))
-        self.write('ledlab/x.py', f'A = "{token}"\nB = "{web}"\nC = "{an_id}"\nD = "ghp_short"\n')
-        self.assertEqual(self.found(), [('token', 'stop', 'ledlab/x.py', 1), ('token', 'stop', 'ledlab/x.py', 2),
-                                        ('an-id', 'ask', 'ledlab/x.py', 3)])
+        self.write('orchestratorgb/x.py', f'A = "{token}"\nB = "{web}"\nC = "{an_id}"\nD = "ghp_short"\n')
+        self.assertEqual(self.found(), [('token', 'stop', 'orchestratorgb/x.py', 1), ('token', 'stop', 'orchestratorgb/x.py', 2),
+                                        ('an-id', 'ask', 'orchestratorgb/x.py', 3)])
 
     def test_a_picture_with_notes_of_its_own_stops(self):
         self.write('plain.jpg', b'\xff\xd8' + JFIF + END)
@@ -159,7 +159,7 @@ class Sweep(unittest.TestCase):
 
     def test_a_file_that_is_no_text_is_asked_about_and_three_js_and_a_keys_file_are_passed_over(self):
         self.write('tools/blob.bin', b'\xff\xfe\x00\x01' + AT_HOME.encode())
-        self.write('ledlab/vendor/three/x.js', f'const A = "{AT_HOME}";\n')
+        self.write('orchestratorgb/page/vendor/three/x.js', f'const A = "{AT_HOME}";\n')
         self.write('state/beat.key', AT_HOME + '\n')            # by its name alone: never opened here
         self.assertEqual(self.found(), [('not-read', 'ask', 'tools/blob.bin', None)])
 

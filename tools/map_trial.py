@@ -2,7 +2,7 @@
 
     python3 tools/map_trial.py                 then open the page it names
     python3 tools/map_trial.py --seconds 60
-    python3 tools/map_trial.py --case plain    the made-up slave in a case nobody has drawn (ledlab/kinds.py)
+    python3 tools/map_trial.py --case plain    the made-up slave in a case nobody has drawn (orchestratorgb/map/kinds.py)
     python3 tools/map_trial.py --own alone     a made-up PC on its own whose hubs the app drives: the page maps the PC it runs on
     python3 tools/map_trial.py --own master    ... that PC leading the made-up slave as well: the page maps either
 
@@ -23,7 +23,7 @@ is the real one too, and shorter: page -> viewer -> app -> this PC's own machine
 -> its two files. It goes on no line; with `alone` none is even made. At the end this
 says what that map holds.
 
-For agents changing the mapper (ledlab/machine-map.js, fan_map.py, map_order.py,
+For agents changing the mapper (orchestratorgb/page/machine-map.js, fan_map.py, map_order.py,
 leading.py, beatlink.py, machine.py, ownshow.py): this is how to see a change work
 before a real slave, or a real hub, is asked. docs/MULTI_MACHINE.md, "The map over the
 line".
@@ -37,11 +37,13 @@ import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))        # the repository
-from ledlab import beat, beatlink, leading, machine, ownshow      # noqa: E402
-from ledlab.api import AppAPI, Server as AppServer      # noqa: E402
-from ledlab.fan_map import Server as ViewerServer      # noqa: E402
-from ledlab.state import State      # noqa: E402
-from ledlab.telemetry import Telemetry      # noqa: E402
+from orchestratorgb.link import beat, beatlink, leading
+from orchestratorgb.engine import ownshow
+from orchestratorgb.map import machine      # noqa: E402
+from orchestratorgb.engine.api import AppAPI, Server as AppServer      # noqa: E402
+from orchestratorgb.page.fan_map import Server as ViewerServer      # noqa: E402
+from orchestratorgb.engine.state import State      # noqa: E402
+from orchestratorgb.engine.telemetry import Telemetry      # noqa: E402
 
 # What two real hubs of a slave reported.
 FOUND = ([(f'34CD-{channel}', 'qx', 34) for channel in (1, 2, 3, 4)] + [('34CD-13', 'titan', 20), ('34CD-14', 'cap', 24), ('34CD-25', 'other', 0)]

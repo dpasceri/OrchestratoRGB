@@ -3,7 +3,7 @@ Description=RGB hardware API and engine
 
 [Service]
 WorkingDirectory=@PROJECT_ROOT@
-ExecStart=/usr/bin/python3 -m ledlab
+ExecStart=/usr/bin/python3 -m orchestratorgb
 Environment=PYTHONUNBUFFERED=1
 # Compiled modules are kept outside the checkout, so a start after an unchanged
 # tree loads them instead of compiling every module again (about 0.12 s of a

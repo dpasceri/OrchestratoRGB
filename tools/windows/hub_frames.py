@@ -24,7 +24,7 @@ import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
-from ledlab import linkhub      # noqa: E402
+from orchestratorgb.devices import linkhub      # noqa: E402
 
 DIM = (24, 24, 24)
 

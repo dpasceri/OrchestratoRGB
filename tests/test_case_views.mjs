@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {VIEWS, GROUPS, HOME_VIEW, THINGS, ALSO_COST, VIEW_AIR, ORBIT, APART, viewById, viewPose, frameView, thingCorners} = await import(new URL('case-views.js', assets));
 const {createCaseModel, CASE_DIMENSIONS} = await import(new URL('case-model.js', assets));

@@ -16,7 +16,11 @@ import time
 import unittest
 from unittest import mock
 
-from ledlab import amdfans, beat, beatlink, boardlight, cardlights, coolerscreen, follow, keeper, linkhub, machine, pair, rig, role
+from orchestratorgb.devices import amdfans, boardlight, cardlights, coolerscreen, linkhub
+from orchestratorgb.engine import keeper
+from orchestratorgb.themes import rig
+from orchestratorgb.link import beat, beatlink, follow, pair, role
+from orchestratorgb.map import machine
 import test_boardlight
 from test_linkhub import (COLOUR_PACKET, COLOUR_WORDS, PLAIN_A, PLAIN_A_FANS, PLAIN_A_SPEEDS, PLAIN_B, PLAIN_B_FANS, PLAIN_B_SPEEDS,
                           PLAIN_B_TEMPERATURES, QUESTION, MadeUpHub)
@@ -321,7 +325,7 @@ class FollowTests(unittest.TestCase):
         self.networks = self.enterContext(mock.patch.object(pair, 'wired_networks', return_value=[('127.0.0.1', None)]))
         self.key = beatlink.new_key()
         # No theme has a look here unless a test hands one in: these are tests of following, with the plain picture
-        # (follow.py), whatever looks the repository holds (ledlab/rig_<theme>.py).
+        # (follow.py), whatever looks the repository holds (orchestratorgb/themes/<theme>/look.py).
         self.enterContext(mock.patch.object(rig, '_class', lambda theme: None))
         self.enterContext(mock.patch.object(coolerscreen, 'theme_loop', lambda theme: None))     # nor a moving picture for the screen (with_screen)
         self.doors_made(both=True)
@@ -804,7 +808,7 @@ class FollowTests(unittest.TestCase):
 
 
 
-    # The motherboard's own light, on no hub either (ledlab/boardlight.py).
+    # The motherboard's own light, on no hub either (orchestratorgb/devices/boardlight.py).
 
 
 

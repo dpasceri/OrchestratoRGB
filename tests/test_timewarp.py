@@ -1,4 +1,4 @@
-"""Time Warp (ledlab/timewarp.py): what a scene may put in frame.warp, the checker every
+"""Time Warp (orchestratorgb/engine/timewarp.py): what a scene may put in frame.warp, the checker every
 theme's own test runs its frames through (tests/warp_check.py) saying fail when a frozen
 fan's light moves, and timewarp.Link: it sends nothing itself, and names every fan once,
 then only the fans that change."""
@@ -6,9 +6,9 @@ import math
 import threading
 import unittest
 
-from ledlab import timewarp
-from ledlab.engine import Frame
-from ledlab.linkmap import FAN_LEDS
+from orchestratorgb.engine import timewarp
+from orchestratorgb.engine.engine import Frame
+from orchestratorgb.map.linkmap import FAN_LEDS
 
 from tests import warp_check
 

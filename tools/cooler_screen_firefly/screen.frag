@@ -8,7 +8,7 @@
 //
 // What crosses it is a band across the glass whose middle stands xc from the cooler's middle, in
 // radii of the pump's ring of lights as the lights measure (the glass's own edge is uScreenR of
-// those): a cloud and a veil are the lights' own (rig_firefly.cloud), crossing the glass when they
+// those): a cloud and a veil are the lights' own (firefly.look.cloud), crossing the glass when they
 // cross the ring round it; wisps are the glass's own, too thin to take the moon's light off the
 // towers. The band says where the sky is covered; what covers it is heaps and creases, or fibres.
 #include "lib/noise.glsl"
@@ -31,7 +31,7 @@ uniform float uScreenR;          // the glass's edge, in the lights' radii (the 
 uniform vec4 uCloud;             // xc (lights' radii), its depth, width (lights' radii), 0 none
 uniform vec4 uCloudLook;         // which one (a seed), how far it has turned over, kind: 0 cloud, 1 veil, 2 wisps; its wind's tilt
 uniform vec4 uMeteor;            // 0 none / 1 its streak / 2 its train; s the train has stood; way (1: right to left); a seed
-uniform vec3 uMeteorColour;      // rig_firefly.METEOR, as light
+uniform vec3 uMeteorColour;      // firefly.look.METEOR, as light
 uniform vec3 uUnlit;             // what lies in front of the moon's unlit side: the night's own deepest blue
 uniform vec2 uGlare;             // the crescent's glare in the air in front of the disc: how much, how far (moon radii)
 uniform sampler2D uBehind;       // the moon's light on its disc alone, over uBehindReach radii, with its mip levels (behind.frag)

@@ -1,4 +1,4 @@
-"""Where a theme's look for a mapped machine plugs in (ledlab/rig.py): the lights it is
+"""Where a theme's look for a mapped machine plugs in (orchestratorgb/themes/rig.py): the lights it is
 handed, the same from the machine's own map and from the map as told over the line; a
 look's colours in place of the plain row, with the fade and the brightness unchanged; and
 a theme without a look, or a faulty one, shown plain. And the trial: the file that says which
@@ -14,7 +14,9 @@ import types
 import unittest
 import unittest.mock
 
-from ledlab import follow, machine, rig
+from orchestratorgb.link import follow
+from orchestratorgb.themes import rig
+from orchestratorgb.map import machine
 
 FOUND = [('AB12-3', 'lx', 18), ('AB12-2', 'rx', 8), ('AB12-7', 'qx', 34), ('34CD-13', 'titan', 20), ('34CD-25', 'other', 0),
          ('7550-1', 'aorus', 5)]
@@ -244,20 +246,20 @@ class NoStageTests(unittest.TestCase):
     is empty, so that nothing another test loaded is there."""
 
     ASKS = ('import json, sys\n'
-            'from ledlab import rig\n'
+            'from orchestratorgb.themes import rig\n'
             'looks = rig.Machine(rig.told_lights(json.loads(sys.argv[1])))\n'
             'said = {}\n'
             'for theme in rig.THEMES:\n'
             '    made = looks.look(theme)\n'
             '    said[theme] = [type(made).__module__, type(made).__name__, len(looks.row(theme, 12.5)), len(looks.row(theme, 912.5, chosen=900.0))]\n'
-            "ember, beads, firefly = (sys.modules[f'ledlab.rig_{theme}'] for theme in rig.THEMES)\n"
+            "ember, beads, firefly = (sys.modules[f'orchestratorgb.themes.{theme}.look'] for theme in rig.THEMES)\n"
             "said['faults'] = looks.faults\n"
-            "said['loaded'] = sorted(name for name in sys.modules if name in ('ledlab.linkmap', 'ledlab.state', 'ledlab.anims', 'ledlab.engine'))\n"
+            "said['loaded'] = sorted(name for name in sys.modules if name in ('orchestratorgb.map.linkmap', 'orchestratorgb.engine.state', 'orchestratorgb.themes.anims', 'orchestratorgb.engine.engine'))\n"
             "said['built'] = [ember.this_pc.cache_info().currsize, ember.desk_roar.cache_info().currsize,\n"
             "                 beads.sketch.cache_info().currsize, beads.copy_places.cache_info().currsize, len(firefly._THIS)]\n"
             "said['names'] = [sorted(set(vars(ember)) & {'THIS_PC', 'DESK_ROAR'}), sorted(set(vars(beads)) & {'SKETCH', 'MM'})]\n"
             "said['asked'] = [len(ember.THIS_PC), sorted(ember.DESK_ROAR) == sorted(ember.PLACES), len(beads.SKETCH), len(beads.MM),\n"
-            "                 'ledlab.linkmap' in sys.modules]\n"
+            "                 'orchestratorgb.map.linkmap' in sys.modules]\n"
             'print(json.dumps(said))\n')
 
     def test_a_look_is_loaded_and_made_without_the_twelve_fans_stage(self):
@@ -271,7 +273,7 @@ class NoStageTests(unittest.TestCase):
         said = json.loads(done.stdout.strip().splitlines()[-1])
         count = sum(lights for _, _, lights in FOUND)
         for theme in rig.THEMES:
-            self.assertEqual(said[theme], [f'ledlab.rig_{theme}', 'Look', count, count], theme)
+            self.assertEqual(said[theme], [f'orchestratorgb.themes.{theme}.look', 'Look', count, count], theme)
         self.assertEqual(said['faults'], {}, 'each row was the look itself, not the plain picture in its place')
         self.assertEqual(said['loaded'], [], 'neither the stage nor what a Scene needs')
         self.assertEqual(said['built'], [0, 0, 0, 0, 0], 'nothing of the stage was made')
@@ -281,7 +283,7 @@ class NoStageTests(unittest.TestCase):
 
 
 def linkmap_lights():
-    from ledlab import linkmap
+    from orchestratorgb.map import linkmap
     return linkmap.STRAND_LEN
 
 
@@ -400,8 +402,8 @@ UNSOUND = {
 
 
 def _warp(how):
-    from ledlab import timewarp
-    from ledlab.linkmap import FAN_LEDS
+    from orchestratorgb.engine import timewarp
+    from orchestratorgb.map.linkmap import FAN_LEDS
     fan = min(FAN_LEDS)
 
     def draw(frame):
@@ -439,8 +441,8 @@ def draw(scene, frames=2, t=100.0, dt=1 / 95):
     """The frames of `scene` as engine.run draws them: the knobs stepped, the frame cleared
     and given its show time, the fans, then each desk light in its order (the keyboard on
     every frame here). Yields copies of the lights after each frame."""
-    from ledlab import engine
-    from ledlab.controls import Dials
+    from orchestratorgb.engine import engine
+    from orchestratorgb.devices.deck.controls import Dials
     hooks, frame, dials = engine.desk_hooks(scene), engine.Frame(), Dials()
     for _ in range(frames):
         t += dt
@@ -458,7 +460,7 @@ def not_sent(lights):
     """The first of a frame's lists the engine could not send, as (list, light), or None:
     each must be a list as long as a fresh Frame's, every colour three finite numbers. The
     test's own reading, not the engine's."""
-    from ledlab import engine
+    from orchestratorgb.engine import engine
     sizes = {slot: len(getattr(engine.Frame(), slot)) for slot in SLOTS}
     for slot in SLOTS:
         if type(lights[slot]) is not list or len(lights[slot]) != sizes[slot]:
@@ -475,28 +477,31 @@ def not_sent(lights):
 
 @contextlib.contextmanager
 def rig_files_in(folder):
-    """ledlab's rig_ember.py looked for in `folder` first, where a test makes one up; the copy
+    """orchestratorgb's themes/ember/look.py looked for in `folder` first, where a test makes one up; the copy
     already imported, and the Scenes already read (rig._SCENE_FILES), set aside meanwhile;
     sys.modules and the package as they were after."""
-    import ledlab
-    name = 'ledlab.rig_ember'
-    module, attribute = sys.modules.pop(name, None), ledlab.__dict__.pop('rig_ember', None)
+    import orchestratorgb.themes.ember
+    themes, package = orchestratorgb.themes, orchestratorgb.themes.ember
+    name = 'orchestratorgb.themes.ember.look'
+    module, attribute = sys.modules.pop(name, None), package.__dict__.pop('look', None)
     try:
-        with unittest.mock.patch.object(ledlab, '__path__', [str(folder)] + list(ledlab.__path__)), \
+        with unittest.mock.patch.object(themes, '__path__', [str(Path(folder, 'themes'))] + list(themes.__path__)), \
+                unittest.mock.patch.object(package, '__path__', [str(Path(folder, 'themes', 'ember'))] + list(package.__path__)), \
                 unittest.mock.patch.dict(getattr(rig, '_SCENE_FILES', {}), clear=True):
             yield
     finally:
         sys.modules.pop(name, None)
-        ledlab.__dict__.pop('rig_ember', None)
+        package.__dict__.pop('look', None)
         if module is not None:
             sys.modules[name] = module
         if attribute is not None:
-            ledlab.rig_ember = attribute
+            package.look = attribute
 
 
 def write(path, text, later=0):
     """A made-up file, its time put `later` seconds on, so that it is seen to have changed
     whatever the clock's grain."""
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     if later:
         held = os.stat(path)
@@ -511,8 +516,8 @@ def run_on_trial(folder, theme, made, seconds=2.0, then=(), screen=None):
     (s, call(state)) done as the clock passes s. timewarp.Link and the screen rest are faked
     (AGENTS.md), no device is opened. Returns what the fans were sent ((s, every light's
     bytes)), what the engine said, and the trial's file afterwards."""
-    from ledlab import engine
-    from ledlab.state import State
+    from orchestratorgb.engine import engine
+    from orchestratorgb.engine.state import State
     clock, fans = [1000.0], []
 
     class Device:
@@ -583,7 +588,8 @@ class GuardTests(unittest.TestCase):
         """A fresh firefly's keyboard needs the clock its render sets (kb_looks.firefly: t - t0).
         Whichever desk light fails, under each of the three themes, the kept theme
         takes it in that same frame without failing itself, and every light is one."""
-        from ledlab import anims, engine
+        from orchestratorgb.themes import anims
+        from orchestratorgb.engine import engine
         for theme in rig.THEMES:
             for where in [name for name, _, _ in engine.DESK_LIGHTS]:
                 with self.subTest(theme=theme, where=where), unittest.mock.patch('builtins.print'):
@@ -597,7 +603,7 @@ class GuardTests(unittest.TestCase):
         """Anything a light cannot show, in any of its lists, or a Time Warp no fan can be sent,
         and the kept theme takes that light and every light after it in the same frame, as if
         the new look had raised there."""
-        from ledlab import engine
+        from orchestratorgb.engine import engine
         order = ['fans'] + [name for name, _, _ in engine.DESK_LIGHTS]
         slot_of = dict(zip(order, ('buf',) + tuple(slot for _, slot, _ in engine.DESK_LIGHTS)))
         lit, = draw(Lit(), 1)
@@ -620,7 +626,7 @@ class GuardTests(unittest.TestCase):
         while it stands; a new look's palette that raises there shows the kept theme's colour
         and is the look's failure, put down at the next frame; once the look has failed, for
         whatever reason, its palette is never asked again."""
-        from ledlab import engine
+        from orchestratorgb.engine import engine
 
         class Palette(Lit):
             asked = 0
@@ -653,7 +659,7 @@ class TrialRunTests(unittest.TestCase):
     def assertPutAway(self, run, theme, why, fell_by):
         """The app ran on, the kept theme on the fans from `fell_by` s, and the trial's file has
         the look put away with `why` in its words."""
-        from ledlab.linkmap import STRAND_LEN
+        from orchestratorgb.map.linkmap import STRAND_LEN
         lit = bytes((1, 2, 3)) * STRAND_LEN
         after = [sent for at, sent in run.fans if at > fell_by]
         self.assertGreater(len(after), 30)
@@ -672,7 +678,7 @@ class TrialRunTests(unittest.TestCase):
         self.assertPutAway(run, 'firefly', 'the kb broke', 0.1)
 
     def test_a_look_that_draws_what_is_not_a_light_leaves_the_app_running(self):
-        from ledlab.linkmap import STRAND_LEN
+        from orchestratorgb.map.linkmap import STRAND_LEN
         for where, how, why in (('fans', 'a complex number', 'its fans drew'), ('mouse', 'four numbers', 'its mouse drew'),
                                 ('fans', 'the list cut short', f'{STRAND_LEN - 1} lights for {STRAND_LEN}')):
             with self.subTest(where=where, how=how):
@@ -712,7 +718,7 @@ class TrialRunTests(unittest.TestCase):
     def test_a_look_whose_file_does_not_load_is_written_down_and_the_command_says_so(self):
         code = self.folder / 'code'
         code.mkdir()
-        write(code / 'rig_ember.py', 'class Scene:\n    def render(self, frame, t, dt):\n        frame.buf[:] = (\n')
+        write(code / 'themes/ember/look.py', 'class Scene:\n    def render(self, frame, t, dt):\n        frame.buf[:] = (\n')
         with rig_files_in(code):
             said = []
             self.assertEqual(rig.main([], said.append, self.path), 0)
@@ -722,14 +728,14 @@ class TrialRunTests(unittest.TestCase):
 
     def test_a_mended_look_is_tried_when_it_is_said_new_again_without_a_restart(self):
         """The look fails at once and is put away; its file is mended while the app runs, and
-        `python3 -m ledlab.rig new ember` is said: the app shows the mended look, which stays."""
-        from ledlab.linkmap import STRAND_LEN
+        `python3 -m orchestratorgb.themes.rig new ember` is said: the app shows the mended look, which stays."""
+        from orchestratorgb.map.linkmap import STRAND_LEN
         code = self.folder / 'code'
         code.mkdir()
-        write(code / 'rig_ember.py', 'class Scene:\n    def render(self, frame, t, dt):\n        raise RuntimeError("not mended yet")\n')
+        write(code / 'themes/ember/look.py', 'class Scene:\n    def render(self, frame, t, dt):\n        raise RuntimeError("not mended yet")\n')
 
         def mend(state):
-            write(code / 'rig_ember.py', 'class Scene:\n    """Mended."""\n\n    def render(self, frame, t, dt):\n'
+            write(code / 'themes/ember/look.py', 'class Scene:\n    """Mended."""\n\n    def render(self, frame, t, dt):\n'
                                          '        frame.buf[:] = [(1.0, 2.0, 3.0)] * len(frame.buf)\n', later=10)
             rig.main(['new', 'ember'], [].append, self.path)
             held = os.stat(self.path)
@@ -749,11 +755,11 @@ class TrialRunTests(unittest.TestCase):
         twice; a file with no Scene in it is no new look; sys.modules is not touched."""
         code = self.folder / 'code'
         code.mkdir()
-        write(code / 'rig_ember.py', 'class Scene:\n    seen = 1\n')
+        write(code / 'themes/ember/look.py', 'class Scene:\n    seen = 1\n')
         with rig_files_in(code):
             first = rig.scene_class('ember')
             self.assertEqual(first.seen, 1)
-            write(code / 'rig_ember.py', 'class Scene:\n    seen = 22\n', later=10)
+            write(code / 'themes/ember/look.py', 'class Scene:\n    seen = 22\n', later=10)
             self.assertIs(rig.scene_class('ember'), first)              # changed, but nobody said new
             trial = rig.Trial(self.path)
             rig.write_trial(self.path, ['beads'])
@@ -767,13 +773,14 @@ class TrialRunTests(unittest.TestCase):
             self.assertIs(rig.scene_class('ember'), mended)
             rig.read_again('ember')
             self.assertIs(rig.scene_class('ember'), mended)             # looked at again, unchanged: not read twice
-            write(code / 'rig_ember.py', 'Scene = None\n', later=20)
+            write(code / 'themes/ember/look.py', 'Scene = None\n', later=20)
             rig.read_again('ember')
             self.assertIsNone(rig.scene_class('ember'))                 # a file with no Scene in it: no new look
-            self.assertNotIn('ledlab.rig_ember', sys.modules)           # what the Looks use is left as it was
+            self.assertNotIn('orchestratorgb.themes.ember.look', sys.modules)           # what the Looks use is left as it was
 
     def test_the_decks_wash_after_a_fall_is_the_kept_themes_and_a_failing_palette_never_drops_the_deck(self):
-        from ledlab import anims, engine
+        from orchestratorgb.themes import anims
+        from orchestratorgb.engine import engine
         for how in ('fans', 'palette'):
             with self.subTest(how=how):
                 screens = []

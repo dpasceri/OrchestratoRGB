@@ -207,7 +207,7 @@ a second. Windows hands a hub's replies to every program that has the hub
 open for reading, so the tool opens each hub's control interface for reading
 only, shared, and hears the same replies iCUE gets. It writes nothing and
 asks nothing. The way to a hub and the reading of its tables are the hub
-file's (`ledlab/linkhub.py`).
+file's (`orchestratorgb/devices/linkhub.py`).
 
 **Not known from the hubs: the processor's temperature**, which a curve may
 follow. It is not in the hubs' tables; iCUE reads it from the PC. It is in
@@ -222,7 +222,7 @@ What is counted, and what is not:
 - Counted: the hub's replies to the first packet of a write (command
   `0x06`). The hub gives one for every colour frame it takes; the app counts
   its own frames the same way (each frame the hub acknowledges:
-  `ledlab/stage.py`, `frames`). Where a frame is two packets, each is
+  `orchestratorgb/engine/stage.py`, `frames`). Where a frame is two packets, each is
   followed by one reply to the second (`0x07`).
 - This is the half of the USB traffic that comes back from the hub. What
   iCUE sends is not seen, so that these writes are colours is a reading:

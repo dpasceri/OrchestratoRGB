@@ -5,7 +5,7 @@
     card_lights_more.py effect NAME        one of the controller's own effects on the three fans, left standing
     card_lights_more.py white              every part still white again
 
-The words are those of ledlab/cardlights.py and, for the effects, those OpenRGB's source has for this controller
+The words are those of orchestratorgb/devices/cardlights.py and, for the effects, those OpenRGB's source has for this controller
 (GigabyteRGBFusion2GPUController: mode 0x88, colours 0x40, 0xB0 and up). The word that makes the card keep
 something in its own memory (it begins 0xAA) is not here and is never sent. One address only: where it answers.
 """
@@ -15,7 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
-from ledlab import cardlights
+from orchestratorgb.devices import cardlights
 
 EFFECTS = {'breathing': 0x02, 'cycle': 0x03, 'flashing': 0x04, 'gradient': 0x05, 'shift': 0x06, 'wave': 0x07,
            'dual': 0x08, 'tricolor': 0x0B}

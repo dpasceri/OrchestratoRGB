@@ -1,4 +1,4 @@
-"""Offline device-sync timing harness for ledlab.engine.run. Opens no hardware.
+"""Offline device-sync timing harness for orchestratorgb.engine.engine.run. Opens no hardware.
 
 Runs the real frame loop, scenes, deck pipeline (backdrops, gauges, key icons, JPEG)
 and the case-strip and RAM workers with fake transports that only timestamp:
@@ -37,15 +37,20 @@ import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-if '--root' in sys.argv:            # the ledlab under test (e.g. an export of HEAD for A/B)
+if '--root' in sys.argv:            # the orchestratorgb under test (e.g. an export of HEAD for A/B)
     ROOT = Path(sys.argv[sys.argv.index('--root') + 1]).resolve()
 sys.path.insert(0, str(ROOT))
 sys.dont_write_bytecode = True
 
-from ledlab import anims, case_strip, deck as deckmod, engine, nightsword, ram, shortcuts  # noqa: E402
-from ledlab import st100, timewarp  # noqa: E402
-from ledlab.state import State  # noqa: E402
-from ledlab.telemetry import Telemetry  # noqa: E402
+from orchestratorgb.themes import anims
+from orchestratorgb.devices.deck import shortcuts
+from orchestratorgb.engine import engine
+from orchestratorgb.devices import case_strip, nightsword, ram
+from orchestratorgb.devices.deck import deck as deckmod  # noqa: E402
+from orchestratorgb.devices import st100
+from orchestratorgb.engine import timewarp  # noqa: E402
+from orchestratorgb.engine.state import State  # noqa: E402
+from orchestratorgb.engine.telemetry import Telemetry  # noqa: E402
 
 mono = time.monotonic_ns
 # The 16-byte head each frame travels behind on its way to the sink: four letters, which of the
@@ -494,7 +499,7 @@ def main():
     ap.add_argument('--api-hz', type=float, default=0.0,
                     help='serve the real API in-process and GET /v1/lighting this often '
                          '(+ /v1/state 1 Hz) from another process, as an open case viewer does (8)')
-    ap.add_argument('--root', type=Path, help='import ledlab from here (default: this checkout)')
+    ap.add_argument('--root', type=Path, help='import orchestratorgb from here (default: this checkout)')
     ap.add_argument('--lcd-lead', type=float, default=None, help='engine.LCD_LEAD_S (prototype)')
     ap.add_argument('--out', type=Path)
     args = ap.parse_args()
@@ -548,7 +553,7 @@ def main():
                     threading.Thread(target=psu_like, args=(stop,), name='psu-listener')]
     client = None
     if args.api_hz:
-        from ledlab.api import AppAPI, Server
+        from orchestratorgb.engine.api import AppAPI, Server
         server = Server(('127.0.0.1', 0), AppAPI(state, telemetry, hardware=False), None)
         threads.append(threading.Thread(target=server.serve_forever, args=(0.25,), name='api'))
         client = subprocess.Popen([sys.executable, '-c', VIEWER_CLIENT, str(server.server_port),

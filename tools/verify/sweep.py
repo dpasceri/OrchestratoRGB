@@ -202,7 +202,7 @@ def check(root, names=None):
     names = names or {}
     words = {key: _word(names[key]) for key in ('user', 'host') if len(names.get(key) or '') >= 3}
     for path in files(root):
-        if path.startswith('ledlab/vendor/') or checklist.secret(path):
+        if checklist.app_files.vendor(path) or checklist.secret(path):
             continue
         file = root / path
         try:

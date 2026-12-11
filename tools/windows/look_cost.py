@@ -18,7 +18,10 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
-from ledlab import follow, keeper, machine, rig      # noqa: E402
+from orchestratorgb.link import follow
+from orchestratorgb.engine import keeper
+from orchestratorgb.themes import rig
+from orchestratorgb.map import machine      # noqa: E402
 
 
 def timed(call, calls, start=27_600_000.0):

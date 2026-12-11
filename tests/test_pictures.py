@@ -1,4 +1,4 @@
-"""The picture tools' own folder for their two programs (ledlab/pictures.py), where a slip
+"""The picture tools' own folder for their two programs (orchestratorgb/pc/pictures.py), where a slip
 would hurt or mislead: what an empty folder says, what a whole one gives, a tarball the
 registry does not vouch for refused before anything is unpacked, one with a link, an absolute
 name or a way out refused whole, and a whole one landing in the folder with Chromium asked of
@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from ledlab import pictures
+from orchestratorgb.pc import pictures
 
 LINUX = sys.platform.startswith('linux') and platform.machine() in pictures.PROGRAMS
 PACKAGE = [('package', 'dir', b''),
@@ -84,7 +84,7 @@ class PicturesTests(unittest.TestCase):
     def test_an_empty_folder_says_where_it_is_and_the_one_command_and_nothing_comes_without_node(self):
         found = pictures.look(self.folder)
         self.assertEqual((found.whole, found.playwright, found.chromium), (False, None, None))
-        for words in (str(self.spot), f'playwright-core {pictures.VERSION} is not there', 'python3 -m ledlab.pictures install puts them there',
+        for words in (str(self.spot), f'playwright-core {pictures.VERSION} is not there', 'python3 -m orchestratorgb.pc.pictures install puts them there',
                       "running it is the person's yes"):
             self.assertIn(words, found.words())
         said = []

@@ -1,7 +1,7 @@
 // A PC whose own fan hubs the app drives (the part `hubs`) stands in the main place of the 3D
 // page, drawn as a mapped PC is: the case its own map names, with what is on those hubs where
 // the map puts each, lit by the stream's frames for the machine `own`. The page's own script
-// (ledlab/case-view.js) is run here whole, headless (tests/case_page.mjs), and told what the
+// (orchestratorgb/page/case-view.js) is run here whole, headless (tests/case_page.mjs), and told what the
 // viewer itself would tell it: the `own` of the `machines` event is made by the viewer's own
 // code (fan_map.Server.own_entry) from a made-up answer of the app.
 //
@@ -34,7 +34,7 @@ function viewerSays(kase, devices, {live = true, follows = 'own', test = '', tes
   const map = devices === null ? null : {case: kase, test, test_device: testDevice, age: 0, devices};
   return JSON.parse(execFileSync('python3', ['-c', `
 import json, sys, types
-from ledlab import fan_map
+from orchestratorgb.page import fan_map
 said = json.loads(sys.argv[1])
 told = fan_map.told_of(said['map'], {})
 own = {'machine': fan_map.OWN_MACHINE, 'live': said['live'], 'follows': said['follows'], 'map': told, 'drawn': None if told is None else fan_map.drawn_map(told)}

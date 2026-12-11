@@ -4,8 +4,8 @@
     python3 tools/make_screen_proof.py
 
 They are drawn here and travel by git, like every program, to the PC whose screen shows
-them: that PC installs nothing to show them. It also draws, into ledlab/cooler_screens,
-the picture the screen shows while a theme plays (ledlab/coolerscreen.py, theme_picture)
+them: that PC installs nothing to show them. It also draws, into each theme's folder (orchestratorgb/themes/<theme>/cooler_still.jpg),
+the picture the screen shows while a theme plays (orchestratorgb/devices/coolerscreen.py, theme_picture)
 for a theme that has none there yet: the same ring without the name. A picture that
 stands there is never written over: the three themes' are drawn by their own tools.
 Three stills, one in each theme's own
@@ -20,10 +20,10 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ledlab import looks      # noqa: E402
+from orchestratorgb.themes import looks      # noqa: E402
 
 OUT = Path(__file__).with_name('windows') / 'screen-proof'
-THEMES_OUT = Path(__file__).resolve().parents[1] / 'ledlab' / 'cooler_screens'      # what the screen shows while a theme plays
+THEMES_OUT = Path(__file__).resolve().parents[1] / 'orchestratorgb' / 'themes'      # what the screen shows while a theme plays: <theme>/cooler_still.jpg
 SIZE, TURN = 480, 24
 THEMES = {'ember': looks.EMBER_PALETTE, 'beads': looks.palette, 'firefly': looks.FIREFLY_PALETTE}
 FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
@@ -47,8 +47,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     THEMES_OUT.mkdir(parents=True, exist_ok=True)
     for name, palette in THEMES.items():
-        still = THEMES_OUT / f'{name}.jpg'
+        still = THEMES_OUT / name / 'cooler_still.jpg'
         if not still.exists():                      # the ring alone: a theme's picture until a designer makes one, never over one
+            still.parent.mkdir(parents=True, exist_ok=True)
             ring(palette).save(still, quality=90)
         picture = ring(palette)
         draw = ImageDraw.Draw(picture)

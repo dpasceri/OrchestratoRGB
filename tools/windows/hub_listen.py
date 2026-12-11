@@ -15,7 +15,7 @@ It prints, for each hub:
   - the hub's own tables of fan speeds and temperatures, by channel.
 
 The way to a hub and the reading of its tables are the hub file's
-(`ledlab/linkhub.py`); nothing is installed.
+(`orchestratorgb/devices/linkhub.py`); nothing is installed.
 """
 import argparse
 import collections
@@ -27,7 +27,7 @@ import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository, for the hub file
-from ledlab.linkhub import WindowsDoor, short, table        # noqa: E402
+from orchestratorgb.devices.linkhub import WindowsDoor, short, table        # noqa: E402
 
 COMMANDS = {0x01: 'set', 0x02: 'get', 0x05: 'close', 0x06: 'write, first packet', 0x07: 'write, next packet',
             0x08: 'read', 0x09: 'how much there is to read', 0x0d: 'open'}

@@ -1,4 +1,4 @@
-"""The app drives and lists only the parts this PC's config names (ledlab/parts.py).
+"""The app drives and lists only the parts this PC's config names (orchestratorgb/devices/parts.py).
 
 docs/MULTI_MACHINE.md, "For anyone's PC": the capability is the same on every PC, and which
 of it a PC has is its config's `parts`. A PC that names none starts, serves its API, lights
@@ -26,13 +26,18 @@ import types
 import unittest
 from unittest.mock import Mock, patch
 
-from ledlab import (app, board, case_strip, cardfans, config, engine, fan_map, follow, it8297, keeper, linkhub, machine, parts, rig,
-                    schema)
-from ledlab.api import AppAPI
-from ledlab.linkmap import FANS
-from ledlab.state import LIGHTS, State
-from ledlab.telemetry import Telemetry
-from ledlab.viewer_stream import lighting_frame, lighting_state
+from orchestratorgb.engine import app, engine, keeper, schema
+from orchestratorgb.page import fan_map
+from orchestratorgb.themes import rig
+from orchestratorgb.devices import board, case_strip, cardfans, it8297, linkhub, parts
+from orchestratorgb.pc import config
+from orchestratorgb.link import follow
+from orchestratorgb.map import machine
+from orchestratorgb.engine.api import AppAPI
+from orchestratorgb.map.linkmap import FANS
+from orchestratorgb.engine.state import LIGHTS, State
+from orchestratorgb.engine.telemetry import Telemetry
+from orchestratorgb.page.viewer_stream import lighting_frame, lighting_state
 from tests import sample
 from tests.test_board import Clock, PacedChip, Until
 from tests.test_keeper import degrees
@@ -446,7 +451,7 @@ class ViewerTests(unittest.TestCase):
 
     @staticmethod
     def engine_says(answer):
-        return patch('ledlab.fan_map.urlopen', lambda request, **_: io.BytesIO(json.dumps(answer).encode()))
+        return patch('orchestratorgb.page.fan_map.urlopen', lambda request, **_: io.BytesIO(json.dumps(answer).encode()))
 
     def test_a_pc_with_no_lit_part_has_a_layout_of_no_light_and_a_frame_of_none(self):
         none = self.server(lights=())
@@ -491,7 +496,7 @@ class ElsewhereTests(unittest.TestCase):
     tests/test_numpad.py and tests/test_timewarp.py.)"""
 
     def test_the_monitors_key_on_a_desktop_that_has_no_such_switch_does_nothing_but_say_so(self):
-        from ledlab.monitor import MonitorSwitch
+        from orchestratorgb.devices.monitor import MonitorSwitch
         refused = types.SimpleNamespace(returncode=1, stdout=b'', stderr=b'no such name on the bus')
 
         def no_program(command, **how):
@@ -511,7 +516,7 @@ class ElsewhereTests(unittest.TestCase):
             self.assertTrue(switch.on)                                  # and the key goes on showing a lit monitor
 
     def test_the_screen_savers_key_where_nothing_can_start_it_does_nothing_but_say_so(self):
-        from ledlab.screensaver.control import Switch
+        from orchestratorgb.screensaver.control import Switch
 
         def no_program(command, **how):
             raise FileNotFoundError(2, 'No such file or directory', command[0])
@@ -629,8 +634,8 @@ class AppTests(unittest.TestCase):
             stack.enter_context(patch.object(Served, 'serve_forever', serve))
             stack.enter_context(patch.object(app.signal, 'signal'))
             stack.enter_context(patch.object(app.logging, 'basicConfig'))
-            stack.enter_context(patch.object(sys, 'argv', ['ledlab', '--port', '0', '--state-dir', str(self.folder)]))
-            log = stack.enter_context(self.assertLogs('ledlab.app', level='INFO'))
+            stack.enter_context(patch.object(sys, 'argv', ['orchestratorgb', '--port', '0', '--state-dir', str(self.folder)]))
+            log = stack.enter_context(self.assertLogs('orchestratorgb.engine.app', level='INFO'))
 
             def when_serving():
                 if not serving.wait(60):
@@ -681,7 +686,7 @@ class AppTests(unittest.TestCase):
                 said = [line for line in log if 'no parts' in line]
                 self.assertEqual(len(said), 1, log)
                 self.assertIn('nothing is lit, opened or written to', said[0])
-                self.assertIn('ledlab.found', said[0])
+                self.assertIn('orchestratorgb.pc.found', said[0])
 
     def test_one_part_starts_its_own_worker_and_no_other(self):
         for names, more in ((['keyboard'], []), (['ram'], ['ram']), (['case-strip'], ['case-strip']), (['board'], ['case-strip']),

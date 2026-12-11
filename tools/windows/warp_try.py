@@ -42,7 +42,8 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
-from ledlab import keeper, linkhub      # noqa: E402
+from orchestratorgb.engine import keeper
+from orchestratorgb.devices import linkhub      # noqa: E402
 
 EACH = 2.0                      # seconds a fan is held with --each
 

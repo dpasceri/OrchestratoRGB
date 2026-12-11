@@ -1,4 +1,4 @@
-"""The deck's Time Warp page (ledlab/warp_page.py, warp_menu.py): each key chooses what
+"""The deck's Time Warp page (orchestratorgb/devices/deck/warp_page.py, warp_menu.py): each key chooses what
 the layout says and only Back closes, and through a real Controls (its shortcuts,
 monitor and screen saver mocked, as AGENTS.md asks) key 8 opens it, no key on it does
 its own job (none reaches the launchers, the monitor or the screen saver), the dials
@@ -13,11 +13,11 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from ledlab import controls as controlsmod, gauges
-from ledlab import warp_menu
-from ledlab.controls import Controls
-from ledlab.state import State
-from ledlab.warp_page import Warp
+from orchestratorgb.devices.deck import controls as controlsmod, gauges
+from orchestratorgb.devices.deck import warp_menu
+from orchestratorgb.devices.deck.controls import Controls
+from orchestratorgb.engine.state import State
+from orchestratorgb.devices.deck.warp_page import Warp
 from tests.sample import LAUNCHERS
 
 COLORS = {key: rgb for key, (_, rgb) in warp_menu.COLORS.items()}

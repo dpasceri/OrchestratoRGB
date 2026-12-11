@@ -1,4 +1,4 @@
-"""The deck's number pad page (ledlab/numpad.py), its typist
+"""The deck's number pad page (orchestratorgb/devices/deck/numpad.py), its typist
 (deploy/numpad/rgb_numpad.py) and the fences round typing: what each key does
 through a real Controls, that only the real deck's own presses type, that no
 press from the case viewer can, that nothing about what is typed is said, kept
@@ -24,12 +24,13 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from ledlab import controls as controlsmod, gauges
-from ledlab import deck_press, deck_view, engine, key_icons, numpad, pad_keys, warp_menu, warp_page
-from ledlab.controls import Controls
-from ledlab.deck_icons import HZ, PRESS_S, IconBank
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.devices.deck import controls as controlsmod, gauges
+from orchestratorgb.devices.deck import deck_press, deck_view, key_icons, numpad, pad_keys, warp_menu, warp_page
+from orchestratorgb.engine import engine
+from orchestratorgb.devices.deck.controls import Controls
+from orchestratorgb.devices.deck.deck_icons import HZ, PRESS_S, IconBank
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 from tests.sample import LAUNCHERS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -387,11 +388,11 @@ class RemoteTests(unittest.TestCase):
 
     def test_only_the_real_app_makes_a_typer(self):
         made = []
-        for path in sorted((ROOT / 'ledlab').rglob('*.py')) + sorted((ROOT / 'tools').rglob('*.py')):
+        for path in sorted((ROOT / 'orchestratorgb').rglob('*.py')) + sorted((ROOT / 'tools').rglob('*.py')):
             text = path.read_text(encoding='utf-8')
             made += [path.name] * (text.count('numpad.Typer(') + text.count(' Typer('))
         self.assertEqual(made, ['app.py'])
-        self.assertIn('numpad.Typer()', (ROOT / 'ledlab/app.py').read_text(encoding='utf-8'))
+        self.assertIn('numpad.Typer()', (ROOT / 'orchestratorgb/engine/app.py').read_text(encoding='utf-8'))
 
     def test_run_hands_the_typer_to_the_controls(self):
         """engine.run() with every device faked, timewarp.Link too (AGENTS.md)."""
@@ -621,7 +622,7 @@ class TypistTests(unittest.TestCase):
         source = (ROOT / 'deploy/numpad/rgb_numpad.py').read_text(encoding='utf-8')
         self.assertNotIn('open(', source.replace('os.open(', 'open('))  # it opens no file or device itself
         self.assertNotIn('/dev/', source.split('"""')[2])
-        self.assertNotIn('ledlab', source.split('"""')[2])              # and leans on nothing in the checkout
+        self.assertNotIn('orchestratorgb', source.split('"""')[2])              # and leans on nothing in the checkout
 
     def test_the_service_is_handed_one_device_and_nothing_else(self):
         service = (ROOT / 'deploy/numpad/rgb-numpad.service').read_text(encoding='utf-8').splitlines()
@@ -926,7 +927,7 @@ class RealPicturesTests(unittest.TestCase):
         def box(img):
             return img.point(lambda v: 255 if v > 127 else 0).getbbox()
         for family in pad_keys.STYLES:
-            art = importlib.import_module(f'ledlab.pad_keys.{family}')
+            art = importlib.import_module(f'orchestratorgb.themes.{family}.pad_keys')
             with self.subTest(family=family):
                 for label in '147':                                     # flat-topped, standing on the line
                     _, top, _, bottom = box(art.sign(label))

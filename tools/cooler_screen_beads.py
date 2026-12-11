@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Draw the cooler's screen for beads: every picture in ledlab/cooler_screens/beads/.
+"""Draw the cooler's screen for beads: every picture in orchestratorgb/themes/beads/cooler_pictures/.
 
-    python3 tools/cooler_screen_beads.py                      # into ledlab/cooler_screens
-    python3 tools/cooler_screen_beads.py --out DIR            # into DIR/beads/ and DIR/beads.jpg
+    python3 tools/cooler_screen_beads.py                      # into orchestratorgb/themes/beads/
+    python3 tools/cooler_screen_beads.py --out DIR            # into DIR/beads/cooler_pictures/ and DIR/beads/cooler_still.jpg
     python3 tools/cooler_screen_beads.py --out DIR --only 0-53,96-120    # some pictures only (to look at)
 
-What the pictures are and when each shows is ledlab/rig_beads_screen.py (its top comment is
+What the pictures are and when each shows is orchestratorgb/themes/beads/cooler_screen.py (its top comment is
 the idea; its CLIPS the table this draws from). This turns each picture's moment into the
 settings of one shader, cooler_screen_beads/film.frag, and draws it off-screen on the monitor's
-own card with the screen saver's GL code (ledlab/screensaver/gl.py): a soap film in the
+own card with the screen saver's GL code (orchestratorgb/screensaver/gl.py): a soap film in the
 cooler's ring, its bands and swirls, a drop's colour coming in, the bead, the heavy drop's
 dimming and the shock. Each picture is drawn with 9 samples a dot and kept as a JPEG the
-screen takes (baseline, 4:2:0, quality QUALITY), with loop.json and a still (beads.jpg).
+screen takes (baseline, 4:2:0, quality QUALITY), with loop.json and a still (cooler_still.jpg).
 
-The card: the one ledlab.screensaver.tools.take_card('auto', wait=True) gives (the monitor's
+The card: the one orchestratorgb.screensaver.tools.take_card('auto', wait=True) gives (the monitor's
 card; while the screen saver shows, this waits), its turn held only while a picture is
 drawn, the screen saver looked at again before every picture once the turn is ours, a short
 rest between pictures, each picture far under a second. Drawn again on this PC the pictures
@@ -29,13 +29,13 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from ledlab import rig_beads as rb, rig_beads_screen as rs  # noqa: E402
+from orchestratorgb.themes.beads import look as rb, cooler_screen as rs  # noqa: E402
 
 SIZE = 480
 QUALITY = 80                            # the bands are detail; 80 keeps a second of the busiest drop under 380 kB (85 did not)
 SHADERS = Path(__file__).with_name('cooler_screen_beads')
 STILL = ('base', 76.5)                  # the still: the film alone, at this tick of its loop
-TEAL, PINK = 0.06, 1.0                  # the two beads' places in the fade (rig_beads.TEAL, rig_beads.PINK)
+TEAL, PINK = 0.06, 1.0                  # the two beads' places in the fade (beads.look.TEAL, beads.look.PINK)
 SWEEP = 0.9                             # s the shock's front takes across the screen (film.frag's SWEEP)
 CREEP = 0.42                            # how far the heavy drop's film dims from the top before its last rush into the bead
 DIM_FROM = 54                           # the heavy drop's film begins to dim as the lights begin to hush (6.2 s before it lands)
@@ -55,7 +55,7 @@ DEFAULTS = dict(uTau=0.0, uTauFresh=0.0, uAge=-1.0, uDropC=TEAL, uBig=1.0, uSide
                 uBeadR=0.19, uBeadC=TEAL, uBeadGlow=0.0, uQuiver=0.0, uQuivT=0.0, uDrain=0.0, uDim=DIM, uFade=0.0,
                 uHush=1.0, uShockY=-2.0, uShockT=0.0, uShockC=TEAL, **LOOK)
 
-# the heavy drop, in ticks of its block (rig_beads_screen): when it strikes, hangs, lets go
+# the heavy drop, in ticks of its block (beads.cooler_screen): when it strikes, hangs, lets go
 HEAVY_SPLASH = rs.LAND - rs.HEAVY_STRIKE * rs.RATE              # 44.85
 HANG_FROM, HANG_TO = (rs.LAND - s * rs.RATE for s in rs.HEAVY_HANG)     # 58.8, 142.8
 _REF = rb.heavy_slot(1000) * rb.SLOT + rb.LAND_MAIN             # a heavy drop's landing, to read the lights' hush from
@@ -67,7 +67,7 @@ def smooth(e0, e1, x):
 
 
 def hush(b):
-    """How bright the lights stand at tick b of a heavy drop's block (rig_beads.hush)."""
+    """How bright the lights stand at tick b of a heavy drop's block (beads.look.hush)."""
     return rb.hush(_REF + (b - rs.LAND) / rs.RATE)
 
 
@@ -86,7 +86,7 @@ def drop(a, place, big=1.0):
 def held(b):
     """The film's own clock (in ticks of its loop, from the block's start) at tick b of a heavy
     drop's block, or of a `hush` clip's (drawn for a heavy slot the main path would rest on,
-    which it does not, so nothing plays them: rig_beads_screen.py): the loop's until HOLD_FROM,
+    which it does not, so nothing plays them: themes/beads/cooler_screen.py): the loop's until HOLD_FROM,
     then slowing almost to a stop (the machine holding its breath). Both hold it alike, so the
     film the shock finds is the same for both (the tails are shared)."""
     if b <= HOLD_FROM:
@@ -144,8 +144,8 @@ class Painter:
     """The shader on the monitor's card: one picture at a time."""
 
     def __init__(self):
-        from ledlab.screensaver import gl as G
-        from ledlab.screensaver import tools as T
+        from orchestratorgb.screensaver import gl as G
+        from orchestratorgb.screensaver import tools as T
         self.T = T
         self.node = T.take_card('auto', wait=True)
         try:
@@ -182,13 +182,13 @@ def chosen(text):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--out', default=str(ROOT / 'ledlab' / 'cooler_screens'),
-                    help='the folder that gets beads/ and beads.jpg (default: ledlab/cooler_screens)')
+    ap.add_argument('--out', default=str(ROOT / 'orchestratorgb' / 'themes'),
+                    help='the folder that gets beads/cooler_pictures/ and beads/cooler_still.jpg (default: orchestratorgb/themes)')
     ap.add_argument('--only', default='', help='draw only these pictures, e.g. 0-53,96-120 (no loop.json, no still)')
     ap.add_argument('--rest', type=float, default=0.02, help='seconds between two pictures, for the desktop on the same card')
     args = ap.parse_args(argv)
     out = Path(args.out)
-    folder = out / 'beads'
+    folder = out / 'beads' / 'cooler_pictures'
     folder.mkdir(parents=True, exist_ok=True)
     frames = chosen(args.only) if args.only else list(range(rs.COUNT))
     painter = Painter()
@@ -204,7 +204,7 @@ def main(argv=None):
                 time.sleep(args.rest)
         if not args.only:
             (folder / 'loop.json').write_text(json.dumps({'frames_a_second': rs.RATE}) + '\n', encoding='utf-8')
-            painter.paint(dict(DEFAULTS, uTau=STILL[1] / rs.RATE)).save(out / 'beads.jpg', 'JPEG', quality=QUALITY)
+            painter.paint(dict(DEFAULTS, uTau=STILL[1] / rs.RATE)).save(out / 'beads' / 'cooler_still.jpg', 'JPEG', quality=QUALITY)
     finally:
         painter.close()
     total = sum((folder / f'{n:03d}.jpg').stat().st_size for n in frames)

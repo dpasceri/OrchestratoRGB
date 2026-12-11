@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createSecondFans, secondFanPlan, secondFanSize, SECOND_FAN_KINDS, SECOND_FAN_SIZE} = await import(new URL('case-second-fans.js', assets));
 const {createFan} = await import(new URL('case-fans.js', assets));

@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createCoolerPainters, createCardPainters, lightDirections, fillCoolerStrip, COOLER_GROUPS, COOLER_TEXELS, COOLER_GLOW, CARD_GLOW, CARD_CATCH} = await import(new URL('case-second-lights.js', assets));
 const {createSecondCard} = await import(new URL('case-second-card.js', assets));

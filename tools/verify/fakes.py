@@ -62,6 +62,8 @@ import argparse
 import builtins
 from collections import deque
 import colorsys
+import importlib
+import importlib.util
 import io
 import ipaddress
 import json
@@ -74,6 +76,19 @@ import sys
 import threading
 import time
 import traceback
+
+# Where a file of the app is in a tree laid out either way (layout.py beside this file).
+_SPEC = importlib.util.spec_from_file_location('verify_layout', Path(__file__).resolve().with_name('layout.py'))
+app_files = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(app_files)
+TREE = None             # the tree the app or the viewer runs from (run_app, run_viewer)
+
+
+def mod(name, tree=None):
+    """The tree's own module `name`, named as it was before the app's code had folders
+    ('engine', 'linkhub', 'screensaver.control'): app_files.module says where it is now."""
+    tree = tree or TREE
+    return importlib.import_module(app_files.module(tree, name) or f'{app_files.package(tree) or "ledlab"}.{name}')
 
 HERE = Path(__file__).resolve().parent
 CHECKOUT = HERE.parents[1]
@@ -643,7 +658,8 @@ def saver_start(tree):
     """The screen saver's start as the desktop must be handed it: its own user unit,
     run from the tree the app runs from, the keyboard and pointer held."""
     return ['systemd-run', '--user', '--collect', '--quiet', '--unit=rgb-screensaver', '-p', f'WorkingDirectory={tree}',
-            '-p', 'Environment=PYTHONUNBUFFERED=1', '--', sys.executable, '-m', 'ledlab.screensaver', 'show', '--hold']
+            '-p', 'Environment=PYTHONUNBUFFERED=1', '--', sys.executable, '-m', app_files.module(tree, 'screensaver'), 'show',
+            '--hold']
 
 
 class Box:
@@ -714,7 +730,7 @@ class MadeUpPad:
         box.pad = {'taken': 0, 'frames': 0, 'strange': 0, 'first': None}
 
     def stand(self):
-        from ledlab import linkhub
+        linkhub = mod('linkhub')
         sys_, proc, dev, units = (self.pc / name for name in ('sys', 'proc', 'dev', 'units'))
         for each in (sys_ / 'class' / 'hidraw', proc / 'net', proc / '1' / 'fd', dev, units):
             each.mkdir(parents=True, exist_ok=True)
@@ -800,7 +816,7 @@ class MadeUpMouse:
         box.mouse = {'taken': 0, 'frames': 0, 'strange': 0, 'first': None}
 
     def stand(self):
-        from ledlab import linkhub
+        linkhub = mod('linkhub')
         sys_, proc, dev, units = (self.pc / name for name in ('sys', 'proc', 'dev', 'units'))
         for each in (sys_ / 'class' / 'hidraw', proc / 'net', proc / '1' / 'fd', dev, units):
             each.mkdir(parents=True, exist_ok=True)
@@ -856,12 +872,14 @@ class MadeUpMouse:
 
 def patch_app(box, tree):
     """Put the fakes under the app (ledlab from `tree`, already importable)."""
-    import ledlab
-    if not Path(ledlab.__file__).resolve().is_relative_to(tree):
-        raise SystemExit(f'ledlab came from {ledlab.__file__}, not from {tree}')
-    from ledlab import (app, case_strip, controls, deck as deckmod, engine, galleon, it8297, leading,
-                        mm700, monitor, nightsword, numpad, psu, ram, shortcuts, st100,
-                        telemetry as telemetrymod, timewarp)
+    package = importlib.import_module(app_files.package(tree) or 'ledlab')
+    if not Path(package.__file__).resolve().is_relative_to(tree):
+        raise SystemExit(f'{package.__name__} came from {package.__file__}, not from {tree}')
+    (app, case_strip, controls, deckmod, engine, galleon, it8297, leading, mm700, monitor, nightsword, numpad, psu, ram,
+     shortcuts, st100, telemetrymod, timewarp) = (
+        mod(name, tree) for name in ('app', 'case_strip', 'controls', 'deck', 'engine', 'galleon', 'it8297', 'leading',
+                                     'mm700', 'monitor', 'nightsword', 'numpad', 'psu', 'ram', 'shortcuts', 'st100',
+                                     'telemetry', 'timewarp'))
     # A tree that hands the fans' frames, the mouse pad's or the mouse's to a second program on the PC (every
     # older tree did): nothing here stands that program up, so such a tree cannot be run, and says so.
     for theirs, since, what in ((hasattr(engine, 'hub_ready'), OWN_HUB_SINCE, "the fans' hub"),
@@ -871,11 +889,11 @@ def patch_app(box, tree):
             raise SystemExit(f"this tree's app does not drive {what} itself: it hands its frames to another program, which the "
                              f'whole-app check no longer stands up. A tree can be run here from {since} on')
     try:                                # Tornado Mode and the cards' helper: a tree before them has neither
-        from ledlab import cardfans, tornado
+        cardfans, tornado = mod('cardfans', tree), mod('tornado', tree)
     except ImportError:
         cardfans = tornado = None
-    from ledlab.screensaver import control as saver
-    from ledlab.linkmap import FAN_LEDS, STRAND_ORDER
+    saver = mod('screensaver.control', tree)
+    FAN_LEDS, STRAND_ORDER = mod('linkmap', tree).FAN_LEDS, mod('linkmap', tree).STRAND_ORDER
     rec, sandbox = box.rec, box.sandbox
     run_dir = Path(os.environ['XDG_RUNTIME_DIR'])
 
@@ -1233,7 +1251,7 @@ def patch_app(box, tree):
     # (an older tree has no hub file; one that has it asks it only where the PC's
     # config names `hubs`, or never, as `first`'s does not)
     try:
-        from ledlab import linkhub
+        linkhub = mod('linkhub', tree)
     except ImportError:
         linkhub = None
     if linkhub is not None and hasattr(linkhub, 'hubs') and hasattr(linkhub, 'door'):
@@ -1242,8 +1260,9 @@ def patch_app(box, tree):
             box.plugged = FANS_PLUGGED
         linkhub.hubs = lambda: {OWN_SERIAL: 'a made-up hub'}
         linkhub.door = lambda serial, write=True: (FansHub if fans_hub else OwnHub)(box)
-    return {'FAN_LEDS': FAN_LEDS, 'STRAND_ORDER': STRAND_ORDER, 'engine': engine, 'numpad': numpad,
-            'warp_page': __import__('ledlab.warp_page', fromlist=['Warp']), 'controls': controls, 'tornado': tornado}
+    return {'FAN_LEDS': FAN_LEDS, 'STRAND_ORDER': STRAND_ORDER, 'STRIP_SEEN': case_strip.STRIP_LEN + SHOWN_AFTER_STRIP,
+            'engine': engine, 'numpad': numpad,
+            'warp_page': mod('warp_page', tree), 'controls': controls, 'tornado': tornado}
 
 
 class OwnHub:
@@ -1485,6 +1504,27 @@ def window(box, light, seq, start):
         before = [rgb for s, t, rgb in frames if t < start or s <= seq]
         inside = before[-1:] + inside
     return inside
+
+
+# The board chip is sent 64 places for the case strip, so that none keeps a stale slice of
+# its own rainbow, but a person sees the strip's own lights and the two places after them,
+# at the left end of the same light line; nothing after those is seen (case_strip.py,
+# lighting_layout.py). The other 49 all hold the readout's one colour, which drifts along
+# the theme's palette by a fifth at most every four seconds: counted in, it outweighed what
+# is seen, and a theme check whose window found it far from where calibration had found it
+# failed with every colour right (theme-firefly: one ember-to-firefly window in eleven,
+# simulated with the strip's own code; none in a thousand with the places that show).
+SHOWN_AFTER_STRIP = 2
+
+
+def seen(box, light, frames):
+    """A light's frames as a person sees them: the case strip's cut to the places that show
+    (SHOWN_AFTER_STRIP), every other light's whole. What a theme looks like on a light is
+    judged on this, in the calibration and in the checks alike."""
+    if light != 'case-strip':
+        return frames
+    keep = 3 * box.facts['STRIP_SEEN']
+    return [rgb[:keep] for rgb in frames]
 
 
 def light_frames(box, light, seq):
@@ -1729,7 +1769,7 @@ class Control:
         if any(refs[t] is None for t in [target] + rivals):
             return False, f"no calibration for {spec['light']}"
         start = time.monotonic() - float(spec.get('window_s', 1.5))
-        frames = window(self.box, spec['light'], mark['seq'], start)
+        frames = seen(self.box, spec['light'], window(self.box, spec['light'], mark['seq'], start))
         if not frames:
             return False, 'nothing received in the window'
         return theme_verdict(signature(frames), refs, target, rivals, float(spec.get('gap', THEME_GAP)))
@@ -2003,7 +2043,8 @@ class Control:
             time.sleep(settle)
             mark = self.mark()
             time.sleep(window_s)
-            box.refs[theme] = {light: signature(window(box, light, mark['seq'], mark['at'])) for light in lights}
+            box.refs[theme] = {light: signature(seen(box, light, window(box, light, mark['seq'], mark['at'])))
+                               for light in lights}
             # The two RAM sticks trade their two colours one LED at a time, and rest with each stick
             # all in one of them: a window that falls in such a rest sees one colour on a stick, and
             # that stick then fails every later check that finds it holding the other (seen
@@ -2199,7 +2240,8 @@ def run_app(args):
     print(f'fakes: the guard: {guarded}', flush=True)
     if guarded is None:
         return 3
-    tree = Path(args.tree).resolve()
+    global TREE
+    tree = TREE = Path(args.tree).resolve()
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(tree))
     box = Box(sandbox, ports)
@@ -2208,7 +2250,7 @@ def run_app(args):
     sys.stdout = Lines(box, sys.stdout)
     sys.stderr = Lines(box, sys.stderr)
     facts = patch_app(box, tree)
-    from ledlab import app
+    app = mod('app', tree)
     box.facts = facts
     control = Control(box)
     door = serve_control(box, control)
@@ -2236,13 +2278,14 @@ def run_viewer(args):
     print(f'fakes: the guard: {guarded}', flush=True)
     if guarded is None:
         return 3
-    tree = Path(args.tree).resolve()
+    global TREE
+    tree = TREE = Path(args.tree).resolve()
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(tree))
-    import ledlab
-    if not Path(ledlab.__file__).resolve().is_relative_to(tree):
-        raise SystemExit(f'ledlab came from {ledlab.__file__}, not from {tree}')
-    from ledlab import fan_map
+    package = importlib.import_module(app_files.package(tree) or 'ledlab')
+    if not Path(package.__file__).resolve().is_relative_to(tree):
+        raise SystemExit(f'{package.__name__} came from {package.__file__}, not from {tree}')
+    fan_map = mod('fan_map', tree)
     sys.argv = ['fan_map', '--port', str(args.port), '--api-url', args.api_url]
     fan_map.main()
     return 0

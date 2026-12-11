@@ -51,7 +51,7 @@ from funfacts_page import FAINT, LABEL, NOTE, TEXT, VALUE, Panel, Stat
 
 ROOT = Path(__file__).resolve().parents[1]
 API = 'http://127.0.0.1:27600'          # the app
-VIEWER = 'http://127.0.0.1:27602'       # the 3D page's server (python3 -m ledlab.fan_map)
+VIEWER = 'http://127.0.0.1:27602'       # the 3D page's server (python3 -m orchestratorgb.page.fan_map)
 # What counts is what is in the project: the files git tracks, in the lines and in the size,
 # and the project's own two services, in the memory and the processor.
 CGROUPS = {  # label: the service's cgroup
@@ -105,21 +105,21 @@ FAN_MODELS = {
     'RX120': Product('RX120 RGB'),       # no price for one alone: it is counted where a cooler's box brings it
 }
 # The products a drawing on this PC's page is of (GET /api/topology, desk.draws;
-# ledlab/drawings.py says what each drawing is).
+# orchestratorgb/page/drawings.py says what each drawing is).
 BY_DRAWING = {
     'frame-5000d': (Product('FRAME 5000D case', 189.99), Product('Cold Air Intake Kit', 49.99)),
     'power-supply': (Product('HX1500i SHIFT power supply, a hub built in', 449.99),),
 }
-# The product on the desk that a part of this PC's drives (its config's `parts`; ledlab/parts.py).
+# The product on the desk that a part of this PC's drives (its config's `parts`; orchestratorgb/devices/parts.py).
 BY_PART = {
     'keyboard': Product('GALLEON 100 SD keyboard', 349.99),      # its launch price; $299.99 on sale
     'mouse': Product('NIGHTSWORD RGB mouse', 79.99),
     'mousepad': Product('MM700 RGB Extended 3XL mousepad', 119.99),
     'headset-stand': Product('ST100 RGB headset stand', 79.99),
 }
-# A mapped PC's case, by the kind of case its map names (ledlab/kinds.py, CASES).
+# A mapped PC's case, by the kind of case its map names (orchestratorgb/map/kinds.py, CASES).
 BY_CASE = {'7000d': Product('7000D AIRFLOW case', 289.99)}
-# What a build stands in the other PC (its part `second-pc`; ledlab/build.py, SECOND_PC),
+# What a build stands in the other PC (its part `second-pc`; orchestratorgb/pc/build.py, SECOND_PC),
 # by the place and the name the build gives it, in the order the bill lists them.
 BY_BUILD = {
     ('cooler', 'titan-360'): Product('TITAN 360 RX LCD cooler, 3 RX120 fans and a hub in its box', 219.99,
@@ -134,11 +134,11 @@ BOARD_COVER_LEDS = 6
 # A board a build stands in the other PC, by its name there: its own lights, which the
 # slave lights as one and its map does not list (docs/windows/board.md).
 BOARD_LIGHTS_THERE = {'b550-tomahawk': 1}
-# A monitor by the name of its drawing (ledlab/drawings.py): pixels across and down, frames
+# A monitor by the name of its drawing (orchestratorgb/page/drawings.py): pixels across and down, frames
 # a second, and whether it is an OLED (docs/HARDWARE.md, "Device constraints").
 MONITORS = {'monitor': (5120, 2160, 165, True)}
 # The screen saver's budget: the middle frame's time on the display card, at 5120 × 2160
-# (ledlab/screensaver/README.md).
+# (docs/SCREENSAVER.md).
 WALLPAPER_BUDGET_MS = 4.5
 
 # --- Read from the app's own code ---------------------------------------------------
@@ -170,8 +170,10 @@ def from_the_code(strict=False):
     code = dict(CODE)
     sys.path.insert(0, str(ROOT))
     try:
-        from ledlab import (beatlink, case_strip, controls, engine, keeper, monitor, timewarp, tornado,
-                            warp_menu, warp_page)
+        from orchestratorgb.link import beatlink
+        from orchestratorgb.devices import case_strip, monitor
+        from orchestratorgb.devices.deck import controls, tornado, warp_menu, warp_page
+        from orchestratorgb.engine import engine, keeper, timewarp
         code.update(
             switch_s=engine.SWITCH_S, lcd_hz=engine.LCD_HZ, lcd_lead_ms=round(1000 * engine.LCD_LEAD_S),
             ring_hz=engine.RING_HZ, beat_hz=round(1 / beatlink.EVERY),
@@ -190,12 +192,12 @@ def from_the_code(strict=False):
 
 def new_looks():
     """The themes this PC plays in their new look, the one made for the whole rig
-    (ledlab/rig.py's trial; the others play the kept look), or None when
+    (orchestratorgb/themes/rig.py's trial; the others play the kept look), or None when
     that cannot be read."""
     sys.path.insert(0, str(ROOT))
     try:
-        from ledlab import rig
-        from ledlab.state import STATE_DIR
+        from orchestratorgb.themes import rig
+        from orchestratorgb.engine.state import STATE_DIR
         return set(rig.read_trial(STATE_DIR / rig.TRIAL_FILE)['new'])
     except Exception:
         return None
@@ -203,17 +205,17 @@ def new_looks():
         sys.path.remove(str(ROOT))
 
 
-# What a launcher key's picture is called on the page (ledlab/key_icons, NAMES).
+# What a launcher key's picture is called on the page (orchestratorgb/devices/deck/key_icons, NAMES).
 PICTURES = {'claude': 'Claude', 'chatgpt': 'ChatGPT', 'terminal': 'a terminal'}
 
 
 def launchers():
     """What the deck's second row opens on this PC, left to right, by each key's picture
-    (None for an empty key; its config's `launchers`, ledlab/config.py), or None where
+    (None for an empty key; its config's `launchers`, orchestratorgb/pc/config.py), or None where
     the config cannot be read."""
     sys.path.insert(0, str(ROOT))
     try:
-        from ledlab import config
+        from orchestratorgb.pc import config
         held, _ = config.read()
         return [entry[0] if entry else None for entry in held['launchers']]     # (picture, what it runs), or None
     except Exception:
@@ -229,8 +231,8 @@ def stage_fans():
     cannot be read."""
     sys.path.insert(0, str(ROOT))
     try:
-        from ledlab import linkmap
-        mounts = (ROOT / 'ledlab/case-fans.js').read_text()
+        from orchestratorgb.map import linkmap
+        mounts = (ROOT / 'orchestratorgb/page/case-fans.js').read_text()
         out = {}
         for channel, (_, kind, _, _) in linkmap.FANS.items():
             mount = re.search(rf"'fan-{channel}': \{{([^}}]*)\}}", mounts)
@@ -260,7 +262,7 @@ def switch_order(parts):
     does not load."""
     sys.path.insert(0, str(ROOT))
     try:
-        from ledlab import engine
+        from orchestratorgb.engine import engine
         reached = [(delay, SWITCHED[light][0]) for light, delay in engine.SWITCH_DELAYS.items()
                    if light in SWITCHED and SWITCHED[light][1] in parts]
         if 'twelve-fans' in parts:
@@ -311,7 +313,7 @@ def git(*args):
 
 def tracked_files():
     names = git('ls-files', '-z').split('\0')
-    return [ROOT / n for n in names if n and not n.startswith('ledlab/vendor/')]
+    return [ROOT / n for n in names if n and not n.startswith(('orchestratorgb/vendor/', 'orchestratorgb/page/vendor/'))]
 
 
 def read_int(path, key):
@@ -717,7 +719,7 @@ def lights(m):
 
 
 def reach(m):
-    """How the app speaks to each kind of device this PC has (docs/HARDWARE.md, ledlab/README.md)."""
+    """How the app speaks to each kind of device this PC has (docs/HARDWARE.md, docs/ENGINE.md)."""
     panel = Panel('HOW IT REACHES THEM', 'No maker\'s kit: each device is spoken to in its own tongue.')
     if has(m, 'twelve-fans', 'hubs'):
         panel.row('the fans', '', 'colour frames to their hubs, the newest frame always winning')
@@ -759,7 +761,7 @@ LOOKS = [
 
 def themes(m):
     """Each theme's one idea for the whole rig, and where else it plays. A theme whose
-    look for the whole rig is switched off on this PC (python3 -m ledlab.rig) says so:
+    look for the whole rig is switched off on this PC (python3 -m orchestratorgb.themes.rig) says so:
     this PC then plays the kept look, and a PC it leads the one described."""
     panel = Panel('THREE THEMES', 'Each is one idea played on everything at once, not a colour scheme.')
     for name, colour, rig, alone, (keys, screen) in LOOKS:
@@ -900,7 +902,7 @@ HERE_DRAWN = (('frame-5000d', 'case'), ('own-pc', 'case'), ('power-supply', 'pow
               ('processor', 'processor'))
 ON_THE_DESK = (('monitor', 'monitor'), ('keyboard', 'keyboard'), ('mouse', 'mouse'), ('mousepad', 'mousepad'),
                ('headset-stand', 'headset stand'), ('antenna', 'Z-Wave antenna'))
-# What the 3D page stands in the other PC, by the build's place (ledlab/build.py, SECOND_PC): its words.
+# What the 3D page stands in the other PC, by the build's place (orchestratorgb/pc/build.py, SECOND_PC): its words.
 THERE_DRAWN = (('supply', 'power supply'), ('board', 'board'), ('memory', 'RAM'), ('cooler', 'cooler'),
                ('card', 'graphics card'))
 

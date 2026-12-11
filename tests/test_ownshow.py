@@ -1,4 +1,4 @@
-"""A PC that plays its own settings on its own hubs (ledlab/ownshow.py, and the keeper handed it).
+"""A PC that plays its own settings on its own hubs (orchestratorgb/engine/ownshow.py, and the keeper handed it).
 
 The hubs are made up, and so is their clock: both are the keeper's own tests' (tests/test_keeper.py,
 and the plain made-up hubs of tests/test_linkhub.py), and no real time passes. What is held here is
@@ -22,7 +22,12 @@ import time
 import unittest
 from unittest import mock
 
-from ledlab import __version__, beat, beatlink, follow, keeper, leading, linkhub, machine, ownshow, pair, rig, role
+from orchestratorgb import __version__
+from orchestratorgb.themes import rig
+from orchestratorgb.engine import keeper, ownshow
+from orchestratorgb.devices import linkhub
+from orchestratorgb.link import beat, beatlink, follow, leading, pair, role
+from orchestratorgb.map import machine
 import test_keeper
 from test_keeper import SERIAL_A, SERIAL_B, SHOW, Master, Wire, degrees
 from test_linkhub import PLAIN_A, PLAIN_A_SPEEDS, PLAIN_B, PLAIN_B_FANS, PLAIN_B_SPEEDS, PLAIN_B_TEMPERATURES, MadeUpHub
@@ -269,7 +274,7 @@ class OnItsOwnTests(unittest.TestCase):
         self.networks = self.enterContext(mock.patch.object(pair, 'wired_networks', return_value=[('127.0.0.1', None)]))
 
     def looks(self, classes):
-        """Only these themes have a look, whatever the repository holds (ledlab/rig_<theme>.py)."""
+        """Only these themes have a look, whatever the repository holds (orchestratorgb/themes/<theme>/look.py)."""
         self.enterContext(mock.patch.object(rig, '_class', lambda theme: classes.get(theme)))
         return classes
 
@@ -360,7 +365,7 @@ class OnItsOwnTests(unittest.TestCase):
         self.looks({})
         stand, alone = Stand(self.where, 'b'), Stand(self.paired, 'b')
         stand.alone([(0.0, 'ember', -100.0, 0.8)], end=20).run(seconds=20)      # its own settings, and no number
-        alone.keeper().run(seconds=20)                                          # handed nothing: `python -m ledlab.keeper`
+        alone.keeper().run(seconds=20)                                          # handed nothing: `python -m orchestratorgb.engine.keeper`
         self.assertEqual(stand.b.speed_writes, alone.b.speed_writes)
         self.assertEqual(stand.b.speed_writes, [dict.fromkeys(PLAIN_B_FANS, 70)])
         for one in (stand, alone):
@@ -630,7 +635,7 @@ class ShownTests(unittest.TestCase):
             return subject
         stand.wire.then = [(6.0, stop.set)]
         with mock.patch.object(ownshow, 'keeper', on_the_made_up_clock), mock.patch.object(keeper, 'RETRY', 0.001), \
-                self.assertLogs('ledlab.ownshow', level='WARNING') as journal:
+                self.assertLogs('orchestratorgb.engine.ownshow', level='WARNING') as journal:
             ownshow.run(stop, stand.where, lambda: playing('ember', -100.0, 0.8), stand.show, self.shown, every=None,
                         find=lambda: dict.fromkeys(stand.doors), open_door=open_door, clock=stand.wire, sleep=stand.wire.sleep,
                         listen=0)
@@ -677,7 +682,7 @@ def watch(event, args):
 
 
 sys.addaudithook(watch)
-from ledlab import keeper
+from orchestratorgb.engine import keeper
 from test_linkhub import made_up_plain_a
 door = made_up_plain_a()
 door.slow = 0.004                                   # as long over a colour packet as a real hub: a frame of one packet each
@@ -685,7 +690,7 @@ how = dict(find=lambda: ['7A00MADEUPSERIALOFHUBA0000000041'], open_door=lambda s
            sleep=lambda wait: time.sleep(min(wait, 0.02)))
 ended = threading.Event()
 if mode == 'own':
-    from ledlab import ownshow
+    from orchestratorgb.engine import ownshow
     began = time.monotonic()
     subject = ownshow.keeper(folder, lambda: ('cycle', began, 0.5, None, 0, None), ended, **how)
 else:
@@ -720,8 +725,8 @@ print(json.dumps({{'tried': tried, 'modules': sorted(sys.modules), 'frames': cou
 # What speaks over a network: Python's own, by the first part of a module's name, and this project's.
 NETWORK = {'socket', '_socket', 'ssl', '_ssl', 'select', 'selectors', 'socketserver', 'asyncio', '_asyncio', 'http', 'urllib',
            'xmlrpc', 'ftplib', 'smtplib', 'poplib', 'imaplib', 'multiprocessing'}
-OURS = {'logging.handlers', 'ledlab.beatlink', 'ledlab.pair', 'ledlab.api', 'ledlab.app', 'ledlab.engine',
-        'ledlab.fan_map', 'ledlab.timewarp', 'ledlab.telemetry', 'ledlab.psu', 'ledlab.viewer_stream'}
+OURS = {'logging.handlers', 'orchestratorgb.link.beatlink', 'orchestratorgb.link.pair', 'orchestratorgb.engine.api', 'orchestratorgb.engine.app', 'orchestratorgb.engine.engine',
+        'orchestratorgb.page.fan_map', 'orchestratorgb.engine.timewarp', 'orchestratorgb.engine.telemetry', 'orchestratorgb.devices.psu', 'orchestratorgb.page.viewer_stream'}
 
 
 class NoNetworkTests(unittest.TestCase):
@@ -751,13 +756,13 @@ class NoNetworkTests(unittest.TestCase):
         self.assertEqual(still['tried'], [])
         self.assertEqual([name for name in own['threads'] if name.startswith(('own-', 'keeper-', 'beat-'))], [])   # nothing of it left running
         added = set(own['modules']) - set(still['modules'])
-        self.assertLessEqual({'ledlab.ownshow', 'ledlab.leading', 'ledlab.follow'}, added)
+        self.assertLessEqual({'orchestratorgb.engine.ownshow', 'orchestratorgb.link.leading', 'orchestratorgb.link.follow'}, added)
         self.assertEqual(sorted(name for name in added if name.split('.')[0] in NETWORK or name in OURS), [],
-                         sorted(name for name in added if name.startswith('ledlab')))
+                         sorted(name for name in added if name.startswith('orchestratorgb')))
         # The module `socket` itself is no part of that claim: a keeper that plays nothing has it loaded
         # already, with the beat's files, because the map's file asks pair.py for this PC's folder
         # (machine.py). Loaded is not opened: the audit above is what says no socket was made.
-        self.assertLessEqual({'socket', 'ledlab.pair', 'ledlab.beatlink'}, set(still['modules']))
+        self.assertLessEqual({'socket', 'orchestratorgb.link.pair', 'orchestratorgb.link.beatlink'}, set(still['modules']))
 
 
 if __name__ == '__main__':

@@ -2,7 +2,7 @@
 """The number pad's typist: the one program on this PC that types for the RGB
 app, and all it can type is 0 to 9 and the full stop.
 
-The deck's number pad page (ledlab/numpad.py) needs its keys typed into
+The deck's number pad page (orchestratorgb/devices/deck/numpad.py) needs its keys typed into
 whatever window has the focus. The rule for the whole project is that the app
 never has access to keystrokes, so the app is given no way
 to type by itself. It hands each key to this helper instead, and the helper is

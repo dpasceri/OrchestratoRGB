@@ -2,8 +2,8 @@
 import struct
 import types
 import unittest
-from ledlab import linkhub, psu
-from ledlab.psu import Samples
+from orchestratorgb.devices import linkhub, psu
+from orchestratorgb.devices.psu import Samples
 
 
 def packet(kind, rows, protocol_error=0, status=0, route=25):

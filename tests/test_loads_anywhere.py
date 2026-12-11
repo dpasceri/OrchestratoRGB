@@ -39,8 +39,8 @@ GONE_NAMES = {
 
 # The files not loaded here, each with the reason.
 NOT_LOADED = {
-    'ledlab.__main__': ('it is `python3 -m ledlab` itself: loading it starts the app. '
-                        'The one file it loads, ledlab.app, is loaded here.'),
+    'orchestratorgb.__main__': ('it is `python3 -m orchestratorgb` itself: loading it starts the app. '
+                        'The one file it loads, orchestratorgb.engine.app, is loaded here.'),
 }
 
 # Run first in every child: takes away what is above, then puts the folders on the path.
@@ -105,9 +105,9 @@ def load(name, paths):
 
 
 def app_modules():
-    """Every module under ledlab/, by its dotted name."""
+    """Every module under orchestratorgb/, by its dotted name."""
     names = []
-    for path in sorted((ROOT / 'ledlab').rglob('*.py')):
+    for path in sorted((ROOT / 'orchestratorgb').rglob('*.py')):
         parts = list(path.relative_to(ROOT).with_suffix('').parts)
         if parts[-1] == '__init__':
             parts.pop()
@@ -135,7 +135,7 @@ class LoadsAnywhereTests(unittest.TestCase):
 
     def test_every_file_of_the_app_loads(self):
         names = [name for name in app_modules() if name not in NOT_LOADED]
-        for wanted in ('ledlab', 'ledlab.app', 'ledlab.engine', 'ledlab.screensaver'):     # the search found the files
+        for wanted in ('orchestratorgb', 'orchestratorgb.engine.app', 'orchestratorgb.engine.engine', 'orchestratorgb.screensaver'):     # the search found the files
             self.assertIn(wanted, names)
         for name, (code, said) in load_all(names, [ROOT]).items():
             with self.subTest(module=name):

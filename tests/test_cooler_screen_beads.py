@@ -1,5 +1,5 @@
-"""The cooler's screen in beads (ledlab/rig_beads_screen.py, the pictures in
-ledlab/cooler_screens/beads/): the pictures are a whole row the screen takes, every one a
+"""The cooler's screen in beads (orchestratorgb/themes/beads/cooler_screen.py, the pictures in
+orchestratorgb/themes/beads/cooler_pictures/): the pictures are a whole row the screen takes, every one a
 480 x 480 baseline JPEG, RGB, 4:2:0, that coolerscreen.packets() takes. The other names here
 are helpers a PC's own tests import."""
 import math
@@ -8,11 +8,13 @@ import unittest
 
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
-from ledlab import coolerscreen, rig, rig_beads as rb, rig_beads_screen as rs
+from orchestratorgb.devices import coolerscreen
+from orchestratorgb.themes import rig
+from orchestratorgb.themes.beads import look as rb, cooler_screen as rs
 
-FOLDER = Path(rs.__file__).with_name('cooler_screens') / 'beads'
-TOOL = Path(rs.__file__).resolve().parents[1] / 'tools' / 'cooler_screen_beads.py'
-STILL = FOLDER.with_name('beads.jpg')
+FOLDER = Path(rs.__file__).with_name('cooler_pictures')
+TOOL = Path(rs.__file__).resolve().parents[3] / 'tools' / 'cooler_screen_beads.py'
+STILL = FOLDER.with_name('cooler_still.jpg')
 T0 = 9.0e6                                  # a show time in 2026
 HOURS = 3
 TEAL_RGB, PINK_RGB = rb.TEAL, rb.PINK

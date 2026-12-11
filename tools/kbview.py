@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """kbview - pictures and numbers of what the GALLEON 100 SD keyboard's lights
 do in a theme, drawn from the scene code with no hardware: the way to judge a
-keyboard look (ledlab/kb_looks.py) off the keyboard.
+keyboard look (orchestratorgb/themes/kb_looks.py) off the keyboard.
 
   python3 tools/kbview.py sheet ember [--start S] [--seconds 12] [--count 24] [--cols 4] --out ember-sheet.png
   python3 tools/kbview.py strip ember [--start S] [--seconds 30] --out ember-strip.png
@@ -14,7 +14,7 @@ frame (the largest jump, brightness, dark keys, the look's call time).
 Any name in anims.SCENES works (ember, beads, firefly, ...). Every command
 also takes --wash (draw the keyboard with engine.default_kb, the old wash,
 even when the scene has its own render_kb: the baseline to compare with) and
---repo PATH (another checkout, the folder that holds its ledlab/, to compare
+--repo PATH (another checkout, the folder that holds its orchestratorgb/, to compare
 with; by default the checkout this file is in).
 
 Nothing here opens a device or talks to the running app. Each command imports
@@ -36,6 +36,7 @@ still cannot show how a lit key looks in a dark room. Only the keyboard itself
 says how a look really looks.
 """
 import argparse
+import importlib
 import math
 import operator
 import random
@@ -99,7 +100,7 @@ class Seeded(random.Random):
 
 def nearest(img, size):
     """img.resize(size, Image.NEAREST) as it was before an Ubuntu Pillow update
-    broke it; the same as ledlab/stretch.py, kept here because `load`
+    broke it; the same as orchestratorgb/engine/stretch.py, kept here because `load`
     may be handed a tree from before that file."""
     w, h = size
     if (w, h) == img.size:
@@ -108,8 +109,23 @@ def nearest(img, size):
 
 
 def load(repo):
+    """The scenes, the engine and the keyboard's file of the checkout `repo`, whichever names
+    it has them by: the app's folder now, ledlab/ before 2026-12-11, and flat before the
+    folders."""
     sys.path.insert(0, repo)
-    from ledlab import anims, engine, galleon
+
+    def first(*names):
+        for name in names:
+            try:
+                return importlib.import_module(name)
+            except ModuleNotFoundError as error:
+                if not name.startswith(error.name or name):
+                    raise
+        raise ModuleNotFoundError(f'{repo} has none of {", ".join(names)}')
+    package = 'orchestratorgb' if (Path(repo) / 'orchestratorgb' / '__init__.py').is_file() else 'ledlab'
+    anims = first(f'{package}.themes.anims', f'{package}.anims')
+    engine = first(f'{package}.engine.engine', f'{package}.engine')
+    galleon = first(f'{package}.devices.galleon', f'{package}.galleon')
     random.Random = Seeded
     return anims, engine, galleon
 
@@ -568,7 +584,7 @@ def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("scene")
     common.add_argument("--repo", default=REPO,
-                        help="the checkout (the folder holding ledlab/) to read; default: this file's")
+                        help="the checkout (the folder holding orchestratorgb/) to read; default: this file's")
     common.add_argument("--wash", action="store_true",
                         help="draw the keyboard with engine.default_kb even when the scene has render_kb")
     sub = p.add_subparsers(dest="cmd", required=True)

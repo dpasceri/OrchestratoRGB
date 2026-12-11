@@ -1,4 +1,4 @@
-"""Time Warp's colour on the RAM and the board's sections (ledlab/warp_match.py).
+"""Time Warp's colour on the RAM and the board's sections (orchestratorgb/engine/warp_match.py).
 
 Held here: the tint comes in over a light's own look as the fans do (fanhold.py's
 times), and a light the owner set through the API is left alone."""
@@ -6,9 +6,10 @@ import time
 import unittest
 from unittest.mock import patch
 
-from ledlab import fanhold, it8297, ram, timewarp, warp_match
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.engine import fanhold, timewarp, warp_match
+from orchestratorgb.devices import it8297, ram
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 
 RED, GREEN, BLUE = (255.0, 0.0, 0.0), (0.0, 255.0, 0.0), (0.0, 60.0, 255.0)
 IN, OUT, REST = fanhold.FADE_IN_S, fanhold.FADE_OUT_S, timewarp.RELEASE_S

@@ -56,7 +56,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       # The deck's pictures are drawn with these, named by their paths on Ubuntu
-      # (ledlab/gauges.py, ledlab/key_icons/terminal.py). Without Ubuntu Sans 4 tests
+      # (orchestratorgb/devices/deck/gauges.py, orchestratorgb/devices/deck/key_icons/terminal.py). Without Ubuntu Sans 4 tests
       # fail, without any font 39.
       - name: The fonts the pictures are drawn with
         run: |

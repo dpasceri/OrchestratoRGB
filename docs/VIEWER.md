@@ -1,6 +1,6 @@
 # The viewer's pages, and the screen saver
 
-The viewer (`python3 -m ledlab.fan_map`, the user service `rgb-viewer`) serves
+The viewer (`python3 -m orchestratorgb.page.fan_map`, the user service `rgb-viewer`) serves
 three pages on `http://127.0.0.1:27602`: the layout editor of the twelve-fan
 stage at `/`, the 3D page at `/case` and the mapper at `/map`. What it
 answers and what it takes is in the [Viewer API](VIEWER_API.md). The screen
@@ -12,10 +12,10 @@ This map is the part `twelve-fans`'s: the stage of twelve fans that the kept
 themes were written for ([PARTS.md](PARTS.md)). A PC
 whose hubs the app drives itself has a map of its own
 instead, made by clicks on the mapper's page (`http://127.0.0.1:27602/map`)
-or by typed commands (`python3 -m ledlab.machine`); [SETUP.md](../SETUP.md),
+or by typed commands (`python3 -m orchestratorgb.map.machine`); [SETUP.md](../SETUP.md),
 step 10, has both.
 
-Run `python3 -m ledlab.fan_map`, then open `http://127.0.0.1:27602`.
+Run `python3 -m orchestratorgb.page.fan_map`, then open `http://127.0.0.1:27602`.
 The black 3D map displays all 328 LEDs on the twelve RGB fans. An existing
 browser arrangement is imported into the XY plane, preserving its relative
 positions. Every protocol LED remains separate, including the spread-out QX
@@ -55,7 +55,7 @@ This map reads the API's lighting snapshots about four times a second
 engine's frames as they are made instead, about 32 a second. The viewer opens no
 hardware. It reaches the app in three ways, all in the [Viewer API](VIEWER_API.md):
 a press on the drawn deck, the mapper's orders, and what it saves. The three
-themes' new looks (where `python3 -m ledlab.rig` has turned them on) place this PC's fan lights by
+themes' new looks (where `python3 -m orchestratorgb.themes.rig` has turned them on) place this PC's fan lights by
 the layout this map saves, read when a theme's scene is made (a theme switch or a
 restart), and the deck's fan gauge reads the fans' sizes the mapper saves. The
 thirteenth fan on the
@@ -74,7 +74,7 @@ viewer shows this same page, sandboxed
 The page builds what the PC has and nothing else. Every drawing ships with
 the project; the viewer tells the page which of them stand on this PC (`desk`
 in `GET /api/topology`), from the parts and the drawn things the PC's config
-names (`ledlab/drawings.py`, `python3 -m ledlab.found`). A light the page has
+names (`orchestratorgb/page/drawings.py`, `python3 -m orchestratorgb.pc.found`). A light the page has
 no drawing for is in its list all the same.
 
 What it draws: the PC and the desk, from the modules that PC has. Each drawing
@@ -132,7 +132,7 @@ layout writer.
 
 ## Screen saver
 
-`python3 -m ledlab.screensaver show` fills the monitor with a live picture of the
+`python3 -m orchestratorgb.screensaver show` fills the monitor with a live picture of the
 lights' theme (`ember`, `beads` or `firefly`), drawn by the graphics card at
 the monitor's own pixels and rate, in HDR (its scenes are made for 5120 × 2160
 at 165 frames a second); Esc ends it. The Stream Deck's middle
@@ -144,4 +144,4 @@ may; Super+Esc is the desktop's own way out).
 It follows
 the theme the lights are on and never starts by itself. The key to its left puts the
 monitor to sleep on demand. How it is built, how to
-write a scene and the off-screen tools: [ledlab/screensaver](../ledlab/screensaver/README.md).
+write a scene and the off-screen tools: [orchestratorgb/screensaver](SCREENSAVER.md).

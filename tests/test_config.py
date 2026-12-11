@@ -1,4 +1,4 @@
-"""ledlab/config.py: this PC's own settings, read from a file a person or their agent writes.
+"""orchestratorgb/pc/config.py: this PC's own settings, read from a file a person or their agent writes.
 
 docs/MULTI_MACHINE.md, "For anyone's PC": the config is checked by the code before it is
 used, a wrong part is said in words and never stops the lights, and a PC with no file runs
@@ -14,7 +14,9 @@ import time
 import unittest
 from unittest.mock import patch
 
-from ledlab import case_strip, config, key_icons
+from orchestratorgb.devices import case_strip
+from orchestratorgb.devices.deck import key_icons
+from orchestratorgb.pc import config
 from tests.sample import CONFIG_LAUNCHERS, LAUNCHERS
 
 USUAL_NIGHT = ((22, 30), (9, 0))

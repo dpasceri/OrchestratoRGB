@@ -1,7 +1,7 @@
 # The iCUE LINK System Hub (1b1c:0c3f) on a PC that has NO hub service, for the user who is
 # signed in at it.
 #
-# The app itself speaks to the hub (ledlab/linkhub.py, LinuxDoor), as that user, so that
+# The app itself speaks to the hub (orchestratorgb/devices/linkhub.py, LinuxDoor), as that user, so that
 # user must be able to open the hub's node without being root.
 #
 # When this is the right file: the PC has such a hub and deploy/install-hardware.sh has not

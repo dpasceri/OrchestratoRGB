@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const cooler = await import(new URL('case-second-cooler.js', assets));
 const {createSecondCooler, AM4_LID, SECOND_COOLER_STACK, SECOND_COOLER_ROWS, SECOND_COOLER_SAID, SECOND_COOLER_ESTIMATES, SECOND_COOLER_ARRANGEMENT,
@@ -26,7 +26,8 @@ const {createSecondRam} = await import(new URL('case-second-ram.js', assets));
 // view draws six fans there, as a map's entries place them.
 const MAP = JSON.parse(execFileSync('python3', ['-c', `
 import json
-from ledlab import kinds, fan_map
+from orchestratorgb.map import kinds
+from orchestratorgb.page import fan_map
 top = [('AB12-2', 'rx', 8, 'top-3', 'in', 45, 'outer'), ('AB12-3', 'lx', 18, 'top-3', 'out', 240, 'inner'),
        ('AB12-4', 'rx', 8, 'top-1', 'in', 45, 'outer'), ('AB12-5', 'lx', 18, 'top-2', 'in', 240, 'inner'),
        ('AB12-6', 'lx', 18, 'top-1', 'out', 240, 'inner'), ('AB12-7', 'rx', 8, 'top-2', 'in', 45, 'outer')]

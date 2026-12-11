@@ -16,12 +16,12 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from ledlab.fan_map import Server, fan_snapshot, motion_snapshot
-from ledlab.lighting_layout import layout
-from ledlab.state import LIGHTS
-from ledlab.viewer_stream import (NO_DECK, NO_DECK_SCREEN, compact_colors, deck_event, deck_screen_event, event_bytes,
-                                  lighting_frame, lighting_state, remaining_motion)
-from ledlab.linkmap import STRAND_ORDER
+from orchestratorgb.page.fan_map import Server, fan_snapshot, motion_snapshot
+from orchestratorgb.map.lighting_layout import layout
+from orchestratorgb.engine.state import LIGHTS
+from orchestratorgb.page.viewer_stream import (NO_DECK, NO_DECK_SCREEN, compact_colors, deck_event, deck_screen_event, event_bytes,
+                                       lighting_frame, lighting_state, remaining_motion)
+from orchestratorgb.map.linkmap import STRAND_ORDER
 
 STILL = base64.b64encode(b'\xff\xd8 an 80 px still \xff\xd9').decode()
 DECK = {'revision': '1a2b3c4d', 'present': True, 'page': 'main', 'level': 0.8,
@@ -42,24 +42,24 @@ class ViewerTests(unittest.TestCase):
         # sockets or screen saver lock, or writes its state directory.
         # What they would say is made up, arranged like no PC's.
         self.usb = {'devices': [{'vendor': '1234', 'product': 'abcd', 'location': '0x80000999', 'hubs': [2]}]}
-        patcher = patch('ledlab.fan_map.read_usb', lambda: self.usb)
+        patcher = patch('orchestratorgb.page.fan_map.read_usb', lambda: self.usb)
         patcher.start(); self.addCleanup(patcher.stop)
         self.memory = {'modules': [{'slot': 'DIMM_C1', 'model': 'A made-up stick', 'part': 'MADE-UP-0001', 'lit': True}]}
-        patcher = patch('ledlab.fan_map.memory_snapshot', lambda: self.memory)
+        patcher = patch('orchestratorgb.page.fan_map.memory_snapshot', lambda: self.memory)
         patcher.start(); self.addCleanup(patcher.stop)
         self.gpus = {'cards': [{'vendor': '1234', 'device': '0042', 'subsystem_vendor': 'abcd', 'subsystem_device': '0001'}]}
-        patcher = patch('ledlab.fan_map.read_gpus', lambda: self.gpus)
+        patcher = patch('orchestratorgb.page.fan_map.read_gpus', lambda: self.gpus)
         patcher.start(); self.addCleanup(patcher.stop)
         self.cpu = {'model': 'A made-up processor', 'temperature_c': 57}
-        patcher = patch('ledlab.fan_map.read_cpu', lambda: self.cpu)
+        patcher = patch('orchestratorgb.page.fan_map.read_cpu', lambda: self.cpu)
         patcher.start(); self.addCleanup(patcher.stop)
         # The screen reading gets its scene from the server; the rest is fixed here.
-        patcher = patch('ledlab.fan_map.read_screen', lambda scene: {'saver': True, 'scene': scene, 'lit': False})
+        patcher = patch('orchestratorgb.page.fan_map.read_screen', lambda scene: {'saver': True, 'scene': scene, 'lit': False})
         patcher.start(); self.addCleanup(patcher.stop)
         self.display = {'displays': [{'connector': 'DP', 'port': 2, 'ports': 3, 'connected': False, 'width': 2560, 'height': 1440,
                                       'card': {'vendor': '1234', 'device': '0042', 'subsystem_vendor': 'abcd', 'subsystem_device': '0001'},
                                       'nth': 1, 'alike': 1}]}
-        patcher = patch('ledlab.fan_map.Displays.read', lambda displays: self.display)
+        patcher = patch('orchestratorgb.page.fan_map.Displays.read', lambda displays: self.display)
         patcher.start(); self.addCleanup(patcher.stop)
         self.server = Server(('127.0.0.1', 0), 'http://127.0.0.1:27600', layout_path=self.path,
                              display_path=Path(self.directory.name) / 'displays.json')
@@ -78,7 +78,7 @@ class ViewerTests(unittest.TestCase):
         return c, c.getresponse()
 
     def test_probes_are_read_only_and_do_not_wake_the_engine(self):
-        with patch('ledlab.fan_map.urlopen', side_effect=AssertionError('No engine reads for discovery')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('No engine reads for discovery')):
             for path in ['/health', '/api/viewer', '/api/topology']:
                 c, r = self.get(path)
                 self.assertEqual(r.status, 200)
@@ -113,7 +113,7 @@ class ViewerTests(unittest.TestCase):
                 elif line.startswith('data: '):
                     result[name] = line[6:] if name in ('colors', 'lighting') else json.loads(line[6:])
             return result
-        with patch('ledlab.fan_map.urlopen', side_effect=engine):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=engine):
             c1, r1 = self.get('/api/stream')
             self.assertEqual(r1.getheader('Content-Type'), 'text/event-stream')
             first = events(r1)
@@ -169,7 +169,7 @@ class ViewerTests(unittest.TestCase):
         def app(request, timeout=None):
             sent.append((request.get_method(), request.full_url, request.data, dict(request.header_items()), timeout))
             return Answer(b'{"ok":true}')
-        with patch('ledlab.fan_map.urlopen', side_effect=app):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=app):
             # Home Assistant's server sends no Origin: a local request all the same
             self.assertEqual(self.post(b' { "press" : true , "dial" : "left" } '), (200, {'ok': True}))
             # this viewer's own page, same origin
@@ -186,7 +186,7 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(sent[0][4], 3, 'It waits 3 s: less than every hop before it')
 
     def test_a_press_that_is_not_the_contracts_never_leaves_the_viewer(self):
-        with patch('ledlab.fan_map.urlopen', side_effect=AssertionError('Nothing refused is forwarded')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('Nothing refused is forwarded')):
             for body in ({'key': 9}, {'key': 'claude'}, {'key': 'monitor'}, {'key': 'wallpaper'}, {'dial': 'middle', 'turn': 1},
                          {'dial': 'left', 'turn': 0}, {'dial': 'left', 'turn': True}, {'key': 'theme:ember', 'x': 1},
                          b'{"key":"theme:ember","key":"warp:red"}', b'{"key":"warp:red"}' + b' ' * 239, b'\xff', b'nope'):
@@ -204,7 +204,7 @@ class ViewerTests(unittest.TestCase):
             self.assertEqual(self.post({'key': 'warp:red'}, {'Host': 'rgb.example'})[0], 403)
             self.assertEqual(self.post({'key': 'warp:red'}, path='/api/presses')[0], 404)
         self.server.access_token = 'v' * 40
-        with patch('ledlab.fan_map.urlopen', side_effect=AssertionError('Nothing unauthorised is forwarded')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('Nothing unauthorised is forwarded')):
             self.assertEqual(self.post({'key': 'warp:red'})[0], 401)
 
     def test_the_apps_answer_comes_back_and_anything_else_is_unavailable_and_never_resent(self):
@@ -229,7 +229,7 @@ class ViewerTests(unittest.TestCase):
                     raise reply
                 reply.seek(0)
                 return reply
-            with self.subTest(reply=reply), patch('ledlab.fan_map.urlopen', side_effect=app):
+            with self.subTest(reply=reply), patch('orchestratorgb.page.fan_map.urlopen', side_effect=app):
                 self.assertEqual(self.post({'dial': 'left', 'turn': 2}), want)
                 self.assertEqual(len(calls), 1, 'Sent once, never again: a turn would count twice')
 

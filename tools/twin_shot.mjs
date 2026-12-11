@@ -9,7 +9,7 @@
 // page's own tabs (the slave's is `second`); a page has those of what its PC has. How
 // Chromium is started, and why a blank page is drawn first, is in AGENTS.md, "Checking".
 // playwright-core and Chromium are taken from the project's own folder for them
-// (ledlab/pictures.py): tools/twin.py hands their two paths over in TWIN_PLAYWRIGHT (the
+// (orchestratorgb/pc/pictures.py): tools/twin.py hands their two paths over in TWIN_PLAYWRIGHT (the
 // library's folder) and TWIN_CHROMIUM (the program), and there is nowhere else to look.
 // The screen saver is looked at about once a second while the page is drawn (`systemctl
 // --user is-active rgb-screensaver`, or TWIN_SAVER_CHECK, a shell command that succeeds

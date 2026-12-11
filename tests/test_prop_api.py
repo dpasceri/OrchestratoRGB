@@ -1,4 +1,4 @@
-"""Property checks for what the API accepts from clients (ledlab/api.py), on a real
+"""Property checks for what the API accepts from clients (orchestratorgb/engine/api.py), on a real
 server on a port of its own (port 0) built from the app's own objects with the
 hardware off, as tests/test_app.py builds one. Every request is made up: bodies
 near the documented settings and far from them, broken JSON, wrong framing,
@@ -20,9 +20,9 @@ import unittest
 from pathlib import Path
 from urllib.parse import quote
 
-from ledlab.api import MAX_BODY, AppAPI, Server
-from ledlab.state import LIGHTS, State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.engine.api import MAX_BODY, AppAPI, Server
+from orchestratorgb.engine.state import LIGHTS, State
+from orchestratorgb.engine.telemetry import Telemetry
 
 from tests.props import Gen, forall, sampled
 from tests.test_prop_state import (DEVICES, FAN_IDS, NOT_LIGHTS, _controls, _fan_value, _light_body, controls_documented,

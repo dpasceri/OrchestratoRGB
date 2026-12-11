@@ -14,7 +14,7 @@ import sys
 import tempfile
 import unittest
 
-from ledlab import linkhub
+from orchestratorgb.devices import linkhub
 from test_linkhub import made_up_plain_a, made_up_plain_b
 
 PATH = Path(__file__).resolve().parents[1] / 'tools' / 'windows' / 'warp_try.py'

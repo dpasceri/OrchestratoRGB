@@ -8,7 +8,7 @@ themes. For each of ember, beads and firefly the scene is made as the engine mak
 (`anims.SCENES[name]()`, `engine.Frame()`), drawn with `scene.render(frame, t, dt)` and the
 time that really passed, and packed as the engine packs it at full brightness
 (`engine.pack_colors`). Each frame goes to every hub through the hub file
-(`ledlab/linkhub.py`): the newest frame wins and none is queued. Then the test picture of
+(`orchestratorgb/devices/linkhub.py`): the newest frame wins and none is queued. Then the test picture of
 `hub_drive.py` goes the same way, so the two can be set side by side from one sitting.
 
 **It measures time, not the picture.** The themes draw for the twelve-fan stage, 328
@@ -41,7 +41,8 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
 sys.path.insert(0, str(Path(__file__).resolve().parent))            # the tools beside this one
-from ledlab import keeper, linkhub      # noqa: E402
+from orchestratorgb.engine import keeper
+from orchestratorgb.devices import linkhub      # noqa: E402
 from hub_drive import picture           # noqa: E402  (the moving test picture)
 
 THEMES = ('ember', 'beads', 'firefly')
@@ -55,9 +56,10 @@ def drawer(name):
     The app's files are loaded here and not at the top, so that a theme that cannot be
     drawn on this PC says so when it is asked for."""
     if name == PICTURE:
-        from ledlab.linkmap import STRAND_LEN
+        from orchestratorgb.map.linkmap import STRAND_LEN
         return lambda t, dt: picture(STRAND_LEN, t)
-    from ledlab import anims, engine
+    from orchestratorgb.themes import anims
+    from orchestratorgb.engine import engine
     scene, frame = anims.SCENES[name](), engine.Frame()
 
     def draw(t, dt):

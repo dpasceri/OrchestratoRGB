@@ -11,8 +11,8 @@ import zlib
 
 from PIL import Image, ImageDraw
 
-from ledlab import deck_icons, key_icons, warp_keys, warp_page
-from ledlab.deck import KEY_PX, KEYS
+from orchestratorgb.devices.deck import deck_icons, key_icons, warp_keys, warp_page
+from orchestratorgb.devices.deck.deck import KEY_PX, KEYS
 from tests.props import booleans, colours, floats, forall, ints, just, lists, one_of, sampled, text, times, tuples
 
 KEY = (KEY_PX, KEY_PX)

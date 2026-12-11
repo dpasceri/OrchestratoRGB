@@ -1,6 +1,6 @@
 """Property checks for what the viewer streams to the page, on the Python side:
-the self-describing layout (ledlab/lighting_layout.py) and the frames packed with
-it (ledlab/viewer_stream.py), for any set of lights. The rules
+the self-describing layout (orchestratorgb/map/lighting_layout.py) and the frames packed with
+it (orchestratorgb/page/viewer_stream.py), for any set of lights. The rules
 are docs/VIEWER_API.md's, "Lighting stream (rgb8-lights-v1)": every device in
 order with its first LED, optional maps only when they cover the device exactly,
 a revision that changes with anything a reader decodes by, and frames of exactly
@@ -10,11 +10,11 @@ import base64
 import math
 import unittest
 
-from ledlab import lighting_layout
-from ledlab.lighting_layout import FORMAT, layout
-from ledlab.linkmap import FAN_LEDS, STRAND_ORDER
-from ledlab.state import LIGHTS
-from ledlab.viewer_stream import compact_colors, lighting_frame, lighting_state, pixel_bytes
+from orchestratorgb.map import lighting_layout
+from orchestratorgb.map.lighting_layout import FORMAT, layout
+from orchestratorgb.map.linkmap import FAN_LEDS, STRAND_ORDER
+from orchestratorgb.engine.state import LIGHTS
+from orchestratorgb.page.viewer_stream import compact_colors, lighting_frame, lighting_state, pixel_bytes
 
 from tests.props import Gen, forall
 

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {decodeLighting,deckReading,deckScreenReading,DeckPictures,FramePlayout,LiveConnection,ViewerActivity,pressWords} from '../ledlab/case-live.js';
+import {decodeLighting,deckReading,deckScreenReading,DeckPictures,FramePlayout,LiveConnection,ViewerActivity,pressWords} from '../orchestratorgb/page/case-live.js';
 
 // Every light the engine registers, with distinct colors per LED; one light is
 // unavailable and one reports a malformed count, so both must arrive dark.
 const fixture=JSON.parse(execFileSync('python3',['-c',`
 import json
-from ledlab.lighting_layout import layout
-from ledlab.state import LIGHTS
-from ledlab.viewer_stream import lighting_frame
+from orchestratorgb.map.lighting_layout import layout
+from orchestratorgb.engine.state import LIGHTS
+from orchestratorgb.page.viewer_stream import lighting_frame
 lights=tuple(LIGHTS.items()); l=layout(lights); lighting={}
 for n,(device,count) in enumerate(lights):
     colors=[[(i*7+n)%256,(i*13+n)%256,(255-i)%256] for i in range(count)]

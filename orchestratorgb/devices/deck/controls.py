@@ -1,0 +1,690 @@
+"""Stream Deck dials, theme keys, app shortcuts (shortcuts.py), the screen saver
+key (screensaver/control.py), the Time Warp page (warp_page.py), the number pad
+page (numpad.py) and the LCD gauges (gauges.py), backed by the app's shared
+desired state.
+
+The left dial is the main brightness, except while Time Warp is on: then it
+turns the held fans' blades (warp_page.TURNS) and the lights are at full
+brightness (warp_page.Warp.brightness). The right dial is the fans' speed.
+
+The fans' dial has three ways: PC 1 (this PC's fans), PC 2 (a slave's) and
+SYNC (one number for both). PC 1 and PC 2 each have a number of their own; coming
+into SYNC both PCs go to 50, every time, and leaving it both keep what it stood at
+(state.py). A double tap on the knob steps to the next; a turn moves the number of
+the way that shows; a single press sets it to 50. A double tap is two presses within
+DOUBLE_TAP_S, a desktop's usual double-click time, so a single press does its work
+only once that time has passed without a second. The fans follow a new way SETTLE_S after the last
+double tap, so that stepping past a way never touches a fan; a turn or a press
+before that takes the way that shows at once.
+
+All of it only while a slave's fans are on the dial (`second`,
+leading.Slaves.dial). While they are not (that PC off, or on code that does
+not know the dial), the knob is the plain fans' knob, to the letter: a turn
+moves this PC's fans, a press sets 50 at once, a double tap is two presses. The way
+the dial stood in is kept, and it is there again when that PC is.
+
+Tornado Mode (tornado.py), the deck's one easter egg: both knobs
+held down together arm it, a code of ten keys lit one at a time launches it, and
+every fan is then at its most until both knobs are held down together again. The
+two presses that make such a hold are no presses of their own: what either did by
+itself (the brightness to 100 %, the fans to 50 %, the blades standing still, a
+step of the dial's way) is taken back as the second knob goes down (_take_back).
+From the hold until the fans go, no knob and no key does its own job; while the
+fans blow, the fans' knob does nothing (they are at their most) and the rest of
+the deck is its own again. Only the real deck's knobs and keys count for any of it.
+
+Presses on the case viewer's drawn deck (deck_press.py) come in through
+remote(), on the deck's input thread, and do what the same press on the real
+deck does; only the names in deck_press.KEYS and the two dials. They can never
+type: only on_event, the real deck's own presses, reaches the number pad's
+typist (_pad_key), and remote() has no way to a key of that page. Nor can they
+begin, enter or end Tornado Mode, and while its show has the keys or the knobs
+they do nothing at all."""
+import math
+import threading
+import time
+import traceback
+
+from PIL import Image
+
+from . import numpad, tornado, tornado_show, warp_menu
+from .deck import KEYS as KEY_COUNT, RING_TURN
+from .gauges import Dashboard
+from ...map.linkmap import FANS
+from ..monitor import MonitorSwitch
+from ...screensaver.control import Switch
+from ...pc import config
+from .shortcuts import Shortcuts, launch_keys
+from ...engine.state import FAN_WAYS, SYNC_STARTS
+from .warp_page import Warp, said, turn_said
+
+STEP_BRIGHT = 2          # percent per rotation unit reported by the deck
+STEP_FAN = 2
+FAN_MIN, FAN_MAX = 10, 100
+FAN_DEFAULT = 50
+DOUBLE_TAP_S = 0.4       # two presses of the fans' knob within this are a double tap (a desktop's usual double-click time)
+SETTLE_S = 0.6           # the fans follow a new way this long after the last double tap
+SECOND_MIN = 20          # a slave's hub runs no fan under this (linkhub.FAN_FLOOR): the knob's lowest in PC 2 and SYNC
+WAY_SAID = {'pc1': 'PC 1', 'pc2': 'PC 2', 'sync': 'SYNC'}
+SHOW_FADE_S = 0.3        # the gauges and Tornado Mode's show give way to each other over this long: neither pops
+# When Time Warp goes off, the lights go back to the brightness the left dial
+# had set before it (True), or stay at 100 % (False: Time Warp going on sets
+# the saved brightness to 100, as a press of the dial does).
+# Either way the saved brightness is always what the lights come back to, so an
+# app restart in the middle of Time Warp (which is off after it) lands where
+# Off would have: True never writes it, False writes 100 as Time Warp goes on.
+BRIGHTNESS_BACK = True
+
+# the bottom row of keys picks the theme: key -> (scene, key color)
+THEME_KEYS = {9: ('ember', (255, 64, 0)),        # left
+              10: ('beads', (138, 34, 224)),     # middle: the standing look
+              11: ('firefly', (150, 255, 10))}   # right
+THEME_KEY_IDLE = 0.22    # level of the two keys not selected
+# The middle key of the row between the shortcuts and the themes turns the
+# full-screen screen saver on and off. The themes still paint this key (it is one
+# of anims.DECK_KEYS, and their looks are left as they are): its picture covers their
+# colour once it is drawn, and until then the key shows the theme's own colour.
+SCREEN_KEY = 7
+# The key to its left puts the monitor to sleep (and asks for it back): rest for
+# the OLED on demand. It too stays one of the themes' six keys under its picture.
+MONITOR_KEY = 6
+# The key to its right opens the Time Warp page (warp_menu.KEY), which then has
+# every key until its Back key. It stays one of the six too.
+WARP_KEY = warp_menu.KEY
+# The top-left key opens the number pad page (numpad.KEY), which then has every
+# key until its Back key. It stays one of anims.DECK_KEYS under its picture, as
+# keys 6 to 8 do.
+PAD_KEY = numpad.KEY
+# A press from the case viewer's drawn deck names what its key showed
+# (deck_press.KEYS, the same names). One entry a name: the page its key is on,
+# the key there, and what it does, through the same code as the real key
+# (remote()). The app keys and the monitor and screen saver keys have none:
+# they cannot be pressed from there. The
+# number pad's key and its whole page have none and never get one: a press from
+# there must never type (numpad.py). A
+# name added here is added to deck_press.KEYS too. Both dials, as their real
+# knobs (on_event): the left the brightness or the blades' way, the right the
+# fans' speed.
+REMOTE_KEYS = {
+    **{f'theme:{name}': ('main', key, 'theme') for key, (name, _) in THEME_KEYS.items()},
+    'warp:open': ('main', WARP_KEY, 'open'),
+    'warp:back': ('time-warp', warp_menu.BACK, 'back'),
+    'warp:off': ('time-warp', warp_menu.OFF, 'choose'),
+    'warp:theme': ('time-warp', warp_menu.THEME, 'choose'),
+    **{f'warp:{name}': ('time-warp', key, 'choose') for key, (name, _) in warp_menu.COLORS.items()},
+}
+REMOTE_DIALS = {'left': 0, 'right': 1}
+
+
+def remote_names(page):
+    """What the case viewer calls each key of `page` ('main', 'time-warp' or
+    'number-pad') when it is pressed there: the names remote() takes, None for
+    a key that cannot be pressed from there (every key of the number pad). The
+    drawn deck is handed these with its pictures (deck_view), so it never works
+    a name out by itself."""
+    names = [None] * KEY_COUNT
+    for name, (on, key, _) in REMOTE_KEYS.items():
+        if on == page:
+            names[key] = name
+    return tuple(names)
+
+
+def _smooth(share):
+    """0..1 eased at both ends (smoothstep), for a fade."""
+    share = max(0.0, min(1.0, share))
+    return share * share * (3.0 - 2.0 * share)
+
+
+def screen_icon(scene):
+    """The screen saver key's picture for the lights' scene (beads for a scene
+    that has no screen saver of its own, as the screen saver itself shows)."""
+    themes = {name for name, _ in THEME_KEYS.values()}
+    return f"screen_{scene if scene in themes else 'beads'}"
+
+
+def paint_theme_keys(keys, scene, t):
+    """Light the theme keys: the selected one breathes at full, the others dim."""
+    for k, (name, (r, g, b)) in THEME_KEYS.items():
+        v = 0.88 + 0.12 * math.cos(t * 1.6) if name == scene else THEME_KEY_IDLE
+        keys[k] = (r * v, g * v, b * v)
+
+
+# how the dials' light rings feel a turn (Dials)
+RIDE_S = 0.045           # s: how closely the light riding a knob follows it
+STIR_PER_UNIT = 0.1      # stir from one rotate unit
+STIR_S = 1.4             # s: a turn's stir dies away
+
+
+class Dial:
+    """One knob as the ring looks see it. angle: turns clockwise from the top
+    of the knob where its light rides (it follows the knob on a short spring, so
+    it glides between clicks and settles); spin: turns a second; stir: 0..1, how
+    hard it has been turned lately; pressed: s since the last press (None before
+    one); level: 0..1, what it sets (brightness, fan duty); whirl: turns run by
+    the level (one a second at full), a phase for a ring that flows with it."""
+    __slots__ = ('angle', 'spin', 'stir', 'pressed', 'level', 'whirl', 'target')
+
+    def __init__(self):
+        self.angle = self.spin = self.stir = self.level = self.whirl = self.target = 0.0
+        self.pressed = None
+
+    def ride(self, a):
+        """(head, trail), 0..1 each, at ring angle a (turns): the light riding the
+        knob, a soft spot under its angle that wakes with a turn (one click shows)
+        and fades with the stir, and the trail it leaves behind, longer the faster
+        it turns. The spot is wide enough to look the same between two LEDs."""
+        awake = min(1.0, 3.0 * self.stir)
+        if awake <= 0.0:
+            return 0.0, 0.0
+        d = (a - self.angle + 0.5) % 1.0 - 0.5          # turns ahead of the light
+        head = awake * math.exp(-d * d / 0.0288)        # sigma 0.12 turn
+        behind = -d if self.spin >= 0.0 else d
+        speed = min(2.0, abs(self.spin))
+        trail = awake * min(1.0, 2.0 * speed) * math.exp(-behind / (0.08 + 0.1 * speed)) if behind > 0.0 else 0.0
+        return head, trail
+
+
+class Dials:
+    """The two knobs' motion for the ring looks: turns and presses arrive on the
+    deck's input thread, step() moves them on the frame thread."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.knobs = (Dial(), Dial())
+        self._turned = [0, 0]      # rotate units since the last step
+        self._pressed = [False, False]
+
+    def turn(self, enc, units):
+        with self.lock:
+            self._turned[enc] += units
+
+    def press(self, enc):
+        with self.lock:
+            self._pressed[enc] = True
+
+    def step(self, dt, levels):
+        """Move both knobs on by dt; levels = (left, right) as 0..1. The light
+        is a critically damped spring after the knob, solved exactly, so a long
+        frame never overshoots."""
+        with self.lock:
+            turned, self._turned = self._turned, [0, 0]
+            pressed, self._pressed = self._pressed, [False, False]
+        dt = min(dt, 0.25)
+        w = 1.0 / RIDE_S
+        fade = math.exp(-w * dt)
+        for knob, units, press, level in zip(self.knobs, turned, pressed, levels):
+            knob.target += units / RING_TURN
+            knob.stir = min(1.0, knob.stir * math.exp(-dt / STIR_S) + STIR_PER_UNIT * abs(units))
+            d, v = knob.angle - knob.target, knob.spin
+            c = v + w * d
+            knob.angle = knob.target + (d + c * dt) * fade
+            knob.spin = (v - w * c * dt) * fade
+            if knob.spin * knob.spin < 1e-12 and abs(knob.angle - knob.target) < 1e-6:
+                knob.spin, knob.angle = 0.0, knob.target
+            if press:
+                knob.pressed = 0.0
+            elif knob.pressed is not None:
+                knob.pressed += dt
+            knob.level = level
+            knob.whirl += level * dt
+        return self.knobs
+
+
+class Controls:
+    def __init__(self, state, telemetry, second=None, second_rpm=None, launchers=None):
+        self.state = state
+        self.telemetry = telemetry
+        # The fans' dial (the top of this file). second(): are a slave's fans on
+        # this dial now. second_rpm(percent): the speed to show for them at a percent,
+        # or None for none. Neither is there in a test or a tool unless handed in, so
+        # the knob is then the plain fans' knob.
+        self.second = second
+        self.second_rpm = second_rpm
+        self.clock = time.monotonic     # the fans' knob's clock (a test hands in its own)
+        self.way_shown = None     # the way the knob was stepped to and the fans do not go by yet; None: the state's
+        self.way_at = None        # when the knob was last stepped (monotonic): the gauge shows the three names a while
+        self.press_at = None      # a press of the fans' knob that may yet be the first of a double tap
+        self.pressed = {}         # picture key -> monotonic time it went down (for its squeeze)
+        # Tornado Mode (tornado.py): replaced whole as it moves on, read whole by the
+        # frame thread and the deck's two output threads; in memory only. down: when
+        # each of the real deck's knobs went down (None while it is up); before: what a
+        # press could change, as it stood just before each knob went down (_take_back);
+        # storm_keys: its show had the keys at the last look (_storm). cards_ready():
+        # can the graphics cards' fans be driven (cardfans), for the screen's count.
+        self.storm = tornado.OFF
+        self.down = [None, None]
+        self.before = [None, None]
+        self.storm_keys = False
+        self.show_failed = False
+        # the screen's own notes (its thread alone): when the show came onto it, its last
+        # picture, and when it left: the two cross over SHOW_FADE_S (draw_overlay)
+        self.show_since = self.show_last = self.show_left = None
+        self.cards_ready = None
+        self.dashboard = Dashboard(telemetry)
+        # which keys open a program, and which: this PC's own (its config's launchers, read
+        # once, here), or the ones handed in. {deck key: (picture, what it opens)}
+        self.launchers = launch_keys(config.get()['launchers']) if launchers is None else dict(launchers)
+        self.shortcuts = Shortcuts()
+        self.shortcuts.launchers = self.launchers
+        self.screensaver = Switch()
+        self.monitor = MonitorSwitch()
+        self.dials = Dials()
+        # the Time Warp page and what the fans hold: replaced whole on each press,
+        # read whole by the frame thread (fanhold.Hold) and the deck's output
+        # thread; in memory only, so Time Warp is off after a restart
+        self.warp = Warp()
+        # the number pad page, replaced whole on each press like the Time Warp
+        # page; in memory only. What its keys type goes to the typist and is
+        # kept nowhere (numpad.py).
+        self.pad = numpad.Pad()
+        # The opening of the page (Pad.since) the deck has drawn in full, set by
+        # the deck's output thread (engine.Deck.send): the page's keys type only
+        # once the owner can see them, never while a slow or hung deck still
+        # shows the main page under their finger. And when the page last closed,
+        # or a press after that was last held back: the main page's keys act
+        # only once the deck has had no press for numpad.QUIET_S, so a second
+        # press of Back does not press ember's key in its place, and a slip onto
+        # Back while typing does not turn the next digits into the main page's
+        # launchers, the monitor's sleep or a theme.
+        self.pad_shown = None
+        self.pad_left = float('-inf')
+        # And whether the deck has drawn the main page again since the number pad page
+        # closed (engine.Deck.send, once it has rolled in): until then a slow or hung deck
+        # still shows the pad's digits under the finger, and the main page's keys act only
+        # after both this and the quiet second.
+        self.main_shown = True
+        # The number pad's way to type. Nothing is ever typed (numpad.NoTyper)
+        # until the real app hands its Typer over (engine.run, from app.py), so
+        # a test or a tool that presses keys cannot type into the owner's desktop.
+        self.typer = numpad.NoTyper()
+
+    @property
+    def brightness(self):
+        with self.state.lock:
+            return self.state.data['brightness_percent']
+
+    @property
+    def fan(self):
+        return self.fans_face()[1]
+
+    def there(self):
+        """Are a slave's fans on this dial now. Never raises."""
+        try:
+            return bool(self.second is not None and self.second())
+        except Exception:
+            return False
+
+    def fans_face(self, now=None):
+        """What the fans' gauge shows: (way, number, stepped). way is 'fans' while no
+        slave's fans are on the dial (the plain gauge, this PC's
+        number), else 'pc1', 'pc2' or 'sync', the way the knob shows, with its number.
+        stepped: seconds since the knob was last stepped to another way, None when it
+        never was. Takes no lock: the frame thread and the screen's thread ask."""
+        settings = self.state.view()
+        if not self.there():
+            return 'fans', settings['fan_percent'], None
+        dial = settings['fan_dial']
+        way = self.way_shown or dial['way']
+        # The number of the way that shows, as it will be once the fans go by it: SYNC
+        # begins at 50 whenever the dial comes into it, and coming out of SYNC a PC
+        # keeps what SYNC stood at (state.State.dial).
+        number = (dial[way] if way == dial['way'] or (way != 'sync' and dial['way'] != 'sync')
+                  else SYNC_STARTS if way == 'sync' else dial['sync'])
+        at = self.way_at
+        return way, number, None if at is None else (self.clock() if now is None else now) - at
+
+    def _settle(self):
+        """The way the knob shows becomes the way the fans go by."""
+        way, self.way_shown = self.way_shown, None
+        if way is not None and way != self.state.data['fan_dial']['way']:
+            self.state.dial(way=way)
+
+    def _fan_turn(self, units):
+        if not self.there():                                    # the plain fans' knob
+            self.state.controls({'fan_percent': max(FAN_MIN, min(FAN_MAX, self.state.data['fan_percent'] + units * STEP_FAN))})
+            return
+        self._settle()                                          # a turn is for the way that shows: the fans go by it now
+        dial = self.state.data['fan_dial']
+        least = FAN_MIN if dial['way'] == 'pc1' else SECOND_MIN
+        self.state.dial(number=max(least, min(FAN_MAX, dial[dial['way']] + units * STEP_FAN)))
+
+    def _fan_press(self, now):
+        if not self.there():                                    # the plain fans' knob: 50 at once
+            self.press_at = None
+            self.state.controls({'fan_percent': FAN_DEFAULT})
+        elif self.press_at is not None and now - self.press_at <= DOUBLE_TAP_S:
+            self.press_at = None                                # the second of two: the next way
+            shown = self.way_shown or self.state.data['fan_dial']['way']
+            self.way_shown, self.way_at = FAN_WAYS[(FAN_WAYS.index(shown) + 1) % len(FAN_WAYS)], now
+            print(f"deck: the fans' dial -> {WAY_SAID[self.way_shown]}", flush=True)
+        else:
+            self.press_at = now                                 # one press, or the first of two: time will tell (tick)
+
+    def tick(self, now=None):
+        """What waits on time, asked often on the deck's input thread (engine.Deck):
+        a single press of the fans' knob does its work once it cannot be the first of
+        a double tap any more, the fans go by a new way once it has stood, and Tornado
+        Mode moves on (tornado.Storm.tick)."""
+        with self.state.lock:
+            now = self.clock() if now is None else now
+            there = self.there()
+            if self.press_at is not None and now - self.press_at > DOUBLE_TAP_S:
+                self.press_at = None
+                if there:
+                    self._settle()
+                    self.state.dial(number=FAN_DEFAULT)
+                else:
+                    self.state.controls({'fan_percent': FAN_DEFAULT})
+            if self.way_shown is not None:
+                if not there:
+                    self.way_shown = None                       # that PC went: the way the fans went by stands
+                elif now - self.way_at >= SETTLE_S:
+                    self._settle()
+            self._storm(self.storm.tick(now))                   # Tornado Mode: its holds, its code's wait, its countdown
+
+    @property
+    def status(self):
+        return self.telemetry.fan_error()[:40]
+
+    def on_event(self, ev, real=True):
+        """An event of the deck (deck.Deck.events). real: it is the deck's own,
+        read from the hardware (engine.Deck._read); remote() hands a dial on
+        with False. Only a real key event can reach the number pad's typist."""
+        with self.state.lock:
+            kind = ev[0]
+            storm = self.storm
+            # Tornado Mode has the knobs from the hold that arms it until the fans go, and
+            # the fans' knob for as long as they blow: a turn or a press then does nothing
+            idle = kind in ('rotate', 'enc') and (storm.has_knobs or (storm.blowing and ev[1] == 1))
+            if kind == 'key' and ev[2] and self.storm_keys and not storm.has_keys(self.clock()):
+                self._storm(storm)          # the show let the keys go since the last look (tick): the quiet second starts now
+            if kind == 'enc' and real and ev[2]:
+                self.before[ev[1]] = self._before()     # as it stands before this press does anything
+            if kind == 'rotate':
+                self.dials.turn(ev[1], ev[2])       # the ring's light moves even at a stop
+                if idle:
+                    pass
+                elif ev[1] == 0 and self.warp.choice is not None:
+                    self._blades(self.warp.turned(ev[2]))   # Time Warp: the blades' way, not the brightness
+                elif ev[1] == 0:
+                    value = max(0, min(100, self.brightness + ev[2] * STEP_BRIGHT))
+                    self.state.controls({'brightness_percent': value})
+                else:
+                    self._fan_turn(ev[2])
+            elif kind == 'enc' and ev[2]:
+                self.dials.press(ev[1])
+                if idle:
+                    pass
+                elif ev[1] == 0 and self.warp.choice is not None:
+                    self._blades(self.warp.stood())          # Time Warp: back to standing still
+                elif ev[1] == 0:
+                    self.state.controls({'brightness_percent': 100})
+                else:
+                    self._fan_press(self.clock())
+            elif kind == 'key' and ev[2] and storm.has_keys(self.clock()):
+                # Tornado Mode's show has every key: none does its own job, and only
+                # the real deck's own press of the code's lit key does anything
+                if real:
+                    self._storm(storm.key(ev[1], self.clock()))
+            elif kind == 'key' and ev[2] and self.pad.page:
+                # the number pad page has every key until Back: none does its own job
+                self._pad_key(ev[1], time.monotonic(), real)
+            elif kind == 'key' and ev[2] and self.warp.page:
+                # the Time Warp page has every key until Back: none does its own job
+                self._page_key(ev[1], time.monotonic())
+            elif kind == 'key' and ev[2] and (not self.main_shown or time.monotonic() - self.pad_left < numpad.QUIET_S):
+                self.pad_left = time.monotonic()    # the page just closed and the presses go on:
+                                                    # none is the main page's until the deck is quiet
+            elif kind == 'key' and ev[2] and ev[1] == WARP_KEY:
+                self._open_page()
+            elif kind == 'key' and ev[2] and ev[1] == PAD_KEY:
+                self._open_pad()
+            elif kind == 'key' and ev[2] and ev[1] in self.launchers:
+                self.pressed[ev[1]] = time.monotonic()
+                self.shortcuts.press(ev[1])
+            elif kind == 'key' and ev[2] and ev[1] == MONITOR_KEY:
+                self.pressed[ev[1]] = time.monotonic()
+                self.monitor.press()
+            elif kind == 'key' and ev[2] and ev[1] == SCREEN_KEY:
+                self.pressed[ev[1]] = time.monotonic()
+                self.screensaver.press()
+            elif kind == 'key' and ev[2] and ev[1] in THEME_KEYS:
+                self._theme(ev[1])
+            if kind == 'enc' and real:
+                self._knob(ev[1], ev[2], self.clock())
+
+    def _before(self):
+        """What a press of a knob can change, as it stands now (_take_back)."""
+        data = self.state.data
+        return (data['brightness_percent'], self.warp, data['fan_percent'], dict(data['fan_dial']),
+                self.way_shown, self.way_at)
+
+    def _knob(self, enc, down, now):
+        """The real deck's knob `enc` went down or came up, after whatever its press
+        does by itself was done. Both down together are Tornado Mode's hold: to arm
+        it from the main page, or to end it from anywhere."""
+        self.down[enc] = now if down else None
+        if not down:
+            self._storm(self.storm.let_go(now))
+        elif None not in self.down and (self.storm.stage != 'off' or not (self.pad.page or self.warp.page)):
+            self._take_back()
+            self._storm(self.storm.both(now))
+
+    def _take_back(self):
+        """Both knobs are down: the two presses are the hold, so what each did as a
+        press by itself is put back as it stood before the first of them (before).
+        Only what a press does is touched, and only where it still stands as the
+        press left it: a turn made meanwhile stays."""
+        first = min((0, 1), key=lambda enc: self.down[enc])
+        brightness, warp, fan, dial, way_shown, way_at = self.before[first]
+        self.press_at = None            # the fans' knob's press: not one of its own, nor the first of a double tap
+        self.way_shown, self.way_at = way_shown, way_at
+        data = self.state.data
+        if data['brightness_percent'] == 100 != brightness:
+            self.state.controls({'brightness_percent': brightness})
+        if self.warp is not warp and (self.warp.choice, self.warp.page) == (warp.choice, warp.page):
+            self.warp = warp
+        way = dial['way']
+        if not self.there():            # the plain fans' knob: its press set this PC's fans
+            if data['fan_percent'] == FAN_DEFAULT != fan:
+                self.state.controls({'fan_percent': fan})
+        elif data['fan_dial']['way'] == way and data['fan_dial'][way] == FAN_DEFAULT != dial[way]:
+            self.state.dial(number=dial[way])
+
+    def _storm(self, storm):
+        """Tornado Mode moved on, or time went by (tornado.Storm): a stage's beginning is
+        said in the log, the fans are told when they are to blow and when to stop, and
+        when its show gives the keys back the main page's keys act only once the deck
+        has been quiet, as after the number pad page (pad_left)."""
+        old, self.storm = self.storm, storm
+        if storm.stage != old.stage and (storm.stage != 'off' or old.stage == 'arming'):
+            why = f' ({storm.why})' if storm.stage in ('off', 'aborted', 'calm') and storm.why else ''
+            print(f"deck: tornado mode: {tornado.SAID[storm.stage]}{why}", flush=True)
+        if storm.blowing != old.blowing:
+            self.state.blow(storm.blowing)
+        has = storm.has_keys(self.clock())
+        if self.storm_keys and not has:
+            self.pad_left = time.monotonic()
+        self.storm_keys = has
+
+    def knobs_up(self):
+        """A deck was just opened (engine.Deck): neither of its knobs counts as held
+        (one that dropped with a knob down never said that it came up), and a hold
+        that was arming Tornado Mode is over."""
+        with self.state.lock:
+            self.down = [None, None]
+            self._storm(self.storm.let_go(self.clock()))
+
+    def fan_level(self):
+        """What the fans' knob's ring goes by, 0..1: the dial's number, and full while
+        Tornado Mode blows."""
+        return 1.0 if self.storm.blowing else self.fans_face()[1] / 100
+
+    def wind(self):
+        """What Tornado Mode's screen can say of the air (tornado.Wind): the fans driven
+        and their speeds added up. This PC's are read; a slave's are worked out
+        from the percent it is told (fan_speeds), since nothing comes back from a slave."""
+        (fans, rpm), (cards, cards_rpm) = self.telemetry.fan_speeds({str(ch) for ch in FANS})
+        try:
+            driven = bool(self.cards_ready is not None and self.cards_ready())
+        except Exception:
+            driven = False
+        if driven:
+            fans, rpm = fans + cards, rpm + cards_rpm
+        second = self.there()
+        if second and self.second_rpm is not None:
+            try:
+                more, more_rpm = self.second_rpm.total(100)
+                fans, rpm = fans + more, rpm + more_rpm
+            except Exception:
+                pass
+        return tornado.Wind(fans, rpm if fans else None, driven, second)
+
+    def remote(self, press):
+        """A press from the case viewer's drawn deck, checked by deck_press.check,
+        on the deck's input thread like the real ones (engine.Deck): exactly what
+        the same press on the real deck does, through the same code. A key comes
+        by what it showed, never its number, so it is found here by its meaning:
+        the page's picture may be a moment behind the deck, whose key in that
+        place may do something else by now. A Time Warp choice works with the
+        page open or not; the dials go through on_event as the real knobs' turns
+        and presses do: the left the brightness, or the blades' way while Time
+        Warp is on, the right the fans' speed (its steps, its 10 to 100 %, its
+        press back to 50 %), and their rings ride. Nothing here types: no
+        name stands for a key of the number pad page, and a dial never types.
+        While that page is on the keys the Time Warp key is not on the deck, so
+        its name opens nothing."""
+        with self.state.lock:
+            if self.storm.has_keys(self.clock()) or self.storm.has_knobs:
+                return                          # Tornado Mode's show has the deck: nothing from there
+            if 'dial' in press:
+                enc = REMOTE_DIALS[press['dial']]
+                self.on_event(('enc', enc, True) if press.get('press') else ('rotate', enc, press['turn']), real=False)
+                return
+            _, key, does = REMOTE_KEYS[press['key']]
+            if does == 'theme':
+                self._theme(key, remote=True)
+            elif does == 'open':                # the Time Warp key: the page, unless it is open
+                if not self.warp.page and not self.pad.page:
+                    self._open_page()
+            elif does == 'back':                # its Back key: only while the page is open
+                if self.warp.page:
+                    self._page_key(key, time.monotonic(), remote=True)
+            else:                               # a choice on the page, open or not
+                self._page_key(key, time.monotonic(), remote=True)
+
+    def _open_page(self):
+        """The Time Warp key: its squeeze, and the page on the keys."""
+        self.pressed[WARP_KEY] = time.monotonic()
+        self.warp = self.warp.opened()
+
+    def _open_pad(self):
+        """The number pad key: its squeeze, the page on the keys, and the
+        typist woken so its keyboard is there before the first digit."""
+        now = time.monotonic()
+        self.pressed[PAD_KEY] = now
+        self.pad_shown = None
+        self.pad = self.pad.opened(now)
+        self.typer.wake()
+        print("deck: number pad on", flush=True)
+
+    def pad_settled(self, now):
+        """The deck's output thread, each pass: a press on the number pad page is
+        let go once its squeeze is over, not kept until the next key (numpad.py)."""
+        pad = self.pad
+        if pad.settled(now) is not pad:
+            with self.state.lock:
+                if self.pad is pad:
+                    self.pad = pad.settled(now)
+
+    def _pad_key(self, key, now, real):
+        """A key of the number pad page (on_event alone calls this): Back
+        leaves the page, any other is typed once by the typist. Only for the
+        real deck's own press, and a typing key only once the deck has drawn
+        this opening of the page (pad_shown): until then what is under the
+        finger is still the main page. Which key it was is said and kept
+        nowhere."""
+        if not real or (key != numpad.BACK and self.pad_shown != self.pad.since):
+            return
+        pad, char = self.pad.press(key, now)
+        if not pad.page:
+            self.pad_left, self.main_shown = now, False
+            print("deck: number pad off", flush=True)
+        self.pad = pad
+        if char is not None:
+            self.typer.tap(char)
+
+    def _page_key(self, key, now, remote=False):
+        """A key of the Time Warp page (warp_menu): the next Warp."""
+        warp = self.warp.press(key, now)
+        if warp.choice != self.warp.choice:
+            print(f"deck: time warp -> {said(warp.choice)}{' (remote)' if remote else ''}", flush=True)
+            if self.warp.choice is None and not BRIGHTNESS_BACK:
+                self.state.controls({'brightness_percent': 100})
+        self.warp = warp
+
+    def _theme(self, key, remote=False):
+        """A theme key of the main page: its squeeze, and its scene chosen."""
+        self.pressed[key] = time.monotonic()
+        name = THEME_KEYS[key][0]
+        if self.state.data['scene'] != name:
+            self.state.controls({'scene': name})
+            print(f"deck: theme -> {name}{' (remote)' if remote else ''}", flush=True)
+
+    def _blades(self, warp):
+        """The left dial moved the held fans' blades (warp_page.Warp.turned, stood)."""
+        if warp.turn != self.warp.turn:
+            print(f"deck: time warp blades -> {turn_said(warp.turn)}", flush=True)
+        self.warp = warp
+
+    # -- rendering ----------------------------------------------------
+    def draw_overlay(self, img, scene):
+        """Draw the two gauges on the (already brightness-scaled) LCD wash. While
+        Time Warp is on the left one shows the blades' way instead of the brightness.
+        While Tornado Mode shows, its show has the whole screen instead
+        (tornado_show.lcd); the gauges and the show give way to each other over
+        SHOW_FADE_S, the show's last picture standing while the gauges come back, so
+        neither pops, however the show ended (a hold let go goes straight to off)."""
+        storm, now = self.storm, self.clock()
+        if storm.showing and not self.show_failed:      # Tornado Mode has the whole screen
+            try:
+                if self.show_since is None:
+                    self.show_since = now
+                age = now - self.show_since
+                under = img.copy() if age < SHOW_FADE_S else None     # the show may draw on img itself
+                shown = tornado_show.lcd(img, storm, now, self.wind(), scene)
+                self.show_last, self.show_left = shown, None
+                if under is None:
+                    return shown
+                return Image.blend(self._gauges(under, scene), shown, _smooth(age / SHOW_FADE_S))
+            except Exception:                   # a show that fails: said once, and the gauges are back
+                self.show_failed = True
+                self.show_since = self.show_last = self.show_left = None
+                traceback.print_exc()
+        gauged = self._gauges(img, scene)
+        last = self.show_last
+        if last is None:
+            return gauged
+        if self.show_left is None:              # the show just left the screen
+            self.show_since, self.show_left = None, now
+        age = now - self.show_left
+        if 0.0 <= age < SHOW_FADE_S and last.size == gauged.size and last.mode == gauged.mode:
+            return Image.blend(last, gauged, _smooth(age / SHOW_FADE_S))
+        self.show_last = None
+        return gauged
+
+    def _gauges(self, img, scene):
+        """The two gauges on `img`, the screen's usual picture."""
+        warp = self.warp
+        way, number, stepped = self.fans_face()
+        fans = None
+        if way != 'fans':       # a slave's fans are on the dial: the gauge says which way it is in
+            rpm = None
+            if way == 'pc2' and self.second_rpm is not None:
+                try:
+                    rpm = self.second_rpm(number)
+                except Exception:
+                    rpm = None
+            fans = (way, stepped, rpm)
+        return self.dashboard.draw(img, scene, self.brightness, number, self.status,
+                                   None if warp.choice is None else warp.turn, fans)

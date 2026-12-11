@@ -1,5 +1,5 @@
 """The 3D page reads one PC's composition from its build: the module ./case-build.js, which the
-viewer writes from the PC's checked build (fan_map.build_module; ledlab/build.py checks it).
+viewer writes from the PC's checked build (fan_map.build_module; orchestratorgb/pc/build.py checks it).
 
 The side that checks a build is Python and may not load the page's files, so the names a build
 may say are written twice: in build.py and drawings.py (the shelf found.py goes by), and in the
@@ -17,9 +17,10 @@ from pathlib import Path
 import re
 import unittest
 
-from ledlab import build, drawings, fan_map
+from orchestratorgb.pc import build
+from orchestratorgb.page import drawings, fan_map
 
-LEDLAB = Path(__file__).resolve().parents[1] / 'ledlab'
+LEDLAB = Path(__file__).resolve().parents[1] / 'orchestratorgb' / 'page'
 MODULE = 'case-build.js'
 # How a page file takes the build: this line, word for word.
 IMPORT = "import { BUILD } from './case-build.js';"

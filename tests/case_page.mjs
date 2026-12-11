@@ -1,4 +1,4 @@
-// The 3D page's own script (ledlab/case-view.js) run whole, with no browser and no graphics
+// The 3D page's own script (orchestratorgb/page/case-view.js) run whole, with no browser and no graphics
 // card: on a made-up page that keeps what the script does to it, with a viewer and a stream
 // that answer what a test says.
 //
@@ -13,7 +13,7 @@
 //
 // The script's own lines run, every one, with the modules it imports (the drawings are
 // built for real, by three.js). What is made up is only what a browser would give it:
-// the page's elements (read from ledlab/case-view.html: the same ids, the same tabs,
+// the page's elements (read from orchestratorgb/page/case-view.html: the same ids, the same tabs,
 // hidden where the page has them hidden), the renderer (it draws nothing), the camera's
 // controls, the timers, the reads of the viewer (`topology` with the `desk` given, and
 // the saved fans) and the stream. A handler of the stream that throws makes the script
@@ -32,7 +32,7 @@
 // three.js object does not help: the failure is printed without it.)
 import { readFileSync } from 'node:fs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const THREE = await import(new URL('vendor/three/three.module.min.js', assets));
 const HTML = readFileSync(new URL('case-view.html', assets), 'utf8');
 const SOURCE = readFileSync(new URL('case-view.js', assets), 'utf8');
@@ -74,7 +74,7 @@ class Element {
   getContext(kind) {return kind === '2d' ? (this.context ??= context()) : null;}
 }
 
-// The page as ledlab/case-view.html has it: every element with an id (hidden where it is
+// The page as orchestratorgb/page/case-view.html has it: every element with an id (hidden where it is
 // hidden there) and the tabs in their groups, each with its view, its label and whether it is pressed.
 function pageOf({width, height}) {
   const byId = new Map();
@@ -172,7 +172,7 @@ const IMPORTED = await imports();
 const BODY = SOURCE.replace(/^import [^\n]*;$/gm, '').replaceAll('import.meta.url', 'PAGE_URL');
 
 // The twelve fans' stage as the viewer's topology read lists it, and a saved fan map
-// that stands each where the page's own mounts are (ledlab/case-fans.js).
+// that stands each where the page's own mounts are (orchestratorgb/page/case-fans.js).
 const {CASE_MOUNTS, caseToLayout} = await import(new URL('case-fans.js', assets));
 export const FANS = Object.entries(CASE_MOUNTS).map(([id, mount]) => {
   const model = mount.kind ? 'LX' : 'QX';         // the mounts name the LX kinds; the others are QX140s
@@ -289,8 +289,8 @@ export async function ranPage(options) {
 }
 
 // The lights of a PC's parts as the viewer's `lighting-layout` event describes them
-// (ledlab/lighting_layout.py), and a frame of them all lit, as `lighting` carries one.
-const KEYMAP = JSON.parse(readFileSync(new URL('galleon-keymap.json', assets), 'utf8'));
+// (orchestratorgb/map/lighting_layout.py), and a frame of them all lit, as `lighting` carries one.
+const KEYMAP = JSON.parse(readFileSync(new URL('../orchestratorgb/devices/galleon-keymap.json', import.meta.url), 'utf8'));
 const LIGHTS = {
   'twelve-fans': FANS.map(fan => ({id: fan.id, kind: 'fan', name: fan.name, led_count: fan.led_count, channel: fan.channel, model: fan.model,
     zones: (fan.model === 'QX' ? [['front outer ring', 12], ['back outer ring', 12], ['front inner ring', 6], ['back inner ring', 4]] : [['outer ring', 12], ['inner ring', 6]])

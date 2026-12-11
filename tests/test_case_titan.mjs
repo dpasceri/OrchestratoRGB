@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { counted } from './build_work.mjs';
 import { readFileSync } from 'node:fs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const titan = await import(new URL('case-titan.js', assets));
 const {createTitanPump, createTitanRadiator, createTitanTube, portInWorld, TITAN_DIMENSIONS, TITAN_SCREEN, TITAN_LIGHTS, TITAN_INFO} = titan;

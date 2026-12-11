@@ -11,7 +11,7 @@ many changes a second the card takes. It ends on --leave (white unless said).
 
 It never tells the card to keep anything: the colour the owner saved in the card's own
 memory is not written over, and should be back at the card's next power-on (not seen yet).
-How the card is spoken to is in ledlab/cardlights.py.
+How the card is spoken to is in orchestratorgb/devices/cardlights.py.
 """
 import argparse
 import colorsys
@@ -20,7 +20,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
-from ledlab import cardlights      # noqa: E402
+from orchestratorgb.devices import cardlights      # noqa: E402
 
 
 def main(argv=None, say=print, open_line=cardlights.Line, wait=time.sleep, clock=time.perf_counter):

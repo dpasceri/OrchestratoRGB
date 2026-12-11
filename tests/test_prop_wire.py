@@ -13,9 +13,10 @@ own light in test_prop_wire_second.py."""
 import struct
 import unittest
 
-from ledlab import engine, galleon, linkhub, mm700, nightsword, st100
-from ledlab.linkmap import FAN_LEDS, STRAND_LEN, STRAND_ORDER
-from ledlab.state import LIGHTS, State
+from orchestratorgb.engine import engine
+from orchestratorgb.devices import galleon, linkhub, mm700, nightsword, st100
+from orchestratorgb.map.linkmap import FAN_LEDS, STRAND_LEN, STRAND_ORDER
+from orchestratorgb.engine.state import LIGHTS, State
 from tests.props import Gen, booleans, bytes_, dicts, floats, forall, ints, lists, one_of, sampled, tuples
 
 # -- made-up inputs -------------------------------------------------------------------

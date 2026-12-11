@@ -11,7 +11,7 @@ import time
 import unittest
 from unittest import mock
 
-from ledlab import linkhub
+from orchestratorgb.devices import linkhub
 
 # HEARD. What a hub answers to the first and to the second packet of a colour frame and to an
 # open. From byte 4 on it is whatever the last read left there.
@@ -43,7 +43,7 @@ class PacketTests(unittest.TestCase):
 QX, LX, RX, TITAN_360, HX1200I, SCREEN_CAP = (1, 0), (2, 0), (15, 0), (17, 2), (11, 1), (6, 0)
 ID_LENGTHS = {6: 24, 11: 34}
 WARP_FANS = (QX, LX)        # the fans real hubs applied Time Warp for; for an RX they refused
-# The hub of the twelve fans' stage (ledlab/linkmap.py, the part `twelve-fans`): twelve fans, seven
+# The hub of the twelve fans' stage (orchestratorgb/map/linkmap.py, the part `twelve-fans`): twelve fans, seven
 # QX and five LX, and the power supply it is built into on channel 25 (an HX1500i). 328 lights,
 # a frame of two packets.
 HX1500I = (11, 2)

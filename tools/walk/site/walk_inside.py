@@ -8,7 +8,7 @@ Why it is safe. It does one kind of thing: it turns the code away from the PC an
 a folder. It never gives the code a way to a real node, a real service or a real file of
 the owner's, and nothing here opens one:
 
-- the Linux door (ledlab/linkhub.py, LinuxDoor) is told that what a PC says of itself,
+- the Linux door (orchestratorgb/devices/linkhub.py, LinuxDoor) is told that what a PC says of itself,
   what runs on it, its nodes and its units are the made-up PC's folders, and its one call
   that opens a node gives a made-up hub (tools/walk/madeup.py) or refuses. A path that is
   not the made-up hub's own node is "no such file". There is no branch that opens a node
@@ -17,10 +17,10 @@ the owner's, and nothing here opens one:
   programs of a walk never hold one hub, as two programs never hold a real one.
 
 It does this where the file is loaded, not where it is imported: `python3 -m
-ledlab.linkhub` runs that file as the program itself, under another name than the one an
+orchestratorgb.devices.linkhub` runs that file as the program itself, under another name than the one an
 import gives it, and both must see the same PC. So the file is compiled here with
 one call added in front of its `if __name__ == '__main__'` line, which hands this
-module what the file defined. No file under ledlab/ is changed, on disk or in git.
+module what the file defined. No file under orchestratorgb/ is changed, on disk or in git.
 
 What it leaves alone is everything else: /sys and the processor's name are the made-up
 PC's because tools/walk/inside.py binds them there, for every program and not only for
@@ -37,7 +37,7 @@ import sys
 import types
 
 HERE = Path(__file__).resolve().parent
-WATCHED = {'ledlab.linkhub': '_door'}
+WATCHED = {'orchestratorgb.devices.linkhub': '_door'}
 FOLDER = None               # the made-up PC's folder, once install() was told it
 _LOCKS = {}                 # a door's own end -> (the node's file held for its lock, who opened it)
 _flock = None               # fcntl.flock as it was before install(): Linux's own, loaded there

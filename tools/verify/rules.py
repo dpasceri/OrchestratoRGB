@@ -17,9 +17,13 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checklist  # noqa: E402
+import layout as app_files  # noqa: E402
 
-CODE = ('ledlab/', 'tools/', 'deploy/')
+CODE = (*(f'{name}/' for name in app_files.PACKAGES), 'tools/', 'deploy/')
 TESTS = ('tests/',)
+# The door between PCs, by the names its files had before the app's code had folders: a file is
+# one of them under any name it has had or came to have (app_files.names), so the rule never goes
+# quiet when one moves.
 DOOR = ('ledlab/beat.py', 'ledlab/beatlink.py', 'ledlab/pair.py', 'ledlab/role.py', 'ledlab/leading.py',
         'ledlab/private.py', 'ledlab/keeper.py')
 # four numbers with dots between, not inside a longer run of them (a version's 1.2.3.4.5); a
@@ -33,6 +37,11 @@ BIG = 1_000_000
 # The rules' own text, which names what they look for: passed over here, so tests/test_rules.py
 # holds these files to the address rule instead.
 OWN = (checklist.HERE, 'tools/verify/rules.py')
+
+
+def door(path):
+    """Whether `path` is one of the door's files, under any of its names."""
+    return any(name in DOOR for name in app_files.names(path))
 
 
 def _address(text):
@@ -64,12 +73,12 @@ def check(root, changed=None, base='HEAD'):
         found.append({'rule': rule, 'level': level, 'path': path, 'line': line, 'message': message, 'why': why})
 
     for path, lines in sorted(change.items()):
-        if path.startswith(('ledlab/vendor/',)) or path in OWN:
-            continue
-        added = list(zip(lines.get('at') or [None] * len(lines['added']), lines['added']))
-        if SECRET_NAMES.search(path):
+        if SECRET_NAMES.search(path):           # wherever it is: a key in three.js's folder is a key too
             say('no-keys-in-git', 'stop', path, None, 'a file named like the beat\'s key, PIN or pairing is in the change',
                 "no key or PIN is ever put in a commit (AGENTS.md, 'More than one machine')")
+        if app_files.vendor(path) or path in OWN:
+            continue
+        added = list(zip(lines.get('at') or [None] * len(lines['added']), lines['added']))
         file = root / path
         if file.is_file() and file.stat().st_size > BIG and lines['added']:
             say('big-file', 'ask', path, None, f'{file.stat().st_size // 1000} kB added',
@@ -83,7 +92,7 @@ def check(root, changed=None, base='HEAD'):
                 say('no-addresses', level, path, number, f'the address {address}',
                     "no address is written into the repository (AGENTS.md, 'More than one machine'); "
                     'examples use 192.0.2.x, 198.51.100.x or 203.0.113.x')
-            if path in DOOR and TALKS.search(text) and SECRETISH.search(text):
+            if door(path) and TALKS.search(text) and SECRETISH.search(text):
                 say('keys-never-said', 'ask', path, number, text.strip()[:120],
                     'no key is ever printed, logged or put in a message (AGENTS.md)')
     return found

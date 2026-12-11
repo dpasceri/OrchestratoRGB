@@ -314,6 +314,34 @@ class RunSafetyTests(unittest.TestCase):
             other.stdout.close()
 
 
+class StripSeenTests(unittest.TestCase):
+    """A theme is judged on the case strip as a person sees it: its own lights and the two
+    places after them. The chip is sent 64, and the 49 nobody sees all hold the readout's one
+    colour, which drifts along the palette: counted in, they outweighed what is seen."""
+
+    def strip(self, shown, unseen):
+        return bytes(c for rgb in [shown] * 15 + [unseen] * 49 for c in rgb)
+
+    def test_only_the_places_that_show_count(self):
+        box = type('Box', (), {'facts': {'STRIP_SEEN': 15}})()
+        frames = [self.strip((6, 130, 30), (190, 255, 30))]
+        self.assertEqual([len(rgb) for rgb in fakes.seen(box, 'case-strip', frames)], [45])
+        self.assertEqual(fakes.seen(box, 'fans', frames), frames)
+
+    def test_a_drifting_readout_no_longer_decides(self):
+        box = type('Box', (), {'facts': {'STRIP_SEEN': 15}})()
+        green, blue, yellow, ember = (6, 130, 30), (4, 28, 62), (190, 255, 30), (255, 53, 0)
+        calibrated = [self.strip(green, blue)]              # the readout far down the palette as calibration saw it
+        now = [self.strip(green, yellow)]                    # and at the other end of it in the check's window
+        refs = {'ember': fakes.signature(fakes.seen(box, 'case-strip', [self.strip(ember, ember)])),
+                'beads': None, 'firefly': fakes.signature(fakes.seen(box, 'case-strip', calibrated))}
+        ok, words = fakes.theme_verdict(fakes.signature(fakes.seen(box, 'case-strip', now)), refs, 'firefly', ['ember'])
+        self.assertTrue(ok, words)
+        whole = {'ember': fakes.signature([self.strip(ember, ember)]), 'beads': None, 'firefly': fakes.signature(calibrated)}
+        ok, _ = fakes.theme_verdict(fakes.signature(now), whole, 'firefly', ['ember'])
+        self.assertFalse(ok, 'read whole, the unseen readout alone fails a right strip: the cause this guards')
+
+
 class PageTests(unittest.TestCase):
     """page.py as the runner calls it, with a stand-in for page.py: never drawn while
     the screen saver shows."""

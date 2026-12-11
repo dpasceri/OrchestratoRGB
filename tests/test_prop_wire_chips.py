@@ -10,7 +10,8 @@ import struct
 import unittest
 from unittest import mock
 
-from ledlab import board, deck as deckmod, it8297, ram
+from orchestratorgb.devices import board, it8297, ram
+from orchestratorgb.devices.deck import deck as deckmod
 from tests.props import Gen, colours, floats, forall, ints, lists, one_of, sampled, tuples
 
 

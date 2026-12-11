@@ -1,7 +1,7 @@
 # The iCUE LINK hubs, on Windows and on Linux
 
 How an iCUE LINK hub is found, heard, written to and handed back by our own
-file for the hubs, `ledlab/linkhub.py`, on Windows and on Linux. Each line on
+file for the hubs, `orchestratorgb/devices/linkhub.py`, on Windows and on Linux. Each line on
 this page says whether it was heard, seen, read, built or guessed.
 
 "Heard" means: listened to in the hubs' replies to iCUE with
@@ -39,7 +39,7 @@ Not tried: anything on `MI_01`.
 
 ### What a reply looks like
 
-Heard. The same layout `ledlab/psu.py` reads:
+Heard. The same layout `orchestratorgb/devices/psu.py` reads:
 
 | Byte | What |
 | --- | --- |
@@ -154,7 +154,7 @@ Channels 13 and up are the hub's second port (`PortId` in the source).
 A row of devices moved to the hub's other port, or plugged in by its other
 end, may be given other channels: how the hub numbers a row after such a move
 has not been tried. A machine's map names a device by its hub and its
-channel (`ledlab/machine.py`: `AB12-3`), so the themes would then light the
+channel (`orchestratorgb/map/machine.py`: `AB12-3`), so the themes would then light the
 wrong fans. A row put back into the same port by the same end asks nothing
 of the hub, and nothing takes an entry out of the map by itself
 (`machine.forget` and the mapper's page are the only ways), so the cables
@@ -203,7 +203,7 @@ hub takes itself back when we only fall silent, and after how long ("Part
 shows it trying to run its cooling itself (`SELF_OPERATION`,
 docs/psu-telemetry/README.md).
 
-## Our own file: `ledlab/linkhub.py`
+## Our own file: `orchestratorgb/devices/linkhub.py`
 
 Written in parts, each with its tests (`tests/test_linkhub.py`; they need no
 hub and no Windows). It imports nothing from the app.
@@ -223,7 +223,7 @@ What the file holds to, each with a test:
 
 - **A session listens for two seconds before it sends anything.** A hub
   that answers someone else is left alone. Seen on two real hubs with iCUE
-  driving: `python -m ledlab.linkhub ask` heard 131 and 102 replies in the
+  driving: `python -m orchestratorgb.devices.linkhub ask` heard 131 and 102 replies in the
   two seconds, said so, and sent nothing; iCUE went on undisturbed.
 - **Asking takes nothing over.** The firmware, the list, the speeds and the
   temperatures are read without the take-over command, and nothing is
@@ -255,7 +255,7 @@ What the file holds to, each with a test:
   hubs, and what it could not, is under "What a question costs the lights"
   below.
 
-The front: `python -m ledlab.linkhub ask` (every hub, or `--hub` and the
+The front: `python -m orchestratorgb.devices.linkhub ask` (every hub, or `--hub` and the
 start of a serial; `--every 1 --for 300` goes on asking), `colour --hub ...`
 (takes the hub, one plain colour for some seconds, hands back) and
 `handback --hub ...`.
@@ -269,7 +269,7 @@ yet. The tests say which is which.
 ## The real hubs, with iCUE quit
 
 What the two hubs did with iCUE stopped and our own file sending.
-Everything here was sent by `ledlab/linkhub.py`; each session listened two
+Everything here was sent by `orchestratorgb/devices/linkhub.py`; each session listened two
 seconds first and found the hub silent.
 
 ### Part 1: iCUE quit
@@ -348,7 +348,7 @@ over.
 Sent to a hub that was driving itself:
 
 ```
-python -m ledlab.linkhub colour --hub <four letters> --rgb 255,0,0 --seconds 3
+python -m orchestratorgb.devices.linkhub colour --hub <four letters> --rgb 255,0,0 --seconds 3
 ```
 
 - **The hub let itself be taken** and then said what is plugged in: 184
@@ -383,7 +383,7 @@ Frames sent back to back, each as soon as the hub had acknowledged the one
 before, with the listener beside it:
 
 ```
-python -m ledlab.linkhub colour --hub <four letters> --rgb 0,255,0 --seconds 10 --every 0
+python -m orchestratorgb.devices.linkhub colour --hub <four letters> --rgb 0,255,0 --seconds 10 --every 0
 ```
 
 | | Hub B, ours | Hub B, iCUE |
@@ -424,7 +424,7 @@ Hub B taken while it drove itself, and every fan set to 40 percent:
 To hub A while it drove itself:
 
 ```
-python -m ledlab.linkhub colour --hub <four letters> --rgb 255,0,0 --seconds 3
+python -m orchestratorgb.devices.linkhub colour --hub <four letters> --rgb 255,0,0 --seconds 3
 ```
 
 - Taken: 180 lights on 5 devices. **The pump's speed, 70 percent, was the
@@ -603,7 +603,7 @@ running Linux, and the app drives a hub this way
 `linkhub.LinuxDoor` stands beside `WindowsDoor`, for a PC that runs Linux
 (where a hub service runs or is set to start it refuses, below).
 `linkhub.hubs()` and `linkhub.door()` pick the door
-by the system they run on, so the front (`python3 -m ledlab.linkhub`) and
+by the system they run on, so the front (`python3 -m orchestratorgb.devices.linkhub`) and
 the keeper are the same program on both. Its tests are
 `tests/test_linkhub_linux.py`: a made-up PC (a `/sys` and a `/proc` of plain
 files), a made-up node (a pair of sockets that keep each write whole, as a
@@ -679,7 +679,7 @@ reads, none of it from the hub or its node:
 - It asks once, as it opens. A hub service started by hand while a door
   stands is not noticed by the door.
 
-**With a hub service running**, `python3 -m ledlab.linkhub ask` says the
+**With a hub service running**, `python3 -m orchestratorgb.devices.linkhub ask` says the
 hub "is another program's on this PC, and nothing of it was opened: the hub
 service runs here (...); the hub service is set to start with this PC
 (OpenLinkHub.service)" and ends with 2. Every open, write and ioctl of such
@@ -744,7 +744,7 @@ left out by itself. What held and what did not is written down in the chat,
 for the person: the project has no place for reports yet (the repository is
 private).
 
-1. `python3 -m ledlab.linkhub ask`. Questions only; nothing is taken. It
+1. `python3 -m orchestratorgb.devices.linkhub ask`. Questions only; nothing is taken. It
    should give the firmware, and say that the hub did not say what is
    plugged in (a hub that drives itself refuses the rest: "Part 2"). That one
    line proves: the node opens for this user; the lock is taken on such a
@@ -754,7 +754,7 @@ private).
    What a wrong guess says instead: "took N bytes of a packet of 513",
    "gave N bytes where a reply is 512", "no answer to command 0x02", "may
    not open", "could not be locked".
-2. `python3 -m ledlab.linkhub colour --hub <four letters> --rgb 255,0,0 --seconds 3`.
+2. `python3 -m orchestratorgb.devices.linkhub colour --hub <four letters> --rgb 255,0,0 --seconds 3`.
    It should say how many lights on how many devices, the pump's 70
    percent first when there is a pump, that the hub acknowledged every
    frame, and "handed back". Someone looks: everything red, then the hub's
@@ -772,7 +772,7 @@ private).
    first should go on with every frame acknowledged.
 6. The hub unplugged while it paints: the program should end in words, not
    hang.
-7. `python3 -m ledlab.keeper --seconds 60`, then its log: "taken", the fans
+7. `python3 -m orchestratorgb.engine.keeper --seconds 60`, then its log: "taken", the fans
    at the coolant's speed where a hub has a liquid cooler, and held at 70 %
    where none has (the keeper run by itself is told no fan number: "fans to
    70 % because a reading is missing"), one still colour, "handed back".
@@ -784,7 +784,7 @@ five, the system's own), and what the hub's second interface is for.
 ### The app with `hubs`: what a first real try must see
 
 The app takes a PC's own hubs itself where its config names the part `hubs`
-(`ledlab/parts.py`, `ledlab/ownshow.py`): the keeper as one more worker
+(`orchestratorgb/devices/parts.py`, `orchestratorgb/engine/ownshow.py`): the keeper as one more worker
 beside the engine, lit from the theme and the brightness the app plays,
 with the fans and the pump set by the keeper.
 
@@ -810,8 +810,8 @@ all:** but for that try all of it has only ever run on Linux,
 on made-up hubs (`tests/test_parts.py`, `tests/test_ownshow.py`, and the
 whole app as a process in `tools/verify/e2e.py`). What is Windows' own in it
 was run on Linux under a stand-in: the app's folder there
-(`ledlab/state.py`), its lock (`ledlab/app.py`), and the line
-`python -m ledlab.found` prints for `hubs`.
+(`orchestratorgb/engine/state.py`), its lock (`orchestratorgb/engine/app.py`), and the line
+`python -m orchestratorgb.pc.found` prints for `hubs`.
 
 **On Linux**, on a PC with a hub and no hub service, after items 1 and 2 of
 the list above have held: the hub answered, and it took one colour and the
@@ -819,16 +819,16 @@ hand-back with someone looking. (For the project's own first real try, after
 that list has held to its end; for a person's PC its items 3 to 7 are not a
 condition.) In this order, each only when the one before held:
 
-1. `python3 -m ledlab.found`. The line for `hubs` should read `your word`,
+1. `python3 -m orchestratorgb.pc.found`. The line for `hubs` should read `your word`,
    say that no other program holds the hub, and say what a yes means. With
    the rule file not in place it should say that this user may not open the
    node; with a hub service running or set to start it should name it and
    not offer `hubs`.
 2. `"parts": ["hubs"]` in the PC's `config.json`, with what else the look
-   printed, then `python3 -m ledlab.config check`: `right`. With
+   printed, then `python3 -m orchestratorgb.pc.config check`: `right`. With
    `twelve-fans` named beside it: one line that says so, and `hubs` left
    out.
-3. `python3 -m ledlab`, and `keeper.log` in its state folder: "the
+3. `python3 -m orchestratorgb`, and `keeper.log` in its state folder: "the
    keeper starts", "taken:" with the fans counted (and, with a cooler, its
    pump at 70 %), "found:" with every device's kind and lights, "no master
    to follow: this PC plays its own settings", "fans to N % at a coolant
@@ -853,7 +853,7 @@ condition.) In this order, each only when the one before held:
    with a keyboard or a deck on the same PC the engine draws 36 frames a
    second beside it. Much less than a hundred, or late frames by the dozen,
    is the thing to bring back.
-6. The map: `python3 -m ledlab.machine case plain` (or the PC's own kind of
+6. The map: `python3 -m orchestratorgb.map.machine case plain` (or the PC's own kind of
    case), then `set` for one device, then `/v1/own` again: that device has
    its place, and the theme's look sits on it where it was put.
 7. Leaving: Ctrl-C, and the service's stop where the app runs as one: the
@@ -872,7 +872,7 @@ one hub is how lights strobe.
 ### The app with `twelve-fans`: what a first real try must see
 
 The part `twelve-fans` goes this way too: the keeper holds the hub and the
-engine paints it (`ledlab/stage.py`, `keeper.Keeper.play`). **Built on
+engine paints it (`orchestratorgb/engine/stage.py`, `keeper.Keeper.play`). **Built on
 made-up hubs** (`tests/test_stage.py`, the whole app in
 `tools/verify/e2e.py`) **and run on one real hub**: the engine's frames
 reach it and the power supply answers the app
@@ -942,16 +942,16 @@ ms: "What a question costs the lights"), and so how many of the 95 frames a
 second the once-a-second readings cost.
 
 **On Windows.** Where a PC's hubs are held by the keeper as a program by
-itself (`python -m ledlab.keeper`), a try of the app there means that keeper
+itself (`python -m orchestratorgb.engine.keeper`), a try of the app there means that keeper
 stopped first, and iCUE quit as in "Part 1: iCUE quit": the owner's to
 decide. Before any hub, since none of the app has run on Windows:
 
-1. `python -m ledlab` with a config that names no part. It should
+1. `python -m orchestratorgb` with a config that names no part. It should
    start, answer `/health`, write `settings.json` into
    `%LOCALAPPDATA%\rgb-hardware`, and end on Ctrl-C with nothing left
    running. A second one started beside it should refuse ("already owns the
    hardware").
-2. `python -m ledlab.found`: every part that goes by `/sys` should say so,
+2. `python -m orchestratorgb.pc.found`: every part that goes by `/sys` should say so,
    and the line for `hubs` should read `your word` and say that who drives
    a hub cannot be told there without listening to it.
 3. Then the Linux list from its step 2, with these differences:

@@ -8,10 +8,11 @@ import random
 import unittest
 from unittest.mock import Mock, patch
 
-from ledlab import anims, ram
-from ledlab.engine import Frame
-from ledlab.linkmap import STRAND_LEN, palette
-from ledlab.state import State
+from orchestratorgb.themes import anims
+from orchestratorgb.devices import ram
+from orchestratorgb.engine.engine import Frame
+from orchestratorgb.map.linkmap import STRAND_LEN, palette
+from orchestratorgb.engine.state import State
 
 DT = 1 / 36
 TWO_PI = 2 * math.pi
@@ -71,7 +72,7 @@ class Noted:
     render() and the free keys for 'deck'."""
 
     def __init__(self, scene, drawn, n):
-        from ledlab.engine import desk_hooks
+        from orchestratorgb.engine.engine import desk_hooks
         self.scene, self.drawn, self.n, self.hooks = scene, drawn, n, desk_hooks(scene)
 
     def render(self, frame, t, dt):
@@ -119,7 +120,8 @@ class RunTests(unittest.TestCase):
         import contextlib
         import io
         import types
-        from ledlab import controls, engine
+        from orchestratorgb.devices.deck import controls
+        from orchestratorgb.engine import engine
         clock, frame_no, began = [1000.0], [0], []
         sent, notes, steps = {}, {}, {}
         end = self.PRESS + engine.SWITCH_S + 0.25
@@ -247,11 +249,11 @@ class DeckIconTests(unittest.TestCase):
 
     def loops(self):
         """(name, loop s, render) of each theme key's picture (key_icons.THEMES)."""
-        from ledlab import key_icons
+        from orchestratorgb.devices.deck import key_icons
         for name in key_icons.THEMES:
             with self.subTest(name=name):
                 source = key_icons.load(name)
-                self.assertIsNotNone(source, f'key_icons/{name}.py is missing or broken')
+                self.assertIsNotNone(source, f'{key_icons.module_of(name)} is missing or broken')
                 yield name, source[0], source[1]
 
     def test_a_frame_is_a_key_sized_rgb_picture_and_the_same_every_time(self):
@@ -264,7 +266,7 @@ class DeckIconTests(unittest.TestCase):
     def bank(self, extra=()):
         import zlib
         from PIL import Image
-        from ledlab import deck_icons, key_icons
+        from orchestratorgb.devices.deck import deck_icons, key_icons
         bank = deck_icons.IconBank(start=False)
         bank.frames = {name: [zlib.compress(Image.new('RGB', (160, 160), (200, i, 0)).tobytes())
                               for i in range(40)] for name in key_icons.THEMES + tuple(extra)}

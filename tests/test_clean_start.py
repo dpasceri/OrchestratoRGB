@@ -35,12 +35,12 @@ class CleanStart(unittest.TestCase):
         self.root = self.folder / 'checkout'
         self.root.mkdir()
         git(self.root, 'init', '-q', '-b', 'main')
-        self.write('ledlab/net.py', 'HOST = "127.0.0.1"\nSERIAL = "TAKENOUTLATER"\n')
+        self.write('orchestratorgb/net.py', 'HOST = "127.0.0.1"\nSERIAL = "TAKENOUTLATER"\n')
         self.write('deploy/install.sh', '#!/bin/sh\necho hello\n')
         (self.root / 'deploy' / 'install.sh').chmod(0o755)
         self.write('.gitignore', 'build/\n')
         self.commit('the first of the old commits')
-        self.write('ledlab/net.py', 'HOST = "127.0.0.1"\n')
+        self.write('orchestratorgb/net.py', 'HOST = "127.0.0.1"\n')
         self.write('README.md', '# The project\n')
         self.commit('the serial is taken out')
         self.write('build/made.bin', 'not tracked\n')           # ignored: it does not go along

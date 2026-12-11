@@ -2,7 +2,7 @@
 and its pictures taken. The canvas answers from the painting and reads nothing; nothing is
 drawn but on the display card, and drawing stops when the screen saver comes. No browser,
 app, hub or slave: the pictures' taker, and where it would find the programs it draws with,
-are made up here (ledlab/pictures.py's folder for them)."""
+are made up here (orchestratorgb/pc/pictures.py's folder for them)."""
 import base64
 from pathlib import Path
 import sys
@@ -13,8 +13,9 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import twin      # noqa: E402
 
-from ledlab import beatlink, leading, pair, pictures      # noqa: E402
-from ledlab.state import LIGHTS      # noqa: E402
+from orchestratorgb.link import beatlink, leading, pair
+from orchestratorgb.pc import pictures      # noqa: E402
+from orchestratorgb.engine.state import LIGHTS      # noqa: E402
 
 # A slave's map as this PC keeps it (leading.keep_map), made up: three fans placed in the plain box, and a power
 # supply, which has no place.
@@ -24,7 +25,7 @@ CARD = 'pci-0000_0a_00_0'       # a made-up display card, as DRI_PRIME names one
 
 
 def programs(playwright='/made/up/node_modules/playwright-core', chromium='/made/up/chrome'):
-    """What ledlab/pictures.py says of a made-up PC's folder for the two programs: each where
+    """What orchestratorgb/pc/pictures.py says of a made-up PC's folder for the two programs: each where
     it is given, missing where None."""
     return pictures.Spot(Path('/made/up/rgb/pictures'), '/made/up/node', playwright, chromium)
 
@@ -61,10 +62,10 @@ class TwinTests(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         # the canvas is the viewer's server, which keeps the fans' sizes in the state folder
         # (fan-sizes.json, the owner's word): here that folder is the test's own
-        self.enterContext(mock.patch('ledlab.fan_map.STATE_DIR', Path(self.folder.name)))
+        self.enterContext(mock.patch('orchestratorgb.page.fan_map.STATE_DIR', Path(self.folder.name)))
         # the card the pictures are drawn on is found in this PC's /sys when the tool runs: here it is made up
         self.enterContext(mock.patch.object(twin, 'display_card', return_value=CARD))
-        # and so are the programs they are drawn with (ledlab/pictures.py)
+        # and so are the programs they are drawn with (orchestratorgb/pc/pictures.py)
         self.enterContext(mock.patch.object(twin, 'programs', return_value=programs()))
         self.key_file = pair.player_key_file('127.0.0.1', self.folder.name)
         pair.keep(self.key_file, beatlink.new_key(), '127.0.0.1')
@@ -74,7 +75,7 @@ class TwinTests(unittest.TestCase):
     def test_the_canvas_answers_from_the_painting_and_reads_nothing(self):
         told = twin.slave_maps(self.folder.name)[0]['map']
         frames = twin.frames_of({'frames': [{'this': {'fan-1': [0, 255, 0]}, 'second': {'AB12-2': [0, 0, 255]}}, {'second': {'AB12-3': [255, 0, 0]}}]}, self.second)
-        with mock.patch('ledlab.fan_map.urlopen', side_effect=AssertionError('the canvas must not read')):
+        with mock.patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('the canvas must not read')):
             canvas = twin.Canvas(('127.0.0.1', 0), frames, told, Path(self.folder.name) / 'layout.json')
             self.addCleanup(canvas.server_close)
             lighting = canvas.read_engine('/v1/lighting')

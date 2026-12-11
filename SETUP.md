@@ -30,7 +30,7 @@ says what it does not.
   the project runs before step 8, and nothing starts by itself before step
   11. So a PC left before those has at most a config file (step 3), the
   answer of step 5, a kind of case (step 6) and a rule file the person put
-  in place as root. `python3 -m ledlab.config` says what the file names; go
+  in place as root. `python3 -m orchestratorgb.pc.config` says what the file names; go
   on at the step that was left. Step 8 has how to see whether the app runs
   and how to stop it, and step 13 takes everything off.
 - On Windows read `python3` as `.venv\Scripts\python.exe`, and `curl` as
@@ -96,7 +96,7 @@ On Windows:
 
 ## 2. What the PC has
 
-    python3 -m ledlab.found
+    python3 -m orchestratorgb.pc.found
 
 *Tried.* It only looks. It opens no device, sends nothing to one and asks no
 other program: it reads what the PC says of itself and, for the two parts of
@@ -163,7 +163,7 @@ Then, in the chat:
    not drawn, and the rest works without it.
    [docs/PARTS.md](docs/PARTS.md) has every part the project knows and how
    sure each one is; [docs/ADDING.md](docs/ADDING.md) is how a new one is added.
-   `python3 -m ledlab.modules` lists every module the project comes with,
+   `python3 -m orchestratorgb.modules` lists every module the project comes with,
    read from the code itself (*tried*). What is not there is made by the
    person's own agent, in its own checkout of the project, as code under
    the project's checks ([docs/ADDING.md](docs/ADDING.md)), and never put
@@ -212,8 +212,8 @@ Five things to know about those lines:
 
 ## 3. The config file
 
-    python3 -m ledlab.config            # where the file is, and what it says now
-    python3 -m ledlab.config check      # whether it is right: run before anything is started
+    python3 -m orchestratorgb.pc.config            # where the file is, and what it says now
+    python3 -m orchestratorgb.pc.config check      # whether it is right: run before anything is started
 
 *Both tried.* The file is `config.json` in the PC's own folder, never in git:
 `~/.local/state/rgb` on Linux, `%LOCALAPPDATA%\rgb-hardware` on Windows. The
@@ -249,8 +249,8 @@ PC has, the build says where they are and what they are called. With no file
 the sample build stands, and that is fine until step 12 asks for this PC's
 own, with the 3D page in front of the person:
 
-    python3 -m ledlab.build sample      # the sample build, to start this PC's own file from
-    python3 -m ledlab.build             # which file was read, whether it is whole, and what it says
+    python3 -m orchestratorgb.pc.build sample      # the sample build, to start this PC's own file from
+    python3 -m orchestratorgb.pc.build             # which file was read, whether it is whole, and what it says
 
 *Both tried*, on a folder made up for it: with no file, the second says "no
 file, which is fine".
@@ -268,7 +268,7 @@ this step ends here. Lighting another kind would begin at
 
 It is the one part that writes to a bus other things live on.
 
-    python3 -m ledlab.ram
+    python3 -m orchestratorgb.devices.ram
 
 *Tried.* It opens no bus and writes nothing. It prints the board's name, the
 memory bus the kernel names, the kernel's own devices on it, what the config
@@ -302,8 +302,8 @@ stick nearer the processor first. Then you write
 
     "ram": {"kind": "trident-z-rgb-ddr4", "board": "<as printed>", "addresses": ["<first>", "<second>"]}
 
-add `"ram"` to `parts`, and run `python3 -m ledlab.config check` and
-`python3 -m ledlab.ram` again (*tried*, with a real board's name). If the
+add `"ram"` to `parts`, and run `python3 -m orchestratorgb.pc.config check` and
+`python3 -m orchestratorgb.devices.ram` again (*tried*, with a real board's name). If the
 second still says "nothing is written", read the reason to the person and
 stop: the board is another one, the bus has another name, or the kernel keeps
 a device of its own at one of the places. That is the lock doing its work.
@@ -321,8 +321,8 @@ play that PC's own theme.
 
 On its own, you run:
 
-    python3 -m ledlab.role --single     # "This PC is used on its own. Nothing listens and nothing is called."
-    python3 -m ledlab.role show         # says how the PC is set up, any time
+    python3 -m orchestratorgb.link.role --single     # "This PC is used on its own. Nothing listens and nothing is called."
+    python3 -m orchestratorgb.link.role show         # says how the PC is set up, any time
 
 *Both tried.* With other PCs, ask:
 
@@ -332,7 +332,7 @@ Set the master up first: a slave is asked for its PIN. The person runs the
 questions **themself, in a terminal window of their own, not one you can
 read**:
 
-    python3 -m ledlab.role
+    python3 -m orchestratorgb.link.role
 
 It asks the same two questions. A master chooses a PIN of six digits there; a
 slave is asked for its master's. *Not tried by the agent who wrote this page,
@@ -342,17 +342,17 @@ and never to be run by you*: two PCs have been paired this way
 - **The PIN is never typed into the chat, and you never read it.** The whole
   point of the PIN is that the person never types it into an AI, and that you
   are never able to read it. So these are the person's alone, and
-  never yours to run: `python3 -m ledlab.role` with `--master`, `--slave` or
-  `--pin`; `python3 -m ledlab.role pin`; `python3 -m ledlab.role pair`;
-  `python3 -m ledlab.role unlock`. And you never open a file in the PC's own
+  never yours to run: `python3 -m orchestratorgb.link.role` with `--master`, `--slave` or
+  `--pin`; `python3 -m orchestratorgb.link.role pin`; `python3 -m orchestratorgb.link.role pair`;
+  `python3 -m orchestratorgb.link.role unlock`. And you never open a file in the PC's own
   folder whose name has `key` or `pin` in it. If the person pastes a PIN into
-  the chat, tell them to change it (`python3 -m ledlab.role pin --new`).
+  the chat, tell them to change it (`python3 -m orchestratorgb.link.role pin --new`).
 - To pair, the slave runs the questions and waits, for ten minutes. Then the
-  person opens pair mode on the master: `python3 -m ledlab.role pair`.
+  person opens pair mode on the master: `python3 -m orchestratorgb.link.role pair`.
 - A slave with more than one network is told to "say which address to listen
   on with --bind". The person then runs the questions as
-  `python3 -m ledlab.role --bind <that PC's own address>`.
-- You may run `python3 -m ledlab.role show` on either PC to see that it took.
+  `python3 -m orchestratorgb.link.role --bind <that PC's own address>`.
+- You may run `python3 -m orchestratorgb.link.role show` on either PC to see that it took.
   It prints an address: copy that into no file of the repository.
 - A slave listens on one port, 27610, for its one master. On a Windows slave
   the firewall rule is
@@ -396,7 +396,7 @@ both.
 - A pump is set to 70 percent. Fans are never set under 20.
 - With a liquid cooler on a hub, the fans follow its coolant's temperature, on
   curves that were made for one particular cooler (`COOLER_CURVE` and
-  `CASE_CURVE` in `ledlab/keeper.py`).
+  `CASE_CURVE` in `orchestratorgb/engine/keeper.py`).
 - **With no liquid cooler on any hub there is no coolant to read, and every
   fan on the hubs turns at one number, the PC's own: 50 percent until the
   person sets another.** It is `fan_percent` in the app's API, 10 to 100
@@ -440,13 +440,13 @@ tried*):
     sudo udevadm control --reload-rules
     sudo udevadm trigger --action=change --subsystem-match=hidraw
 
-When they say it is done, see that it took: `python3 -m ledlab.found` again,
+When they say it is done, see that it took: `python3 -m orchestratorgb.pc.found` again,
 whose line for `hubs` no longer says "this user may not open its node yet"
 (*tried*); then ask the hub.
 
 **Ask the hub.**
 
-    python3 -m ledlab.linkhub ask
+    python3 -m orchestratorgb.devices.linkhub ask
 
 *Tried*, on a made-up hub, free and held. It listens for two seconds, asks its
 questions and takes nothing over. What it prints has this shape (the numbers
@@ -473,7 +473,7 @@ open hub"). **Read a refusal to the person and stop.**
 lights, wait until they say they are looking, and use the four letters `ask`
 printed for the hub:
 
-    python3 -m ledlab.linkhub colour --hub C0DE --rgb 255,0,0 --seconds 3
+    python3 -m orchestratorgb.devices.linkhub colour --hub C0DE --rgb 255,0,0 --seconds 3
 
 *Tried* on the made-up hub. Its three lines, the numbers an example: "hub
 C0DE...B099 taken: 94 lights on 4 devices", "52 frames of (255, 0, 0) sent in
@@ -481,7 +481,7 @@ C0DE...B099 taken: 94 lights on 4 devices", "52 frames of (255, 0, 0) sent in
 The two counts of frames must be alike. With a pump it also says the pump was
 set to 70 %. Ask: "Did everything on the hub go red for three seconds, and
 then back to what it showed before?" If it did not come back,
-`python3 -m ledlab.linkhub handback --hub C0DE` tells the hub to drive itself
+`python3 -m orchestratorgb.devices.linkhub handback --hub C0DE` tells the hub to drive itself
 again (*tried*), and a hub that hears nothing takes itself back after half a
 minute. If the red did not come or the hand-back did not hold, stop here and
 tell the person what the command said.
@@ -503,16 +503,16 @@ first real try must see" after it, you write down in the chat, for the
 person: the project has no place for reports yet.
 
 **Then the config.** Add `"hubs"` to `parts` and run
-`python3 -m ledlab.config check` (*tried*: `right`; with `twelve-fans` beside
+`python3 -m orchestratorgb.pc.config check` (*tried*: `right`; with `twelve-fans` beside
 it, one line that says so, and `hubs` is left out). For a first try let `hubs`
 be the only part, and add the others when the hub has held.
 
 **The kind of case.** Ask first: "Which case is your PC in? The maker and
 the model."
 
-    python3 -m ledlab.machine cases         # the kinds known, and what each is
-    python3 -m ledlab.machine case NAME     # sets it: a name `cases` lists, or `plain`
-    python3 -m ledlab.machine places        # the case's places, side by side
+    python3 -m orchestratorgb.map.machine cases         # the kinds known, and what each is
+    python3 -m orchestratorgb.map.machine case NAME     # sets it: a name `cases` lists, or `plain`
+    python3 -m orchestratorgb.map.machine places        # the case's places, side by side
 
 *Tried.* `places` refuses until a case is set ("say which kind of case this
 machine has first"). If the person's case is one `cases` lists, set that
@@ -569,8 +569,8 @@ up", or whatever the config's parts are.)
 Start each program so that you can stop it again: in the background, keeping
 the number the line prints. That number is the program's own:
 
-    python3 -m ledlab > /tmp/rgb-app.log 2>&1 & echo $!           # the app: http://127.0.0.1:27600
-    python3 -m ledlab.fan_map > /tmp/rgb-viewer.log 2>&1 & echo $!  # the 3D page's server: http://127.0.0.1:27602
+    python3 -m orchestratorgb > /tmp/rgb-app.log 2>&1 & echo $!           # the app: http://127.0.0.1:27600
+    python3 -m orchestratorgb.page.fan_map > /tmp/rgb-viewer.log 2>&1 & echo $!  # the 3D page's server: http://127.0.0.1:27602
 
 *Tried.* Each only once: a second app beside the first refuses, "rgb-app
 already owns the hardware". `pgrep -af '[l]edlab'` lists both with their
@@ -684,7 +684,7 @@ says "at the bottom" and "on the glass side" for every row: the line under
 the chosen device is the one that holds.
 
 **What a right entry shows**, by the map's own rule (`split_colour` in
-`ledlab/machine.py`): the white light is the one at six, or where no light is
+`orchestratorgb/map/machine.py`): the white light is the one at six, or where no light is
 just there the first one from six toward three, and the tail runs on from it
 toward three.
 
@@ -697,7 +697,7 @@ toward three.
 | its screen cap | twenty-four | 6 | 5:30, 5, 4:30 and 4 |
 
 Where the first light sits has been measured on a QX and on nothing else
-(`ledlab/kinds.py` says what was seen): for the other kinds the table is the
+(`orchestratorgb/map/kinds.py` says what was seen): for the other kinds the table is the
 rule's word, not a thing someone saw on a real one. A fan is screwed on
 square, so by the rule a QX's turn in the map is 135 or a quarter, a half or
 three quarters more: 45, 135, 225 or 315. One real map has a QX at another
@@ -748,7 +748,7 @@ are placed, or what is in the way ("does not hold this PC's fan hub", "does
 not say which case it is in": step 6 says the case).
 
 **When they say they are done, read the map yourself**
-(`python3 -m ledlab.machine show`, *tried*) and hold it against the two
+(`python3 -m orchestratorgb.map.machine show`, *tried*) and hold it against the two
 tables: every device has a place, every fan says `intake` or `exhaust`, and
 each QX's "first light at" is 45, 135, 225 or 315 degrees. A QX at another
 number is probably one light off: have them click that fan on the page again
@@ -763,17 +763,17 @@ every device placed; no person has used the page for a PC's own hubs.
 PC of that kind: it stands the page up over a made-up PC's own map and lights
 nothing (*tried*: it names the page's address, and the page's server lists
 the six devices of a made-up hub there, none placed). The made-up PC this
-page was walked on ([tools/walk](tools/walk/README.md)) can open no browser:
+page was walked on ([tools/walk](docs/WALK.md)) can open no browser:
 every walk mapped by the commands below.
 
 **By commands: you type, and ask the person what they see.**
 
-    python3 -m ledlab.machine test one C0DE-1            # this one white, the rest dark
-    python3 -m ledlab.machine set C0DE-1 front-1 out 135 # place, facing (out or in), turn in degrees
-    python3 -m ledlab.machine test split C0DE-1          # on this one: a white light and a short green tail
-    python3 -m ledlab.machine air C0DE-1 intake          # or exhaust, or none
-    python3 -m ledlab.machine test off
-    python3 -m ledlab.machine show                       # the map as it stands, and a test that stands
+    python3 -m orchestratorgb.map.machine test one C0DE-1            # this one white, the rest dark
+    python3 -m orchestratorgb.map.machine set C0DE-1 front-1 out 135 # place, facing (out or in), turn in degrees
+    python3 -m orchestratorgb.map.machine test split C0DE-1          # on this one: a white light and a short green tail
+    python3 -m orchestratorgb.map.machine air C0DE-1 intake          # or exhaust, or none
+    python3 -m orchestratorgb.map.machine test off
+    python3 -m orchestratorgb.map.machine show                       # the map as it stands, and a test that stands
 
 *All tried* on the made-up hub, beside the app. A test picture stands for ten
 minutes (`--minutes 30` for longer, 60 at the most), through every `set` and
@@ -785,7 +785,7 @@ For each device:
 1. **Which one it is.** `test one`: "One fan is lit white now. Which side of
    the case is it on, and which one is it, counting from the top (or from the
    front)?" Say the place back before you write it: "So that is front-2."
-   `python3 -m ledlab.machine places` has the names.
+   `python3 -m orchestratorgb.map.machine places` has the names.
 2. **Which way it faces.** "A fan has a round cap over its middle on one of
    its two faces. Does that face look out of the case, or into it?" Write
    `set` with the place, `out` or `in`, and the kind's first turn: 135 for a
@@ -841,7 +841,7 @@ For both ways:
 
 - A place holds a second fan behind a radiator as `inner`, the last word of
   `set`. A place that is taken refuses a second device: move or
-  `python3 -m ledlab.machine forget C0DE-1` the first.
+  `python3 -m orchestratorgb.map.machine forget C0DE-1` the first.
 - A liquid cooler's head and its screen cap are two devices, with the places
   `cpu` and `cpu-cap`.
 - The map is `devices.json` in the PC's own folder. A device without an entry
@@ -899,7 +899,7 @@ makes the start at sign-in there. The keeper has been started on Windows
 from a task of Windows' own Task Scheduler; one like it for the app, in
 PowerShell, in the checkout, as the person's own user:
 
-    $run = New-ScheduledTaskAction -Execute "$PWD\.venv\Scripts\pythonw.exe" -Argument "-m ledlab" -WorkingDirectory "$PWD"
+    $run = New-ScheduledTaskAction -Execute "$PWD\.venv\Scripts\pythonw.exe" -Argument "-m orchestratorgb" -WorkingDirectory "$PWD"
     Register-ScheduledTask -TaskName "OrchestratoRGB" -Action $run -Trigger (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME")
     Start-ScheduledTask -TaskName "OrchestratoRGB"       # start it now
     Stop-ScheduledTask -TaskName "OrchestratoRGB"        # stop it
@@ -954,9 +954,9 @@ are). The three themes are a start, not a limit.
 things to know first. The pictures need node (20 or newer), and
 playwright-core and Chromium, which both tools take from a folder of the
 project's own, `pictures` in the PC's own folder, and from nowhere else.
-`python3 -m ledlab.pictures` says whether both are there, and
+`python3 -m orchestratorgb.pc.pictures` says whether both are there, and
 
-    python3 -m ledlab.pictures install
+    python3 -m orchestratorgb.pc.pictures install
 
 puts them there. It downloads two programs, playwright-core from npm's
 registry (checked against the registry's own sha512 before it is unpacked)
@@ -1006,8 +1006,8 @@ there is one where the sample puts it, on a desk that is not the person's.
 Now that they can see the page, ask for what applies to what this PC has:
 one question at a time, in plain words, and none for a thing its page does
 not draw or a part its config does not name. Whatever is not asked keeps the
-sample's value. `python3 -m ledlab.build` prints what stands now, and
-`python3 -m ledlab.modules` the names the page has for a graphics card and
+sample's value. `python3 -m orchestratorgb.pc.build` prints what stands now, and
+`python3 -m orchestratorgb.modules` the names the page has for a graphics card and
 for what stands in a slave. No person has been asked these yet.
 
 1. **The graphics cards** (`cards`), where step 2 found a card of a model
@@ -1016,7 +1016,7 @@ for what stands in a slave. No person has been asked these yet.
    in: the top, the middle or the bottom one?", with the card's own name.
    For each slot they name: that card's model in the build, and the slot's
    drawing (`card-top`, `card-middle` or `card-bottom`) in the config's
-   `drawn`, with `python3 -m ledlab.config check` run again.
+   `drawn`, with `python3 -m orchestratorgb.pc.config check` run again.
 2. **Where the things on the desk stand, and which way each faces**
    (`poses`): the headset stand where `headset-stand` is in `parts`, the
    antenna where `antenna` is in `drawn`, the mouse where `mouse` is in
@@ -1031,7 +1031,7 @@ for what stands in a slave. No person has been asked these yet.
    side?", then "Which way does it face?" Write it as the build has it: x
    toward the case's front and z toward its glass, in millimetres, and the
    turn in degrees, anticlockwise seen from above, from the way
-   `ledlab/build.py` says each thing faces with no turn.
+   `orchestratorgb/pc/build.py` says each thing faces with no turn.
 3. **The three lengths the page works places out from** (`distances`), the
    person's word each: `keyboard` where the keyboard is drawn, "How far in
    from the mouse pad's front edge is your keyboard's front edge?"; and
@@ -1077,7 +1077,7 @@ sample's value. Two parts are not asked, and are left out: `fans`, where the
 twelve fans' stage has each fan, and `places`, where the themes time what
 crosses the desk. Then:
 
-    python3 -m ledlab.build             # the file is used only when this says "whole"
+    python3 -m orchestratorgb.pc.build             # the file is used only when this says "whole"
 
 *Tried*, on a folder made up for it, with a whole file and with a wrong one.
 A file that is wrong anywhere is not used at all: the whole sample stands in
@@ -1092,7 +1092,7 @@ What is not in it, and where that goes: which parts the PC has is the
 config's (step 3); where each fan of a hub the app drives is, the map's
 (step 10); anything that names a program, a path, a bus or an address, the
 config's; and what the person said, what was tried and what was seen goes
-to the PC's notes, in the folder `python3 -m ledlab.notes` prints (it makes
+to the PC's notes, in the folder `python3 -m orchestratorgb.pc.notes` prints (it makes
 the folder where there is none). The whole build is handed to the 3D page,
 whose files whoever can reach the page can read: a name or a line in it
 holds nothing the person would not show there.
@@ -1128,7 +1128,7 @@ say what goes, and wait for a yes to that row.
 | What, and what goes with it | Linux | Windows |
 | --- | --- | --- |
 | **The PC's own folder.** `config.json`; `build.json`, where its things stand and what they are called; `devices.json`, the map the person made by eye, fan by fan; `settings.json`, the theme, the brightness and the fan number; `keeper.log`; `found.json`, what the app wrote down of its hubs; the installer's `backups`; the PC's notes, in `notes`; and on a paired PC its role and the pairing's key, after which it must be paired again with the master's PIN. Ask: "This deletes the map you made and your settings. It cannot be brought back. Remove it?" | `rm -r ~/.local/state/rgb` (*tried*) | `rmdir /s /q "%LOCALAPPDATA%\rgb-hardware"` |
-| The keeper's own folder. Only there if the keeper was run by itself (`python3 -m ledlab.keeper`) | `rm -r ~/.local/state/rgb-hardware`, if it is there | the folder above |
+| The keeper's own folder. Only there if the keeper was run by itself (`python3 -m orchestratorgb.engine.keeper`) | `rm -r ~/.local/state/rgb-hardware`, if it is there | the folder above |
 | Compiled Python. Only there once the services have run | `rm -r ~/.cache/rgb`, if it is there (`ls ~/.cache/rgb` says) | none |
 | The hub's rule: the person's line, as root. The hub is root's alone again after a restart | `sudo rm /etc/udev/rules.d/70-rgb-hub.rules`, `sudo udevadm control --reload-rules`, then restart the PC | none |
 | The other devices' rule: the person's line, as root | `sudo rm /etc/udev/rules.d/99-rgb-app.rules`, and `99-rgb-app.rules.backup` beside it if there is one; `sudo udevadm control --reload-rules`; then replug the devices or restart | none |
@@ -1140,7 +1140,7 @@ The lines for root (but for step 7's, run on one PC) and for Windows
 are *not tried*. After "stop it for good"
 and the first row, nothing of the setup was left under the made-up PC's home,
 and nothing answered. Where the PC keeps its state folders somewhere else
-(`XDG_STATE_HOME`), `python3 -m ledlab.config` names the folder.
+(`XDG_STATE_HOME`), `python3 -m orchestratorgb.pc.config` names the folder.
 
 ## 14. What an agent never does here
 
@@ -1157,7 +1157,7 @@ and nothing answered. Where the PC keeps its state folders somewhere else
 - Never starts another lighting program beside the app, never starts the app
   beside one, and never leaves two programs driving one device.
 - Never sets a pump's or a fan's speed by a way of its own. The floors are in
-  `ledlab/linkhub.py`, and they stay.
+  `orchestratorgb/devices/linkhub.py`, and they stay.
 - Never ends the app outright (`kill -9`) while it holds a hub, and never
   starts a second thing before it has seen that the first has stopped.
 - Never writes an address, a serial number, a key, a PIN or a user's name

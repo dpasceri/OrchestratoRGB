@@ -1,5 +1,5 @@
-"""Ember on the cooler's round screen (ledlab/rig_ember_screen.py, its pictures in
-ledlab/cooler_screens/ember): every picture is one the screen takes. The other names here are
+"""Ember on the cooler's round screen (orchestratorgb/themes/ember/cooler_screen.py, its pictures in
+orchestratorgb/themes/ember/cooler_pictures): every picture is one the screen takes. The other names here are
 helpers a PC's own tests import."""
 import io
 import math
@@ -9,12 +9,14 @@ import unittest
 
 from PIL import Image, ImageChops
 
-from ledlab import coolerscreen, follow, rig
-from ledlab import rig_ember_screen as screen
+from orchestratorgb.devices import coolerscreen
+from orchestratorgb.themes import rig
+from orchestratorgb.link import follow
+from orchestratorgb.themes.ember import cooler_screen as screen
 
-FOLDER = Path(screen.__file__).with_name('cooler_screens')
-LOOP_DIR = FOLDER / 'ember'
-TOOL = Path(screen.__file__).resolve().parents[1] / 'tools' / 'cooler_screen_ember.py'
+FOLDER = Path(screen.__file__).parents[1]                  # the themes' folder: each theme's pictures in its own
+LOOP_DIR = FOLDER / 'ember' / 'cooler_pictures'
+TOOL = Path(screen.__file__).resolve().parents[3] / 'tools' / 'cooler_screen_ember.py'
 SHOW = 27_600_090.0             # a show time on 2026-11-15 (seconds since 2026-01-01)
 L, C, H, R = screen.LOOP, screen.CLIP, screen.HUB, screen.RATE
 KNOT, BURST = L + screen.RELEASE, L + screen.RELEASE + 1        # the knot at the instant, and the burst's first picture
@@ -64,7 +66,7 @@ def burst_tick(arrives):
 
 
 class Keeper:
-    """The keeper's screen loop, as ledlab/keeper.py screen_feed runs it: a beat brings each
+    """The keeper's screen loop, as orchestratorgb/engine/keeper.py screen_feed runs it: a beat brings each
     change of theme `latency` s after it was chosen (follow.Following.take), the theme that
     shows and when it was chosen come from Following.shown, the frame from rig.screen_frame,
     looked at every 0.5 / RATE s. shows() gives, a tick at a time, what stands on the screen:
@@ -126,7 +128,7 @@ class Pictures(unittest.TestCase):
         for path in self.files:
             with self.subTest(path.name):
                 self.assert_takes(path.read_bytes())
-        self.assert_takes((FOLDER / 'ember.jpg').read_bytes())
+        self.assert_takes((FOLDER / 'ember' / 'cooler_still.jpg').read_bytes())
 
 
 if __name__ == '__main__':

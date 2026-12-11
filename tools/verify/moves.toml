@@ -1,0 +1,924 @@
+# Where each file of the app went when its code was given a folder for each kind of thing,
+# step by step. A path is from the repository's root, a folder ends in /, and the app's folder
+# is named as it was then (ledlab): a tree whose app folder has the project's name
+# (orchestratorgb) holds the same paths under that name.
+#
+# The checks read it to find a file of the app in a tree laid out either way, since they
+# compare an older tree with a newer one (layout.py beside this file); tools/moved.py reads it
+# to change old names to new ones in a folder the repository does not hold, such as a PC's own
+# tests. Each entry is one move, in the order they were made: a file that moved twice has two.
+
+[[moved]]
+step = 1
+from = "ledlab/fan_speeds.py"
+to = "ledlab/map/fan_speeds.py"
+
+[[moved]]
+step = 1
+from = "ledlab/kinds.py"
+to = "ledlab/map/kinds.py"
+
+[[moved]]
+step = 1
+from = "ledlab/lighting_layout.py"
+to = "ledlab/map/lighting_layout.py"
+
+[[moved]]
+step = 1
+from = "ledlab/linkmap.py"
+to = "ledlab/map/linkmap.py"
+
+[[moved]]
+step = 1
+from = "ledlab/machine.py"
+to = "ledlab/map/machine.py"
+
+[[moved]]
+step = 2
+from = "ledlab/beat.py"
+to = "ledlab/link/beat.py"
+
+[[moved]]
+step = 2
+from = "ledlab/beatlink.py"
+to = "ledlab/link/beatlink.py"
+
+[[moved]]
+step = 2
+from = "ledlab/follow.py"
+to = "ledlab/link/follow.py"
+
+[[moved]]
+step = 2
+from = "ledlab/leading.py"
+to = "ledlab/link/leading.py"
+
+[[moved]]
+step = 2
+from = "ledlab/map_order.py"
+to = "ledlab/link/map_order.py"
+
+[[moved]]
+step = 2
+from = "ledlab/pair.py"
+to = "ledlab/link/pair.py"
+
+[[moved]]
+step = 2
+from = "ledlab/private.py"
+to = "ledlab/link/private.py"
+
+[[moved]]
+step = 2
+from = "ledlab/role.py"
+to = "ledlab/link/role.py"
+
+[[moved]]
+step = 3
+from = "ledlab/build.py"
+to = "ledlab/pc/build.py"
+
+[[moved]]
+step = 3
+from = "ledlab/config.py"
+to = "ledlab/pc/config.py"
+
+[[moved]]
+step = 3
+from = "ledlab/cpu_sensor.py"
+to = "ledlab/pc/cpu_sensor.py"
+
+[[moved]]
+step = 3
+from = "ledlab/display_link.py"
+to = "ledlab/pc/display_link.py"
+
+[[moved]]
+step = 3
+from = "ledlab/found.py"
+to = "ledlab/pc/found.py"
+
+[[moved]]
+step = 3
+from = "ledlab/notes.py"
+to = "ledlab/pc/notes.py"
+
+[[moved]]
+step = 3
+from = "ledlab/pci_cards.py"
+to = "ledlab/pc/pci_cards.py"
+
+[[moved]]
+step = 3
+from = "ledlab/pictures.py"
+to = "ledlab/pc/pictures.py"
+
+[[moved]]
+step = 3
+from = "ledlab/sample-build.json"
+to = "ledlab/pc/sample-build.json"
+
+[[moved]]
+step = 3
+from = "ledlab/sysfs.py"
+to = "ledlab/pc/sysfs.py"
+
+[[moved]]
+step = 3
+from = "ledlab/usb_ports.py"
+to = "ledlab/pc/usb_ports.py"
+
+[[moved]]
+step = 4
+from = "ledlab/amdfans.py"
+to = "ledlab/devices/amdfans.py"
+
+[[moved]]
+step = 4
+from = "ledlab/board.py"
+to = "ledlab/devices/board.py"
+
+[[moved]]
+step = 4
+from = "ledlab/boardlight.py"
+to = "ledlab/devices/boardlight.py"
+
+[[moved]]
+step = 4
+from = "ledlab/cardfans.py"
+to = "ledlab/devices/cardfans.py"
+
+[[moved]]
+step = 4
+from = "ledlab/cardlights.py"
+to = "ledlab/devices/cardlights.py"
+
+[[moved]]
+step = 4
+from = "ledlab/case_strip.py"
+to = "ledlab/devices/case_strip.py"
+
+[[moved]]
+step = 4
+from = "ledlab/coolerscreen.py"
+to = "ledlab/devices/coolerscreen.py"
+
+[[moved]]
+step = 4
+from = "ledlab/deck.py"
+to = "ledlab/devices/deck/deck.py"
+
+[[moved]]
+step = 4
+from = "ledlab/galleon-keymap.json"
+to = "ledlab/devices/galleon-keymap.json"
+
+[[moved]]
+step = 4
+from = "ledlab/galleon.py"
+to = "ledlab/devices/galleon.py"
+
+[[moved]]
+step = 4
+from = "ledlab/it8297.py"
+to = "ledlab/devices/it8297.py"
+
+[[moved]]
+step = 4
+from = "ledlab/known.py"
+to = "ledlab/devices/known.py"
+
+[[moved]]
+step = 4
+from = "ledlab/linkhub.py"
+to = "ledlab/devices/linkhub.py"
+
+[[moved]]
+step = 4
+from = "ledlab/mm700.py"
+to = "ledlab/devices/mm700.py"
+
+[[moved]]
+step = 4
+from = "ledlab/monitor.py"
+to = "ledlab/devices/monitor.py"
+
+[[moved]]
+step = 4
+from = "ledlab/nightsword.py"
+to = "ledlab/devices/nightsword.py"
+
+[[moved]]
+step = 4
+from = "ledlab/parts.py"
+to = "ledlab/devices/parts.py"
+
+[[moved]]
+step = 4
+from = "ledlab/psu.py"
+to = "ledlab/devices/psu.py"
+
+[[moved]]
+step = 4
+from = "ledlab/ram.py"
+to = "ledlab/devices/ram.py"
+
+[[moved]]
+step = 4
+from = "ledlab/st100.py"
+to = "ledlab/devices/st100.py"
+
+[[moved]]
+step = 5
+from = "ledlab/api.py"
+to = "ledlab/engine/api.py"
+
+[[moved]]
+step = 5
+from = "ledlab/app.py"
+to = "ledlab/engine/app.py"
+
+[[moved]]
+step = 5
+from = "ledlab/engine.py"
+to = "ledlab/engine/engine.py"
+
+[[moved]]
+step = 5
+from = "ledlab/fanhold.py"
+to = "ledlab/engine/fanhold.py"
+
+[[moved]]
+step = 5
+from = "ledlab/keeper.py"
+to = "ledlab/engine/keeper.py"
+
+[[moved]]
+step = 5
+from = "ledlab/ownshow.py"
+to = "ledlab/engine/ownshow.py"
+
+[[moved]]
+step = 5
+from = "ledlab/schema.py"
+to = "ledlab/engine/schema.py"
+
+[[moved]]
+step = 5
+from = "ledlab/stage.py"
+to = "ledlab/engine/stage.py"
+
+[[moved]]
+step = 5
+from = "ledlab/state.py"
+to = "ledlab/engine/state.py"
+
+[[moved]]
+step = 5
+from = "ledlab/stretch.py"
+to = "ledlab/engine/stretch.py"
+
+[[moved]]
+step = 5
+from = "ledlab/sync_probe.py"
+to = "ledlab/engine/sync_probe.py"
+
+[[moved]]
+step = 5
+from = "ledlab/telemetry.py"
+to = "ledlab/engine/telemetry.py"
+
+[[moved]]
+step = 5
+from = "ledlab/timewarp.py"
+to = "ledlab/engine/timewarp.py"
+
+[[moved]]
+step = 5
+from = "ledlab/warp_match.py"
+to = "ledlab/engine/warp_match.py"
+
+[[moved]]
+step = 6
+from = "ledlab/backdrops/__init__.py"
+to = "ledlab/devices/deck/backdrops/__init__.py"
+
+[[moved]]
+step = 6
+from = "ledlab/backdrops/beads.py"
+to = "ledlab/devices/deck/backdrops/beads.py"
+
+[[moved]]
+step = 6
+from = "ledlab/backdrops/ember.py"
+to = "ledlab/devices/deck/backdrops/ember.py"
+
+[[moved]]
+step = 6
+from = "ledlab/backdrops/firefly.py"
+to = "ledlab/devices/deck/backdrops/firefly.py"
+
+[[moved]]
+step = 6
+from = "ledlab/controls.py"
+to = "ledlab/devices/deck/controls.py"
+
+[[moved]]
+step = 6
+from = "ledlab/deck_icons.py"
+to = "ledlab/devices/deck/deck_icons.py"
+
+[[moved]]
+step = 6
+from = "ledlab/deck_press.py"
+to = "ledlab/devices/deck/deck_press.py"
+
+[[moved]]
+step = 6
+from = "ledlab/deck_view.py"
+to = "ledlab/devices/deck/deck_view.py"
+
+[[moved]]
+step = 6
+from = "ledlab/gauges.py"
+to = "ledlab/devices/deck/gauges.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/__init__.py"
+to = "ledlab/devices/deck/key_icons/__init__.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/_screen.py"
+to = "ledlab/devices/deck/key_icons/_screen.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/beads.py"
+to = "ledlab/devices/deck/key_icons/beads.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/chatgpt.py"
+to = "ledlab/devices/deck/key_icons/chatgpt.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/claude.py"
+to = "ledlab/devices/deck/key_icons/claude.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/ember.py"
+to = "ledlab/devices/deck/key_icons/ember.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/firefly.py"
+to = "ledlab/devices/deck/key_icons/firefly.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/monitor.py"
+to = "ledlab/devices/deck/key_icons/monitor.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/screen_beads.py"
+to = "ledlab/devices/deck/key_icons/screen_beads.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/screen_ember.py"
+to = "ledlab/devices/deck/key_icons/screen_ember.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/screen_firefly.py"
+to = "ledlab/devices/deck/key_icons/screen_firefly.py"
+
+[[moved]]
+step = 6
+from = "ledlab/key_icons/terminal.py"
+to = "ledlab/devices/deck/key_icons/terminal.py"
+
+[[moved]]
+step = 6
+from = "ledlab/numpad.py"
+to = "ledlab/devices/deck/numpad.py"
+
+[[moved]]
+step = 6
+from = "ledlab/pad_keys/__init__.py"
+to = "ledlab/devices/deck/pad_keys/__init__.py"
+
+[[moved]]
+step = 6
+from = "ledlab/pad_keys/beads.py"
+to = "ledlab/devices/deck/pad_keys/beads.py"
+
+[[moved]]
+step = 6
+from = "ledlab/pad_keys/ember.py"
+to = "ledlab/devices/deck/pad_keys/ember.py"
+
+[[moved]]
+step = 6
+from = "ledlab/pad_keys/firefly.py"
+to = "ledlab/devices/deck/pad_keys/firefly.py"
+
+[[moved]]
+step = 6
+from = "ledlab/shortcuts.py"
+to = "ledlab/devices/deck/shortcuts.py"
+
+[[moved]]
+step = 6
+from = "ledlab/tornado.py"
+to = "ledlab/devices/deck/tornado.py"
+
+[[moved]]
+step = 6
+from = "ledlab/tornado_show.py"
+to = "ledlab/devices/deck/tornado_show.py"
+
+[[moved]]
+step = 6
+from = "ledlab/warp_keys.py"
+to = "ledlab/devices/deck/warp_keys.py"
+
+[[moved]]
+step = 6
+from = "ledlab/warp_menu.py"
+to = "ledlab/devices/deck/warp_menu.py"
+
+[[moved]]
+step = 6
+from = "ledlab/warp_page.py"
+to = "ledlab/devices/deck/warp_page.py"
+
+[[moved]]
+step = 7
+from = "ledlab/case-7000d.js"
+to = "ledlab/page/case-7000d.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-antenna.js"
+to = "ledlab/page/case-antenna.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-board-b550tomahawk.js"
+to = "ledlab/page/case-board-b550tomahawk.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-board.js"
+to = "ledlab/page/case-board.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-build.js"
+to = "ledlab/page/case-build.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-cpu.js"
+to = "ledlab/page/case-cpu.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-desk.js"
+to = "ledlab/page/case-desk.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-fans.js"
+to = "ledlab/page/case-fans.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-gpu-aorus9070xt.js"
+to = "ledlab/page/case-gpu-aorus9070xt.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-gpu-powercolor.js"
+to = "ledlab/page/case-gpu-powercolor.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-gpu-turbo.js"
+to = "ledlab/page/case-gpu-turbo.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-gpus.js"
+to = "ledlab/page/case-gpus.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-keyboard.js"
+to = "ledlab/page/case-keyboard.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-lights.js"
+to = "ledlab/page/case-lights.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-live.js"
+to = "ledlab/page/case-live.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-look.js"
+to = "ledlab/page/case-look.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-model.js"
+to = "ledlab/page/case-model.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-monitor.js"
+to = "ledlab/page/case-monitor.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-motion.js"
+to = "ledlab/page/case-motion.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-mouse.js"
+to = "ledlab/page/case-mouse.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-mousepad.js"
+to = "ledlab/page/case-mousepad.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-palm-rest.js"
+to = "ledlab/page/case-palm-rest.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-parent.js"
+to = "ledlab/page/case-parent.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-plain.js"
+to = "ledlab/page/case-plain.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-psu-hx1200i.js"
+to = "ledlab/page/case-psu-hx1200i.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-ram.js"
+to = "ledlab/page/case-ram.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-screen-beads.js"
+to = "ledlab/page/case-screen-beads.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-screen-ember.js"
+to = "ledlab/page/case-screen-ember.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-screen-firefly.js"
+to = "ledlab/page/case-screen-firefly.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-screen.js"
+to = "ledlab/page/case-screen.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-second-card.js"
+to = "ledlab/page/case-second-card.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-second-cooler.js"
+to = "ledlab/page/case-second-cooler.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-second-fans.js"
+to = "ledlab/page/case-second-fans.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-second-lights.js"
+to = "ledlab/page/case-second-lights.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-second-pc.js"
+to = "ledlab/page/case-second-pc.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-second-ram.js"
+to = "ledlab/page/case-second-ram.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-second-screen.js"
+to = "ledlab/page/case-second-screen.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-stand.js"
+to = "ledlab/page/case-stand.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-titan.js"
+to = "ledlab/page/case-titan.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-view.html"
+to = "ledlab/page/case-view.html"
+
+[[moved]]
+step = 7
+from = "ledlab/case-view.js"
+to = "ledlab/page/case-view.js"
+
+[[moved]]
+step = 7
+from = "ledlab/case-views.js"
+to = "ledlab/page/case-views.js"
+
+[[moved]]
+step = 7
+from = "ledlab/drawings.py"
+to = "ledlab/page/drawings.py"
+
+[[moved]]
+step = 7
+from = "ledlab/fan-layout.js"
+to = "ledlab/page/fan-layout.js"
+
+[[moved]]
+step = 7
+from = "ledlab/fan-map.html"
+to = "ledlab/page/fan-map.html"
+
+[[moved]]
+step = 7
+from = "ledlab/fan-map.js"
+to = "ledlab/page/fan-map.js"
+
+[[moved]]
+step = 7
+from = "ledlab/fan_map.py"
+to = "ledlab/page/fan_map.py"
+
+[[moved]]
+step = 7
+from = "ledlab/machine-map.html"
+to = "ledlab/page/machine-map.html"
+
+[[moved]]
+step = 7
+from = "ledlab/machine-map.js"
+to = "ledlab/page/machine-map.js"
+
+[[moved]]
+step = 7
+from = "ledlab/screen_sheet.py"
+to = "ledlab/page/screen_sheet.py"
+
+[[moved]]
+step = 7
+from = "ledlab/vendor/three/"
+to = "ledlab/page/vendor/three/"
+
+[[moved]]
+step = 7
+from = "ledlab/viewer_stream.py"
+to = "ledlab/page/viewer_stream.py"
+
+[[moved]]
+step = 8
+from = "ledlab/anims.py"
+to = "ledlab/themes/anims.py"
+
+[[moved]]
+step = 8
+from = "ledlab/beads2.py"
+to = "ledlab/themes/beads/kept.py"
+
+[[moved]]
+step = 8
+from = "ledlab/cooler_screens/beads.jpg"
+to = "ledlab/themes/beads/cooler_still.jpg"
+
+[[moved]]
+step = 8
+from = "ledlab/cooler_screens/beads/"
+to = "ledlab/themes/beads/cooler_pictures/"
+
+[[moved]]
+step = 8
+from = "ledlab/cooler_screens/ember.jpg"
+to = "ledlab/themes/ember/cooler_still.jpg"
+
+[[moved]]
+step = 8
+from = "ledlab/cooler_screens/ember/"
+to = "ledlab/themes/ember/cooler_pictures/"
+
+[[moved]]
+step = 8
+from = "ledlab/cooler_screens/firefly.jpg"
+to = "ledlab/themes/firefly/cooler_still.jpg"
+
+[[moved]]
+step = 8
+from = "ledlab/cooler_screens/firefly/"
+to = "ledlab/themes/firefly/cooler_pictures/"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/backdrops/__init__.py"
+to = "ledlab/devices/deck/backdrops.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/backdrops/beads.py"
+to = "ledlab/themes/beads/backdrop.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/backdrops/ember.py"
+to = "ledlab/themes/ember/backdrop.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/backdrops/firefly.py"
+to = "ledlab/themes/firefly/backdrop.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/key_icons/beads.py"
+to = "ledlab/themes/beads/deck_key.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/key_icons/ember.py"
+to = "ledlab/themes/ember/deck_key.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/key_icons/firefly.py"
+to = "ledlab/themes/firefly/deck_key.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/key_icons/screen_beads.py"
+to = "ledlab/themes/beads/screensaver_key.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/key_icons/screen_ember.py"
+to = "ledlab/themes/ember/screensaver_key.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/key_icons/screen_firefly.py"
+to = "ledlab/themes/firefly/screensaver_key.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/pad_keys/__init__.py"
+to = "ledlab/devices/deck/pad_keys.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/pad_keys/beads.py"
+to = "ledlab/themes/beads/pad_keys.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/pad_keys/ember.py"
+to = "ledlab/themes/ember/pad_keys.py"
+
+[[moved]]
+step = 8
+from = "ledlab/devices/deck/pad_keys/firefly.py"
+to = "ledlab/themes/firefly/pad_keys.py"
+
+[[moved]]
+step = 8
+from = "ledlab/ember2.py"
+to = "ledlab/themes/ember/kept.py"
+
+[[moved]]
+step = 8
+from = "ledlab/firefly2.py"
+to = "ledlab/themes/firefly/kept.py"
+
+[[moved]]
+step = 8
+from = "ledlab/kb_looks.py"
+to = "ledlab/themes/kb_looks.py"
+
+[[moved]]
+step = 8
+from = "ledlab/looks.py"
+to = "ledlab/themes/looks.py"
+
+[[moved]]
+step = 8
+from = "ledlab/rig.py"
+to = "ledlab/themes/rig.py"
+
+[[moved]]
+step = 8
+from = "ledlab/rig_beads.py"
+to = "ledlab/themes/beads/look.py"
+
+[[moved]]
+step = 8
+from = "ledlab/rig_beads_screen.py"
+to = "ledlab/themes/beads/cooler_screen.py"
+
+[[moved]]
+step = 8
+from = "ledlab/rig_ember.py"
+to = "ledlab/themes/ember/look.py"
+
+[[moved]]
+step = 8
+from = "ledlab/rig_ember_screen.py"
+to = "ledlab/themes/ember/cooler_screen.py"
+
+[[moved]]
+step = 8
+from = "ledlab/rig_firefly.py"
+to = "ledlab/themes/firefly/look.py"
+
+[[moved]]
+step = 8
+from = "ledlab/rig_firefly_screen.py"
+to = "ledlab/themes/firefly/cooler_screen.py"
+
+[[moved]]
+step = 8
+from = "ledlab/screensaver/scenes/beads/"
+to = "ledlab/themes/beads/screensaver/"
+
+[[moved]]
+step = 8
+from = "ledlab/screensaver/scenes/ember/"
+to = "ledlab/themes/ember/screensaver/"
+
+[[moved]]
+step = 8
+from = "ledlab/screensaver/scenes/firefly/"
+to = "ledlab/themes/firefly/screensaver/"
+
+[[moved]]
+step = 9
+from = "REVIEW.md"
+to = "docs/REVIEW.md"
+
+[[moved]]
+step = 9
+from = "ledlab/README.md"
+to = "docs/ENGINE.md"
+
+[[moved]]
+step = 9
+from = "ledlab/screensaver/README.md"
+to = "docs/SCREENSAVER.md"
+
+[[moved]]
+step = 9
+from = "tools/verify/review_eval/README.md"
+to = "docs/REVIEW_EVAL.md"
+
+[[moved]]
+step = 9
+from = "tools/walk/README.md"
+to = "docs/WALK.md"

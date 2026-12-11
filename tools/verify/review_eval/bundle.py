@@ -3,7 +3,7 @@
 
 cases.toml beside this file lists the cases: changes that shipped a bug a later commit
 fixed (incidents, each with a one-sentence answer) and changes that stayed clean
-(controls). README.md says how a replay is run and scored. This file makes, for one
+(controls). docs/REVIEW_EVAL.md says how a replay is run and scored. This file makes, for one
 case, what a reviewer at the time of the change could have seen, and nothing more:
 
     DIR/diff.patch   the change as `git show --stat --patch` gives it, after its own

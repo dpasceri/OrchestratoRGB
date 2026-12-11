@@ -62,14 +62,14 @@ Linux has. None of it is about the fans or the hubs.
 
 | Why | Which tests | Where |
 | --- | --- | --- |
-| **The fonts are named by their Linux paths**, and Pillow says "cannot open resource": `ledlab/gauges.py` (Ubuntu Sans, DejaVu Sans Bold), the same two again in `ledlab/pad_keys/ember.py`, `ledlab/key_icons/terminal.py` (DejaVu Sans Mono Bold) | test_numpad, test_gauges, test_deck_view, test_warp_page | the deck's and the number pad's pictures |
+| **The fonts are named by their Linux paths**, and Pillow says "cannot open resource": `orchestratorgb/devices/deck/gauges.py` (Ubuntu Sans, DejaVu Sans Bold), the same two again in `orchestratorgb/themes/ember/pad_keys.py`, `orchestratorgb/devices/deck/key_icons/terminal.py` (DejaVu Sans Mono Bold) | test_numpad, test_gauges, test_deck_view, test_warp_page | the deck's and the number pad's pictures |
 | **The copy of Linux's `/sys` has colons in its folder names** (`0000:0d:00.0`), which Windows allows in no name (`WinError 123`). test_pci_cards and test_usb_ports skip for this, with the reason said; test_display_link was not given the skip | all of test_display_link | the monitor's socket |
 | **`socket.AF_UNIX`**: Windows' Python has no such name | test_numpad, test_app, test_screensaver | the number pad's door, the keyboard's and the screen saver's sockets |
-| **`os.confstr`**: Windows' Python has no such name. `ledlab/deck_icons.py` asks it for the C library's version to name a kept picture, so on Windows nothing is kept or read back | all of test_icon_cache but one test | the deck's kept pictures |
+| **`os.confstr`**: Windows' Python has no such name. `orchestratorgb/devices/deck/deck_icons.py` asks it for the C library's version to name a kept picture, so on Windows nothing is kept or read back | all of test_icon_cache but one test | the deck's kept pictures |
 | **`fcntl`**, where it is used and not only loaded: the screen saver's lock (`screensaver/control.py`, where the guard leaves `fcntl` as `None`), the number pad's typist (its class's setup, so its tests never start) | test_screensaver, test_numpad's `TypistTests` | the screen saver's lock, the number pad's typist |
 | **A file made for its owner alone is not so on Windows.** The tests want mode 600 and find 666: Windows keeps no such bits. So the settings file and the fans' layout are as private as their folder and no more | test_app `test_telemetry_remains_readable_while_settings_are_private`, test_fan_map `test_layout_round_trip_is_separate_from_hardware` | where settings are saved |
 | **A source file read with no encoding named**: Linux reads it as UTF-8, Windows as its own old code page (cp1252), which trips on the first character that page does not have. Naming the encoding (`read_text(encoding='utf-8')`) makes such a test pass on both; run with `python -X utf8` it passes here too | test_numpad `test_only_the_real_app_makes_a_typer` | the test itself |
-| **The keyboard is looked for under `/dev/`** (`ledlab/galleon.py`) | test_app `test_keyboard_opens_only_its_command_interface` | the keyboard |
+| **The keyboard is looked for under `/dev/`** (`orchestratorgb/devices/galleon.py`) | test_app `test_keyboard_opens_only_its_command_interface` | the keyboard |
 | Skipped, each with its reason said | test_pci_cards and test_usb_ports (Linux's `/sys`), test_screensaver ("no graphics card to draw on") | |
 
 ## Ready to be a slave
@@ -79,7 +79,7 @@ app at a time, a file only its owner can read, and the door.
 
 ### "Only one of us runs", on Windows
 
-`ledlab/app.py`, `lock_instance`. On Linux it is Linux's file lock, behind
+`orchestratorgb/engine/app.py`, `lock_instance`. On Linux it is Linux's file lock, behind
 one `if os.name == 'nt'` that is false there. On Windows it locks one byte
 of the lock file through Windows' own C library (`msvcrt.locking`, without
 waiting); Windows lets go when the file is closed, also when the program is
@@ -93,7 +93,7 @@ says where the file is.
 
 ### A file only its owner can read
 
-`ledlab/private.py`: `write_private(path, data)` and `is_private(path)`. It
+`orchestratorgb/link/private.py`: `write_private(path, data)` and `is_private(path)`. It
 imports nothing from the app.
 
 - On Linux: mode 600 whatever the umask, and `is_private` wants the file to
@@ -236,7 +236,7 @@ Read just before, changing nothing:
 
 | What | Asked with |
 | --- | --- |
-| How this PC is set up ("This PC is used on its own." before it is paired) | `python -m ledlab.role show` |
+| How this PC is set up ("This PC is used on its own." before it is paired) | `python -m orchestratorgb.link.role show` |
 | Is there a key yet | `Get-ChildItem` of `%LOCALAPPDATA%\rgb-hardware` |
 | Does anything listen on 27610 | `Get-NetTCPConnection` |
 | The address `pair.py` would listen on: one, and the wired network's own | `pair.wired_networks()` beside `Get-NetIPAddress` |
@@ -269,7 +269,7 @@ The rule opens nothing by itself: nothing listens on 27610 because of it.
 command line or runs the `--pin` command: the owner types it into the
 program themself.
 
-- `python -m ledlab.role` asks its questions and the PIN is typed into the
+- `python -m orchestratorgb.link.role` asks its questions and the PIN is typed into the
   program itself. The owner runs it, in a PowerShell window of their own.
   **Not in the terminal inside the Claude app**: the agent has a tool that
   reads what is on that one. `--master-address` goes with the questions, so
@@ -293,7 +293,7 @@ window, what is typed in it and the PIN are never seen:
 | --- | --- |
 | While the slave waits, one listener on port 27610, on the wired address and no other, held by `python`; gone once it is paired | `Get-NetTCPConnection -LocalPort 27610 -State Listen` |
 | Three new files in `%LOCALAPPDATA%\rgb-hardware`: `beat.key` (65 bytes: by its size 64 digits and a line end; **not opened**), `beat.key.peer`, `role.json` | `Get-ChildItem` |
-| "This PC is a slave of the master at ...", and the address is the one the owner gave | `python -m ledlab.role show` |
+| "This PC is a slave of the master at ...", and the address is the one the owner gave | `python -m orchestratorgb.link.role show` |
 | The key file is its owner's alone: `is_private` says yes, and Windows' own `icacls` lists one user for it, this one with full access and nothing from the folder | `private.is_private`, `icacls` |
 | The firewall still has the two rules of step 2 and no other that names a Python; none blocks | the registry, as in step 2 |
 | Nothing listens on 27610 afterwards. One closed connection from the master's address may stay on Windows' list as "TimeWait" for a minute, owned by no program: what is left of the call the pairing was done on | `Get-NetTCPConnection -LocalPort 27610` |
@@ -315,11 +315,11 @@ and this user. It is in this machine's own folder, not in the repository.
 
 The first step of the map: what there is, so that someone can say where each
 thing sits. **No place is in the list**: a place is written only by whoever
-saw the lights, with `python -m ledlab.machine set`, never by an agent from
+saw the lights, with `python -m orchestratorgb.map.machine set`, never by an agent from
 a guess.
 
-The case is said first (`python -m ledlab.machine case <its kind>`;
-`python -m ledlab.machine cases` lists the kinds). The map is
+The case is said first (`python -m orchestratorgb.map.machine case <its kind>`;
+`python -m orchestratorgb.map.machine cases` lists the kinds). The map is
 `%LOCALAPPDATA%\rgb-hardware\devices.json`, outside the repository.
 
 **The list** comes from `tools\windows\devices.py --markdown`. It touches no

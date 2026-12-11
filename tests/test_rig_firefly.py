@@ -1,4 +1,4 @@
-"""Firefly's look for a mapped machine (ledlab/rig_firefly.py): it keeps rig.py's contract
+"""Firefly's look for a mapped machine (orchestratorgb/themes/firefly/look.py): it keeps rig.py's contract
 on any machine, here one of made-up parts, its cooler the grove's moon. The other names here are
 helpers a PC's own tests import."""
 import cmath
@@ -8,9 +8,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from ledlab import rig, rig_firefly as R, state
-from ledlab.controls import Dials
-from ledlab.engine import Frame, pack_colors
+from orchestratorgb.themes import rig
+from orchestratorgb.themes.firefly import look as R
+from orchestratorgb.engine import state
+from orchestratorgb.devices.deck.controls import Dials
+from orchestratorgb.engine.engine import Frame, pack_colors
 
 ROOT = Path(__file__).resolve().parents[1]
 FPS = 95.0

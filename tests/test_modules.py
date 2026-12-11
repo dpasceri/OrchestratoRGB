@@ -1,15 +1,20 @@
-"""python3 -m ledlab.modules: every module the project comes with, read from the code's own shelves.
+"""python3 -m orchestratorgb.modules: every module the project comes with, read from the code's own shelves.
 
 What is held here: the list is one group for each shelf, in docs/PARTS.md's order, and every
 name on a shelf is printed under its group's heading, once."""
 from pathlib import Path
 import unittest
 
-from ledlab import anims, build, drawings, kinds, modules, parts, rig
+from orchestratorgb.themes import anims, rig
+from orchestratorgb import modules
+from orchestratorgb.page import drawings
+from orchestratorgb.devices import parts
+from orchestratorgb.pc import build
+from orchestratorgb.map import kinds
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# `python3 -m ledlab.modules` as it runs, with what the Python does heard as it happens: every file it
+# `python3 -m orchestratorgb.modules` as it runs, with what the Python does heard as it happens: every file it
 # opens, and every socket it makes and program it starts. Then what was heard, as JSON, on the last line.
 HEARD = ('import json, os, runpy, sys\n'
          'opened, other = [], []\n'
@@ -19,10 +24,10 @@ HEARD = ('import json, os, runpy, sys\n'
          "    elif event.startswith(('socket.', 'subprocess.')) or event in ('os.system', 'os.exec', 'os.posix_spawn'):\n"
          '        other.append(event)\n'
          'sys.addaudithook(heard)\n'
-         "sys.argv = ['ledlab.modules']\n"
+         "sys.argv = ['orchestratorgb.modules']\n"
          'code = 0\n'
          'try:\n'
-         "    runpy.run_module('ledlab.modules', run_name='__main__', alter_sys=True)\n"
+         "    runpy.run_module('orchestratorgb.modules', run_name='__main__', alter_sys=True)\n"
          'except SystemExit as end:\n'
          '    code = end.code\n'
          "print('\\n' + json.dumps([code, opened, other]))\n")

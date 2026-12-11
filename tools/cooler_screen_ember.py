@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Draws ember's pictures for the cooler's round screen: a murmuration of embers.
 
-    python3 tools/cooler_screen_ember.py                    # into ledlab/cooler_screens
-    python3 tools/cooler_screen_ember.py --out DIR          # into DIR (DIR/ember/NNN.jpg ...)
+    python3 tools/cooler_screen_ember.py                    # into orchestratorgb/themes/ember/
+    python3 tools/cooler_screen_ember.py --out DIR          # into DIR (DIR/ember/cooler_pictures/NNN.jpg ...)
     python3 tools/cooler_screen_ember.py --look 0,140,347 --out DIR   # only those frames, as PNG
 
-What the pictures are, and when the screen shows which, is ledlab/rig_ember_screen.py: this
+What the pictures are, and when the screen shows which, is orchestratorgb/themes/ember/cooler_screen.py: this
 draws the frames its table names (LOOP frames of the flock, then CLIP frames of the roar)
-and writes DIR/ember/000.jpg ..., DIR/ember/loop.json and the still DIR/ember.jpg.
+and writes DIR/ember/cooler_pictures/000.jpg ..., its loop.json and the still DIR/ember/cooler_still.jpg.
 
 The flock is a thin sheet of embers folding and tumbling in three dimensions, with waves of
 agitation running through it (embers.vert); behind it the chamber's smoke, lit from below
@@ -19,8 +19,8 @@ The same command draws the same pictures again, dot for dot, on this PC: nothing
 left to chance (every ember's place, its flicker, the smoke are hashes of fixed numbers),
 and every frame is a function of its number alone.
 
-It draws with OpenGL on the monitor's own card (ledlab/screensaver/gl.py), as the screen
-saver's tools do, and keeps their rules (ledlab/screensaver/README.md): it takes the card
+It draws with OpenGL on the monitor's own card (orchestratorgb/screensaver/gl.py), as the screen
+saver's tools do, and keeps their rules (docs/SCREENSAVER.md): it takes the card
 that tools.take_card('auto', wait=True) gives in its turn (while the screen saver shows, it
 waits), looks again about once a second while it draws and waits whenever the screen saver
 shows (tools.Lookout), and hands the card one small frame at a time with a pause between.
@@ -40,8 +40,8 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from PIL import Image  # noqa: E402
 
-from ledlab import rig_ember_screen as table  # noqa: E402
-from ledlab.rig_ember import roar_shape  # noqa: E402
+from orchestratorgb.themes.ember import cooler_screen as table  # noqa: E402
+from orchestratorgb.themes.ember.look import roar_shape  # noqa: E402
 
 SHADERS = Path(__file__).with_name('cooler_screen_ember')
 SIZE = 480                      # the screen's dots across
@@ -96,7 +96,7 @@ def flock_time(u):
 
 def coals(u):
     """The coals' glow u s into the clip: they sink as the knot draws in and flare with the
-    roar (rig_ember.roar_shape, as the cooler's lights flare), back to 1 by the clip's end."""
+    roar (ember.look.roar_shape, as the cooler's lights flare), back to 1 by the clip's end."""
     if u < table.WIND:
         dim = DIM * smoother(u / table.WIND)
     else:
@@ -139,8 +139,8 @@ class Painter:
     tools.Showing."""
 
     def __init__(self, wait=True):
-        from ledlab.screensaver import gl as G
-        from ledlab.screensaver import tools as T
+        from orchestratorgb.screensaver import gl as G
+        from orchestratorgb.screensaver import tools as T
         self.T = T
         self.node = T.take_card('auto', wait)
         try:
@@ -233,7 +233,7 @@ def save(picture, path):
 
 
 def write_all(out):
-    where = Path(out) / 'ember'
+    where = Path(out) / 'ember' / 'cooler_pictures'
     where.mkdir(parents=True, exist_ok=True)
     painter = Painter()
     pictures = []
@@ -246,7 +246,7 @@ def write_all(out):
     for n, picture in enumerate(pictures):
         save(picture, where / f'{n:03d}.jpg')
         if n == STILL:
-            save(picture, Path(out) / 'ember.jpg')
+            save(picture, Path(out) / 'ember' / 'cooler_still.jpg')
     for path in where.iterdir():                # a row left from a longer one would not be whole
         if re.fullmatch(r'[0-9]{3}\.jpg', path.name) and int(path.name[:3]) >= table.COUNT:
             path.unlink()
@@ -269,8 +269,8 @@ def look(frames, out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--out', default=str(REPO / 'ledlab' / 'cooler_screens'),
-                    help='the folder that holds ember/ and ember.jpg (default: the project\'s own)')
+    ap.add_argument('--out', default=str(REPO / 'orchestratorgb' / 'themes'),
+                    help='the folder that holds ember/cooler_pictures/ and ember/cooler_still.jpg (default: the project\'s own)')
     ap.add_argument('--look', default='', help='only these frame numbers, drawn as PNG into --out')
     args = ap.parse_args()
     if args.look:

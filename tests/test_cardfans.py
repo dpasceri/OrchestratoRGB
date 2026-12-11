@@ -1,6 +1,6 @@
 """The graphics cards' fans for Tornado Mode: the helper root installs
 (deploy/cardfans/rgb_cardfans.py), its fences, and this app's side of it
-(ledlab/cardfans.py).
+(orchestratorgb/devices/cardfans.py).
 
 No card is touched: the helper is run against made-up card files that behave as the
 kernel's do (a floor in a range, a number and then 'c' to take it, anything else
@@ -16,8 +16,8 @@ import threading
 import unittest
 from unittest import mock
 
-from ledlab import cardfans
-from ledlab.state import State
+from orchestratorgb.devices import cardfans
+from orchestratorgb.engine.state import State
 
 ROOT = Path(__file__).resolve().parents[1]
 S = 1_000_000_000
@@ -207,7 +207,7 @@ class HelperTests(unittest.TestCase):
         code = source.split('"""', 2)[2]
         self.assertNotIn('open(', code)                             # it opens no file itself
         self.assertNotIn('/sys', code)
-        self.assertNotIn('ledlab', code)                            # and leans on nothing in the checkout
+        self.assertNotIn('orchestratorgb', code)                            # and leans on nothing in the checkout
         self.assertNotIn('import subprocess', code)
 
     def test_the_service_is_handed_the_cards_floors_and_nothing_else(self):

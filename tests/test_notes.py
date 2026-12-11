@@ -1,4 +1,4 @@
-"""ledlab/notes.py: where a PC's own notes are kept.
+"""orchestratorgb/pc/notes.py: where a PC's own notes are kept.
 
 They are kept with everything else that is the PC's own and never in git, so the folder is
 one name inside the state folder on every system. The command is run here with the state
@@ -11,7 +11,8 @@ import sys
 import tempfile
 import unittest
 
-from ledlab import notes, state
+from orchestratorgb.pc import notes
+from orchestratorgb.engine import state
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,7 +25,7 @@ class NotesTests(unittest.TestCase):
     def test_the_command_prints_the_folder_and_makes_it(self):
         with tempfile.TemporaryDirectory() as top:
             env = dict(os.environ, XDG_STATE_HOME=top, LOCALAPPDATA=top)
-            done = subprocess.run([sys.executable, '-m', 'ledlab.notes'], cwd=ROOT, env=env,
+            done = subprocess.run([sys.executable, '-m', 'orchestratorgb.pc.notes'], cwd=ROOT, env=env,
                                   capture_output=True, text=True, timeout=60)
             self.assertEqual((done.returncode, done.stderr), (0, ''))
             folder = Path(top) / ('rgb-hardware' if os.name == 'nt' else 'rgb') / 'notes'
@@ -33,7 +34,7 @@ class NotesTests(unittest.TestCase):
             if os.name != 'nt':
                 self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
             # a second run finds it there and says the same
-            again = subprocess.run([sys.executable, '-m', 'ledlab.notes'], cwd=ROOT, env=env,
+            again = subprocess.run([sys.executable, '-m', 'orchestratorgb.pc.notes'], cwd=ROOT, env=env,
                                    capture_output=True, text=True, timeout=60)
             self.assertEqual((again.returncode, again.stdout), (0, done.stdout))
 

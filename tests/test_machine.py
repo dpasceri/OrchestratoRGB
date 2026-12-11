@@ -1,4 +1,4 @@
-"""A machine's own map (ledlab/machine.py) and the places of a kind of case (ledlab/kinds.py):
+"""A machine's own map (orchestratorgb/map/machine.py) and the places of a kind of case (orchestratorgb/map/kinds.py):
 the plain case's places as its drawing has them, every light's place worked out from a made-up
 map in it, and the slave's side of mapping over the beat's line, where every order is done as
 if it were typed there and nothing is answered."""
@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ledlab import beat, kinds, machine
+from orchestratorgb.link import beat
+from orchestratorgb.map import kinds, machine
 
 
 def fan_box(spot, layer='outer'):
@@ -32,7 +33,7 @@ class PlainCaseTests(unittest.TestCase):
         # case-plain.js draws the box and says where its places are; the map's table has the same numbers.
         if not shutil.which('node'):
             self.skipTest('no node here to read the 3D model with')
-        read = ("const plain = await import('./ledlab/case-plain.js');"
+        read = ("const plain = await import('./orchestratorgb/page/case-plain.js');"
                 "console.log(JSON.stringify({mounts: plain.CASE_PLAIN_MOUNTS, cooler: plain.CASE_PLAIN_COOLER, body: plain.CASE_PLAIN_BODY,"
                 " inset: plain.PLAIN_INSET, step: plain.PLAIN_STEP}));")
         model = json.loads(subprocess.run(['node', '--input-type=module', '-e', read], cwd=Path(__file__).parent.parent,

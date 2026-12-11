@@ -14,23 +14,23 @@ them were written, was OpenLinkHub 0.9.0 with our
 frame pacing and Time Warp built into it.
 Its source is also where we learned how the keyboard and the headset stand are
 spoken to, the order of the fans' lights and how the power supply reports.
-How the mouse pad is spoken to ([ledlab/mm700.py](ledlab/mm700.py)) was learned
+How the mouse pad is spoken to ([orchestratorgb/devices/mm700.py](orchestratorgb/devices/mm700.py)) was learned
 there as well: which of its interfaces takes the lighting commands, the five
 reports, the order of its three lights within a frame and how often it is told
 that the PC is still there. So was how the mouse is spoken to
-([ledlab/nightsword.py](ledlab/nightsword.py)): which of its interfaces takes
+([orchestratorgb/devices/nightsword.py](orchestratorgb/devices/nightsword.py)): which of its interfaces takes
 the lighting commands, the report that puts it in the mode it is lit in and the
 one that takes it out, the report for its colours and the mouse's own number
 for each light, and the report that sets a DPI step. And so was what that
 program does for the mouse besides its lights: it acts on the mouse's DPI and
 sniper buttons, which this project does not.
 The list of every device this project knows by name and has not added yet
-([ledlab/known.py](ledlab/known.py)) was read from that same source: its table
+([orchestratorgb/devices/known.py](orchestratorgb/devices/known.py)) was read from that same source: its table
 of product ids, its rule file, what each of its wireless receivers hands on,
 and its page of supported devices for some of the names. Each row names the
 folder there that speaks to the device, so that whoever adds one knows where
 to read ([docs/ADDING.md](docs/ADDING.md)).
-Our own file for the hubs ([ledlab/linkhub.py](ledlab/linkhub.py)), begun on
+Our own file for the hubs ([orchestratorgb/devices/linkhub.py](orchestratorgb/devices/linkhub.py)), begun on
 Windows, is written from what its hub driver shows: a packet's layout,
 the commands, the table of what can be plugged in and its lights, and the
 speeds a fan and a pump are never set under. That file drives the twelve
@@ -39,7 +39,7 @@ driver: the two places a power supply behind a hub is asked for its volts and
 its amps, that those questions are put to the supply and not to the hub, how
 often the hub is asked for its readings, and that a frame's lights go to the
 hub in the order of its channels. How a liquid cooler's round
-screen takes its pictures ([ledlab/coolerscreen.py](ledlab/coolerscreen.py))
+screen takes its pictures ([orchestratorgb/devices/coolerscreen.py](orchestratorgb/devices/coolerscreen.py))
 was learned there too.
 Every fan that lights up here does so because of it.
 
@@ -49,11 +49,11 @@ learned how the motherboard's light controller is spoken to (jackun's and
 megadjc's work), which the case strip's driver rests on, and how the memory
 sticks are given their addresses and asked their names. How the Gigabyte
 AORUS Radeon RX 9070 XT ELITE's lights
-are spoken to ([ledlab/cardlights.py](ledlab/cardlights.py)) was learned
+are spoken to ([orchestratorgb/devices/cardlights.py](orchestratorgb/devices/cardlights.py)) was learned
 there as well: the words its light controller takes, where on the card it
 answers, and the way to the card's own line through its maker's library.
 So was how the MSI MAG B550 TOMAHAWK MAX WIFI's own light is spoken to
-([ledlab/boardlight.py](ledlab/boardlight.py)): the shape of its page of
+([orchestratorgb/devices/boardlight.py](orchestratorgb/devices/boardlight.py)): the shape of its page of
 settings, the byte that must stay 0 so nothing is saved into the board, and
 the warning that a page of the wrong length can harm such a controller.
 
@@ -67,7 +67,7 @@ itself").
 
 **[three.js](https://threejs.org)** by its authors (MIT). The 3D view of the PC
 and the desk is drawn with it. Version 0.180.0 is kept in
-[ledlab/vendor/three](ledlab/vendor/three) with its licence. Those are the only
+[orchestratorgb/page/vendor/three](orchestratorgb/page/vendor/three) with its licence. Those are the only
 files in this repository that were not written for this project.
 
 **[node-elgato-stream-deck](https://github.com/Julusian/node-elgato-stream-deck)**
@@ -85,7 +85,7 @@ on a hidden copy of it, typed on through its remote-desktop door.
 
 **[Linux](https://docs.kernel.org/hid/hidraw.html)** and the people who wrote
 its page on raw HID nodes. What the Linux way to a hub
-([ledlab/linkhub.py](ledlab/linkhub.py), `LinuxDoor`) puts in front of a write
+([orchestratorgb/devices/linkhub.py](orchestratorgb/devices/linkhub.py), `LinuxDoor`) puts in front of a write
 and expects of a read was read there.
 
 **[Pillow](https://python-pillow.org)**. It draws every picture on the deck, and
@@ -110,7 +110,7 @@ Ideas their authors published for anyone to use, written out again here:
 - The Secure Remote Password protocol (SRP-6a) of Tom Wu, as RFC 5054 by
   David Taylor, Tom Wu, Nikos Mavrogiannopoulos and Trevor Perrin gives it:
   how two PCs agree on the beat's key from a PIN of six digits
-  ([ledlab/pair.py](ledlab/pair.py)), written out from the RFC and checked
+  ([orchestratorgb/link/pair.py](orchestratorgb/link/pair.py)), written out from the RFC and checked
   against its test vectors.
 
 ## Licence

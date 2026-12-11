@@ -12,7 +12,8 @@ from unittest import mock
 
 from PIL import Image
 
-from ledlab import coolerscreen, rig
+from orchestratorgb.devices import coolerscreen
+from orchestratorgb.themes import rig
 
 
 def jpeg(colour):
@@ -28,13 +29,13 @@ def greys(count):
 
 def folder_of(root, theme, colours, rate=10, still=None):
     """A theme's folder as the designers leave it: the frames, loop.json, and maybe a still."""
-    where = Path(root) / theme
-    where.mkdir()
+    where = Path(root) / theme / 'cooler_pictures'
+    where.mkdir(parents=True)
     for number, colour in enumerate(colours):
         (where / f'{number:03d}.jpg').write_bytes(jpeg(colour))
     (where / 'loop.json').write_text(json.dumps({'frames_a_second': rate}))
     if still is not None:
-        (Path(root) / f'{theme}.jpg').write_bytes(jpeg(still))
+        (Path(root) / theme / 'cooler_still.jpg').write_bytes(jpeg(still))
 
 
 def cell_colour(sheet, number):

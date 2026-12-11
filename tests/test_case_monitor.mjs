@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { counted, cpuMs } from './build_work.mjs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createCaseMonitor, setMonitorCable, monitorStatus, dpPlug, onMonitorFoot,
   MONITOR_DIMENSIONS, MONITOR_SCREEN, MONITOR_POSE, MONITOR_INFO, MONITOR_STAND, MONITOR_MARKS} = await import(new URL('case-monitor.js', assets));

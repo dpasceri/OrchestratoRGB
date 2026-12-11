@@ -22,7 +22,7 @@ What is drawn is one of these, told by what the code does:
   itself, a few lines and arcs a letter. Not a font and not the maker's
   outline, but fitted to where and how wide the maker prints it;
 - **plain letters**: a word drawn in the viewer's own font (the page's
-  `printMarkings`, `ledlab/case-view.js` line 750, with canvas `fillText`),
+  `printMarkings`, `orchestratorgb/page/case-view.js` line 750, with canvas `fillText`),
   in the place the maker prints it;
 - **likeness**: a drawing of the project's own that is meant to be known as
   somebody's figure;
@@ -48,23 +48,23 @@ Thirteen things, the ones closest to a copy or furthest from plain naming.
 
 | What | Where | Whose |
 | --- | --- | --- |
-| Corsair's logo, its sails and its seven letters, **converted from a logo file**: "Corsair 2020 logo.svg" on Wikimedia Commons | `ledlab/case-fans.js` lines 153 to 157 (`SAILS`) and 624 to 628 (`WORDMARK`); the same sails again in `ledlab/case-7000d.js` line 806 | Corsair |
-| LG's logo, the round face with L and G, **from LG's own logo file** ("lg.com's lg_logo.svg") | `ledlab/case-monitor.js` line 291 (`LG_LOGO`; the source is said at line 68) | LG |
+| Corsair's logo, its sails and its seven letters, **converted from a logo file**: "Corsair 2020 logo.svg" on Wikimedia Commons | `orchestratorgb/page/case-fans.js` lines 153 to 157 (`SAILS`) and 624 to 628 (`WORDMARK`); the same sails again in `orchestratorgb/page/case-7000d.js` line 806 | Corsair |
+| LG's logo, the round face with L and G, **from LG's own logo file** ("lg.com's lg_logo.svg") | `orchestratorgb/page/case-monitor.js` line 291 (`LG_LOGO`; the source is said at line 68) | LG |
 | Corsair's sails shown **cracking and falling apart under a red "PWNED" stamp**, with "CORSAIR" under them, on the fun facts page | `tools/funfacts_art.py` lines 74 to 109 (`SAILS`, "traced from its outline at this size"), 201, 320; the file's first line: "Corsair's sails getting pwned" | Corsair |
 | The same page sets Corsair's list prices ("THE CORSAIR WAY") and iCUE's size beside the project's own | `tools/funfacts.py` lines 65, 94 to 128, 587 to 697 | Corsair, and Elgato, Gigabyte and MSI by their programs' names |
-| The Claude Code mascot, redrawn from its welcome art as nine flat rectangles, in "Claude's terracotta" | `ledlab/key_icons/claude.py` lines 1 to 8, 22, 30 to 33 | Anthropic |
-| OpenAI's logo ("OpenAI's blossom"), rebuilt by code from thirteen measurements "in logo units", in "ChatGPT green" | `ledlab/key_icons/chatgpt.py` lines 1, 30 to 48 | OpenAI |
-| Lines and a look from films on the terminal key: "neo", "nice try, neo.", "there is no spoon", "hack the planet!", and green code falling behind the text | `ledlab/key_icons/terminal.py` lines 72, 77, 80, 189 to 227. The code names no film | The Matrix films and the film Hackers, by this page's reading |
-| AMD's word mark with its arrow, and RADEON, traced off shop and press photographs | `ledlab/case-gpu-powercolor.js` lines 137 to 158 (reused on the processor, `ledlab/case-cpu.js` line 85), `ledlab/case-gpu-turbo.js` line 67, `ledlab/case-gpu-aorus9070xt.js` lines 147 and 148 | AMD |
-| RYZEN traced letter by letter off a photograph, with AMD's part number | `ledlab/case-cpu.js` lines 39, 112, 113 | AMD |
-| The ASUS word mark, traced | `ledlab/case-gpu-turbo.js` line 66 (drawn three times: lines 314, 370, 440) | ASUS |
-| The AORUS word mark and the AORUS eagle, traced | `ledlab/case-gpu-aorus9070xt.js` lines 149 to 151 | Gigabyte |
-| The UltraGear "UG" mark and word mark, traced | `ledlab/case-monitor.js` lines 252 and 263 | LG |
-| Microsoft's Copilot logo, traced "off Corsair's picture of the key", and Windows' four panes, built | `ledlab/case-keyboard.js` lines 351 to 354, 382, 384, and the padlock with panes at 435 | Microsoft |
+| The Claude Code mascot, redrawn from its welcome art as nine flat rectangles, in "Claude's terracotta" | `orchestratorgb/devices/deck/key_icons/claude.py` lines 1 to 8, 22, 30 to 33 | Anthropic |
+| OpenAI's logo ("OpenAI's blossom"), rebuilt by code from thirteen measurements "in logo units", in "ChatGPT green" | `orchestratorgb/devices/deck/key_icons/chatgpt.py` lines 1, 30 to 48 | OpenAI |
+| Lines and a look from films on the terminal key: "neo", "nice try, neo.", "there is no spoon", "hack the planet!", and green code falling behind the text | `orchestratorgb/devices/deck/key_icons/terminal.py` lines 72, 77, 80, 189 to 227. The code names no film | The Matrix films and the film Hackers, by this page's reading |
+| AMD's word mark with its arrow, and RADEON, traced off shop and press photographs | `orchestratorgb/page/case-gpu-powercolor.js` lines 137 to 158 (reused on the processor, `orchestratorgb/page/case-cpu.js` line 85), `orchestratorgb/page/case-gpu-turbo.js` line 67, `orchestratorgb/page/case-gpu-aorus9070xt.js` lines 147 and 148 | AMD |
+| RYZEN traced letter by letter off a photograph, with AMD's part number | `orchestratorgb/page/case-cpu.js` lines 39, 112, 113 | AMD |
+| The ASUS word mark, traced | `orchestratorgb/page/case-gpu-turbo.js` line 66 (drawn three times: lines 314, 370, 440) | ASUS |
+| The AORUS word mark and the AORUS eagle, traced | `orchestratorgb/page/case-gpu-aorus9070xt.js` lines 149 to 151 | Gigabyte |
+| The UltraGear "UG" mark and word mark, traced | `orchestratorgb/page/case-monitor.js` lines 252 and 263 | LG |
+| Microsoft's Copilot logo, traced "off Corsair's picture of the key", and Windows' four panes, built | `orchestratorgb/page/case-keyboard.js` lines 351 to 354, 382, 384, and the padlock with panes at 435 | Microsoft |
 
 ## Every mark, by where it is drawn
 
-### The fans (`ledlab/case-fans.js`)
+### The fans (`orchestratorgb/page/case-fans.js`)
 
 | Line | What is drawn | Whose | Where it came from, as the file says | Where it shows |
 | --- | --- | --- | --- | --- |
@@ -72,7 +72,7 @@ Thirteen things, the ones closest to a copy or furthest from plain naming.
 | 157, used at 1185 and 1377 | the same sails, 11 to 15 mm | Corsair | the same; size and place from Corsair's gallery pictures | the motor cap and the rotor's hub of every traced kind of fan (QX120, RX120, LX120, LX120-R, LX140), in either PC's drawing |
 | 628 (`WORDMARK`), used at 911 | traced: C O R S A I R, 7 paths | Corsair | the same logo file | both side plates of an RX120 |
 
-### The FRAME 5000D case and the HX1500i SHIFT power supply (`ledlab/case-model.js`)
+### The FRAME 5000D case and the HX1500i SHIFT power supply (`orchestratorgb/page/case-model.js`)
 
 | Line | What is drawn | Whose | Where it shows |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ Thirteen things, the ones closest to a copy or furthest from plain naming.
 
 The power supply is "traced from HWBusters' review photographs" (line 612).
 
-### The 7000D case (`ledlab/case-7000d.js`)
+### The 7000D case (`orchestratorgb/page/case-7000d.js`)
 
 | Line | What is drawn | Whose | Where it shows |
 | --- | --- | --- | --- |
@@ -91,7 +91,7 @@ The power supply is "traced from HWBusters' review photographs" (line 612).
 | 857, 1393 | plain letters: `CORSAIR` | Corsair | the top panel's release tab; the cable cover (when it is fitted) |
 | 1406 | plain letters: `//7000D` | Corsair | the power supply's shroud |
 
-### The HX1200i SHIFT power supply (`ledlab/case-psu-hx1200i.js`)
+### The HX1200i SHIFT power supply (`orchestratorgb/page/case-psu-hx1200i.js`)
 
 All of it is measured or traced on Hardware Busters' photographs of the
 unit (the file's lines 30 to 58).
@@ -109,7 +109,7 @@ unit (the file's lines 30 to 58).
 | 347 (`LABEL_SHAPES`) | "drawn plainly": the signs of TÜV, FCC, RCM, RoHS, KC, BIS and CE, the crossed bin, a barcode's pattern | those bodies | the label |
 | 255 (`DANGER`) | stroke letters: `HIGH`, `VOLTAGE`, `DANGER`, and a bolt | a plain warning | by the label |
 
-### The desk (`ledlab/case-stand.js`, `case-mousepad.js`, `case-mouse.js`, `case-palm-rest.js`, `case-keyboard.js`)
+### The desk (`orchestratorgb/page/case-stand.js`, `case-mousepad.js`, `case-mouse.js`, `case-palm-rest.js`, `case-keyboard.js`)
 
 | File and line | What is drawn | Whose | Where it came from | Where it shows |
 | --- | --- | --- | --- | --- |
@@ -129,7 +129,7 @@ supplies and a cooler's knurl (`case-model.js` lines 117 to 155 and others).
 The cooler, the antenna and the fan file for a PC's own map draw no name and
 no logo (`case-titan.js`, `case-antenna.js`, `case-second-fans.js`).
 
-### The boards (`ledlab/case-board.js`, `ledlab/case-board-b550tomahawk.js`)
+### The boards (`orchestratorgb/page/case-board.js`, `orchestratorgb/page/case-board-b550tomahawk.js`)
 
 | File and line | What is drawn | Whose | Where it shows |
 | --- | --- | --- | --- |
@@ -177,17 +177,17 @@ no logo (`case-titan.js`, `case-antenna.js`, `case-second-fans.js`).
 ### The deck's keys and screen
 
 Which picture a launcher key wears is each PC's own
-(`ledlab/config.py`); the three pictures a key can wear are in
-`ledlab/key_icons`.
+(`orchestratorgb/pc/config.py`); the three pictures a key can wear are in
+`orchestratorgb/devices/deck/key_icons`.
 
 | File and line | What is drawn | Whose | Where it shows |
 | --- | --- | --- | --- |
-| `ledlab/key_icons/claude.py` 30 to 33, 86 | likeness, close to traced: the Claude Code mascot "read as pixels" from its welcome art; the art itself as block characters in the comment (lines 6 to 8) | Anthropic | a launcher key, and its still on the drawn deck |
-| `ledlab/key_icons/chatgpt.py` 30 to 54, 211 | likeness: OpenAI's logo, computed | OpenAI | a launcher key |
-| `ledlab/key_icons/terminal.py` 71 to 80, 189 to 227 | words and a likeness: the film lines and the falling code; the screen and the rest are the project's own | the films', by this page's reading | a launcher key |
-| `ledlab/shortcuts.py` 20 | two brands' colours as a key's plain colour until its picture is ready | Anthropic, OpenAI | the launcher keys |
-| `ledlab/gauges.py` 1062 | plain letters: `TIME WARP` | Corsair's name for the fans' frozen-blade look | the deck's screen |
-| `ledlab/warp_keys.py` 49, 119 to 295 | likeness of a part: a fan face on, seven blades ("a QX fan's"), with no name on it | Corsair | the Time Warp key and page |
+| `orchestratorgb/devices/deck/key_icons/claude.py` 30 to 33, 86 | likeness, close to traced: the Claude Code mascot "read as pixels" from its welcome art; the art itself as block characters in the comment (lines 6 to 8) | Anthropic | a launcher key, and its still on the drawn deck |
+| `orchestratorgb/devices/deck/key_icons/chatgpt.py` 30 to 54, 211 | likeness: OpenAI's logo, computed | OpenAI | a launcher key |
+| `orchestratorgb/devices/deck/key_icons/terminal.py` 71 to 80, 189 to 227 | words and a likeness: the film lines and the falling code; the screen and the rest are the project's own | the films', by this page's reading | a launcher key |
+| `orchestratorgb/devices/deck/shortcuts.py` 20 | two brands' colours as a key's plain colour until its picture is ready | Anthropic, OpenAI | the launcher keys |
+| `orchestratorgb/devices/deck/gauges.py` 1062 | plain letters: `TIME WARP` | Corsair's name for the fans' frozen-blade look | the deck's screen |
+| `orchestratorgb/devices/deck/warp_keys.py` 49, 119 to 295 | likeness of a part: a fan face on, seven blades ("a QX fan's"), with no name on it | Corsair | the Time Warp key and page |
 
 ### The fun facts page (`tools/funfacts.py`, `tools/funfacts_art.py`)
 
@@ -213,22 +213,23 @@ the keyboard's looks.
 The 3D page names parts in its cards, its title and its labels, as plain
 text: the models and makers of the case, the board's lights, the cards, the
 processor, the monitor, the keyboard ("an Elgato Stream Deck"), the stand,
-the pad and the antenna (`ledlab/case-view.js` lines 1029 to 1038 and the
+the pad and the antenna (`orchestratorgb/page/case-view.js` lines 1029 to 1038 and the
 `*_INFO` constants they read, and its title at line 361; the 3D view's own
-label, `ledlab/case-desk.js` lines 99 to 111; `ledlab/case-view.html` line 189;
-`ledlab/lighting_layout.py` lines 100 to 128; `ledlab/telemetry.py` lines
+label, `orchestratorgb/page/case-desk.js` lines 99 to 111; `orchestratorgb/page/case-view.html` line 189;
+`orchestratorgb/map/lighting_layout.py` lines 100 to 128; `orchestratorgb/engine/telemetry.py` lines
 200 to 223).
 
 ## Looked at and found to carry nobody's mark
 
-- **The pictures in the repository.** `ledlab/cooler_screens` (the three
+- **The pictures in the repository.** `orchestratorgb/themes/<theme>/cooler_pictures/` and
+  `cooler_still.jpg` beside it (the three
   themes' films for the cooler's screen: sparks over a glow, a disc of
   coloured bands, a crescent moon) and `tools/windows/screen-proof` (a ring
   in each theme's colours with the theme's own name). All computed by the
   project's tools; no letters but the themes' names, no logo.
 - **The moon** of the firefly wallpaper and screen. It is computed, and
   "Nothing here is a picture of the moon"
-  (`ledlab/screensaver/scenes/firefly/moon_relief.frag`, lines 1 to 8): the
+  (`orchestratorgb/themes/firefly/screensaver/moon_relief.frag`, lines 1 to 8): the
   seas and 62 named craters are placed by latitude, longitude and size. The
   file does not say where those numbers were read.
 - **The wallpapers, the deck's backdrops, the theme keys, the number pad,
@@ -248,5 +249,5 @@ Reviews, Tech4Gamers, OC3D, TweakTown, Hexus, Igor's Lab, Vortez, Pokde,
 ComputerBase, TFTCentral, PC Gamer, RTINGS, CGMagazine, overclocking.com,
 HWCooling, WePC, LatestinTech, and shop pictures on Newegg and LDLC. Two
 drawings come from Wikimedia Commons: Corsair's logo (above) and
-"DisplayPort Connector.svg" (`ledlab/case-monitor.js`, lines 65 to 67).
+"DisplayPort Connector.svg" (`orchestratorgb/page/case-monitor.js`, lines 65 to 67).
 [THANKS.md](../THANKS.md) names none of these.

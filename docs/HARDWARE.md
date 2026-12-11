@@ -9,8 +9,8 @@ storage and other hwmon devices.
 ## Ownership and timing
 
 **The app is the LINK hub's one writer** (the part `twelve-fans`). The app's keeper
-(`ledlab/keeper.py`, "The engine's picture") takes the hub through the app's own hub
-file (`ledlab/linkhub.py`), on one thread: it sends the engine's frames, sets each
+(`orchestratorgb/engine/keeper.py`, "The engine's picture") takes the hub through the app's own hub
+file (`orchestratorgb/devices/linkhub.py`), on one thread: it sends the engine's frames, sets each
 fan's speed from the settings (never under 20 %), asks the hub's speeds and
 temperatures and the power supply's volts and amps once a second, sets Time Warp,
 and hands the hub back when the app stops. It opens nothing while another program
@@ -41,7 +41,7 @@ Time Warp (the fans' frozen-blade look) is a switch in each fan, not a pattern t
 app sends: the fan's own controller flashes its LEDs in step with its blades. The
 hub is told per fan a mode (off, frozen, turning either way), a speed and
 single or double blades (`linkhub.Hub.set_warp`). A scene asks for it per fan in
-`frame.warp` (`ledlab/timewarp.py`); the keeper sets only the fans that changed,
+`frame.warp` (`orchestratorgb/engine/timewarp.py`); the keeper sets only the fans that changed,
 behind the frame that asked them, never for a fan
 the owner has set to a color of their own or one a theme switch is still fading, and
 takes every fan out of it when the app stops. Seen on real fans at about 1,000 RPM,
@@ -133,7 +133,7 @@ The app owns the one RAM lock and
 its process lock. Starting a competing app is refused; scenes change through the
 API. Existing PSU power consumers keep the same atomic JSON path.
 
-No part of the project asks a hub service anything. `python3 -m ledlab.found` finds
+No part of the project asks a hub service anything. `python3 -m orchestratorgb.pc.found` finds
 the parts `twelve-fans` and `power-supply` from what the app itself wrote down when it
 last took the hub (`found.json` in this PC's folder, written by
 `keeper.Keeper.say_found`).
@@ -169,8 +169,8 @@ app has a driver of its own (`mm700.py`), as for the keyboard and the headset st
   start with it, or another program has the node open for writing, nothing of the pad
   is opened and the light's reason says who holds it. Where a hub service stands, the
   pad shows what that program gives it, not the theme.
-- `python3 -m ledlab.mm700` says what the PC says of the pad and whether the app
-  would light it, and opens nothing; `python3 -m ledlab.mm700 show 255,0,0 0,0,0 0,0,0`
+- `python3 -m orchestratorgb.devices.mm700` says what the PC says of the pad and whether the app
+  would light it, and opens nothing; `python3 -m orchestratorgb.devices.mm700 show 255,0,0 0,0,0 0,0,0`
   lights the three in those colours for ten seconds and hands the pad back.
 
 The driver is proven on a made-up pad (`tests/test_mm700.py`; the whole app on one in
@@ -192,10 +192,10 @@ What a first real try of the mousepad must see (on a real pad, 2 has been seen b
 API's way, 5 and the first and third of 6 have been seen, and 1, 3, 4, 7 and the rest
 of 6 are open):
 
-1. `python3 -m ledlab.mm700` names the lighting interface, says how both interfaces
+1. `python3 -m orchestratorgb.devices.mm700` names the lighting interface, says how both interfaces
    start, and ends "The app would light it." If it says the user may not open the
    node, the rule file has to be installed first (below, "Host provisioning").
-2. `python3 -m ledlab.mm700 show 255,0,0 0,0,0 0,0,0`: only the long edge run is red,
+2. `python3 -m orchestratorgb.devices.mm700 show 255,0,0 0,0,0 0,0,0`: only the long edge run is red,
    the right end and the logo are dark. Then `show 0,0,0 0,255,0 0,0,0`: only the
    right end, green. Then `show 0,0,0 0,0,0 0,0,255`: only the logo, blue. The owner
    says where each is.
@@ -258,8 +258,8 @@ its own (`nightsword.py`), as for the mousepad:
   start with it, or another program has the node open for writing, nothing of the
   mouse is opened and the light's reason says who holds it. The node is locked while
   the app holds it.
-- `python3 -m ledlab.nightsword` says what the PC says of the mouse and whether the
-  app would light it, and opens nothing; `python3 -m ledlab.nightsword show 255,0,0
+- `python3 -m orchestratorgb.devices.nightsword` says what the PC says of the mouse and whether the
+  app would light it, and opens nothing; `python3 -m orchestratorgb.devices.nightsword show 255,0,0
   0,255,0 0,0,255 255,255,255` lights the front, the wheel, the logo and the back in
   those colours for ten seconds and hands the mouse back.
 
@@ -284,12 +284,12 @@ for who lights a device (`07 05`), which nobody has tried on this mouse.
 What a first real try of the mouse must see, with no hub service running or set to
 start, and the owner watching:
 
-1. `python3 -m ledlab.nightsword` names the lighting interface (interface 1), says how
+1. `python3 -m orchestratorgb.devices.nightsword` names the lighting interface (interface 1), says how
    both interfaces start (interface 0 as a mouse does, `05 01 09 02`), says "The app
    never opens it" of interface 0, and ends "The app would light it." If it says the
    user may not open the node, the app's user needs a rule for it first (below, "Host
    provisioning").
-2. `python3 -m ledlab.nightsword show 255,0,0 0,255,0 0,0,255 255,255,255`: the front
+2. `python3 -m orchestratorgb.devices.nightsword show 255,0,0 0,255,0 0,0,255 255,255,255`: the front
    is red, the wheel green, the logo blue, the back white. The owner says where each
    is.
 3. While it shows: the mouse moves; left, right, middle, back and forward click; the
@@ -382,7 +382,7 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
   firmware updates are sent through it by Corsair's Web Hub), so who may open
   it still matters.
 - The number pad and typing: the deck has a number pad page
-  (`ledlab/numpad.py`). Its keys have to be typed into whatever window has the
+  (`orchestratorgb/devices/deck/numpad.py`). Its keys have to be typed into whatever window has the
   focus, and the rule above still holds, so typing is fenced like this:
   - The app cannot type. Its user has no way to the kernel's door for making a
     keyboard (`/dev/uinput`: the app's user is neither its owner nor in its
@@ -464,7 +464,7 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
     laid the other way along the strip (`FLIPPED` in `case_strip.py`), green at the
     right end and blue at the left, so that the button is green there, not blue.
 - The board's light chip: the same IT8297 (`048d:8297`) carries the motherboard's own
-  three light sections, the light `board` (`ledlab/board.py`, sent by the strip's
+  three light sections, the light `board` (`orchestratorgb/devices/board.py`, sent by the strip's
   worker so that one sender paces every packet). Seen through the glass, with the
   chip's effect slot for each:
   - top left, the cover by the rear ports: slot 6;
@@ -546,12 +546,12 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
 - RAM: PIIX4 SMBus port 0, ENE controllers at the two addresses the PC's config
   names (0x73/0x74 are the only ones tried). The app opens
   that bus and writes to it only where the PC's own config says its sticks are the
-  kind `ledlab/ram.py` speaks to (`ram` in `config.json`: the kind of stick, the
+  kind `orchestratorgb/devices/ram.py` speaks to (`ram` in `config.json`: the kind of stick, the
   board's name, the two addresses). Without that word, or where the kernel's own
   account speaks against it (the board has another name, the bus is not
   `piix4_smbus`'s, two buses have the name, or the kernel keeps a device of its own
   at 0x77 or at one of the two addresses), the RAM is reported as not there and no
-  bus is opened; `python3 -m ledlab.ram` says what the PC and its config say, and
+  bus is opened; `python3 -m orchestratorgb.devices.ram` says what the PC and its config say, and
   opens no bus either. Cold boots park every controller at 0x77; under the same word
   the app moves the two from there (the slot remap). It hands out the config's first
   address, then its second, in SPD order (`ram-0` gets the first). Use the established
@@ -561,9 +561,9 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
   `ram.ene_name` (a controller's own name, meant as a second lock before the first
   write) has run on a made-up bus alone and nothing calls it.
 - PSU: channel 25 of the hub, behind it. The app finds the hub itself, by its USB
-  ids (`ledlab/linkhub.py`), and no hub's serial is written in the project: one is
+  ids (`orchestratorgb/devices/linkhub.py`), and no hub's serial is written in the project: one is
   said by its two ends. The keeper asks the power supply's volts (place 0x28) and
-  amps (0x29) once a second, each question addressed to 25, and `ledlab/psu.py`
+  amps (0x29) once a second, each question addressed to 25, and `orchestratorgb/devices/psu.py`
   checks every answer before a watt is believed. A power supply that does not
   answer is asked again half a minute later and holds up no light. There are no USB
   reset/firmware update API operations. Case-fan duty commands exclude the PSU.

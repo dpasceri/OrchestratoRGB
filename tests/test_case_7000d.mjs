@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { counted } from './build_work.mjs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const model7000 = await import(new URL('case-7000d.js', assets));
 const {createCase7000D, CASE_7000D_DIMENSIONS, CASE_7000D_BODY, CASE_7000D_MOUNTS, SLOT_COVERS_7000D, SLOT_PLANE_7000D, VERTICAL_SLOTS_7000D,

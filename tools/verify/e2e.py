@@ -266,6 +266,9 @@ def beside(name):
     return module
 
 
+app_files = beside('layout')   # where a file of the app is, in a tree laid out either way
+
+
 # The made-up PC's twelve fans as the 3D page's saved fan map stands them (the state folder's
 # fan-layout.json, version 2, in the page's units). Without one the page draws nothing ("The
 # saved fan map is incomplete"), and the looks stand the fans by their own copy instead of the
@@ -1178,8 +1181,8 @@ def whole_frames(final):
 def shelf(tree):
     """The names on the tree's shelf of parts (ledlab/parts.py's SHELF), read from its text
     and never loaded; none for a tree from before the shelf."""
-    with suppress(OSError, SyntaxError, ValueError):
-        for node in ast.parse((tree / 'ledlab' / 'parts.py').read_text(encoding='utf-8')).body:
+    with suppress(OSError, SyntaxError, ValueError, TypeError):
+        for node in ast.parse((tree / app_files.path(tree, 'ledlab/parts.py')).read_text(encoding='utf-8')).body:
             if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) and \
                     any(getattr(target, 'id', None) == 'SHELF' for target in node.targets):
                 return tuple(key.value for key in node.value.keys if isinstance(key, ast.Constant))

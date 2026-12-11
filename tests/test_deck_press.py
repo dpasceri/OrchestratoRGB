@@ -1,4 +1,4 @@
-"""Presses on the case viewer's drawn deck (ledlab/deck_press.py,
+"""Presses on the case viewer's drawn deck (orchestratorgb/devices/deck/deck_press.py,
 Controls.remote, engine.Deck, POST /v1/deck/press): the contract's body rules,
 every allowed name doing what the same key does on the real deck (a real
 Controls whose shortcuts, monitor and screen saver are mocks, asserted never
@@ -14,12 +14,13 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from ledlab import deck_press, engine, warp_menu
-from ledlab.api import AppAPI, Server
-from ledlab.controls import REMOTE_KEYS, THEME_KEYS, Controls, remote_names
-from ledlab.deck_icons import IconBank
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.devices.deck import deck_press, warp_menu
+from orchestratorgb.engine import engine
+from orchestratorgb.engine.api import AppAPI, Server
+from orchestratorgb.devices.deck.controls import REMOTE_KEYS, THEME_KEYS, Controls, remote_names
+from orchestratorgb.devices.deck.deck_icons import IconBank
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 
 COLOURS = {name: key for key, (name, _) in warp_menu.COLORS.items()}
 ALLOWED = sorted(deck_press.KEYS)

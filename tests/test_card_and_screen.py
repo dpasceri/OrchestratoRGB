@@ -1,5 +1,5 @@
-"""The graphics card's lights (ledlab/cardlights.py) and the cooler's screen
-(ledlab/coolerscreen.py), byte for byte, with made-up devices: the card's colours go by
+"""The graphics card's lights (orchestratorgb/devices/cardlights.py) and the cooler's screen
+(orchestratorgb/devices/coolerscreen.py), byte for byte, with made-up devices: the card's colours go by
 their words, and what keeps a card safe: never a word that makes it keep a colour, and its
 controller looked for only where it is known to be; a picture cut into the screen's
 reports. Runs on any PC; the two Windows ways (Line, Screen) are not opened here.
@@ -8,7 +8,7 @@ from pathlib import Path
 import struct
 import unittest
 
-from ledlab import cardlights, coolerscreen
+from orchestratorgb.devices import cardlights, coolerscreen
 
 TOOLS = Path(__file__).resolve().parents[1] / 'tools' / 'windows'
 

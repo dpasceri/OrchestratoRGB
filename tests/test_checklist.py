@@ -26,9 +26,9 @@ DIFF = """diff --git a/tests/test_x.py b/tests/test_x.py
 -old = 1
 +controls.handle(('key', 4, True))
 +t0 = time.monotonic()
-diff --git a/ledlab/galleon.py b/ledlab/galleon.py
---- a/ledlab/galleon.py
-+++ b/ledlab/galleon.py
+diff --git a/orchestratorgb/devices/galleon.py b/orchestratorgb/devices/galleon.py
+--- a/orchestratorgb/devices/galleon.py
++++ b/orchestratorgb/devices/galleon.py
 @@ -9 +9 @@
 -FRAME = 440
 +FRAME = 438
@@ -64,20 +64,20 @@ def diff_of(path, removed, added):
 # padding line taken out (a 438-byte frame); the hub's status check rewritten without its
 # word. (item, file, the lines taken out, the lines put in)
 MISSES = (
-    ('no-quality-or-rate-cuts', 'ledlab/telemetry.py', ['        stop.wait(1)'], ['        stop.wait(5)']),
-    ('no-quality-or-rate-cuts', 'ledlab/telemetry.py', ['        state.changed.wait(1)'], ['        state.changed.wait(5)']),
-    ('no-quality-or-rate-cuts', 'ledlab/psu.py', ['                stop.wait(0.1)'], ['                stop.wait(5)']),
-    ('no-quality-or-rate-cuts', 'ledlab/psu.py', ['                next_publish = now + 1'],
+    ('no-quality-or-rate-cuts', 'orchestratorgb/engine/telemetry.py', ['        stop.wait(1)'], ['        stop.wait(5)']),
+    ('no-quality-or-rate-cuts', 'orchestratorgb/engine/telemetry.py', ['        state.changed.wait(1)'], ['        state.changed.wait(5)']),
+    ('no-quality-or-rate-cuts', 'orchestratorgb/devices/psu.py', ['                stop.wait(0.1)'], ['                stop.wait(5)']),
+    ('no-quality-or-rate-cuts', 'orchestratorgb/devices/psu.py', ['                next_publish = now + 1'],
      ['                next_publish = now + 5']),
-    ('no-quality-or-rate-cuts', 'ledlab/psu.py', ['                    if poller.poll(100):'],
+    ('no-quality-or-rate-cuts', 'orchestratorgb/devices/psu.py', ['                    if poller.poll(100):'],
      ['                    if poller.poll(1000):']),
-    ('no-quality-or-rate-cuts', 'ledlab/deck.py', ['PING_S = 0.5'], ['PING_S = 2.0']),
-    ('no-quality-or-rate-cuts', 'ledlab/engine.py', ['        d.ping()'], []),
-    ('keyboard-whole-frame', 'ledlab/galleon.py', ['        data = bytes(data) + bytes(MAX_DATA - len(data))'], []),
-    ('keyboard-whole-frame', 'ledlab/galleon.py', ['        if len(data) > MAX_DATA:'], ['        if False:']),
-    ('fans-and-the-hub', 'ledlab/linkhub.py', ["        if reply.status != 0:"],     # a refused write taken for a yes
+    ('no-quality-or-rate-cuts', 'orchestratorgb/devices/deck/deck.py', ['PING_S = 0.5'], ['PING_S = 2.0']),
+    ('no-quality-or-rate-cuts', 'orchestratorgb/engine/engine.py', ['        d.ping()'], []),
+    ('keyboard-whole-frame', 'orchestratorgb/devices/galleon.py', ['        data = bytes(data) + bytes(MAX_DATA - len(data))'], []),
+    ('keyboard-whole-frame', 'orchestratorgb/devices/galleon.py', ['        if len(data) > MAX_DATA:'], ['        if False:']),
+    ('fans-and-the-hub', 'orchestratorgb/devices/linkhub.py', ["        if reply.status != 0:"],     # a refused write taken for a yes
      ["        if reply is None:"]),
-    ('fans-and-the-hub', 'ledlab/linkhub.py', ['        for ch in STRAND_ORDER:'],      # the power supply's 25 a fan
+    ('fans-and-the-hub', 'orchestratorgb/devices/linkhub.py', ['        for ch in STRAND_ORDER:'],      # the power supply's 25 a fan
      ['        for ch in sorted(map(int, available)):']),
 )
 
@@ -88,7 +88,7 @@ class MadeUp(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix='checklist-test-'))
         self.git('init', '-q', '-b', 'main')
-        self.write('ledlab/a.py', 'A = 1\n')
+        self.write('orchestratorgb/a.py', 'A = 1\n')
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
@@ -106,8 +106,8 @@ class MadeUp(unittest.TestCase):
         self.git('commit', '-qm', message)
 
     def listing(self, *items):
-        """A checklist of items (id, run or None), each fired by any change under ledlab/."""
-        return ''.join(f'[[item]]\nid = "{name}"\npaths = ["ledlab/*"]\n'
+        """A checklist of items (id, run or None), each fired by any change under orchestratorgb/."""
+        return ''.join(f'[[item]]\nid = "{name}"\npaths = ["orchestratorgb/*"]\n'
                        + (f'run = "{run}"\n' if run else '')
                        + f'check = "{name} holds"\nwhy = "made up for a test, 2026-11-17"\n\n'
                        for name, run in items)
@@ -173,23 +173,23 @@ class SecretNames(MadeUp):
         self.write('tracked/beat.key', 'MADE-UP-SECRET as it is now\n')
         self.write('staged/beat.key', 'MADE-UP-SECRET staged\n')
         self.git('add', 'staged/beat.key')
-        self.write('ledlab/a.py', 'A = 2\n')
+        self.write('orchestratorgb/a.py', 'A = 2\n')
         both = ('staged/beat.key', 'tracked/beat.key')
         change, asked = self.asked_of_git(lambda: checklist.changes(self.root))
         self.assert_left_out_of_git(asked, both)
         self.assertEqual([change[name] for name in both], [{'added': [], 'removed': [], 'at': []}] * 2)
-        self.assertEqual(change['ledlab/a.py']['added'], ['A = 2'])
+        self.assertEqual(change['orchestratorgb/a.py']['added'], ['A = 2'])
         self.commit('one changed, one added')
         change, asked = self.asked_of_git(lambda: checklist.changes_of_commit(self.root, 'HEAD'))
         self.assert_left_out_of_git(asked, both)
         self.assertEqual([change[name] for name in both], [{'added': [], 'removed': [], 'at': []}] * 2)
-        self.assertEqual((change['ledlab/a.py']['removed'], change['ledlab/a.py']['added']), (['A = 1'], ['A = 2']))
+        self.assertEqual((change['orchestratorgb/a.py']['removed'], change['orchestratorgb/a.py']['added']), (['A = 1'], ['A = 2']))
 
     def test_checklist_never_opens_a_file_named_like_a_key_or_the_pin(self):
         self.commit('base')
         for name in self.NAMES:
             self.write(name, f'MADE-UP-SECRET of {name}\n')
-        self.write('ledlab/new.py', 'NEW = 2\n')               # a new file of another name: read whole
+        self.write('orchestratorgb/new.py', 'NEW = 2\n')               # a new file of another name: read whole
         self.write('staged/beat.key', 'MADE-UP-SECRET staged\n')
         self.git('add', 'staged/beat.key')                     # one that git itself would show in its diff
         change, opened = self.opened_while(lambda: checklist.changes(self.root))
@@ -197,8 +197,8 @@ class SecretNames(MadeUp):
             with self.subTest(name=name):
                 self.assertNotIn(str(self.root / name), opened)
                 self.assertEqual(change[name], {'added': [], 'removed': [], 'at': []})
-        self.assertIn(str(self.root / 'ledlab' / 'new.py'), opened)
-        self.assertEqual(change['ledlab/new.py']['added'], ['NEW = 2'])
+        self.assertIn(str(self.root / 'orchestratorgb' / 'new.py'), opened)
+        self.assertEqual(change['orchestratorgb/new.py']['added'], ['NEW = 2'])
         self.assertNotIn('MADE-UP-SECRET', repr(change))
         found = {f['path'] for f in rules.check(self.root) if f['rule'] == 'no-keys-in-git'}
         self.assertEqual(found, set(self.NAMES) | {'staged/beat.key'})
@@ -240,15 +240,15 @@ class SecretNames(MadeUp):
     def test_a_commit_that_holds_one_says_its_name_and_none_of_its_lines(self):
         self.commit('base')
         self.write('state/players/192.0.2.7.key', 'MADE-UP-SECRET\n')
-        self.write('ledlab/a.py', 'A = 2\n')
+        self.write('orchestratorgb/a.py', 'A = 2\n')
         self.commit('a key in a commit')
         change = checklist.changes_of_commit(self.root, 'HEAD')
         self.assertEqual(change['state/players/192.0.2.7.key'], {'added': [], 'removed': [], 'at': []})
-        self.assertEqual((change['ledlab/a.py']['removed'], change['ledlab/a.py']['added']), (['A = 1'], ['A = 2']))
+        self.assertEqual((change['orchestratorgb/a.py']['removed'], change['orchestratorgb/a.py']['added']), (['A = 1'], ['A = 2']))
         self.assertNotIn('MADE-UP-SECRET', repr(change))
 
     def test_names_that_only_look_alike_are_read(self):
-        for name in ('ledlab/beat.py', 'docs/players/readme.md', 'ledlab/keys.py', 'beat-pin.md'):
+        for name in ('orchestratorgb/link/beat.py', 'docs/players/readme.md', 'orchestratorgb/keys.py', 'beat-pin.md'):
             self.assertFalse(checklist.secret(name), name)
         for name in self.NAMES:
             self.assertTrue(checklist.secret(name), name)

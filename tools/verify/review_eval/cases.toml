@@ -1,4 +1,4 @@
-# Past changes of this project as review cases (README.md beside this file says how a
+# Past changes of this project as review cases (docs/REVIEW_EVAL.md says how a
 # replay is run and scored; bundle.py makes what a reviewer is handed).
 #
 # An incident is a change that shipped a bug a later commit fixed; a control is a
@@ -25,7 +25,7 @@
 
 # The held-out third, drawn before any reviewer's output existed:
 #   sorted(random.Random(seed).sample(sorted(pool), 7))
-# The pool is every findable incident but the five whose lesson HEAD's REVIEW.md or
+# The pool is every findable incident but the five whose lesson HEAD's docs/REVIEW.md or
 # tools/verify/checklist.toml already held when the draw was made (terminal launcher,
 # the v1 frame, the wall-clock bound, the Time Warp door from a test, the PIN): those
 # are tuning cases whatever a draw would say. Bundle names: the bundled targets sorted,
@@ -477,7 +477,7 @@ source = ["5353d5c"]
 # the line to the change; every later commit that took one of its lines away was read
 # and is named, and none of them mends a fault of it. `found`: real faults a
 # replay's reviewers found in it all the same, each with what fixed it;
-# a control with a `found` is no longer clean (README.md, "Replays").
+# a control with a `found` is no longer clean (docs/REVIEW_EVAL.md, "Replays").
 
 [[case]]
 id = "control-radiator-row-on-the-mapper"

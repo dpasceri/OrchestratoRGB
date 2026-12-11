@@ -19,10 +19,10 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {BUILD} = await import(new URL('case-build.js', assets));
-const SAMPLE = JSON.parse(readFileSync(new URL('sample-build.json', assets), 'utf8'));
+const SAMPLE = JSON.parse(readFileSync(new URL('../orchestratorgb/pc/sample-build.json', import.meta.url), 'utf8'));
 const FILES = readdirSync(assets).filter(name => name.endsWith('.js') && name !== 'case-build.js');
 
 // The page's files beside a build of the test's own: `said` is laid over the sample, part by
@@ -101,7 +101,7 @@ test('a build that says otherwise is which card the page stands in which slot', 
 });
 
 test('a card this page has no model of leaves its slot empty, and the page stands', async () => {
-  // The viewer checks every name (ledlab/build.py), so this is a page older than its viewer; `constructor` and
+  // The viewer checks every name (orchestratorgb/pc/build.py), so this is a page older than its viewer; `constructor` and
   // `__proto__` are names every object has, which are no card's.
   for (const model of ['a-card-of-2031', 'constructor', '__proto__', 'hasOwnProperty']) {
     const {load} = pageOf({cards: {'card-middle': model}});
@@ -168,7 +168,7 @@ test('a build that says otherwise is what the page calls its two PCs\' groups of
 });
 
 test('at the edges of what a build may say every place is still a number', async () => {
-  // The furthest a checked build goes (ledlab/build.py: DESK_REACH, TURN), each way.
+  // The furthest a checked build goes (orchestratorgb/pc/build.py: DESK_REACH, TURN), each way.
   for (const [reach, turn, length] of [[5000, 360, 0], [-5000, -360, 5000], [5000, -360, 5000], [0, 0, 0]]) {
     const {load} = pageOf({poses: {stand: [reach, -reach, turn], antenna: [-reach, reach, -turn], pad: [reach, reach, turn], mouse: [-reach, -reach, turn]},
       distances: {keyboard: length, eyes: length, 'second-pc': length}});

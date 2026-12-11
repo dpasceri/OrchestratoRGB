@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const second = await import(new URL('case-second-pc.js', assets));
 const {createSecondPC, secondPcStatus, SECOND_PC_POSE, SECOND_PC_INFO, SECOND_PC_EYES, SECOND_PC_CORNER, SECOND_PC_FRONT_CORNER, SECOND_PC_SIGHT,

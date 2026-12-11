@@ -3,11 +3,12 @@
 pyproject.toml names the packages and the data files each one carries. A file the
 code reads by path that is not named there is missing from an installed copy (the
 packaging goal: the same app on any machine), while the services here, which run
-from the checkout, never notice. That happened once: ledlab/case-antenna.js was
-served by the page but not packaged (fixed in 81a3e2b; one of the past bugs in
-tools/verify/review_eval). So every file under ledlab/ is either a module of a
-listed package, a data file a pattern of its package names, or in LEFT_OUT below
-with the reason it is not needed in a copy.
+from the checkout, never notice. That happened once: ledlab/case-antenna.js (now in
+orchestratorgb/page/) was served by the page but not packaged (fixed in 81a3e2b; one of the past bugs in
+tools/verify/review_eval). So every file under orchestratorgb/ is either a module of a
+listed package, a data file a pattern of its package names, a folder's note for people
+(its README.md, read nowhere), or in LEFT_OUT below with the reason it is not needed in a
+copy.
 """
 import fnmatch
 from pathlib import Path
@@ -15,13 +16,11 @@ import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-LEFT_OUT = {
-    'ledlab/README.md': 'notes for whoever works on the engine, read nowhere',
-}
+LEFT_OUT = {}
 
 
 def files():
-    for path in sorted((ROOT / 'ledlab').rglob('*')):
+    for path in sorted((ROOT / 'orchestratorgb').rglob('*')):
         if path.is_file() and '__pycache__' not in path.parts and path.suffix not in ('.pyc',):
             yield path.relative_to(ROOT).as_posix()
 
@@ -50,7 +49,7 @@ class Packaging(unittest.TestCase):
     def test_every_data_file_is_named_by_its_package(self):
         missing = []
         for path in files():
-            if path.endswith('.py') or path in LEFT_OUT:
+            if path.endswith('.py') or path in LEFT_OUT or path.endswith('/README.md'):
                 continue
             package, inside = self.owner(path)
             patterns = self.data.get(package, [])

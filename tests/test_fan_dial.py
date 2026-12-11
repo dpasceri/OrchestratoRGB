@@ -1,7 +1,7 @@
 """The fans' dial with its three ways (PC 1, PC 2, SYNC): SYNC's own rule in the numbers
-it keeps (ledlab/state.py) and a slave never told under the fans' floor, stepping the knob
-(ledlab/controls.py) past a way never touching a fan, and with no slave on the dial the knob
-and the screen's gauge (ledlab/gauges.py) as on a PC alone. No deck, no hub, no network: the
+it keeps (orchestratorgb/engine/state.py) and a slave never told under the fans' floor, stepping the knob
+(orchestratorgb/devices/deck/controls.py) past a way never touching a fan, and with no slave on the dial the knob
+and the screen's gauge (orchestratorgb/devices/deck/gauges.py) as on a PC alone. No deck, no hub, no network: the
 slave is a made-up yes or no."""
 import os
 import tempfile
@@ -9,9 +9,9 @@ import time
 import unittest
 from unittest import mock
 
-from ledlab import controls
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.devices.deck import controls
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 
 KNOB, PRESS = 1, ('enc', 1, True)
 
@@ -105,7 +105,7 @@ class GaugeTests(unittest.TestCase):
     def setUp(self):
         try:
             from PIL import Image
-            from ledlab import gauges
+            from orchestratorgb.devices.deck import gauges
         except ModuleNotFoundError as missing:      # Pillow alone: a fault of the gauges' own fails
             if (missing.name or '').split('.')[0] != 'PIL':
                 raise

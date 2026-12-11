@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from ledlab import board, case_strip, it8297
+from orchestratorgb.devices import board, case_strip, it8297
 
 wait = time.sleep                # the real one: the tests below silence the code's own pacing
 ALL = sum(1 << slot for slot in it8297.BOARD_SLOTS)

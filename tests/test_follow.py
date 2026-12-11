@@ -1,8 +1,8 @@
-"""What a slave shows from the master's settings (ledlab/follow.py): the same picture for
+"""What a slave shows from the master's settings (orchestratorgb/link/follow.py): the same picture for
 the same show time."""
 import unittest
 
-from ledlab import follow
+from orchestratorgb.link import follow
 
 
 def settings(theme='ember', theme_at=100.0, brightness=1.0, warp=False, colour=(0, 0, 0)):

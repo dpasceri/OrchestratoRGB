@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {counted} from './build_work.mjs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createCaseModel, paintCaseLighting, FRONT_LINE, caseSeeThrough, yLattice, Y_ROW, Y_MESHES, REAR_FAN_MOUNT, CASE_DIMENSIONS} = await import(new URL('case-model.js', assets));
 const fans = await import(new URL('case-fans.js', assets));

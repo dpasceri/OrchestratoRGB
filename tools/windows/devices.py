@@ -5,11 +5,11 @@
 
 No hub is touched and nothing is changed: it reads two files in this machine's own
 folder. What is plugged in is what the keeper found the last time it took the hubs
-(found.json, `ledlab/keeper.py`); where a device sits is this machine's map
-(`ledlab/machine.py`), which holds only what someone saw.
+(found.json, `orchestratorgb/engine/keeper.py`); where a device sits is this machine's map
+(`orchestratorgb/map/machine.py`), which holds only what someone saw.
 
 The list is what a photograph of the "all" picture is read against
-(`python -m ledlab.machine test all`). In that picture every device has a colour no other
+(`python -m orchestratorgb.map.machine test all`). In that picture every device has a colour no other
 has, at two fifths of its brightness; its first light is white and its second a dim
 white, so the photograph also says how the device is turned. The colour's word here is
 only a help for the eye: two neighbours in the list can look alike in a photograph, and
@@ -22,7 +22,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
-from ledlab import keeper, kinds, machine      # noqa: E402
+from orchestratorgb.engine import keeper
+from orchestratorgb.map import kinds, machine      # noqa: E402
 
 # Sixteen words round the colour wheel, a sixteenth of a turn apart, from red.
 WORDS = ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'spring green', 'turquoise', 'cyan', 'sky blue', 'blue',

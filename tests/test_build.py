@@ -1,4 +1,4 @@
-"""This PC's build (ledlab/build.py): how one PC is put together, read from the PC's own folder.
+"""This PC's build (orchestratorgb/pc/build.py): how one PC is put together, read from the PC's own folder.
 
 What is held here: the tables the program uses are made of the build it holds; a PC with no
 file has the sample; a file that is right gives what it says and the sample where it says
@@ -6,7 +6,7 @@ nothing; a file that is wrong anywhere gives the whole sample, never a mix, says
 raises; the limits of a number, of a label and of the file; what the command says, and that it
 touches nothing; that the file loads nothing of the app; that its folder is the one every other
 file of the PC's own is in; and that an app started on another folder reads that folder's build.
-The sample is whatever ledlab/sample-build.json holds (build.sample()): what its values are is
+The sample is whatever orchestratorgb/pc/sample-build.json holds (build.sample()): what its values are is
 no rule of anyone's.
 
 Every file written here is in a folder made for the test."""
@@ -20,7 +20,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ledlab import build
+from orchestratorgb.pc import build
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -58,8 +58,10 @@ class Folder(unittest.TestCase):
 class SampleTests(unittest.TestCase):
     def test_the_tables_are_made_of_the_build_this_program_holds(self):
         """Whatever this test's own PC says (in the checks' sandbox, nothing: the sample)."""
-        from ledlab import lighting_layout, looks, telemetry
-        from ledlab.state import State
+        from orchestratorgb.map import lighting_layout
+        from orchestratorgb.themes import looks
+        from orchestratorgb.engine import telemetry
+        from orchestratorgb.engine.state import State
         held = build.held()
         self.assertIs(build.get(), held.build)
         self.assertEqual(build.problems(), list(held.problems))
@@ -281,7 +283,8 @@ class FolderRuleTests(unittest.TestCase):
             return cls('made-up-home')
 
     def folders(self, system, **said):
-        from ledlab import pair, state
+        from orchestratorgb.link import pair
+        from orchestratorgb.engine import state
         with ExitStack() as stack:
             stack.enter_context(patch.dict(os.environ))
             for module in (build, state, pair):
@@ -322,7 +325,7 @@ class FolderRuleTests(unittest.TestCase):
 
 
 class CommandTests(Folder):
-    """python3 -m ledlab.build: what it says, and that it only reads."""
+    """python3 -m orchestratorgb.pc.build: what it says, and that it only reads."""
 
     def setUp(self):
         super().setUp()
@@ -355,7 +358,7 @@ class CommandTests(Folder):
             code, said = self.run_it(*words)
             self.assertEqual(code, 0)
             self.assertTrue(said[0].startswith(f'{self.file}: no file, which is fine: the sample build stands'), said[0])
-            self.assertIn('python3 -m ledlab.build sample', said[0])
+            self.assertIn('python3 -m orchestratorgb.pc.build sample', said[0])
             for line in shown:
                 self.assertIn(line, said)
             self.assertEqual(len(said), 1 + len(build.PARTS) + sum(len(names) for names in sample.values()))
@@ -395,7 +398,7 @@ class CommandTests(Folder):
     def test_any_other_word_gets_the_manual(self):
         code, said = self.run_it('write')
         self.assertEqual((code, said), (2, [build.__doc__.strip()]))
-        self.assertIn('python3 -m ledlab.build sample', said[0])
+        self.assertIn('python3 -m orchestratorgb.pc.build sample', said[0])
         self.assertIn('Data only', said[0])
 
     def test_it_says_nothing_of_what_else_the_folder_holds(self):
@@ -426,15 +429,15 @@ def fresh(code, *words, **env):
 class LoadTests(Folder):
     """What only a Python of its own can show: what loading brings with it, and which folder is read."""
 
-    # As `python3 -m ledlab WORDS --help` starts: the app's files are loaded and its command line read,
+    # As `python3 -m orchestratorgb WORDS --help` starts: the app's files are loaded and its command line read,
     # and it ends at its own help before anything is started. Then what the tables hold is said.
     STARTED = ('import json, runpy, sys\n'
-               "sys.argv = ['ledlab', *sys.argv[1:], '--help']\n"
+               "sys.argv = ['orchestratorgb', *sys.argv[1:], '--help']\n"
                'try:\n'
-               "    runpy.run_module('ledlab', run_name='__main__')\n"
+               "    runpy.run_module('orchestratorgb', run_name='__main__')\n"
                'except SystemExit:\n'
                '    pass\n'
-               'from ledlab import build, looks\n'
+               'from orchestratorgb.pc import build; from orchestratorgb.themes import looks\n'
                'held = build.held()\n'
                "print('\\n' + json.dumps([looks.PLACES['mouse'], str(held.path), held.own, list(held.problems)]))\n")
 
@@ -448,9 +451,9 @@ class LoadTests(Folder):
         return {'XDG_STATE_HOME': str(top), 'LOCALAPPDATA': str(top)}, top / ('rgb-hardware' if os.name == 'nt' else 'rgb')
 
     def test_the_file_loads_nothing_of_the_app(self):
-        said = fresh('import sys; import ledlab.build\n'
-                     'print(sorted(name for name in sys.modules if name.split(".")[0] == "ledlab"), ledlab.build._HELD)')
-        self.assertEqual(said, "['ledlab', 'ledlab.build'] None", 'and nothing is read before it is asked for')
+        said = fresh('import sys; import orchestratorgb.pc.build\n'
+                     'print(sorted(name for name in sys.modules if name.split(".")[0] == "orchestratorgb"), orchestratorgb.pc.build._HELD)')
+        self.assertEqual(said, "['orchestratorgb', 'orchestratorgb.pc', 'orchestratorgb.pc.build'] None", 'and nothing is read before it is asked for')
 
     def test_an_app_started_on_a_folder_reads_that_folders_build(self):
         own, _ = self.own_folder({'places': {'mouse': [4, 5, 6]}})

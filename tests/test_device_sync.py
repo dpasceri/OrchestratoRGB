@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from ledlab import deck as deckmod
+from orchestratorgb.devices.deck import deck as deckmod
 
 
 class FakeDeck(deckmod.Deck):

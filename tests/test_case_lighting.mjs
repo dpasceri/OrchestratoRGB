@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {counted} from './build_work.mjs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {decodeLighting, validLightingLayout, LiveConnection} = await import(new URL('case-live.js', assets));
 const {paintLights, stripReadout, lightWords, lightSwatch, listedLights} = await import(new URL('case-lights.js', assets));

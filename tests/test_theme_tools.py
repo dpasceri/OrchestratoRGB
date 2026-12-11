@@ -6,11 +6,11 @@ import math
 import unittest
 from pathlib import Path
 
-from ledlab.anims import DECK_KEYS, KeyPainter, deck_rgb, flash
-from ledlab.engine import Frame
+from orchestratorgb.themes.anims import DECK_KEYS, KeyPainter, deck_rgb, flash
+from orchestratorgb.engine.engine import Frame
 
 TWO_PI = 2 * math.pi
-LEDLAB = Path(__file__).resolve().parents[1] / 'ledlab'
+LEDLAB = Path(__file__).resolve().parents[1] / 'orchestratorgb'
 
 
 def light(colors):

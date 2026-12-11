@@ -2,7 +2,7 @@
 """The graphics cards' fans for Tornado Mode: the one program on this PC that moves
 them for the RGB app, and all it can do is make them blow, and stop.
 
-Tornado Mode (ledlab/tornado.py) puts every fan at its most, the graphics cards' too.
+Tornado Mode (orchestratorgb/devices/deck/tornado.py) puts every fan at its most, the graphics cards' too.
 The cards keep their fans to themselves: the only
 thing they let anyone set is the slowest their fans may turn (a floor, as a percent),
 and only root may set it. The app is not root and is not made root for this. It asks

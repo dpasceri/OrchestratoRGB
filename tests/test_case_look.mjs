@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {patchLights, splitTwoSided, meshCoverage, staticShadows, bakeOcclusion, occlusionState, applyOcclusion, updateOcclusion, AO_BOX,
   bakeSpill, updateSpill, spillOrder, groupSpill, SPILL_BOX, SPILL_CHANNELS, createFloorMirror, mirrorFloor, MIRROR_SHEEN, MIRROR_REACH} = await import(new URL('case-look.js', assets));

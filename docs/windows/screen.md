@@ -151,7 +151,7 @@ second. What follows here was read and told.
 
 ## Our pictures, tried
 
-Our own pictures go to the screen from `ledlab/coolerscreen.py`;
+Our own pictures go to the screen from `orchestratorgb/devices/coolerscreen.py`;
 [tools/windows/screen_try.py](../../tools/windows/screen_try.py) tries it,
 with a person looking at the cooler:
 
@@ -209,14 +209,14 @@ the master", has all of it. What bears on the screen:
   screen has not been seen.
 - Let go when the keeper stops following (its log: "the cooler's screen is
   let go as the master is no longer followed").
-- The still pictures are the three in `ledlab/cooler_screens`, one for each
+- The still pictures are the three `orchestratorgb/themes/<theme>/cooler_still.jpg`, one for each
   theme.
 
 ## Its moving pictures
 
 **The screen plays a moving picture for each theme**, frame by frame by the
 show time, so that it is at the same frame as any other screen that plays
-it. The frames are in `ledlab/cooler_screens/<theme>/`; the keeper shows the
+it. The frames are in `orchestratorgb/themes/<theme>/cooler_pictures/`; the keeper shows the
 one the show time names and looks twice a frame. [keeper.md](keeper.md),
 "The three themes' own looks in the keeper", has the whole of it. What bears on
 the screen:

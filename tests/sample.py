@@ -1,6 +1,6 @@
 """A made-up PC's own things, for the tests that need a PC to have them.
 
-What is one PC's own is never in the code (ledlab/config.py; docs/MULTI_MACHINE.md, "For
+What is one PC's own is never in the code (orchestratorgb/pc/config.py; docs/MULTI_MACHINE.md, "For
 anyone's PC"): a test that needs a PC with launcher keys says which, here.
 
 The checks' tools make up a PC of their own with the same launchers, parts and drawings

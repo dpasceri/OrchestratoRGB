@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from ledlab import deck_icons
+from orchestratorgb.devices.deck import deck_icons
 
 
 def loop(drawn):

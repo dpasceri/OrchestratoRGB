@@ -7,8 +7,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from ledlab.display_link import connected_displays, lit, read_screen
-from ledlab.pci_cards import IDS
+from orchestratorgb.pc.display_link import connected_displays, lit, read_screen
+from orchestratorgb.pc.pci_cards import IDS
 
 REPO = Path(__file__).resolve().parent.parent
 MODES = ('5120x2160', '3440x1440', '5120x2160')

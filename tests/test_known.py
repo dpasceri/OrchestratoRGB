@@ -1,4 +1,4 @@
-"""ledlab/known.py: the list of every device the project knows by name, added or not yet.
+"""orchestratorgb/devices/known.py: the list of every device the project knows by name, added or not yet.
 
 What is held here: a row that is added names parts the shelf has (parts.py), each once, and a
 row that is not added yet names none and says the folder it can be read in. Nothing is read of
@@ -6,7 +6,7 @@ any PC: the list is a module."""
 import re
 import unittest
 
-from ledlab import known, parts
+from orchestratorgb.devices import known, parts
 
 USB = re.compile(r'[0-9a-f]{4}:[0-9a-f]{4}')
 FOLDER = re.compile(r'[A-Za-z0-9]+')

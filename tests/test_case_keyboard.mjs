@@ -10,7 +10,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync, readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createCaseKeyboard, paintCaseKeyboard, setKeyboardCable, keyboardStatus, pressKeyboardDeck, KEYBOARD_DIMENSIONS, KEYBOARD_USB, KEYBOARD_POSE, KEYBOARD_INFO,
   KEYBOARD_KEYS, KEYBOARD_BAR, KEYBOARD_PRINT, KEYBOARD_PLUG_REACH} = await import(new URL('case-keyboard.js', assets));
@@ -28,10 +28,10 @@ const {decodeLighting} = await import(new URL('case-live.js', assets));
 // exactly the colour of the slot it was painted from.
 const FIXTURE = JSON.parse(execFileSync('python3', ['-c', `
 import json
-from ledlab import galleon
-from ledlab.lighting_layout import layout
-from ledlab.state import LIGHTS
-from ledlab.viewer_stream import lighting_frame
+from orchestratorgb.devices import galleon
+from orchestratorgb.map.lighting_layout import layout
+from orchestratorgb.engine.state import LIGHTS
+from orchestratorgb.page.viewer_stream import lighting_frame
 lights = tuple(LIGHTS.items()); value = layout(lights)
 lighting = {device: {'led_count': count, 'observed': {'status': 'ok', 'rendered_colors':
     [[i % 120 + 4, i * 7 % 117 + 4, i * 13 % 113 + 4] for i in range(count)]}} for device, count in lights}

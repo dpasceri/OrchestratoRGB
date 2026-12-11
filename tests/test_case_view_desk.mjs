@@ -1,4 +1,4 @@
-// The page's own script (ledlab/case-view.js) builds what a PC has and nothing else. It is
+// The page's own script (orchestratorgb/page/case-view.js) builds what a PC has and nothing else. It is
 // run here whole, headless (tests/case_page.mjs: its own lines and its real modules on a
 // made-up page): for every drawing by itself, each page then sent every event of the stream,
 // drawn, tapped all over and its tabs pressed, so that a thing that does not stand is never
@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { openPage, ranPage, lightingOf, FANS, SAVED_FANS } from './case_page.mjs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const {DRAWS} = await import(new URL('case-desk.js', assets));
 const html = readFileSync(new URL('case-view.html', assets), 'utf8');
 const PARTS = ['twelve-fans', 'keyboard', 'deck', 'mouse', 'case-strip', 'ram', 'headset-stand', 'mousepad', 'board', 'power-supply', 'card-fans'];
@@ -98,7 +98,7 @@ const page = async (draws, parts = PARTS, more = {}) => ranPage({desk: {parts, d
 
 test('each drawing stands by its own name alone, and the page it makes takes everything the stream sends', async () => {
   for (const name of DRAWS) {
-    // what a drawing stands in stands with it, as the viewer always says them (ledlab/drawings.py)
+    // what a drawing stands in stands with it, as the viewer always says them (orchestratorgb/page/drawings.py)
     const needs = {board: ['frame-5000d'], memory: ['frame-5000d', 'board'], processor: ['frame-5000d', 'board'], 'card-top': ['frame-5000d', 'board'],
       'card-middle': ['frame-5000d', 'board'], 'card-bottom': ['frame-5000d', 'board'], 'power-supply': ['frame-5000d'], 'palm-rest': ['keyboard']}[name] ?? [];
     const one = await page([...needs, name], PARTS);

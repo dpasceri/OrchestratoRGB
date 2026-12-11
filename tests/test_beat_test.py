@@ -13,7 +13,9 @@ import tempfile
 import time
 import unittest
 
-from ledlab import beat, beatlink, keeper, linkhub, pair
+from orchestratorgb.link import beat, beatlink, pair
+from orchestratorgb.engine import keeper
+from orchestratorgb.devices import linkhub
 from test_linkhub import COLOUR_PACKET, hub_at, made_up_plain_a, made_up_plain_b, timed
 
 PATH = Path(__file__).resolve().parents[1] / 'tools' / 'windows' / 'beat_test.py'

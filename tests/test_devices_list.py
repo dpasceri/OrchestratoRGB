@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-from ledlab import keeper
+from orchestratorgb.engine import keeper
 from test_keeper import Clock, SERIAL_A, SERIAL_B, degrees
 from test_linkhub import PLAIN_A, PLAIN_A_SPEEDS, MadeUpHub, made_up_plain_b
 

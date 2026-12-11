@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createSecondScreen, sheetFits, sheetCell, cellWindow, SCREEN_GAIN, SHEETS_KEPT} = await import(new URL('case-second-screen.js', assets));
 const {LiveConnection} = await import(new URL('case-live.js', assets));

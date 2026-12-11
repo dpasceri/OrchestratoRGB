@@ -1,4 +1,4 @@
-"""The viewer (ledlab/fan_map.py) and the page it serves, without the live hardware.
+"""The viewer (orchestratorgb/page/fan_map.py) and the page it serves, without the live hardware.
 
 Nothing writes to the hardware or to a file through the viewer but the saved layout (checked,
 and kept as it was when an edit is not right) and the monitor's remembered socket in the state
@@ -23,11 +23,14 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from ledlab.fan_map import ASSETS, Server, case_strip_snapshot, engine_lights, motion_snapshot
-from ledlab import api, build, fan_map, lighting_layout
-from ledlab.lighting_layout import describe, layout, lit_ram, memory_snapshot, ram_modules
-from ledlab.state import LIGHTS, STATE_DIR
-from ledlab.linkmap import STRAND_ORDER
+from orchestratorgb.page.fan_map import ASSETS, Server, case_strip_snapshot, engine_lights, motion_snapshot
+from orchestratorgb.engine import api
+from orchestratorgb.page import fan_map
+from orchestratorgb.pc import build
+from orchestratorgb.map import lighting_layout
+from orchestratorgb.map.lighting_layout import describe, layout, lit_ram, memory_snapshot, ram_modules
+from orchestratorgb.engine.state import LIGHTS, STATE_DIR
+from orchestratorgb.map.linkmap import STRAND_ORDER
 
 
 class LayoutHTTPTests(unittest.TestCase):
@@ -58,7 +61,7 @@ class LayoutHTTPTests(unittest.TestCase):
 
     def test_layout_round_trip_is_separate_from_hardware(self):
         self.assertEqual(self.request(), (200, b'null'))
-        with patch('ledlab.fan_map.urlopen', side_effect=AssertionError('No hardware request allowed')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('No hardware request allowed')):
             self.assertEqual(self.request('PUT', value=self.layout)[0], 200)
             self.assertEqual(json.loads(self.request()[1]), self.layout)
         self.assertEqual(json.loads(self.path.read_text(encoding='utf-8')), self.layout)
@@ -125,7 +128,7 @@ class LayoutHTTPTests(unittest.TestCase):
             sent.append(request.full_url)
             return Answer(b'{"ok":true}')
         own = b'Origin: http://127.0.0.1:%d\r\n' % self.server.server_port      # the mapper's door: this viewer's own page
-        with patch('ledlab.fan_map.urlopen', side_effect=app):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=app):
             for path, body, more, to in ((b'/api/press', b'{"key":"warp:red"}', b'', '/v1/deck/press'),
                                          (b'/api/map', b'{"machine":"1","order":"forget","device":"AB12-3"}', own, '/v1/machines/order')):
                 sent.clear()
@@ -259,7 +262,7 @@ class LightingLayoutTests(unittest.TestCase):
 class CasePageTests(unittest.TestCase):
     """The case page Home Assistant shows: a loader before any script, every
     module it loads served and preloaded, and only the lighting events read."""
-    root = Path(__file__).resolve().parent.parent / 'ledlab'
+    root = Path(__file__).resolve().parent.parent / 'orchestratorgb' / 'page'
 
     def test_the_page_paints_a_loader_before_any_script(self):
         page = (self.root / 'case-view.html').read_text(encoding='utf-8')
@@ -333,8 +336,8 @@ class CasePageTests(unittest.TestCase):
 
 class BuildModuleTests(unittest.TestCase):
     """GET /assets/case-build.js: this PC's build as a module for the page, which the page's files import
-    as ./case-build.js. The viewer writes it from the checked build (ledlab/build.py) and from nothing
-    else, and answers it as it answers the page's files. The file of that name in ledlab/ is the sample
+    as ./case-build.js. The viewer writes it from the checked build (orchestratorgb/pc/build.py) and from nothing
+    else, and answers it as it answers the page's files. The file of that name in orchestratorgb/ is the sample
     build written the same way, and is never what is answered."""
     ADDRESS = '/assets/case-build.js'
     FILE = Path(fan_map.__file__).parent / 'case-build.js'
@@ -388,10 +391,10 @@ class BuildModuleTests(unittest.TestCase):
         self.assertEqual(self.get('/assets/build.js')[0], 404)       # the name it had before the page's files read it
 
     def test_the_file_of_its_name_is_the_sample_build_written_the_same_way(self):
-        """ledlab/case-build.js: what the tests that load the page's files from the folder import, and what a
+        """orchestratorgb/page/case-build.js: what the tests that load the page's files from the folder import, and what a
         reader of the code finds. It is what build_module writes of the sample, byte for byte, so a sample
-        that changes without it (or the other way round) fails here: python3 -c "from ledlab import build,
-        fan_map; open('ledlab/case-build.js', 'wb').write(fan_map.build_module(build.sample()).encode('ascii'))"
+        that changes without it (or the other way round) fails here: python3 -c "from orchestratorgb.pc import build;
+        from orchestratorgb.page import fan_map; open('orchestratorgb/page/case-build.js', 'wb').write(fan_map.build_module(build.sample()).encode('ascii'))"
         writes it again."""
         self.assertEqual(self.FILE.read_bytes(), fan_map.build_module(build.sample()).encode('ascii'))
         self.assertEqual(self.said(self.FILE.read_text(encoding='ascii')), self.plain(build.sample()))

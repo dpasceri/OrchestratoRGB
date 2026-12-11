@@ -18,8 +18,8 @@ import {readFileSync} from 'node:fs';
 import {registerHooks} from 'node:module';
 import {fileURLToPath} from 'node:url';
 
-const ledlab = new URL('../ledlab/', import.meta.url), root = fileURLToPath(new URL('..', import.meta.url));
-const threeFile = new URL('vendor/three/three.module.min.js', ledlab).href;
+const orchestratorgb = new URL('../orchestratorgb/page/', import.meta.url), root = fileURLToPath(new URL('..', import.meta.url));
+const threeFile = new URL('vendor/three/three.module.min.js', orchestratorgb).href;
 const T = await import(threeFile);
 // The page's `three` as its import map names it, with a renderer that draws nothing (there is no
 // WebGL here): a frame brings every object's place up to date, as a drawn frame does, and that is
@@ -34,7 +34,7 @@ export class WebGLRenderer {
 }`);
 registerHooks({resolve(specifier, context, next) {
   if (specifier === 'three') return {url: three, shortCircuit: true};
-  if (specifier === './three/OrbitControls.js') return {url: new URL('vendor/three/OrbitControls.js', ledlab).href, shortCircuit: true};
+  if (specifier === './three/OrbitControls.js') return {url: new URL('vendor/three/OrbitControls.js', orchestratorgb).href, shortCircuit: true};
   return next(specifier, context);
 }});
 
@@ -74,7 +74,8 @@ function viewerAnswer(entries, {kind = '7000d', places = null, own = undefined, 
     map: own.found === null ? null : {case: own.kind ?? 'plain', test: '', test_device: '', age: 0.0, devices: told(own.found ?? OWN_FOUND, own.entries ?? {})}} : null;
   return JSON.parse(execFileSync('python3', ['-c', `
 import json, sys, types
-from ledlab import fan_map, kinds
+from orchestratorgb.page import fan_map
+from orchestratorgb.map import kinds
 told = json.loads(sys.argv[1])
 if told['places'] is not None:
     kinds.CASES[told['kind']] = {name: kinds.Place(tuple(at), tuple(out)) for name, (at, out) in told['places'].items()}
@@ -135,7 +136,7 @@ async function openPage(answer) {
     asked = true;
     return {json: async () => said};
   };
-  await import(new URL('machine-map.js', ledlab).href + `?page=${++opened}`);
+  await import(new URL('machine-map.js', orchestratorgb).href + `?page=${++opened}`);
   await new Promise(done => setImmediate(done));          // its first look, answered: shown
   const page = globalThis.__map, frame = globalThis.mapperPage.frame;
   const view = name => {views.find(button => button.dataset.view === name).dispatch('click'); frame();};
@@ -240,7 +241,7 @@ const OWN_FANS = {'C0DE-1': ['front-2', 'out', 135, 'outer'], 'C0DE-2': ['top-1'
 // Every order the page sent is one the contract takes as it is (map_order.parse, as the viewer reads it).
 const contractTakes = orders => JSON.parse(execFileSync('python3', ['-c', `
 import json, sys
-from ledlab import map_order
+from orchestratorgb.link import map_order
 print(json.dumps([map_order.parse(json.dumps(order).encode(), own=True) == order for order in json.loads(sys.argv[1])]))
 `, JSON.stringify(orders)], {cwd: root, encoding: 'utf8'}));
 const press = (page, id) => {page.byId(id).dispatch('click'); return page.sent.splice(0);};
@@ -322,7 +323,7 @@ test('what stands between a person and this PC\'s map is said in the page\'s sta
   assert.deepEqual((await status(viewerAnswer({}, {own: {kind: 'plain', live: false}, slave: false}))).slice(1), ['The lighting app does not hold this PC\'s fan hub right now.', 'bad', 5]);
   const caseless = await openPage(viewerAnswer({}, {own: {kind: ''}, slave: false}));
   assert.deepEqual([caseless.byId('status').textContent, caseDrawn(caseless), caseless.byId('devices').children.length],
-    ['This PC\'s map does not say which case it is in. Say it on this PC first: python3 -m ledlab.machine case NAME.', [], 5]);
+    ['This PC\'s map does not say which case it is in. Say it on this PC first: python3 -m orchestratorgb.map.machine case NAME.', [], 5]);
   assert.deepEqual(caseless.choose('C0DE-1'), [{machine: 'own', order: 'test', picture: 'split', device: 'C0DE-1', minutes: 10}], 'a device can still be lit alone');
   // The app does not say, and a slave is paired: the slave is mapped, as on any master.
   assert.deepEqual((await status(viewerAnswer({}, {own: null}))).slice(0, 2), ['Map the other PC\'s lights', 'The other PC is on the line: 0 of 8 placed.']);
@@ -334,7 +335,7 @@ test('what stands between a person and this PC\'s map is said in the page\'s sta
   assert.equal(plain.doc.title, 'Map the other PC\'s lights');
   assert.deepEqual(plain.choose('BEEF-3'), [{machine: '1', order: 'test', picture: 'split', device: 'BEEF-3', minutes: 10}]);
   // ... and those words are the ones the page's own file has, so a page whose script has not run yet says the same.
-  const html = readFileSync(new URL('machine-map.html', ledlab), 'utf8');
+  const html = readFileSync(new URL('machine-map.html', orchestratorgb), 'utf8');
   for (const words of ['<h1 id="heading">Map the other PC\'s lights</h1>', '<span id="steps-pc">the other PC</span>', '<h2 id="has">What the other PC has</h2>',
     '<title>Map the other PC\'s lights</title>', '<span id="machines" class="group" hidden']) assert.ok(html.includes(words), words);
   const none = await openPage({machines: []});

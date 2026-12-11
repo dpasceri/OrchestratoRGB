@@ -1,4 +1,4 @@
-"""The master's side in the app (ledlab/leading.py): its settings on the beat to every
+"""The master's side in the app (orchestratorgb/link/leading.py): its settings on the beat to every
 slave it is paired with, on this machine alone (127.0.0.1)."""
 import json
 import logging
@@ -10,7 +10,8 @@ import time
 import types
 import unittest
 
-from ledlab import beat, beatlink, leading, machine, pair, role
+from orchestratorgb.link import beat, beatlink, leading, pair, role
+from orchestratorgb.map import machine
 
 
 class SettingsTests(unittest.TestCase):
@@ -296,7 +297,7 @@ class RunTests(unittest.TestCase):
     # -- what a slave makes of the beat --------------------------------------------------------
 
     def test_what_a_slave_makes_of_the_beat_is_kept_here_as_the_slave_keeps_it(self):
-        from ledlab import follow
+        from orchestratorgb.link import follow
         role.write('master', self.folder.name)
         self.pair_with(self.key)
         slaves = leading.Slaves()

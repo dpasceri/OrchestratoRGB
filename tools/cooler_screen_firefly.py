@@ -2,12 +2,12 @@
 """Draws the firefly theme's pictures for the cooler's round screen: the wallpaper's moon, and
 what crosses it: the lights' own clouds and veils, wisps of thin cloud, shooting stars.
 
-    python3 tools/cooler_screen_firefly.py                  writes ledlab/cooler_screens/firefly/ (000.jpg ...,
-                                                            loop.json) and ledlab/cooler_screens/firefly.jpg
-    python3 tools/cooler_screen_firefly.py --out DIR        writes them under DIR instead (DIR/firefly/..., DIR/firefly.jpg)
+    python3 tools/cooler_screen_firefly.py                  writes orchestratorgb/themes/firefly/cooler_pictures/ (000.jpg ...,
+                                                            loop.json) and orchestratorgb/themes/firefly/cooler_still.jpg
+    python3 tools/cooler_screen_firefly.py --out DIR        writes them under DIR instead (DIR/firefly/cooler_pictures/..., DIR/firefly/cooler_still.jpg)
     python3 tools/cooler_screen_firefly.py --sheets DIR     and the sheets to judge them by (round, at 480 and 60 dots)
 
-The moon IS the wallpaper's: the firefly scene's own code builds it (scenes/firefly:
+The moon IS the wallpaper's: the firefly scene's own code builds it (themes/firefly/screensaver:
 its `_moon`, its
 moon_relief.frag and moon_light.frag, its knobs MOON_LIT, MOON_FACE, SUN_DIR, MOON_RELIEF,
 MOON_LOMMEL and the bake's size MOON_BAKE), run here as the scene runs it; the face is then
@@ -23,7 +23,7 @@ veils in which the moon swims in its own glow; small thin wisps; shooting stars;
 opening, the moon brightening with the lights as the night falls on the tower. A cloud's thin
 parts glow with the wallpaper's own haze light (scene.frag's lobe round the crescent).
 
-Which picture is what is ledlab/rig_firefly_screen.py's table (CLIPS): this tool draws what it
+Which picture is what is orchestratorgb/themes/firefly/cooler_screen.py's table (CLIPS): this tool draws what it
 says, and the player picks from it by the same table.
 
 It draws on the monitor's own card in its turn (screensaver.tools.take_card, waiting while the
@@ -47,16 +47,18 @@ if str(ROOT) not in sys.path:
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter      # noqa: E402
 
-from ledlab import coolerscreen, kinds, rig_firefly, rig_firefly_screen as table    # noqa: E402
-from ledlab.follow import FADE, ROLL                         # noqa: E402
-from ledlab.looks import smoothstep                         # noqa: E402
-from ledlab.screensaver import gl as G, tools                 # noqa: E402
-from ledlab.screensaver.engine import PREVIEW_HEADROOM       # noqa: E402
-from ledlab.screensaver.scenes import firefly as scene        # noqa: E402
+from orchestratorgb.devices import coolerscreen
+from orchestratorgb.themes.firefly import look as rig_firefly, cooler_screen as table
+from orchestratorgb.map import kinds    # noqa: E402
+from orchestratorgb.link.follow import FADE, ROLL                         # noqa: E402
+from orchestratorgb.themes.looks import smoothstep                         # noqa: E402
+from orchestratorgb.screensaver import gl as G, tools                 # noqa: E402
+from orchestratorgb.screensaver.engine import PREVIEW_HEADROOM       # noqa: E402
+from orchestratorgb.themes.firefly import screensaver as scene        # noqa: E402
 
 SCENE_DIR = os.path.dirname(os.path.abspath(scene.__file__))
 OWN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cooler_screen_firefly')
-PICTURES = ROOT / 'ledlab' / 'cooler_screens'
+PICTURES = ROOT / 'orchestratorgb' / 'themes'
 
 SIZE = 480                  # the screen's dots across
 DRAWN = 2 * SIZE            # drawn at twice that and brought down (finish.frag)
@@ -246,13 +248,13 @@ MOST_BYTES, MOST_A_SECOND, MOST_FOLDER = 40_000, 380_000, 8_000_000     # a pict
 
 
 def write(made, out):
-    """The pictures into out/firefly/ (NNN.jpg, loop.json) and out/firefly.jpg; anything else of a
+    """The pictures into out/firefly/cooler_pictures/ (NNN.jpg, loop.json) and out/firefly/cooler_still.jpg; anything else of a
     former run there is taken away, so the row is whole. Pictures past the screen's budgets (the
     screen's USB hub carries the fans as well) are refused before anything is written."""
     sizes = [len(data) for _clip, _k, data in made]
     if max(sizes) > MOST_BYTES or table.RATE * sum(sizes) / len(sizes) > MOST_A_SECOND or sum(sizes) > MOST_FOLDER:
         raise RuntimeError(f'past the budgets: {budget(made)}')
-    folder = Path(out) / 'firefly'
+    folder = Path(out) / 'firefly' / 'cooler_pictures'
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob('*.jpg'):
         old.unlink()
@@ -260,7 +262,7 @@ def write(made, out):
         coolerscreen.packets(data)                                  # (the screen takes it, or this stops here)
         (folder / f'{number:03d}.jpg').write_bytes(data)
     (folder / 'loop.json').write_text(json.dumps({'frames_a_second': table.RATE}) + '\n', encoding='utf-8')
-    (Path(out) / 'firefly.jpg').write_bytes(made[table.REST][2])
+    (Path(out) / 'firefly' / 'cooler_still.jpg').write_bytes(made[table.REST][2])
 
 
 def budget(made):
@@ -448,7 +450,7 @@ def sheets(made, folder, say=print):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--out', default=str(PICTURES), help='the folder that stands for ledlab/cooler_screens')
+    parser.add_argument('--out', default=str(PICTURES), help='the folder that stands for orchestratorgb/themes')
     parser.add_argument('--quality', type=int, default=QUALITY)
     parser.add_argument('--sheets', help='also write the sheets to judge the pictures by into this folder')
     args = parser.parse_args(argv)

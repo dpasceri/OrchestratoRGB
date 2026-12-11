@@ -24,7 +24,7 @@ its edge. That is a guess.
 
 Learned from OpenRGB's source (`MSIMotherboard185Controller`, `THANKS.md`);
 this project does not run OpenRGB. Our own code is
-[ledlab/boardlight.py](../../ledlab/boardlight.py).
+[orchestratorgb/devices/boardlight.py](../../orchestratorgb/devices/boardlight.py).
 
 - The controller holds one page of 185 bytes: its number (0x52), then ten or
   eleven bytes for each thing it can light, then one last byte. The things are
@@ -81,7 +81,7 @@ follows. A page read before anything was sent suggests its own rainbow.
 
 ## In the keeper
 
-In `ledlab/keeper.py` (`the_board`, `board_feed`, `BOARD_EVERY`), as the
+In `orchestratorgb/engine/keeper.py` (`the_board`, `board_feed`, `BOARD_EVERY`), as the
 graphics card's lights are ([card.md](card.md), "In the keeper"), with these
 differences:
 

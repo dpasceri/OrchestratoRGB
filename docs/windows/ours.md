@@ -1,6 +1,6 @@
 # Windows: ours, measured and set beside iCUE
 
-**What "ours" is here.** Our own file for the hubs (`ledlab/linkhub.py`)
+**What "ours" is here.** Our own file for the hubs (`orchestratorgb/devices/linkhub.py`)
 driving the hubs through `tools/windows/hub_drive.py`: a moving test
 picture (a wheel of colours going round each hub's lights), the speeds and
 temperatures asked once a second as iCUE asks them, the pump at 70 percent
@@ -44,7 +44,7 @@ What it showed on one PC's two hubs:
 
 A reading of the speeds and the temperatures is eight questions to a hub.
 Asked in a row, no frame goes out meanwhile, and the lights wait about 50
-ms once a second. So the hub file (`ledlab/linkhub.py`, `Hub.reading()`)
+ms once a second. So the hub file (`orchestratorgb/devices/linkhub.py`, `Hub.reading()`)
 puts one question behind each frame, never two (held by tests on the
 made-up hubs); `frame_test.py --at-once` reads the old way, to compare. On
 one PC's two hubs:
@@ -101,7 +101,7 @@ A slave's listener can be run by itself, to hear the master's beat and
 count it. It sends nothing to a hub:
 
 ```
-.venv\Scripts\python.exe -u -m ledlab.beatlink listen --key %LOCALAPPDATA%\rgb-hardware\beat.key --bind <this PC's wired address> --leader <the master's address> --seconds 420
+.venv\Scripts\python.exe -u -m orchestratorgb.link.beatlink listen --key %LOCALAPPDATA%\rgb-hardware\beat.key --bind <this PC's wired address> --leader <the master's address> --seconds 420
 ```
 
 The key is the one the pairing made: the program reads it, the agent
@@ -114,7 +114,7 @@ the last settings: theme beads (chosen at show time 27451590.000), brightness 0.
 callers refused: none; lines ended: the leader hung up (2)
 ```
 
-What the numbers count and do not, read in `ledlab/beatlink.py`:
+What the numbers count and do not, read in `orchestratorgb/link/beatlink.py`:
 
 - The master sends a beat every 0.250 s.
 - "Missed" and "the longest wait" are counted inside a line and begin anew
@@ -204,7 +204,7 @@ slave's own address. The tool takes that as `role.be_slave` does, from
 
 The program that holds a PC's hubs, the keeper, also listens for the
 master's beat, and from the first beat on it shows what the master plays:
-`ledlab/follow.py`'s plain picture of the master's theme, drawn from the
+`orchestratorgb/link/follow.py`'s plain picture of the master's theme, drawn from the
 show time, each hub its own row of lights. How the keeper does it, what it
 does when there is no beat, and how it was proven on the made-up hubs
 first, is in [keeper.md](keeper.md), "Following the master".
@@ -230,7 +230,7 @@ first, is in [keeper.md](keeper.md), "Following the master".
   ([HARDWARE.md](../HARDWARE.md): "the fan's own controller flashes its LEDs
   in step with its blades"): per fan a mode, a speed and single or double
   blades, written to the hub's file `0x37` and applied
-  ([TIMEWARP.md](../TIMEWARP.md)); the bytes are in `ledlab/linkhub.py`,
+  ([TIMEWARP.md](../TIMEWARP.md)); the bytes are in `orchestratorgb/devices/linkhub.py`,
   `set_warp`. The light of a fan in Time Warp must not change at all, and
   such a fan looks about a fifth as bright.
 

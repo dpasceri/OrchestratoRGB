@@ -2,10 +2,10 @@
 
     .venv\\Scripts\\python.exe tools\\windows\\fan_speeds_measure.py --out measured.json
 
-**The keeper must be stopped first** (`python -m ledlab.keeper --stop`): a hub that
+**The keeper must be stopped first** (`python -m orchestratorgb.engine.keeper --stop`): a hub that
 another program drives is refused here, as everywhere. It is loud for a few minutes.
 
-Both hubs are taken with the hub file (`ledlab/linkhub.py`), the pump at `--pump`
+Both hubs are taken with the hub file (`orchestratorgb/devices/linkhub.py`), the pump at `--pump`
 percent first (70, as the keeper has it), a still soft white on every light. Then every
 fan of both hubs is told one percent after another (`--percents`), `--seconds` at each.
 Once a second each hub is asked its speeds and its temperatures. A fan's speed at a
@@ -18,7 +18,7 @@ on Ctrl-C. The floors are the hub file's own and cannot be switched off here: no
 under 20 percent, no pump under 50.
 
 What it prints: each fan's speed at each percent, and the mean for each kind and size.
-A fan's kind is what its hub says it is (`ledlab/kinds.py`); its size is 120 unless
+A fan's kind is what its hub says it is (`orchestratorgb/map/kinds.py`); its size is 120 unless
 `--size NAME=140` says otherwise (the hubs do not tell a 140 from a 120).
 """
 import argparse
@@ -29,7 +29,8 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository, for the hub file
-from ledlab import kinds, linkhub, machine      # noqa: E402
+from orchestratorgb.map import kinds, machine
+from orchestratorgb.devices import linkhub      # noqa: E402
 
 SOFT_WHITE = (128, 112, 96)     # the keeper's still colour
 NO_COOLANT = 10.0               # seconds without a coolant reading before the run ends

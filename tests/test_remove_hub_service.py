@@ -179,7 +179,7 @@ class TheScriptItself(unittest.TestCase):
         self.assertEqual(self.text.count('$RGB_ROOT'), 4)
 
     def test_it_touches_nothing_of_the_app(self):
-        for word in ('rgb-app', 'rgb-viewer', 'systemctl --user', 'ledlab'):
+        for word in ('rgb-app', 'rgb-viewer', 'systemctl --user', 'orchestratorgb'):
             self.assertNotIn(word, '\n'.join(self.code))
 
 

@@ -23,7 +23,7 @@ speed (slow, medium, fast); single or double blades.
 
 ## Using it in a theme
 
-A scene asks every frame, like a color (`ledlab/timewarp.py`, `Frame.warp`):
+A scene asks every frame, like a color (`orchestratorgb/engine/timewarp.py`, `Frame.warp`):
 
 ```python
 frame.warp[18] = timewarp.frozen()
@@ -91,7 +91,7 @@ On the fans, by the limits below:
   is let go as by off, and the new theme's is taken once the switch is over;
 - a fan the owner lights another way through the API is left alone.
 
-The layout and colours are `ledlab/warp_menu.py`, the pictures `warp_keys.py`, the
+The layout and colours are `orchestratorgb/devices/deck/warp_menu.py`, the pictures `warp_keys.py`, the
 page and its keys `warp_page.py`, the fans `fanhold.py` (`engine.run` applies it
 after the scene and a switch and before a fan's own setting, and `warp_asked` keeps
 its fans in through a switch). `tests/test_fanhold.py` holds that a new place
@@ -139,7 +139,7 @@ after the press and the RAM 0.50 to 0.56 s, where the fans' fade is over at 0.5;
 colour pressed while one is held, or from the theme's picture, both within 0.2 s; Off,
 the RAM back on its pair about 1.1 s after the press, the fans at 1.0.
 
-`ledlab/warp_match.py` is all of it: `chosen` reads the choice from what the engine
+`orchestratorgb/engine/warp_match.py` is all of it: `chosen` reads the choice from what the engine
 says it plays (`telemetry.playing`, once a frame), and a `Tint` in each worker follows
 it (`ram.RamOutput`, `case_strip.board_wanted`). The board decides a step 0.15 s ahead
 and the RAM paints its tint 0.1 s ahead, about what each takes to show a change

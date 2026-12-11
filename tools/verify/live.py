@@ -64,6 +64,7 @@ try:
     import stamp
 except ImportError:          # the stamps are not there: the run says so
     stamp = None
+import layout as app_files    # where a file of the app is, in a tree laid out either way
 
 APP = 'http://127.0.0.1:27600'
 VIEWER = ('127.0.0.1', 27602)
@@ -72,8 +73,18 @@ SAVER_UNIT = 'rgb-screensaver'
 CHECKOUT = Path(__file__).resolve().parents[2]      # this checkout: where the services run from, when systemd does not say
 SHOW = ('Id', 'ActiveState', 'SubState', 'ActiveEnterTimestamp', 'MainPID', 'NRestarts',
         'InvocationID', 'WorkingDirectory', 'ExecStart')
-ENTRY_MODULES = ('ledlab.app', 'ledlab.fan_map')    # what the two services load first
-LOADED = ('ledlab/',)   # what the two services load from the checkout, and all the live stamp vouches for (its scope)
+ENTRY = ('app', 'fan_map')     # what the two services load first, by their names before the app's code had folders
+
+
+def entry_modules(checkout):
+    """The dotted names of the two services' first modules in the checkout (app_files.module)."""
+    return tuple(app_files.module(checkout, name) or f'{app_files.package(checkout) or "ledlab"}.{name}' for name in ENTRY)
+
+
+def loaded_part(checkout):
+    """What the two services load from the checkout, and all the live stamp vouches for (its scope):
+    the app's folder."""
+    return (f'{app_files.package(checkout) or "ledlab"}/',)
 
 SAMPLE_S = 4.0          # how long the engine and the viewer's stream are watched
 PACED_FPS = 95          # the fans' rate (docs/HARDWARE.md, "Ownership and timing");
@@ -603,7 +614,7 @@ def judge_journal(unit, lines, now=None):
                 line = lines[k][1]
                 k += 1
                 if line.startswith((' ', '\t')):
-                    found = re.match(r'\s*File "(.*?/(ledlab/[^"]+))", line (\d+)', line)
+                    found = re.match(r'\s*File "(.*?/((?:ledlab|orchestratorgb)/[^"]+))", line (\d+)', line)
                     if found:
                         place = f'{found.group(2)}, line {found.group(3)}'
                     continue
@@ -868,13 +879,14 @@ def look_at_code(pc, checkout, python, changed):
 
     def listed(paths):
         return ', '.join(paths[:6]) + (f' and {len(paths) - 6} more' if len(paths) > 6 else '')
-    loaded = [path for _, path in changed if path.startswith('ledlab/')]
-    others = [path for _, path in changed if not path.startswith('ledlab/')]
+    part = loaded_part(checkout)
+    loaded = [path for _, path in changed if path.startswith(part)]
+    others = [path for _, path in changed if not path.startswith(part)]
     if loaded:
-        said.append(f'uncommitted in {checkout}/ledlab, which the restart loads: {listed(loaded)}')
+        said.append(f'uncommitted in {checkout}/{app_files.package(checkout) or "ledlab"}, which the restart loads: {listed(loaded)}')
     if others:
         said.append(f'uncommitted elsewhere in {checkout}, which the services do not load: {listed(others)}')
-    code = [(status, path) for status, path in changed if path.startswith('ledlab/') and path.endswith('.py')]
+    code = [(status, path) for status, path in changed if path.startswith(part) and path.endswith('.py')]
     modules, compiled = [], 0
     for status, path in code:
         if 'D' in status:               # gone: what imported it is loaded below
@@ -891,13 +903,13 @@ def look_at_code(pc, checkout, python, changed):
         if not path.endswith('__main__.py'):
             modules.append(module_name(path))
     if code:
-        modules += [name for name in ENTRY_MODULES if name not in modules]
+        modules += [name for name in entry_modules(checkout) if name not in modules]
     for name in modules:
         loaded, out = pc.load(checkout, python, name)
         if not loaded:
             problems.append(f'{name} does not load in a fresh Python: {last_line(out)}')
     if code and not problems:
-        said.append(f'{compiled} uncommitted .py under ledlab/ compile{"s" if compiled == 1 else ""}, and '
+        said.append(f'{compiled} uncommitted .py under {app_files.package(checkout) or "ledlab"}/ compile{"s" if compiled == 1 else ""}, and '
                     f'{len(modules)} modules load in a fresh Python')
     return problems, said
 
@@ -1139,7 +1151,7 @@ def restart(pc, record_path, force=False, forget=(), seconds=SAMPLE_S):
             # It vouches for what the services load and nothing else (else a commit of one
             # doc and one test would read "live passed"): matched on
             # the commit's ledlab/ files, and named so on its line.
-            path = stamp.record(checkout, 'live', report.ok, summary(report), view=view, scope=(', '.join(LOADED), list(LOADED)))
+            path = stamp.record(checkout, 'live', report.ok, summary(report), view=view, scope=(', '.join(loaded_part(checkout)), list(loaded_part(checkout))))
             report.add('note', 'stamp', f'live stamp written: {path}')
         except Exception as error:
             report.add('note', 'stamp', f'no stamp written: {error}')

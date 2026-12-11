@@ -1,4 +1,4 @@
-# Replays of cases.toml (README.md beside this file says how a replay is run and scored).
+# Replays of cases.toml (docs/REVIEW_EVAL.md says how a replay is run and scored).
 # Each run: which half, its counts, and what each case came to. caught_by: how many of a
 # bundle's three reviewers said the case's answer (a case is caught at two). must_fix_by:
 # for a control, how many of its three reviewers gave it a must-fix.

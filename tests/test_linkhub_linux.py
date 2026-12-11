@@ -28,7 +28,8 @@ import threading
 import unittest
 from unittest import mock
 
-from ledlab import keeper, linkhub
+from orchestratorgb.engine import keeper
+from orchestratorgb.devices import linkhub
 from test_linkhub import PLAIN_B_FANS, QUESTIONS, SERIAL_A, SERIAL_B, made_up_plain_a, made_up_plain_b
 
 LINUX = sys.platform.startswith('linux')
@@ -364,7 +365,7 @@ class HeldTests(OnAMadeUpPC):
         self.pc.unit_runs()
         self.pc.socket(27003)
         self.pc.unit_starts_with_the_pc()
-        self.pc.run(4242, 'python3', ['python3', '-m', 'ledlab.keeper'], opened=[(self.path, os.O_RDWR | os.O_NONBLOCK)])
+        self.pc.run(4242, 'python3', ['python3', '-m', 'orchestratorgb.engine.keeper'], opened=[(self.path, os.O_RDWR | os.O_NONBLOCK)])
         self.assertEqual(linkhub.LinuxDoor.held(self.path), [
             'the hub service runs here (OpenLinkHub, process 1963)',
             'another program has it open for writing (python3, process 4242)',

@@ -100,7 +100,7 @@ if rgb_there "$HUB_EXTRA"; then RGB_FOUND=1; rgb_do rm -rf "$HUB_EXTRA"; fi
 if rgb_there "$HUB_FOLDER"; then rgb_do rm -rf "$HUB_FOLDER"; fi
 if rgb_there "$HUB_RULE"; then RGB_FOUND=1; rgb_do rm -f "$HUB_RULE"; fi
 # A link left where the service's file is gone would still start nothing, and still reads as
-# "set to start" to whoever looks (ledlab/linkhub.py, LinuxDoor.held).
+# "set to start" to whoever looks (orchestratorgb/devices/linkhub.py, LinuxDoor.held).
 for RGB_LINK in "$RGB_ROOT"$HUB_WANTS; do
   RGB_LINK="${RGB_LINK#"$RGB_ROOT"}"
   if rgb_there "$RGB_LINK"; then RGB_FOUND=1; rgb_do rm -f "$RGB_LINK"; fi

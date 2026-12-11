@@ -8,24 +8,30 @@ version = "1.0.0"
 description = "This PC's lighting, fan controls and telemetry behind one local API"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
-license-files = ["LICENSE", "THANKS.md", "ledlab/vendor/three/LICENSE"]
+license-files = ["LICENSE", "THANKS.md", "orchestratorgb/page/vendor/three/LICENSE"]
 dependencies = ["Pillow>=10,<13"]
 
 [project.scripts]
-rgb-app = "ledlab.app:main"
+rgb-app = "orchestratorgb.engine.app:main"
 
 [tool.setuptools]
-packages = ["ledlab", "ledlab.backdrops", "ledlab.key_icons", "ledlab.pad_keys", "ledlab.screensaver",
-            "ledlab.screensaver.scenes", "ledlab.screensaver.scenes.example",
-            "ledlab.screensaver.scenes.ember", "ledlab.screensaver.scenes.beads",
-            "ledlab.screensaver.scenes.firefly", "ledlab.screensaver.scenes.hdrcheck"]
+packages = ["orchestratorgb", "orchestratorgb.devices.deck.key_icons", "orchestratorgb.screensaver", "orchestratorgb.screensaver.scenes",
+            "orchestratorgb.screensaver.scenes.example", "orchestratorgb.themes.ember.screensaver",
+            "orchestratorgb.themes.beads.screensaver", "orchestratorgb.themes.firefly.screensaver",
+            "orchestratorgb.screensaver.scenes.hdrcheck", "orchestratorgb.map", "orchestratorgb.link", "orchestratorgb.pc", "orchestratorgb.devices",
+            "orchestratorgb.devices.deck", "orchestratorgb.engine", "orchestratorgb.page", "orchestratorgb.themes", "orchestratorgb.themes.beads",
+            "orchestratorgb.themes.ember", "orchestratorgb.themes.firefly"]
 
 [tool.setuptools.package-data]
-ledlab = ["galleon-keymap.json", "sample-build.json", "*.html", "*.js", "vendor/three/*",
-          "cooler_screens/*.jpg", "cooler_screens/*/*.jpg", "cooler_screens/*/*.json"]
-"ledlab.screensaver" = ["README.md", "glsl/*/*.glsl", "glsl/*/*.frag"]
-"ledlab.screensaver.scenes.example" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
-"ledlab.screensaver.scenes.ember" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
-"ledlab.screensaver.scenes.beads" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
-"ledlab.screensaver.scenes.firefly" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
-"ledlab.screensaver.scenes.hdrcheck" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"orchestratorgb.themes.ember" = ["cooler_still.jpg", "cooler_pictures/*.jpg", "cooler_pictures/*.json"]
+"orchestratorgb.themes.beads" = ["cooler_still.jpg", "cooler_pictures/*.jpg", "cooler_pictures/*.json"]
+"orchestratorgb.themes.firefly" = ["cooler_still.jpg", "cooler_pictures/*.jpg", "cooler_pictures/*.json"]
+"orchestratorgb.screensaver" = ["glsl/*/*.glsl", "glsl/*/*.frag"]
+"orchestratorgb.pc" = ["sample-build.json"]
+"orchestratorgb.devices" = ["galleon-keymap.json"]
+"orchestratorgb.page" = ["*.html", "*.js", "vendor/three/*"]
+"orchestratorgb.screensaver.scenes.example" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"orchestratorgb.themes.ember.screensaver" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"orchestratorgb.themes.beads.screensaver" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"orchestratorgb.themes.firefly.screensaver" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"orchestratorgb.screensaver.scenes.hdrcheck" = ["*.frag", "*.vert", "*.comp", "*.glsl"]

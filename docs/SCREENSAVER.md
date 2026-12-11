@@ -1,0 +1,293 @@
+# The screen saver
+
+One live picture per theme (`ember`, `beads`, `firefly`), painted by the graphics
+card at the monitor's own pixels, as often as it refreshes, in HDR. The scenes are
+made for 5120 × 2160 at 165 times a second. Nothing
+is recorded or compressed: every frame is drawn fresh, so it never repeats.
+
+```bash
+python3 -m orchestratorgb.screensaver show                 # full screen, follows the lights' theme; Esc ends it
+python3 -m orchestratorgb.screensaver show --scene ember   # one scene, whatever the lights do
+python3 -m orchestratorgb.screensaver show --hold --seconds 20   # as the deck's key shows it: it holds the keyboard ("The hold")
+```
+
+The deck's middle key of the third row starts and stops it (`rgb-screensaver.service`).
+Started by the key it holds the keyboard and the pointer: no key leads out of the picture
+and the mouse moves nothing until the key ends it ("The hold", below).
+A start turns the screen black at once and fades the scene up when it is built
+(ember bakes its bed for 0.9 s; beads and firefly take about 0.1 s). After 30
+minutes on a lit monitor the RGB app puts the monitor to sleep (`orchestratorgb/devices/monitor.py`).
+
+## How it reaches the screen
+
+In `orchestratorgb/screensaver/`:
+
+- `gl.py`: OpenGL 4.6 on a chosen card with no window (EGL + GBM through ctypes).
+- `wl.py`, `protocols.py`: a small Wayland client speaking the wire protocol directly.
+- `window.py`: the full-screen surface, and with `hold` its hold on the keyboard. It learns which card the desktop draws on
+  (the scene is drawn on that card, never copied between cards), declares the frames
+  as BT.2020 + PQ when the monitor's signal is HDR, and records when frames were shown.
+  When none has been shown for a second (the monitor sleeps, the picture is covered)
+  it hands out one frame a second, so the card rests until the screen is back.
+- `engine.py`: what a scene is; the shared glow; the encode to the screen's signal.
+- `show.py`: the loop on the monitor: theme following, fades, each showing's moment (`moment`), a
+  frame-rate line in the journal.
+- `tools.py`: stills, motion strips and timing, off-screen.
+
+No extra packages: Python's standard library, Pillow (previews only) and the
+system's own `libEGL` / `libgbm`.
+
+## The hold
+
+Without it the picture is a full-screen window like any other: the window switcher
+leads out of it and typing lands in whatever window has the keyboard underneath. The
+hold makes the picture own the screen. (A picture behind the windows, a real desktop
+background, is not built: this desktop gives a program no way to be one, so it would
+take a shell add-on.)
+
+`show --hold` is that, and the deck's key passes it (`control.Switch`):
+
+- **What it does.** The window asks the desktop for its shortcuts
+  (`zwp_keyboard_shortcuts_inhibit_manager_v1`). While the picture has the keyboard, the
+  window switcher, the Super key and every other shortcut of the desktop come to the
+  picture as plain keys, and it drops them. Esc does not close a picture that holds. The
+  mouse was never a way out: the picture covers the screen, the desktop shows no bar or
+  dock over a full-screen window, and a click does nothing outside `--compare`.
+- **The pointer is pinned with it** (`Window._pin_pointer`,
+  `zwp_pointer_constraints_v1`). With the keyboard alone held, the hidden pointer would
+  still go wherever the mouse was moved. So while the picture holds,
+  the desktop keeps the pointer where it was: the mouse moves nothing, and when the
+  picture ends the pointer is where it was left. The pin is asked for when the hold is
+  granted and goes when the hold goes (Super+Esc frees the mouse with the keys). The
+  desktop lifts it by itself while the keyboard is on something else (its own question,
+  a window opened over the picture) and sets it again after.
+- **The desktop asks its owner once.** The first time, it puts a question over the
+  picture: "Allow inhibiting shortcuts: the app RGB wallpaper wants to inhibit shortcuts",
+  Deny or Allow. Allow is the button Enter presses; Esc there is Deny (after a Deny the
+  desktop tells the picture nothing: it just never holds, and Esc ends it). The answer is the
+  owner's click: nothing in this project writes it, and no test or trial may answer it on
+  the owner's own desktop.
+- **It keeps the answer** (either one) under the name `rgb-screensaver.desktop`, and only
+  because the desktop knows the window as an app by that name: `deploy/rgb-screensaver.desktop`,
+  which `deploy/install.py` puts in `~/.local/share/applications`. Without the entry the
+  question comes back at every showing. To be asked again after a Deny:
+
+  ```bash
+  gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore --object-path /org/freedesktop/impl/portal/PermissionStore --method org.freedesktop.impl.portal.PermissionStore.DeletePermission gnome shortcuts-inhibitor rgb-screensaver.desktop
+  ```
+- **The ways out.** The deck's key: its stop is systemd stopping the unit, which needs no
+  key. And the desktop's own, which no window can take: **Super+Esc** gives the shortcuts
+  back; after it Esc ends the picture and the window switcher works. That is the way out
+  if the deck or the RGB app is down.
+- **It needs the keyboard first.** The hold only acts while the picture has the keyboard,
+  and the desktop makes its question about a window, so the hold is asked for when the
+  keyboard first comes (`Window._focus`). A picture that has not been given it half a
+  second after it starts asks the desktop to bring it forward (`Window.come_forward`, the
+  door GTK's windows use): a show started from a session can otherwise go minutes
+  without a key.
+- **The journal says how it went**, at every start: "holding the keyboard: ...", or after
+  three seconds "not holding the keyboard:" and why (the desktop has no such door; the
+  picture was not given the keyboard; the question is still up, or was once answered Deny);
+  and "holding the pointer where it is: ..." as the pin is set, "the pointer is free" as
+  it is lifted.
+- **Another window can still open over it** (a deck key that starts a program): it takes
+  the keyboard, and the hold is the picture's again when the keyboard comes back to it.
+  The picture does not push itself forward a second time.
+- **By hand** a `show --hold` from a terminal is not the key's unit, so the key cannot end
+  it: give it `--seconds`, or leave by Super+Esc and then Esc.
+
+`python3 tools/hold_trial.py` tries all of it on a hidden desktop (a second gnome-shell
+with no monitor, its settings and its store of answers in a folder that is thrown away)
+and types there through that desktop's own remote-desktop door: the question, Enter as
+its Allow, the keys that stop at the picture, the pointer staying put however the mouse is
+moved and being where it was left when the picture ends, Super+Esc, the second showing
+without a question, a Deny, coming forward. All of it has held true on GNOME Shell 50.1.
+
+On a real desktop the keyboard's hold has been seen to take in each of six showings,
+within a second of the start, the picture given the keyboard without having to ask to
+come forward. **Not seen there yet: the pin on the pointer**; the journal's "holding the
+pointer" line says whether it took. Not tried anywhere: the keyboard's volume and media
+keys, which are the desktop's shortcuts too and should stop at the picture like the rest.
+
+## Writing a scene
+
+A scene is a folder with an `__init__.py` that names its class `SCENE`, and its
+shader files beside it: a theme's is in its theme's folder,
+`orchestratorgb/themes/<name>/screensaver/`, any other is `orchestratorgb/screensaver/scenes/<name>/`.
+`orchestratorgb/screensaver/scenes/example/` is a small complete one.
+
+```python
+from ...engine import Scene                       # a theme's scene: from ....screensaver.engine import Scene
+
+class Mine(Scene):
+    BLOOM = 0.3                                   # shared glow added on top; 0 = none
+    BLOOM_WEIGHTS = (0.2, 0.5, 1, 1, 0.8, 0.5)    # tight halo ... wide veil (each twice as wide)
+
+    def setup(self):                              # once
+        self.sky = self.kit.program('sky.frag')
+        self.out = self.kit.target()
+
+    def render(self, frame):                      # every frame
+        self.kit.draw(self.sky, self.out, frame.uniforms())
+        return self.out                           # linear light, full size, rgba16f
+
+SCENE = Mine
+```
+
+**`frame`**: `t` seconds since the scene started, `dt` seconds since the last frame,
+`n` frame number, `w`, `h` pixels, `headroom`. `frame.uniforms(**more)` gives the
+standard uniforms `uRes`, `uTime`, `uDt`, `uFrame`, `uHeadroom`; a shader declares
+the ones it uses.
+
+**`self.kit`** (see `engine.Kit` and `gl.Context` for every argument):
+
+| Call | Gives |
+| --- | --- |
+| `program('x.frag')` | a full-screen program; the shader gets `in vec2 uv` (0..1 from the bottom left) |
+| `program(fs='p.frag', vs='p.vert')` | a program for instanced shapes |
+| `program(cs='sim.comp')` | a compute program |
+| `target(scale=1.0, fmt='rgba16f', mips=False, depth=False, samples=0)` | something to draw into; `.tex` to read it |
+| `pair(scale=1.0)` | two targets for feedback: draw into `.back` reading `.front`, then `.swap()` |
+| `texture(w, h, fmt, data=...)`, `buffer(data=kit.floats([...]))` | data for shaders (`depth=N` makes a 3D texture) |
+| `draw(program, target, uniforms, blend=None)` | a full-screen pass |
+| `draw_instances(program, target, count, vertices=4, uniforms=..., blend='add', buffers={0: buf})` | `count` shapes placed by the vertex shader from `gl_InstanceID` / `gl_VertexID` |
+| `compute(program, (gx, gy, gz), uniforms, buffers, images={0: (tex, 'rw')})` | a compute dispatch |
+| `bloom(weights, scale)` then `.run(texture)` | the scene's own glow of any picture |
+| `rng` | a seeded `random.Random`: use it, never the global one |
+| `showing` | this showing's own moment in seconds, which the show picks at random for every showing (`show.moment`); `None` off-screen |
+
+A scene whose bright things move slowly starts that motion at `kit.showing`, so that
+showing after showing their light falls on other pixels (firefly's sky and moon).
+With `None` (the tests, the off-screen tools) it starts at its one
+fixed start, so a picture so many seconds in is the same picture every run. The scene
+is only told the moment: a clock could say it one day instead of chance.
+
+A uniform's value picks its type: `int`, `float`, a tuple of 2–4 floats, a texture /
+target / pair (bound as a sampler), or `('3fv', [..])`, `('1fv', [..])`, `('mat4', [..])`
+for arrays. Blends: `'add'`, `'alpha'`, `'premul'`, `'screen'`, `'max'`, `'min'`.
+
+**Shaders** are GLSL 4.60 core. Do not write `#version`. `#include "lib/noise.glsl"`
+pastes a file from the scene's folder or from `orchestratorgb/screensaver/glsl/`:
+
+- `lib/hash.glsl`: `hash11/12/13/22/33`, `hash1u/2u/3u`, `pcg`
+- `lib/noise.glsl`: `vnoise`, `gnoise` (2D, 3D), `snoise`, `fbm(p, octaves, gain)`, `curl(p, t)`, `cells`
+- `lib/color.glsl`: `rgb8`, `p3rgb8`, `fromP3`, `luma`, `mixOklab`, `blackbody(kelvin)`, `ramp4`
+- `lib/shape.glsl`: `edge`, `stroke`, `sdCircle/Segment/Box`, `smin/smax`, `glow`, `glowCut`, `rot`
+
+A GL call the table in `gl.py` lacks can be added from the scene's own module:
+`G._GL.setdefault('glFoo', (None, [C.c_uint]))`, then `G.gl.glFoo(...)`.
+
+### Light and colour
+
+- Scenes draw **linear light**. `1.0` is the desktop's white (203 nits). The monitor
+  shows up to `uHeadroom` times that, about **3 times** (604 nits) on the monitor the
+  scenes are made for: the screen's real highlights. Above it the encode bends gently
+  instead of clipping.
+- **Black is 0 and is truly black** on an OLED. A value of 0.001 is already visible
+  in a dark room. The darks are where the picture's quality shows.
+- Colours use sRGB primaries, but the monitor shows more: write the vivid ones with
+  `p3rgb8(r, g, b)` / `fromP3(c)`. `rgb8()` gives exactly the sRGB colour.
+- An OLED dims the whole picture when much of it is bright. Keep the mean brightness
+  low (the tools print it; under about 0.1 of white is safe) and the highlights small.
+- Nothing bright may sit still for minutes (burn-in): no fixed horizon line of
+  light, no logo, no frame. Nor may it come back to the same pixels every showing:
+  a slow motion that dwells at its turns, or starts at the same point every time,
+  lays its light on the same pixels again and again. Firefly's sky turns at an even
+  pace from where `kit.showing` puts it (and the moon stands a little to one side or
+  the other of its path): the moon's worst pixel takes about 2.0 minutes at white in a
+  half-hour showing, on average, where a sky turning on a sine from the same start
+  gave it 6.9 minutes, every showing.
+
+### Time, size and speed
+
+- Everything is **dt-based**: a scene looks the same stepped at 165 or 60 frames a
+  second. Feedback fades use `exp2(-uDt / half_life)`. Light added into something
+  that accumulates is scaled by `uDt`.
+- Measure in **picture heights**, never pixels (`p = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0)`),
+  so a 2560 × 1080 preview is the same picture as the full 5120 × 2160.
+- It must run for hours and never loop visibly. A 32-bit float holds `uTime` only to
+  a quarter of a millisecond after an hour: use `uTime` for slow drifts, and keep
+  fast motion in state stepped by `dt` (or pass wrapped phases computed in Python).
+  A wrapped phase suits only what repeats where it wraps (a sine of whole turns).
+  Noise moved along does not repeat, and jumps where its phase wraps: move it by `uTime`
+  if it is slow, or hand it over as whole cells of the noise, kept as integers, and
+  the rest, which stays exact for years of running (ember's `pattern_travel`).
+  What grows for as long as the scene runs, each thing at its own pace, can be worked
+  in double precision in the shader instead: firefly's motes are handed the time as
+  its whole seconds and the part of a second (`clock()`), and keep only what is left
+  over of each turn and each width they have come.
+- A pace that changes as a thing goes is summed over the time, never multiplied by
+  it: the pace of the moment times the time swings the thing to and fro, wider the
+  longer the scene runs. A flip on the monitor shows only the first minutes: work out
+  a late moment's speed too.
+- **Budget: a median of 4.5 ms per frame at 5120 × 2160**, and 99 % of frames under
+  5.6 ms (`bench` says OK or TOO SLOW). The frame has 6.06 ms; a late frame is a
+  visible stutter. Draw soft things (haze, glow, smoke) into `target(scale=0.5)` or
+  `0.25` and sharp things at full size: soft things lose nothing.
+
+## Looking and measuring (off-screen)
+
+```bash
+python3 -m orchestratorgb.screensaver shots ember --at 2,10,30 --out DIR          # 2560x1080 stills + a sheet
+python3 -m orchestratorgb.screensaver shots ember --at 30 --size full --crop 2000,900,1280,720 --out DIR   # real pixels, 1:1
+python3 -m orchestratorgb.screensaver shots ember --at 30 --view sdr,zones --out DIR
+python3 -m orchestratorgb.screensaver strip ember --at 30 --out DIR                # consecutive frames + a long exposure
+python3 -m orchestratorgb.screensaver bench ember                                  # ms per frame at 5120x2160
+```
+
+- A scene always starts at `t = 0` and is stepped frame by frame, as on screen.
+  `--step-hz 30` reaches a late moment quickly (also a test of dt-independence).
+  The tools give the scene no showing's moment, so it starts at its one fixed start;
+  `--showing SECONDS` starts it as a showing given that moment would.
+- `sdr` previews roll the highlights off toward white, as an SDR screen would: the
+  real screen shows them about three times brighter than the preview's white, on true
+  black. `zones` shows brightness bands: black (under 0.002), dark blue (to 0.05),
+  teal (to 0.25), green (to white), yellow (to 2), orange (to the limit), magenta
+  (at the limit). `clip` cuts everything above white.
+- Each shot prints the mean brightness, how much of the picture is above white and
+  near the limit, and the brightest value.
+- These never touch the monitor. `show` does: it takes over the screen.
+  They draw on the monitor's own card, beside the desktop (`--card auto`). While the screen
+  saver is showing they wait for it to end and say so (its picture must not
+  stutter); the scene tests skip. They look again once their turn on the card
+  comes (`take_card`), and about once a second while they draw (`Lookout`): if it
+  starts, shots and strip wait for it to end and go on (their pictures come out
+  the same), bench stops and says so (a timing beside it is spoilt), and the scene
+  tests skip. A run that looked only as it began once drew beside the screen saver
+  for minutes, and made it stutter.
+- Hand the card its work in short pieces (`ctx.flush()` between the stages of a
+  bake): the driver resets the card under a job longer than about two seconds.
+- One tool draws on a card at a time; a second one waits its turn, so a timing is
+  never spoilt by another picture being drawn beside it.
+- `--set name=value,name=value` runs a scene with a named switch other than as it
+  runs (`kit.opt('name', default)` in the scene): `bench ember --set risers=0`
+  says what the rising sparks cost. The screen saver itself always runs the defaults.
+  A name the scene does not read is refused, with the names it did read: a name taken
+  unread would have the bench time the whole scene.
+- `bench` measures seconds 3 to 7 of a scene. A scene whose work comes in bursts
+  is measured at its busiest moment too: `--warm 40 --seconds 10`.
+
+## Reworking a scene
+
+```bash
+python3 -m orchestratorgb.screensaver shots beads_next --at 10,30 --out DIR      # the reworked scene, off-screen
+python3 -m orchestratorgb.screensaver bench beads_next
+python3 -m orchestratorgb.screensaver show --scene beads --compare               # on the monitor: keys 1 and 2
+```
+
+A scene is reworked in a folder beside it, `themes/<name>/screensaver_next/`, so the deck's key
+keeps showing the one in use. `show --compare` builds both and the keys
+**1** (as it runs) and **2** (reworked) flip between them without a restart, and so
+does a **left click** (it needs no keyboard focus, which the desktop does not always
+give a show started from a terminal); the one not showing stands still. That flip, on the real monitor, is the test: the reworked
+scene must be plainly richer from the chair without being told where to look. When
+the rework is taken, the `_next` folder replaces the scene's own. The tests draw a
+`_next` scene like any other while it exists. A `_next`
+folder nobody flips is never seen, since the deck's key shows only the scene's own.
+
+What "better" means here is not cleaner pixels: a round of many samples per pixel and
+finer baked pictures, measured against a slow reference, once gave versions that
+could not be told from the old ones. Every pixel already
+gets its own colour at full size, so there is nothing left to win in sharpness or
+precision. Better is **more in the picture**: more and finer things,
+more real light between them, more movement, until the card's time is used.

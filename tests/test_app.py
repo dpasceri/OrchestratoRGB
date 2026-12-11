@@ -20,16 +20,17 @@ import time
 import unittest
 from unittest.mock import patch, Mock
 
-from ledlab.api import AppAPI, Server
-from ledlab.app import StopEvent, lock_instance
-from ledlab.engine import Hub, Peripheral
-from ledlab import galleon, st100
-from ledlab.galleon import Galleon, MAX_DATA
-from ledlab.linkmap import STRAND_ORDER
-from ledlab import linkhub, stage as stagemod
-from ledlab.psu import SensorSamples
-from ledlab.state import State, LIGHTS, atomic_json
-from ledlab.telemetry import Telemetry, poll_hub
+from orchestratorgb.engine.api import AppAPI, Server
+from orchestratorgb.engine.app import StopEvent, lock_instance
+from orchestratorgb.engine.engine import Hub, Peripheral
+from orchestratorgb.devices import galleon, st100
+from orchestratorgb.devices.galleon import Galleon, MAX_DATA
+from orchestratorgb.map.linkmap import STRAND_ORDER
+from orchestratorgb.devices import linkhub
+from orchestratorgb.engine import stage as stagemod
+from orchestratorgb.devices.psu import SensorSamples
+from orchestratorgb.engine.state import State, LIGHTS, atomic_json
+from orchestratorgb.engine.telemetry import Telemetry, poll_hub
 
 
 class StateTests(unittest.TestCase):
@@ -108,7 +109,8 @@ class FolderTests(unittest.TestCase):
     def folders(self, system, **said):
         """(the app's folder, the pairing's, the keeper's own) on `system` ('posix' or 'nt')
         with only `said` of the two names set, each as words."""
-        from ledlab import keeper, pair, state
+        from orchestratorgb.engine import keeper, state
+        from orchestratorgb.link import pair
         with ExitStack() as stack:
             stack.enter_context(patch.dict(os.environ))
             for module in (state, pair, keeper):
@@ -133,7 +135,7 @@ class FolderTests(unittest.TestCase):
         self.assertEqual((own, paired), ('made-up-home/rgb-hardware',) * 2)
 
     def test_the_app_started_with_no_folder_is_in_that_one(self):
-        from ledlab import app, state
+        from orchestratorgb.engine import app, state
         self.assertEqual(state.STATE_DIR, state.state_dir())           # as this Python was started
         self.assertIs(app.STATE_DIR, state.STATE_DIR)
         self.assertEqual(State.__init__.__defaults__[0], state.STATE_DIR / 'settings.json')
@@ -179,7 +181,7 @@ class SensorTests(unittest.TestCase):
 
     def test_publication_does_not_extend_sensor_lifetime(self):
         telemetry = Telemetry()
-        with patch('ledlab.telemetry.time.time', return_value=104):
+        with patch('orchestratorgb.engine.telemetry.time.time', return_value=104):
             telemetry.put('link_sensors', {'updated_unix': 100, 'channels': {
                 '1': {'rpm': {'value': 400, 'status': 'ok', 'sample_age_seconds': 2}}}})
             telemetry.put('psu', {'status': 'ok', 'updated_unix': 100, 'output_watts': 200,
@@ -190,9 +192,9 @@ class SensorTests(unittest.TestCase):
 
     def test_stale_output_hides_old_color(self):
         telemetry = Telemetry()
-        with patch('ledlab.telemetry.time.time', return_value=100):
+        with patch('orchestratorgb.engine.telemetry.time.time', return_value=100):
             telemetry.output('keyboard', True, [(4, 5, 6)])
-        with patch('ledlab.telemetry.time.time', return_value=106):
+        with patch('orchestratorgb.engine.telemetry.time.time', return_value=106):
             output = telemetry.snapshot()['outputs']['keyboard']
         self.assertEqual(output['status'], 'unavailable')
         self.assertIsNone(output['rendered_colors'])
@@ -259,7 +261,7 @@ class OwnershipTests(unittest.TestCase):
 
     def test_a_second_program_is_rejected_too_and_let_in_once_the_first_has_gone(self):
         # the same on Linux (flock) and on Windows (msvcrt.locking): another process, not only another handle
-        asks = ('import sys; from contextlib import ExitStack; from ledlab.app import lock_instance\n'
+        asks = ('import sys; from contextlib import ExitStack; from orchestratorgb.engine.app import lock_instance\n'
                 'with ExitStack() as stack:\n'
                 '    try:\n'
                 '        lock_instance(stack, "rgb-app")\n'
@@ -328,11 +330,11 @@ class OwnershipTests(unittest.TestCase):
             node.mkdir()
             (node / 'uevent').write_text('HID_ID=0003:00001B1C:00002B0C\nHID_PHYS=usb-0000:2b:00.3-2/input1\n')
             (node / 'report_descriptor').write_bytes(typing)
-            with patch('ledlab.galleon.glob.glob', return_value=[str(node / 'uevent')]):
+            with patch('orchestratorgb.devices.galleon.glob.glob', return_value=[str(node / 'uevent')]):
                 with self.assertRaisesRegex(OSError, 'not its command interface'):
                     galleon.find_node()
             (node / 'report_descriptor').write_bytes(galleon.COMMAND_DOOR + bytes(20))
-            with patch('ledlab.galleon.glob.glob', return_value=[str(node / 'uevent')]):
+            with patch('orchestratorgb.devices.galleon.glob.glob', return_value=[str(node / 'uevent')]):
                 self.assertTrue(galleon.find_node().startswith('/dev/'))
 
     def test_the_engines_hub_is_the_stage_the_keeper_holds(self):
@@ -390,7 +392,7 @@ class OwnershipTests(unittest.TestCase):
 
     def test_stand_reasserts_software_mode_and_hands_back_on_close(self):
         stand, os = self.stand()
-        with patch('ledlab.st100.time.monotonic', return_value=stand.last_sw + st100.REASSERT_S + 1):
+        with patch('orchestratorgb.devices.st100.time.monotonic', return_value=stand.last_sw + st100.REASSERT_S + 1):
             stand.send(bytes(27))
         self.assertEqual([c.args[1][:4] for c in os.write.call_args_list[1:]],
                          [bytes((0, 7, 4, 2)), bytes((0, 7, 0x22, 0x14))])
@@ -494,7 +496,7 @@ class HTTPTests(unittest.TestCase):
         import base64
         import types
         from PIL import Image
-        from ledlab import deck_view
+        from orchestratorgb.devices.deck import deck_view
         ember = types.SimpleNamespace(steady={9: ('icon', 'ember', False)}, still=lambda identity: Image.new('RGB', (160, 160), (230, 90, 10)))
         owners = (None,) * 9 + (ember, None, None)
         view = self.telemetry.deck

@@ -1,5 +1,5 @@
-"""The page draws what a PC has: the shelf of drawings (ledlab/drawings.py), a config's `drawn`
-(ledlab/config.py), and what the viewer tells the page of it (ledlab/fan_map.py, `desk`).
+"""The page draws what a PC has: the shelf of drawings (orchestratorgb/page/drawings.py), a config's `drawn`
+(orchestratorgb/pc/config.py), and what the viewer tells the page of it (orchestratorgb/page/fan_map.py, `desk`).
 
 docs/MULTI_MACHINE.md, "For anyone's PC": every drawing ships, and each shows on the page of a
 PC that has the thing. A part of `parts` brings its own drawing; a thing the app lights nothing
@@ -18,7 +18,9 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from ledlab import config, drawings, fan_map, parts
+from orchestratorgb.pc import config
+from orchestratorgb.page import drawings, fan_map
+from orchestratorgb.devices import parts
 from tests import sample
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,7 +61,7 @@ class ShelfTests(unittest.TestCase):
     def test_a_card_drawing_says_the_card_the_build_names_for_its_slot(self):
         """Which card is in which slot is one PC's own (build.py, `cards`): the shelf's three are the ones the
         program's build names, and each line says the card named for its slot, top to bottom."""
-        from ledlab import build
+        from orchestratorgb.pc import build
         self.assertEqual({name: drawings.SHELF[name] for name in drawings.CARD_SLOTS}, drawings.card_drawings(build.get()['cards']))
         made_up = drawings.card_drawings({'card-top': 'turbo', 'card-middle': 'powercolor', 'card-bottom': 'turbo'})
         self.assertEqual([(name, drawing.says, drawing.needs) for name, drawing in made_up.items()], [

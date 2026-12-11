@@ -21,9 +21,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from ledlab import api, beat, beatlink, fan_map, leading, machine, map_order, ownshow
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.engine import api, ownshow
+from orchestratorgb.page import fan_map
+from orchestratorgb.link import beat, beatlink, leading, map_order
+from orchestratorgb.map import machine
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 
 OWN = map_order.THIS_PC
 FOUND = [('C0DE-1', 'qx', 34), ('C0DE-2', 'lx', 18), ('C0DE-3', 'rx', 8), ('C0DE-13', 'titan', 20), ('C0DE-14', 'cap', 24)]
@@ -279,7 +282,7 @@ class DoorTests(Rig):
         self.assertEqual(self.ask(self.app, 'POST', '/v1/machines/order', ENTRY, {'Host': 'example.com'})[0], 403)
         self.assertEqual(self.placed(self.folder), {})
         # what is not an order never leaves the viewer, whichever machine it names
-        with patch('ledlab.fan_map.urlopen', side_effect=AssertionError('nothing refused is forwarded')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('nothing refused is forwarded')):
             for raw in (b'{"machine":"own","order":"entry","device":"C0DE-1","place":"../../x","facing":"out","turn":90,"layer":"outer"}',
                         b'{"machine":"Own","order":"forget","device":"C0DE-1"}', b'{"machine":"own","order":"colours"}', b'{"machine":"own"}'):
                 self.assertEqual(self.ask(self.viewer, 'POST', '/api/map', raw, self.page), (422, {'ok': False, 'error': 'refused'}))
@@ -302,7 +305,7 @@ class DoorTests(Rig):
         def app(request, timeout=None):
             sent.append((request.get_method(), request.full_url, request.data, dict(request.header_items())))
             return Answer()
-        with patch('ledlab.fan_map.urlopen', side_effect=app):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=app):
             self.assertEqual(self.ask(self.viewer, 'POST', '/api/map', b' { "order" : "forget" , "device" : "C0DE-1" , "machine" : "own" } ', self.page), (200, {'ok': True}))
         self.assertEqual(sent, [('POST', f'http://127.0.0.1:{self.app.server_port}/v1/machines/order', b'{"machine":"own","order":"forget","device":"C0DE-1"}',
                                  {'Content-type': 'application/json'})])
@@ -328,7 +331,7 @@ class DoorTests(Rig):
         self.assertEqual(sorted(plain.read_machines()), ['machines'])        # no `own` at all
         # there this PC is no machine: the viewer refuses it and sends nothing on, and so does the app
         refused = (422, {'ok': False, 'error': 'refused'})
-        with patch('ledlab.fan_map.urlopen', side_effect=AssertionError('nothing is asked of the app')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('nothing is asked of the app')):
             for order in (ENTRY, TEST, AIR, FORGET, {'machine': OWN, 'order': 'size', 'device': 'C0DE-1', 'size': 140}):
                 with self.subTest(order=order['order']):
                     self.assertEqual(plain.order(map_order.check(order, own=True)), refused)

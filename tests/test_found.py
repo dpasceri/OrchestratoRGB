@@ -1,4 +1,4 @@
-"""ledlab/found.py: which parts of the shelf are on a PC, as far as it can be known for sure.
+"""orchestratorgb/pc/found.py: which parts of the shelf are on a PC, as far as it can be known for sure.
 
 Every PC here is made up in a folder of the test's own: a /sys of USB devices, a board's
 name, a helper's door, the app's record of what its hub holds (found.json, in a folder of
@@ -18,8 +18,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ledlab import cardlights, found, kinds, linkhub, parts
-from ledlab.linkmap import FANS, STRAND_ORDER
+from orchestratorgb.devices import cardlights, linkhub, parts
+from orchestratorgb.pc import found
+from orchestratorgb.map import kinds
+from orchestratorgb.map.linkmap import FANS, STRAND_ORDER
 
 ROOT = Path(__file__).resolve().parents[1]
 OWNERS = {'keyboard': ('1b1c', '2b0c'), 'deck': ('1b1c', '2b18'), 'mouse': ('1b1c', '1b5c'), 'headset-stand': ('1b1c', '0a34'),
@@ -211,7 +213,7 @@ class FoundTests(unittest.TestCase):
         the pad's tests stand up: nobody holds it, then this project's app has it open, then
         the hub service runs; and no node is opened any of the three times, the mouse's
         first interface least of all."""
-        from ledlab import nightsword
+        from orchestratorgb.devices import nightsword
         from test_mm700 import A_MOUSE, OWN_PAGE, MadeUpPC
         made = MadeUpPC(self.enterContext(tempfile.TemporaryDirectory()))
         self.addCleanup(made.close)
@@ -232,7 +234,7 @@ class FoundTests(unittest.TestCase):
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
         self.assertEqual(said['mouse'], (found.FOUND, 'USB 1b1c:1b5c. The app lights it itself'))
         made.run(4243, 'python3', opened=[(str(made.dev / node), os.O_WRONLY)])
-        (made.proc / '4243' / 'cmdline').write_bytes(b'/usr/bin/python3\0-m\0ledlab\0')
+        (made.proc / '4243' / 'cmdline').write_bytes(b'/usr/bin/python3\0-m\0orchestratorgb\0')
         self.assertEqual(found.mouse_node(), [found.THIS_APP])
         made.run(4242, 'OpenLinkHub')
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
@@ -246,7 +248,7 @@ class FoundTests(unittest.TestCase):
         """found.py's own look for the pad, through the pad's own file, on the made-up PC that
         file's tests stand up: nobody holds it, then the hub service runs, then this project's
         app has it open; and no node is opened any of the three times."""
-        from ledlab import mm700
+        from orchestratorgb.devices import mm700
         from test_mm700 import MadeUpPC
         made = MadeUpPC(self.enterContext(tempfile.TemporaryDirectory()))
         self.addCleanup(made.close)
@@ -267,7 +269,7 @@ class FoundTests(unittest.TestCase):
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
         self.assertEqual(said['mousepad'], (found.FOUND, 'USB 1b1c:1bc9. The app lights it itself'))
         made.run(4243, 'python3', opened=[(str(made.dev / node), os.O_WRONLY)])
-        (made.proc / '4243' / 'cmdline').write_bytes(b'/usr/bin/python3\0-m\0ledlab\0')
+        (made.proc / '4243' / 'cmdline').write_bytes(b'/usr/bin/python3\0-m\0orchestratorgb\0')
         self.assertEqual(found.pad_node(), [found.THIS_APP])
         made.run(4242, 'OpenLinkHub')
         said = {part: (verdict, why) for part, verdict, why in found.look(**where)[0]}
@@ -359,7 +361,7 @@ class CommandTests(unittest.TestCase):
             self.assertFalse(str(path).startswith('/dev/'), path)
         self.assertEqual({path.name: (path.read_bytes(), path.stat().st_mtime_ns) for path in where['folder'].iterdir()}, before)
         self.assertFalse(hasattr(found, 'HubAPI'))
-        self.assertFalse((ROOT / 'ledlab' / 'hub.py').exists())
+        self.assertFalse((ROOT / 'orchestratorgb' / 'hub.py').exists())
 
     @unittest.skipUnless(sys.platform.startswith('linux'), 'what a Linux PC says of itself, in a made-up /sys and /proc')
     def test_the_look_for_the_hubs_on_linux_reads_what_the_pc_says_of_itself_and_opens_no_node(self):

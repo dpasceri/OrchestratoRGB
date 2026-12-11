@@ -4,7 +4,7 @@
 // stands still. Made-up frames only; no browser, network or household data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {machineEntry, MachineScreen} from '../ledlab/case-live.js';
+import {machineEntry, MachineScreen} from '../orchestratorgb/page/case-live.js';
 
 const entry = (machine, frame) => ({machine, theme: 'beads', key: 'k1', frame, level: 1});
 const shower = () => {

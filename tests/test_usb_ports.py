@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 
-from ledlab.usb_ports import read_usb
+from orchestratorgb.pc.usb_ports import read_usb
 
 ONLY_LINUX = ("what it reads is Linux's /sys, and its copy here names folders as Linux does "
               "(1-0:1.0), with colons, which Windows allows in no name")

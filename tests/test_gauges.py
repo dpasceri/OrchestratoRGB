@@ -1,11 +1,11 @@
-"""The deck screen's gauges (ledlab/gauges.py): every theme draws them at both ends of the
+"""The deck screen's gauges (orchestratorgb/devices/deck/gauges.py): every theme draws them at both ends of the
 dials."""
 import unittest
 from unittest.mock import Mock
 
 from PIL import Image
 
-from ledlab import gauges
+from orchestratorgb.devices.deck import gauges
 
 
 class DashboardTests(unittest.TestCase):

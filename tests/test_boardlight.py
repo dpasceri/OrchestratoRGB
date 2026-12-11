@@ -1,11 +1,11 @@
-"""An MSI MAG B550 TOMAHAWK MAX WIFI's own light (ledlab/boardlight.py), with a made-up door
+"""An MSI MAG B550 TOMAHAWK MAX WIFI's own light (orchestratorgb/devices/boardlight.py), with a made-up door
 and a made-up page: our colour goes on the board's own lights and every other byte goes back
 as it was read; and what keeps such a board safe: nothing ever tells it to keep what it was
 sent, a page of another shape is refused before anything is sent, and closing puts back what
 was read. READ and Door are shared with other files."""
 import unittest
 
-from ledlab import boardlight
+from orchestratorgb.devices import boardlight
 
 # The page as a real board gave it, before anything was sent to it (docs/windows/board.md).
 READ = bytes.fromhex(

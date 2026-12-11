@@ -179,7 +179,7 @@ thread (3,400 MHz):
   AMD's library, "AMD ADL Device 1002:7550 Subsystem: 1458:2426", and then,
   under "Detecting I2C PCI devices", writes "[Gigabyte AORUS Radeon RX 9070
   XT Elite] Registering RGB controller". The log does not say at which
-  address. `ledlab/cardlights.py` goes the same way ("Its lights, tried").
+  address. `orchestratorgb/devices/cardlights.py` goes the same way ("Its lights, tried").
 - **Two programs writing to one controller get in each other's way.**
 - **Ours never saves a colour into the card's own memory**, on purpose, so
   the colour the card shows by itself at power-on can be changed only with
@@ -223,7 +223,7 @@ table of `IADLXSystem`. Read in the header; not called.
 
 ## Its lights, tried
 
-Our own code sets the card's lights: `ledlab/cardlights.py`, through AMD's
+Our own code sets the card's lights: `orchestratorgb/devices/cardlights.py`, through AMD's
 library. [tools/windows/card_lights_try.py](../../tools/windows/card_lights_try.py)
 tries it with a person looking at the card. **The card lights as told, in
 every part** (seen). Nothing is saved into the card.

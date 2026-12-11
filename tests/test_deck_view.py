@@ -1,4 +1,4 @@
-"""The deck's stills for the case viewer (ledlab/deck_view.py): what engine.Deck
+"""The deck's stills for the case viewer (orchestratorgb/devices/deck/deck_view.py): what engine.Deck
 hands the view, against a deck that remembers its keys as deck.Deck does, a
 bank whose every frame is a plain colour of its own (so a still can be traced
 to its icon, frame and look) and warp_keys stood in for the same way. A key's
@@ -17,11 +17,12 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from ledlab import controls as controlsmod, deck_icons, deck_view, engine, gauges, key_icons, warp_page
-from ledlab.controls import Controls
-from ledlab.deck_icons import HZ, IconBank
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.devices.deck import controls as controlsmod, deck_icons, deck_view, gauges, key_icons, warp_page
+from orchestratorgb.engine import engine
+from orchestratorgb.devices.deck.controls import Controls
+from orchestratorgb.devices.deck.deck_icons import HZ, IconBank
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 from tests.sample import LAUNCHERS
 
 POSTERS = {'ember': 4.0, 'beads': 2.5, 'firefly': 0.0, 'monitor': 1.0,

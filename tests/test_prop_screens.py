@@ -2,7 +2,7 @@
 
 The deck takes its screen as one picture of 720 by 384 (deck.py: LCD_W, LCD_H), sent as a
 JPEG made from RGB (Deck.lcd_image). Each theme's backdrop is held to that, for any time and
-any jump in it, and hands out a picture the caller may draw on (backdrops/__init__.py).
+any jump in it, and hands out a picture the caller may draw on (backdrops.py).
 Nothing here opens the deck. The backdrops are made once for their class, as the app makes
 each once for its life (backdrops.Bank), so every try goes on from where the one before left
 them; PROPS_SEED replays the whole run. The other names here are helpers a PC's own tests
@@ -12,8 +12,8 @@ from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
-from ledlab import backdrops
-from ledlab.deck import LCD_H, LCD_W
+from orchestratorgb.devices.deck import backdrops
+from orchestratorgb.devices.deck.deck import LCD_H, LCD_W
 from tests.props import floats, forall, ints, just, lists, one_of, sampled, steps, text, tuples
 
 SCREEN = (LCD_W, LCD_H)

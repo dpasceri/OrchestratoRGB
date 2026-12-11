@@ -1,7 +1,7 @@
-"""The viewer tells the page of a PC's own hubs as it tells it of a slave (ledlab/fan_map.py).
+"""The viewer tells the page of a PC's own hubs as it tells it of a slave (orchestratorgb/page/fan_map.py).
 
 On a PC whose config names the part `hubs` the app drives its own iCUE LINK hubs, lit by that
-PC's own map, and says what stands on them (GET /v1/own: ledlab/ownshow.py). Held here: the
+PC's own map, and says what stands on them (GET /v1/own: orchestratorgb/engine/ownshow.py). Held here: the
 viewer makes the `machines` event's `own` of it in a slave's shape, every device with lights in
 its hub's order, the placed ones with their pose, and the plan the frames run over.
 
@@ -17,10 +17,14 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from ledlab import api, fan_map, follow, kinds, machine, ownshow, rig
-from ledlab.fan_map import OWN_MACHINE, Server, standing_of
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.engine import api, ownshow
+from orchestratorgb.page import fan_map
+from orchestratorgb.themes import rig
+from orchestratorgb.link import follow
+from orchestratorgb.map import kinds, machine
+from orchestratorgb.page.fan_map import OWN_MACHINE, Server, standing_of
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 from tests import sample
 
 HUBS = {'parts': ['hubs'], 'drawn': [], 'second': False}
@@ -129,7 +133,7 @@ class OwnTests(unittest.TestCase):
                 started.append(any(thread.name == 'viewer-own' and thread.is_alive() for thread in threading.enumerate()))
             return len(got) < frames
         # (a PC with none of the engine's lights: its frames carry no colour, only their number and their moment)
-        with patch('ledlab.engine.light_frame', lambda lights, payloads, telemetry: (b'', b'')), patch.object(viewer, 'read_engine', side_effect=state):
+        with patch('orchestratorgb.engine.engine.light_frame', lambda lights, payloads, telemetry: (b'', b'')), patch.object(viewer, 'read_engine', side_effect=state):
             threading.Thread(target=engine, daemon=True).start()
             viewer.push_frames(publish)
         stop.set()

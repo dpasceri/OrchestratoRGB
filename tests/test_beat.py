@@ -1,4 +1,4 @@
-"""The beat's messages and clocks (ledlab/beat.py), with made-up stopwatches: no network,
+"""The beat's messages and clocks (orchestratorgb/link/beat.py), with made-up stopwatches: no network,
 no device, the same on both PCs.
 
 The checker is the door a player opens to its leader, so most of this file throws lines
@@ -17,7 +17,7 @@ import time
 import tracemalloc
 import unittest
 
-from ledlab import beat
+from orchestratorgb.link import beat
 
 GOOD_BEAT = dict(name='beat', number=7, show=1000.5, trip=0.0003, theme='ember', theme_at=990.0,
                  brightness=0.8, warp=False, warp_colour=[0, 0, 0], warp_turn=0, version='1.0.0')
@@ -109,14 +109,14 @@ class BuilderTests(unittest.TestCase):
                           'warp_colour': (0, 0, 0), 'warp_turn': 0, 'version': '1.0.0'})
 
     def test_every_theme_of_the_app_is_a_name_a_beat_can_carry(self):
-        from ledlab.anims import SCENES
+        from orchestratorgb.themes.anims import SCENES
         for name in SCENES:
             with self.subTest(theme=name):
                 self.assertEqual(beat.from_leader(a_beat(theme=name))['theme'], name)
 
     def test_the_blades_way_has_the_places_the_app_holds(self):
         try:
-            from ledlab import warp_page
+            from orchestratorgb.devices.deck import warp_page
         except ModuleNotFoundError as missing:  # the deck's pictures need Pillow: anything else fails
             if (missing.name or '').split('.')[0] != 'PIL':
                 raise
@@ -127,7 +127,7 @@ class BuilderTests(unittest.TestCase):
 
     def test_the_colours_of_the_time_warp_page_go_through(self):
         try:
-            from ledlab import warp_menu
+            from orchestratorgb.devices.deck import warp_menu
         except ModuleNotFoundError as missing:  # Pillow, as above: anything else fails
             if (missing.name or '').split('.')[0] != 'PIL':
                 raise
@@ -563,7 +563,7 @@ class MapMessagesTests(unittest.TestCase):
                     build(text)
 
     def test_its_names_are_the_maps_own(self):
-        from ledlab import kinds, machine
+        from orchestratorgb.map import kinds, machine
         for name in ('AB12-3', '34CD-13', '0000-1', 'FFFF-99'):
             self.assertTrue(machine.NAME.fullmatch(name))
             self.assertEqual(beat.DEVICE('device', name), name)

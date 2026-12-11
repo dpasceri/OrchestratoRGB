@@ -9,7 +9,7 @@ takes pictures, and says how many a second that was. Then it lets the screen go,
 screen should show its own picture again (the liquid's temperature); with --stay the last
 picture is left standing instead. The pictures are the files in tools/windows/screen-proof,
 drawn by tools/make_screen_proof.py. How the screen is spoken to is in
-ledlab/coolerscreen.py. Nothing else is touched: not the hubs, not the keeper.
+orchestratorgb/devices/coolerscreen.py. Nothing else is touched: not the hubs, not the keeper.
 """
 import argparse
 from pathlib import Path
@@ -17,7 +17,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
-from ledlab import coolerscreen      # noqa: E402
+from orchestratorgb.devices import coolerscreen      # noqa: E402
 
 PICTURES = Path(__file__).with_name('screen-proof')
 

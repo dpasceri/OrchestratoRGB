@@ -1,11 +1,11 @@
-"""Property checks for Time Warp: what a fan may be asked for (ledlab/timewarp.py,
+"""Property checks for Time Warp: what a fan may be asked for (orchestratorgb/engine/timewarp.py,
 valid and the hub's holds: what the hub's door takes, and no faster than the hub
 takes it), and what the scenes' way to the hub keeps track of (timewarp.Link: the
 hub's holder plays its part here, asking what is due and saying how a made-up hub
 answered, so nothing is sent anywhere). The rules are timewarp.py's own words.
 
 Below the Link's test stand generators and checks for runs of the deck's Time Warp
-page on the fans (ledlab/fanhold.py, Hold): frames, presses, fans taken over and given
+page on the fans (orchestratorgb/engine/fanhold.py, Hold): frames, presses, fans taken over and given
 back, theme switches and dial turns, and fanhold.py's rule that "A fan in Time Warp
 must be sent exactly the same numbers every frame, from the frame it is asked for
 until timewarp.RELEASE_S after it is let go" (assert_held_still)."""
@@ -15,10 +15,10 @@ import types
 import unittest
 from unittest.mock import patch
 
-from ledlab import timewarp
-from ledlab.fanhold import FADE_OUT_S, FROZEN, SPANS, Hold, _Still
-from ledlab.linkmap import FAN_LEDS, STRAND_LEN
-from ledlab.warp_page import TURNS
+from orchestratorgb.engine import timewarp
+from orchestratorgb.engine.fanhold import FADE_OUT_S, FROZEN, SPANS, Hold, _Still
+from orchestratorgb.map.linkmap import FAN_LEDS, STRAND_LEN
+from orchestratorgb.devices.deck.warp_page import TURNS
 
 from tests.props import Gen, booleans, forall, ints, lists, one_of, sampled, tuples
 from tests.test_prop_state import json_values

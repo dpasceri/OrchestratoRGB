@@ -1,6 +1,6 @@
 """The made-up PC of a walk: what it has, the folders that say so, its hub, and what that hub was sent.
 
-tools/walk/README.md says what a walk is for: trying SETUP.md end to end on a PC that does
+docs/WALK.md says what a walk is for: trying SETUP.md end to end on a PC that does
 not exist. This file is that PC. Nothing in it is a real device, a real serial or a real
 address, and nothing in it opens anything outside the folder it is given.
 
@@ -50,7 +50,7 @@ import time
 SERIAL = 'C0DEMADEUPSERIALOFTHEWALKSHUB099'      # made up, at a real serial's length
 HUB_IDS = ('1b1c', '0c3f')
 FIRMWARE = (4, 1, 656)                            # as real hubs said
-# kind and model, as a hub's list gives them (ledlab/linkhub.py, KINDS)
+# kind and model, as a hub's list gives them (orchestratorgb/devices/linkhub.py, KINDS)
 QX, LX, RX, TITAN, NEVER_HEARD_OF = (1, 0), (2, 0), (15, 0), (17, 2), (42, 0)
 FANS = {1: QX, 2: LX, 3: RX, 4: QX}               # four fans and no liquid cooler: what most people have
 COOLER_AT, UNKNOWN_AT = 13, 5
@@ -62,7 +62,7 @@ DESCRIPTION = bytes.fromhex('0642ff0901a10109011580257f7508960002810209011580257
 SERVICE, SERVICE_PID = 'OpenLinkHub', 1963        # the hub service, as a PC knows it
 
 # Where each fan really sits on this PC, which only the person can see: the case is one
-# nobody has drawn (so `plain`), and these are that case's places (ledlab/kinds.py).
+# nobody has drawn (so `plain`), and these are that case's places (orchestratorgb/map/kinds.py).
 TRUTH = {1: {'place': 'front-1', 'facing': 'in', 'turn': 225, 'air': 'intake'},
          2: {'place': 'front-2', 'facing': 'in', 'turn': 90, 'air': 'intake'},
          3: {'place': 'top-1', 'facing': 'in', 'turn': 0, 'air': 'exhaust'},
@@ -260,7 +260,7 @@ def lay(folder, pc):
             described = [bytes(4)] * 4
             if (vendor, product) == KEYBOARD[0][:2]:
                 try:
-                    from ledlab import galleon          # its command interface describes itself: the app refuses any other
+                    from orchestratorgb.devices import galleon          # its command interface describes itself: the app refuses any other
                     described[1] = bytes(galleon.COMMAND_DOOR)
                 except Exception:
                     pass
@@ -380,7 +380,7 @@ def listing(devices, channels=25):
 
 class Hub:
     """The made-up hub, for the one program that has its node open. `link`: the hub file's
-    own names (ledlab/linkhub.py's module, or its globals as an object), for the commands,
+    own names (orchestratorgb/devices/linkhub.py's module, or its globals as an object), for the commands,
     the places and what a kind of device is. send() takes the 513 bytes a door writes and
     gives the 512 a hub answers."""
 
@@ -755,7 +755,7 @@ def truth_words(pc, device, kinds):
 def seen(folder, now=None, link=None, kinds=None, machine=None):
     """What the hub was last sent, in plain words, a line each: for whoever plays the person
     and is asked what the lights show and what the fans do. `link`, `kinds`, `machine`:
-    the hub file, the kinds and the map's own rules (ledlab's), handed in by the caller."""
+    the hub file, the kinds and the map's own rules (orchestratorgb's), handed in by the caller."""
     folder = Path(folder)
     pc = read(folder)
     now = time.time() if now is None else now

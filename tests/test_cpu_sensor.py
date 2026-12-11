@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from ledlab.cpu_sensor import read_cpu
+from orchestratorgb.pc.cpu_sensor import read_cpu
 
 
 class CpuSensorTests(unittest.TestCase):

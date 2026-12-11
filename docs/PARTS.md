@@ -7,7 +7,7 @@ for a cooler's screen. Each entry says what the module is, its file, what it is
 for and how sure it is. Which modules one PC has, and where each stands there,
 is that PC's own and is not on this page: its config and its build. An agent
 setting up a PC uses the modules that are here and makes the ones that are not
-([ADDING.md](ADDING.md)); `python3 -m ledlab.modules` lists them as the code
+([ADDING.md](ADDING.md)); `python3 -m orchestratorgb.modules` lists them as the code
 has them. Read it to learn whether your PC is covered.
 
 Three things first.
@@ -18,16 +18,16 @@ Three things first.
   ids given; nobody has tried the same part in another PC.
 - **It has been set up on no other PC.** Some of the PC it was built on is
   still written into the code: which fan is on which channel, the editor of
-  its fans' places. And the sample build (`ledlab/sample-build.json`), which
+  its fans' places. And the sample build (`orchestratorgb/pc/sample-build.json`), which
   stands on a PC that has no build of its own, is that PC's: where its
   drawings stand on its page and the names some of its lights go by. Which
   parts a PC has, and which things its 3D page draws, are that PC's own config
-  (`ledlab/parts.py`, `ledlab/drawings.py`), where they stand and what they are
-  called its own build (`ledlab/build.py`), and
+  (`orchestratorgb/devices/parts.py`, `orchestratorgb/page/drawings.py`), where they stand and what they are
+  called its own build (`orchestratorgb/pc/build.py`), and
   [SETUP.md](../SETUP.md) is the page an agent sets a PC up from: it says,
   command by command, what has only run on a made-up PC. So "covered" below
   means: the project knows how this part is spoken to, or has its drawing. It
-  does not mean a setup on your PC finds it: `python3 -m ledlab.found` says
+  does not mean a setup on your PC finds it: `python3 -m orchestratorgb.pc.found` says
   what it finds there.
 - **Each entry says how sure it is**, in these words:
   - *seen*: a person looked at the real part and said so;
@@ -46,7 +46,7 @@ Whose work the reading rests on is in [THANKS.md](../THANKS.md). The makers'
 names here name their parts and nothing more: this is not their product.
 
 A device that is not on this page may be one the project knows by name and
-has not added: `python3 -m ledlab.known` prints that list, and
+has not added: `python3 -m orchestratorgb.devices.known` prints that list, and
 [ADDING.md](ADDING.md) says how a device on it is added.
 
 ## Device drivers
@@ -54,39 +54,39 @@ has not added: `python3 -m ledlab.known` prints that list, and
 A driver is the one file that speaks to a model of device; what each device may
 and may not be asked is in [HARDWARE.md](HARDWARE.md). On Linux the app
 (`rgb-app`) runs them, and takes the fan hub's USB, the mouse and the mouse pad
-itself. On Windows the keeper runs them (`ledlab/keeper.py`), a stand-in for the
+itself. On Windows the keeper runs them (`orchestratorgb/engine/keeper.py`), a stand-in for the
 app that holds the fans and follows the master's themes, with no program of a
 maker's running; [WINDOWS.md](WINDOWS.md) and the pages under `docs/windows`
 have the rest.
 
 | Device | Ids | What the project does with it | The file that speaks to it | How sure |
 | --- | --- | --- | --- | --- |
-| Corsair iCUE LINK System Hub | USB `1b1c:0c3f` | Lights the fans and the cooler on it (the twelve fans' stage, below: 328 lights at 95 frames a second); sets the fans' and the pump's speed; reads speeds and temperatures. What can be plugged into it: "Fan kinds and cases the map knows", below | `ledlab/linkhub.py`, held by `ledlab/keeper.py`: on Linux by the app, painted by `ledlab/engine.py` through `ledlab/stage.py` (the part `twelve-fans`) or lit by the PC's own map (the part `hubs`); on Windows by the keeper run by itself. Which fan is where on the twelve fans' hub: `ledlab/linkmap.py` | Seen on the hub built into an HX1500i SHIFT power supply, firmware 4.1.656: each fan's place was found by lighting one fan red at a time, through the hub service (`ledlab/linkmap.py`), and the rates are measured ([HARDWARE.md](HARDWARE.md), "Ownership and timing"). Through the app's own hub file that hub was lit by the looks for a map, and it takes the engine's own frames: measured, and seen, the dial, Time Warp and Tornado Mode too. Seen on two more hubs, one built into an HX1200i SHIFT power supply, with the keeper: every light red, then green, then blue ([windows/hub.md](windows/hub.md)). 125 and 116 frames a second measured, every one acknowledged |
-| Corsair HX1500i SHIFT power supply | channel 25 of its built-in hub | Read only: watts out, and volts and amps of each rail, asked of the hub once a second (the part `power-supply`). No setting of it is written | `ledlab/psu.py` checks the answers; the keeper asks (`ledlab/keeper.py`, `linkhub.Reading`) | Measured by listening to the hub service's own asking, while that program held the hub ([psu-telemetry](psu-telemetry/README.md)). The app's own asking is answered by the real supply; nobody has held its watts against a number known another way |
-| Corsair HX1200i SHIFT power supply | behind its built-in hub | Read: its volts and amps | `ledlab/linkhub.py`, with the keeper | Heard (two answers, [windows/hub.md](windows/hub.md)) |
-| Corsair GALLEON 100 SD keyboard, firmware 2.3.88 | USB `1b1c:2b0c`, its command interface (1) alone | Lit: 146 lights, the keys and the bar along its top. Never what is typed: the interface the PC types through is closed to the app | `ledlab/galleon.py` | Seen: photos of test frames. Firmware 1 spoke another form, which the file does not speak |
-| The Stream Deck built into that keyboard | USB `1b1c:2b18` | Pictures on its twelve keys and its screen; its two dials' rings lit; its keys and dials read. Its pages: "The deck's pages", below | `ledlab/deck.py`, `ledlab/controls.py` | Seen: the rings' order, by eye on both rings; a knob's full turn measured |
-| Corsair NIGHTSWORD RGB mouse | USB `1b1c:1b5c`, its lighting interface (1) alone, for writing alone | Lit: four lights. Nothing of it is read or set but its lights, and the interface its movement and buttons come from is never opened. While the app lights it, its DPI up, DPI down and sniper buttons do nothing; left alone while a hub service runs on the PC or is set to start | `ledlab/nightsword.py` | The four lights: seen, by eye, while the hub service lit the mouse. The app's own driver: proven on a made-up mouse and seen on the real one, on the theme and each light by itself in a colour of its own ([HARDWARE.md](HARDWARE.md), "The mouse, lit by the app itself") |
-| Corsair MM700 RGB Extended 3XL mouse pad | USB `1b1c:1bc9`, its lighting interface (1) alone, for writing alone | Lit: three lights. Nothing of it is read or set but its lights; left alone while a hub service runs on the PC or is set to start | `ledlab/mm700.py` | The three lights: seen, each by eye, while the hub service lit the pad. The app's own driver: proven on a made-up pad and seen on the real one, each light in a colour of its own ([HARDWARE.md](HARDWARE.md), "The mousepad, lit by the app itself") |
-| Corsair ST100 RGB headset stand | USB `1b1c:0a34` (its own hub is `1b1c:0a36`) | Lit: nine lights | `ledlab/st100.py` | Seen: each light, by eye |
-| The light controller on a Gigabyte X570 AORUS XTREME board (ITE IT8297) | USB `048d:8297` | A light strip on its first D_LED header (the part `case-strip`). The page draws those lights only as the FRAME 5000D's front light line and the ring of its power button (`ledlab/drawings.py`; that drawing's entry, below, has the strip's facts) | `ledlab/it8297.py`, `ledlab/case_strip.py` | Seen: photos of four test frames |
-| The same board's own three light sections | the same controller, on the X570 AORUS XTREME alone | Lit: one colour or one fade each. Three sections, top left, bottom left and bottom right; each section is one colour, and the top left is six lights that nothing found sets one by one (HARDWARE.md has what was tried). From the app alone a look could be no more than flicker: a section changes about seven times a second at best. So ember, beads and firefly use the chip's own fades (`board.LOOKS`): three coals that swell and never quite go out, a drop passing down the three sections, three fireflies each at its own pace. Firefly's bottom right light is the palette's teal: the palette's yellow-green shows as orange on that light | `ledlab/board.py` ([HARDWARE.md](HARDWARE.md), "The board's light chip") | Seen: each section in the colour sent, and firefly's fades. Of the chip's fades only firefly's kind has been seen run: 1,200 to 1,600 ms, the rise as long as the fall, 200 held, no floor; longer ones have not been seen to work. Beads' 600 ms rise and its sections started 0.8 s apart, and ember's rises shorter than their falls and its floor, rest on things about the chip nobody has looked at ([HARDWARE.md](HARDWARE.md), "Open about the fades") |
-| G.Skill Trident Z RGB memory (ENE controllers), two sticks | the board's SMBus (PIIX4, port 0), at the two addresses the PC's config names (0x73 and 0x74 are the only ones tried) | Lit: five lights a stick, dimmed at night | `ledlab/ram.py` | Seen: which stick is which and which end is first, by eye and photo. **It writes to fixed addresses without asking what answers there**: on any PC it must not run until the sticks are known to be this kind |
-| AMD Radeon AI PRO R9700 graphics cards (ASUS Turbo, PowerColor) | found by their PCI ids | Read: temperature and fan speed, from the kernel's sensors. In Tornado Mode their fans' least speed is raised to the most, by a helper the owner installs once. They have no lights | `ledlab/telemetry.py`, `ledlab/pci_cards.py`; the helper: `deploy/cardfans/rgb_cardfans.py`, `ledlab/cardfans.py` | Measured, Tornado Mode included |
-| AMD Ryzen 9 5900XT processor | the kernel's `k10temp` | Read: its temperature | `ledlab/cpu_sensor.py` | Measured |
-| LG UltraGear 39GX950B monitor | which card socket it is on, from the kernel | Put to sleep and woken through the desktop's own power saving; a screen saver drawn on it by the graphics card (GNOME, Wayland). Nothing is sent to the monitor itself | `ledlab/monitor.py`, `ledlab/display_link.py`, `ledlab/screensaver/` | Seen ([HARDWARE.md](HARDWARE.md), "The monitor asleep") |
-| Other sensors the kernel offers (memory, storage, the board) | `hwmon` | Read | `ledlab/telemetry.py` | Measured |
-| A TITAN's round screen (Corsair iCUE LINK AIO LCD Screen Module) | USB `1b1c:0c4e` | Shows the project's pictures, 480 by 480, a still or a film ("The cooler screen's pictures", below) | `ledlab/coolerscreen.py`, on Windows | Seen: three stills whole and the right way up, a turning light at 29.9 pictures a second ([windows/screen.md](windows/screen.md)) |
-| Gigabyte AORUS Radeon RX 9070 XT ELITE graphics card | through AMD's own libraries, which its driver brings | Its five lit parts set to a colour each; its fans to their most in Tornado Mode, and back; its temperature, power and load read | `ledlab/cardlights.py`, `ledlab/amdfans.py`, `tools/windows/card_numbers.py`, on Windows | Lights seen ([windows/card.md](windows/card.md)). Fans seen ([windows/keeper.md](windows/keeper.md), "The master's Tornado Mode: a slave's graphics card's fans"). Readings measured |
-| The light on an MSI MAG B550 TOMAHAWK MAX WIFI board | USB `1462:7c91` | One colour for the board's own light. Every other byte of its settings goes back as it was read, and nothing is saved into the board | `ledlab/boardlight.py`, on Windows | Seen ([windows/board.md](windows/board.md)) |
+| Corsair iCUE LINK System Hub | USB `1b1c:0c3f` | Lights the fans and the cooler on it (the twelve fans' stage, below: 328 lights at 95 frames a second); sets the fans' and the pump's speed; reads speeds and temperatures. What can be plugged into it: "Fan kinds and cases the map knows", below | `orchestratorgb/devices/linkhub.py`, held by `orchestratorgb/engine/keeper.py`: on Linux by the app, painted by `orchestratorgb/engine/engine.py` through `orchestratorgb/engine/stage.py` (the part `twelve-fans`) or lit by the PC's own map (the part `hubs`); on Windows by the keeper run by itself. Which fan is where on the twelve fans' hub: `orchestratorgb/map/linkmap.py` | Seen on the hub built into an HX1500i SHIFT power supply, firmware 4.1.656: each fan's place was found by lighting one fan red at a time, through the hub service (`orchestratorgb/map/linkmap.py`), and the rates are measured ([HARDWARE.md](HARDWARE.md), "Ownership and timing"). Through the app's own hub file that hub was lit by the looks for a map, and it takes the engine's own frames: measured, and seen, the dial, Time Warp and Tornado Mode too. Seen on two more hubs, one built into an HX1200i SHIFT power supply, with the keeper: every light red, then green, then blue ([windows/hub.md](windows/hub.md)). 125 and 116 frames a second measured, every one acknowledged |
+| Corsair HX1500i SHIFT power supply | channel 25 of its built-in hub | Read only: watts out, and volts and amps of each rail, asked of the hub once a second (the part `power-supply`). No setting of it is written | `orchestratorgb/devices/psu.py` checks the answers; the keeper asks (`orchestratorgb/engine/keeper.py`, `linkhub.Reading`) | Measured by listening to the hub service's own asking, while that program held the hub ([psu-telemetry](psu-telemetry/README.md)). The app's own asking is answered by the real supply; nobody has held its watts against a number known another way |
+| Corsair HX1200i SHIFT power supply | behind its built-in hub | Read: its volts and amps | `orchestratorgb/devices/linkhub.py`, with the keeper | Heard (two answers, [windows/hub.md](windows/hub.md)) |
+| Corsair GALLEON 100 SD keyboard, firmware 2.3.88 | USB `1b1c:2b0c`, its command interface (1) alone | Lit: 146 lights, the keys and the bar along its top. Never what is typed: the interface the PC types through is closed to the app | `orchestratorgb/devices/galleon.py` | Seen: photos of test frames. Firmware 1 spoke another form, which the file does not speak |
+| The Stream Deck built into that keyboard | USB `1b1c:2b18` | Pictures on its twelve keys and its screen; its two dials' rings lit; its keys and dials read. Its pages: "The deck's pages", below | `orchestratorgb/devices/deck/deck.py`, `orchestratorgb/devices/deck/controls.py` | Seen: the rings' order, by eye on both rings; a knob's full turn measured |
+| Corsair NIGHTSWORD RGB mouse | USB `1b1c:1b5c`, its lighting interface (1) alone, for writing alone | Lit: four lights. Nothing of it is read or set but its lights, and the interface its movement and buttons come from is never opened. While the app lights it, its DPI up, DPI down and sniper buttons do nothing; left alone while a hub service runs on the PC or is set to start | `orchestratorgb/devices/nightsword.py` | The four lights: seen, by eye, while the hub service lit the mouse. The app's own driver: proven on a made-up mouse and seen on the real one, on the theme and each light by itself in a colour of its own ([HARDWARE.md](HARDWARE.md), "The mouse, lit by the app itself") |
+| Corsair MM700 RGB Extended 3XL mouse pad | USB `1b1c:1bc9`, its lighting interface (1) alone, for writing alone | Lit: three lights. Nothing of it is read or set but its lights; left alone while a hub service runs on the PC or is set to start | `orchestratorgb/devices/mm700.py` | The three lights: seen, each by eye, while the hub service lit the pad. The app's own driver: proven on a made-up pad and seen on the real one, each light in a colour of its own ([HARDWARE.md](HARDWARE.md), "The mousepad, lit by the app itself") |
+| Corsair ST100 RGB headset stand | USB `1b1c:0a34` (its own hub is `1b1c:0a36`) | Lit: nine lights | `orchestratorgb/devices/st100.py` | Seen: each light, by eye |
+| The light controller on a Gigabyte X570 AORUS XTREME board (ITE IT8297) | USB `048d:8297` | A light strip on its first D_LED header (the part `case-strip`). The page draws those lights only as the FRAME 5000D's front light line and the ring of its power button (`orchestratorgb/page/drawings.py`; that drawing's entry, below, has the strip's facts) | `orchestratorgb/devices/it8297.py`, `orchestratorgb/devices/case_strip.py` | Seen: photos of four test frames |
+| The same board's own three light sections | the same controller, on the X570 AORUS XTREME alone | Lit: one colour or one fade each. Three sections, top left, bottom left and bottom right; each section is one colour, and the top left is six lights that nothing found sets one by one (HARDWARE.md has what was tried). From the app alone a look could be no more than flicker: a section changes about seven times a second at best. So ember, beads and firefly use the chip's own fades (`board.LOOKS`): three coals that swell and never quite go out, a drop passing down the three sections, three fireflies each at its own pace. Firefly's bottom right light is the palette's teal: the palette's yellow-green shows as orange on that light | `orchestratorgb/devices/board.py` ([HARDWARE.md](HARDWARE.md), "The board's light chip") | Seen: each section in the colour sent, and firefly's fades. Of the chip's fades only firefly's kind has been seen run: 1,200 to 1,600 ms, the rise as long as the fall, 200 held, no floor; longer ones have not been seen to work. Beads' 600 ms rise and its sections started 0.8 s apart, and ember's rises shorter than their falls and its floor, rest on things about the chip nobody has looked at ([HARDWARE.md](HARDWARE.md), "Open about the fades") |
+| G.Skill Trident Z RGB memory (ENE controllers), two sticks | the board's SMBus (PIIX4, port 0), at the two addresses the PC's config names (0x73 and 0x74 are the only ones tried) | Lit: five lights a stick, dimmed at night | `orchestratorgb/devices/ram.py` | Seen: which stick is which and which end is first, by eye and photo. **It writes to fixed addresses without asking what answers there**: on any PC it must not run until the sticks are known to be this kind |
+| AMD Radeon AI PRO R9700 graphics cards (ASUS Turbo, PowerColor) | found by their PCI ids | Read: temperature and fan speed, from the kernel's sensors. In Tornado Mode their fans' least speed is raised to the most, by a helper the owner installs once. They have no lights | `orchestratorgb/engine/telemetry.py`, `orchestratorgb/pc/pci_cards.py`; the helper: `deploy/cardfans/rgb_cardfans.py`, `orchestratorgb/devices/cardfans.py` | Measured, Tornado Mode included |
+| AMD Ryzen 9 5900XT processor | the kernel's `k10temp` | Read: its temperature | `orchestratorgb/pc/cpu_sensor.py` | Measured |
+| LG UltraGear 39GX950B monitor | which card socket it is on, from the kernel | Put to sleep and woken through the desktop's own power saving; a screen saver drawn on it by the graphics card (GNOME, Wayland). Nothing is sent to the monitor itself | `orchestratorgb/devices/monitor.py`, `orchestratorgb/pc/display_link.py`, `orchestratorgb/screensaver/` | Seen ([HARDWARE.md](HARDWARE.md), "The monitor asleep") |
+| Other sensors the kernel offers (memory, storage, the board) | `hwmon` | Read | `orchestratorgb/engine/telemetry.py` | Measured |
+| A TITAN's round screen (Corsair iCUE LINK AIO LCD Screen Module) | USB `1b1c:0c4e` | Shows the project's pictures, 480 by 480, a still or a film ("The cooler screen's pictures", below) | `orchestratorgb/devices/coolerscreen.py`, on Windows | Seen: three stills whole and the right way up, a turning light at 29.9 pictures a second ([windows/screen.md](windows/screen.md)) |
+| Gigabyte AORUS Radeon RX 9070 XT ELITE graphics card | through AMD's own libraries, which its driver brings | Its five lit parts set to a colour each; its fans to their most in Tornado Mode, and back; its temperature, power and load read | `orchestratorgb/devices/cardlights.py`, `orchestratorgb/devices/amdfans.py`, `tools/windows/card_numbers.py`, on Windows | Lights seen ([windows/card.md](windows/card.md)). Fans seen ([windows/keeper.md](windows/keeper.md), "The master's Tornado Mode: a slave's graphics card's fans"). Readings measured |
+| The light on an MSI MAG B550 TOMAHAWK MAX WIFI board | USB `1462:7c91` | One colour for the board's own light. Every other byte of its settings goes back as it was read, and nothing is saved into the board | `orchestratorgb/devices/boardlight.py`, on Windows | Seen ([windows/board.md](windows/board.md)) |
 
 ## Fan kinds and cases the map knows
 
 What is plugged into an iCUE LINK hub has no USB ids: the hub says what each
 device is when it is taken, by a number of its own (`KINDS` in
-`ledlab/linkhub.py`). A kind the map knows is its rings of lights, in the order
+`orchestratorgb/devices/linkhub.py`). A kind the map knows is its rings of lights, in the order
 the hub counts them: how many, how far from the middle in millimetres, and on
-which face (`KINDS` and `OF_HUB` in `ledlab/kinds.py`). Within a ring on the lit
+which face (`KINDS` and `OF_HUB` in `orchestratorgb/map/kinds.py`). Within a ring on the lit
 face the lights run clockwise seen from that face, starting where the machine's
 own entry says (its `turn`). A ring on the other face runs clockwise seen on its
 own face, from the same place on that face, so seen from the lit face it runs
@@ -95,7 +95,7 @@ map ([MULTI_MACHINE.md](MULTI_MACHINE.md), "The map").
 
 | Kind | The hub's number | Lights | What the project does with it | How sure |
 | --- | --- | --- | --- | --- |
-| Corsair iCUE LINK QX RGB fan (`qx`) | 1 | 34, in four rings: 12 on each face at 54 mm from the middle, 6 and 4 round the hub at 18.3 | Lit; speed set and read; temperature read; Time Warp (the fan's own frozen-blade look: `ledlab/timewarp.py` and `linkhub.Hub.set_warp`) | Seen: the rings and their order, on real fans (`ledlab/linkmap.py`); for its two outer rings, where the first light is (its `datum`, 135 degrees clockwise from its top, half past four) and that the two faces mirror. Not seen: where the first light of each of its hub rings is (taken to be as the outer rings'). Time Warp seen: frozen and both turning ways work on the QX ([HARDWARE.md](HARDWARE.md)) |
+| Corsair iCUE LINK QX RGB fan (`qx`) | 1 | 34, in four rings: 12 on each face at 54 mm from the middle, 6 and 4 round the hub at 18.3 | Lit; speed set and read; temperature read; Time Warp (the fan's own frozen-blade look: `orchestratorgb/engine/timewarp.py` and `linkhub.Hub.set_warp`) | Seen: the rings and their order, on real fans (`orchestratorgb/map/linkmap.py`); for its two outer rings, where the first light is (its `datum`, 135 degrees clockwise from its top, half past four) and that the two faces mirror. Not seen: where the first light of each of its hub rings is (taken to be as the outer rings'). Time Warp seen: frozen and both turning ways work on the QX ([HARDWARE.md](HARDWARE.md)) |
 | Corsair iCUE LINK LX RGB fan (`lx`) | 2 | 18, on its lit face: 12 at 55.4 mm, 6 round the hub at 18.3 | Lit; speed set and read; Time Warp | Seen: the rings and their order, on real fans. Its lights are all on one face, so no `datum` is needed. Time Warp frozen seen on an LX fan through the glass |
 | Corsair iCUE LINK RX RGB fan (`rx`) | 15 | 8, round the hub, lighting the blades | Lit; speed set and read. **A hub refuses Time Warp for an RX** | Seen lit, as the hubs. Which of its lights is first and which way they run has been seen by nobody |
 | Corsair iCUE LINK TITAN 360 liquid cooler (`titan`), with its screen cap (`cap`) | 17, and 6 for the cap | 20 on the pump and 24 round the cap. The hub counts the 44 as the cooler's and lists the cap after it with none; `kinds.apart` gives the cap its own lights back, so that each is lit, placed and turned by itself | Its pump's speed set (never under its floor); the liquid's temperature read; the 20 lights on the pump and the 24 round the cap lit. Its screen is a USB device of its own (the drivers above) | Seen lit with the fans. The pump was measured holding its speed while its hub drove itself ([windows/hub.md](windows/hub.md)). Which ring is the outer one, where each one's first light is and which way it runs has been seen by nobody: both are drawn as rings round the head until someone has |
@@ -107,7 +107,7 @@ its lights counted and nothing more (`kinds.kind_of`).
 A case the map knows is its places for a fan: where the middle of a 120 mm fan
 is, in the case's own millimetres (+X front, +Y up, +Z the glass side, the
 floor's middle under the case at 0), and which way is out of the case there
-(`CASES` and `ABOUT` in `ledlab/kinds.py`; `python3 -m ledlab.machine cases`
+(`CASES` and `ABOUT` in `orchestratorgb/map/kinds.py`; `python3 -m orchestratorgb.map.machine cases`
 lists them, `places` prints a case's). A place can hold two fans with a radiator
 between them, push and pull: the inner one a fan and a TITAN's radiator further
 in, 25 mm and 27 (`kinds.STACK`); a map has no word yet for how deep its own
@@ -126,13 +126,13 @@ radiator is.
   lights are, so it lights the right fans in the right order along each side;
   how far apart two fans really are, and how big the case is, it does not know
   there. A person whose case is not drawn says `plain` (`python3 -m
-  ledlab.machine case plain`) and puts each fan into the place on its own side
+  orchestratorgb.map.machine case plain`) and puts each fan into the place on its own side
   that has its turn in the row. Its twenty-two places stand on one 120 mm step:
   four up the front, four along the top, four along the floor (`bottom-1` the
   one nearest the front), four along the glass side, four up the board's side
   (`tray-1` the top one) and two up the back; and `cpu` and `cpu-cap`. Its
   drawing: below.
-- **The twelve fans' stage** (`ledlab/linkmap.py`; the part `twelve-fans`,
+- **The twelve fans' stage** (`orchestratorgb/map/linkmap.py`; the part `twelve-fans`,
   which brings the drawing `frame-5000d`): not a map of the mapped kind. Twelve
   iCUE LINK fans on one hub, 328 lights, in the layout the three kept themes
   were written for: which fan is on which channel, in which column and row,
@@ -149,7 +149,7 @@ radiator is.
 
 The hub file holds a table of what can be plugged into an iCUE LINK hub, with
 each kind's lights, read in another project's source (`KINDS` in
-`ledlab/linkhub.py`; [THANKS.md](../THANKS.md)). Of that table, the QX, LX and
+`orchestratorgb/devices/linkhub.py`; [THANKS.md](../THANKS.md)). Of that table, the QX, LX and
 RX RGB fans, the TITAN 360 with its screen cap, and the HX1200i and HX1500i
 power supplies have been on a hub the project drives (above). **Every other kind
 in it, twenty of them, has been on no hub the project has driven**, and the
@@ -167,13 +167,13 @@ The TITAN 360's is the one pump the file has driven.
 
 ## Drawings of product models
 
-The 3D view (`python3 -m ledlab.fan_map`, then `/case`) draws the PC and the
+The 3D view (`python3 -m orchestratorgb.page.fan_map`, then `/case`) draws the PC and the
 desk from the drawings that PC has. A part of the PC's config brings its own
 drawing, and its `drawn` names the things the app lights nothing of
-(`ledlab/drawings.py` is the shelf, with what each drawing `needs` to stand in;
-`python3 -m ledlab.found` prints the line for what it can see). Where each
+(`orchestratorgb/page/drawings.py` is the shelf, with what each drawing `needs` to stand in;
+`python3 -m orchestratorgb.pc.found` prints the line for what it can see). Where each
 stands on the desk, and which card is in which slot, is the PC's build
-(`ledlab/build.py`: `poses`, `distances` and `cards`). Every drawing
+(`orchestratorgb/pc/build.py`: `poses`, `distances` and `cards`). Every drawing
 ships, and each shows on the page of a PC that has the thing. Each is traced
 from its maker's own pictures and drawings, and its file's top comment says what
 is traced and what is an estimate. Every lit part is drawn and lit as the real
@@ -184,7 +184,7 @@ model built in a frame of its own says so at its top.
 
 Cases:
 
-- **The Corsair FRAME 5000D with its Cold Air Intake Kit** (`ledlab/case-model.js`;
+- **The Corsair FRAME 5000D with its Cold Air Intake Kit** (`orchestratorgb/page/case-model.js`;
   on the shelf `frame-5000d`, which the part `twelve-fans` brings: the case with
   the twelve fans of the stage in it, its front light line and its power
   button). The black case in smooth satin black steel. Every mesh is Corsair's Y
@@ -217,7 +217,7 @@ Cases:
     screwed through its four corner holes, with the AC inlet's plate, the
     rocker, the sails and its own 12.2 mm Ys; its label side carries the white
     CORSAIR and HX1500i SHIFT.
-- **The Corsair 7000D AIRFLOW** (`ledlab/case-7000d.js`, `createCase7000D`; the
+- **The Corsair 7000D AIRFLOW** (`orchestratorgb/page/case-7000d.js`, `createCase7000D`; the
   kind `7000d` above), the black one (CC-9011218-WW): the case with every place
   it offers a fan or a radiator, its slots, the board's datum and the power
   supply's bay. The file's top comment says what each side is traced from,
@@ -242,7 +242,7 @@ Cases:
   (the bracket comes in the box): it keeps the top two level covers and leaves
   the rest of the pocket to an upright bracket (`case-second-card.js`, below).
   `supply: false` leaves its power supply out (the HX1200i SHIFT, below).
-- **The plain box** (`ledlab/case-plain.js`, `createCasePlain`; the kind `plain`
+- **The plain box** (`orchestratorgb/page/case-plain.js`, `createCasePlain`; the kind `plain`
   above): a dark steel frame, a clear pane on the glass side, holed steel on the
   front, the top, the back and the floor, a plain sheet on the far side (holed
   where the board's side fans blow through it) and a plain plate where the
@@ -259,7 +259,7 @@ Cases:
 
 Power supplies:
 
-- **The Corsair HX1200i SHIFT** (CP-9020267, black; `ledlab/case-psu-hx1200i.js`),
+- **The Corsair HX1200i SHIFT** (CP-9020267, black; `orchestratorgb/page/case-psu-hx1200i.js`),
   the power supply with an iCUE LINK hub built in. It is Corsair's 200 × 150 ×
   86 mm: one review's 180 is the HX1000i SHIFT's length, and the photographs
   give 200 by the sockets' 3.00 mm pin pitch. Every face is traced from Hardware
@@ -277,7 +277,7 @@ Power supplies:
 
 Boards and processors:
 
-- **The Gigabyte X570 AORUS XTREME** (`ledlab/case-board.js`; on the shelf
+- **The Gigabyte X570 AORUS XTREME** (`orchestratorgb/page/case-board.js`; on the shelf
   `board`), rev 1.0, E-ATX 305 × 271 mm, with its backplate. The socket, slots
   and connectors are placed from Gigabyte's to-scale manual drawings: the board
   layout on page 7 (at 1.1085 pt/mm) and the back panel on page 21 (at 1.86
@@ -288,7 +288,7 @@ Boards and processors:
   with their colours; their diffusers (the I/O shroud's light bar and the
   chipset armor's light edge) are drawn unlit and not wired to them yet, and the
   bottom left one has no diffuser drawn.
-- **MSI's MAG B550 TOMAHAWK MAX WIFI** (MS-7C91; `ledlab/case-board-b550tomahawk.js`,
+- **MSI's MAG B550 TOMAHAWK MAX WIFI** (MS-7C91; `orchestratorgb/page/case-board-b550tomahawk.js`,
   `createB550Tomahawk`), black and grey, with its I/O shield fitted. It is built
   in its own frame (u from the rear edge, v down from the top edge, h up from
   the parts' face, as `case-board.js`), and a `datum` stands it in a case; it
@@ -305,7 +305,7 @@ Boards and processors:
   AM4's two retention brackets and their screws, which come off when a cooler
   with a bracket of its own goes on, as the TITAN does (Corsair's guide); alone
   it keeps them.
-- **The AMD Ryzen 9 5900XT** (`ledlab/case-cpu.js`; on the shelf `processor`),
+- **The AMD Ryzen 9 5900XT** (`orchestratorgb/page/case-cpu.js`; on the shelf `processor`),
   an AM4 package, traced from a straight-on photograph of the same package (a
   Ryzen 9 5900X's): the green 40 × 40 mm substrate, the nickel lid and its
   laser marking. No cooler is drawn on it. Tapping it opens its card, which
@@ -314,7 +314,7 @@ Boards and processors:
 
 Memory:
 
-- **G.Skill's Trident Z RGB and Ripjaws V Black** (`ledlab/case-ram.js`; on the
+- **G.Skill's Trident Z RGB and Ripjaws V Black** (`orchestratorgb/page/case-ram.js`; on the
   shelf `memory`), traced from G.Skill's product photos and drawn as
   themselves: the Trident Z RGB DDR4-3200 CL14 (F4-3200C14-16GTZR, 133.35 × 44
   mm), its light bar lit LED by LED from the stream and throwing its colour on
@@ -333,7 +333,7 @@ Memory:
   still glows as the real ones do. `createRamStick` gives the same stick
   unplaced, for a board this module does not place.
 - **Ripjaws V sticks in the MAG B550 TOMAHAWK MAX WIFI's slots**
-  (`ledlab/case-second-ram.js`): each the Ripjaws V the page draws elsewhere
+  (`orchestratorgb/page/case-second-ram.js`): each the Ripjaws V the page draws elsewhere
   (`createRamStick`), turned so its DDR4 notch sits on the key MSI's drawing
   shows in each slot. Where along the slot the key is and the socket's seating
   height are estimates. No lights. A stick that cannot be built is left out and
@@ -341,7 +341,7 @@ Memory:
 
 Graphics cards:
 
-- **AMD Radeon AI PRO R9700 cards in a board's slots** (`ledlab/case-gpus.js`;
+- **AMD Radeon AI PRO R9700 cards in a board's slots** (`orchestratorgb/page/case-gpus.js`;
   on the shelf `card-top`, `card-middle` and `card-bottom`, one drawing for each
   slot, each the model a PC's build names for that slot in `cards`: `turbo`,
   the ASUS Turbo, or `powercolor`, the PowerColor; the sample build has two ASUS
@@ -362,7 +362,7 @@ Graphics cards:
   nth DisplayPort from the glass ([AGENTS.md](../AGENTS.md), "The drawn
   monitor's glass and socket", has how a port is mapped).
 - **The ASUS Turbo Radeon AI PRO R9700 32GB** (TURBO-AI-PRO-R9700-32G;
-  `ledlab/case-gpu-turbo.js`), in the cards' frame, traced from ASUS's press
+  `orchestratorgb/page/case-gpu-turbo.js`), in the cards' frame, traced from ASUS's press
   photos: its product gallery's 2400 px renders, each scaled from the card's
   266.7 × 111.1 × 40 mm, the fan side, the top edge, the backplate and the
   bracket straight on, both logos traced outlines. Its bracket has three
@@ -371,7 +371,7 @@ Graphics cards:
   through the intake, how far the PCB runs under the shroud, and the 6 mm the
   fins and the ports sit back.
 - **The PowerColor Radeon AI PRO R9700 32GB** (AI PRO R9700 32G-B;
-  `ledlab/case-gpu-powercolor.js`), AMD's reference design with PowerColor's
+  `orchestratorgb/page/case-gpu-powercolor.js`), AMD's reference design with PowerColor's
   badge on the fan hub, in the cards' frame, traced from PowerColor's product
   photos: its dimension drawing (266.7 × 111.2 × 40 mm) and the 1280-pixel
   product photographs of the card on Newegg, each measured on a millimetre grid.
@@ -379,7 +379,7 @@ Graphics cards:
   deep the notch, the socket's latch pocket and the blower's well go, the
   impeller's height, the PCB's top edge inside the shroud.
 - **Gigabyte's AORUS Radeon RX 9070 XT ELITE 16G** (GV-R9070XTAORUS E-16GD;
-  `ledlab/case-gpu-aorus9070xt.js`), in the cards' frame, black, with three
+  `orchestratorgb/page/case-gpu-aorus9070xt.js`), in the cards' frame, black, with three
   rotors that turn as Gigabyte draws them and six lit parts left dark. It is not
   in `GPU_MODELS`: its bracket and fingers differ a little from `CARD_FRAME`
   (`AORUS_9070XT_FRAME`), it gives `rotors` where the R9700s give `rotor`, and it
@@ -388,7 +388,7 @@ Graphics cards:
   photographs for the hubs, the blades and the lit parts; its top comment has
   the sources and the estimates.
 - **A card upright on the 7000D's own vertical bracket**
-  (`ledlab/case-second-card.js`; the page reaches it as `second.card`): the
+  (`orchestratorgb/page/case-second-card.js`; the page reaches it as `second.card`): the
   case's "optional vertical configuration" (`createCase7000D`'s `verticalMount`),
   its five upright openings, posts, ledge and thumbscrews, the case's own covers
   in the openings no card takes, and the AORUS card standing on it, a black
@@ -406,7 +406,7 @@ Graphics cards:
 The cooler:
 
 - **The Corsair iCUE LINK TITAN 360 RX LCD** (CW-9061023-WW, black;
-  `ledlab/case-titan.js`, `createTitanPump`): the pump head with its screen cap,
+  `orchestratorgb/page/case-titan.js`, `createTitanPump`): the pump head with its screen cap,
   the radiator, and a tube between two ports; its fans are not drawn there
   (`case-fans.js` has them). In this file the screen is a dark glass and the
   three lit parts are dark meshes; the page lights them
@@ -414,7 +414,7 @@ The cooler:
   product pages, its quick start guide's side and top views of the head, its
   photograph and line drawing of the cap, and Tech4Gamers' photographs; its top
   comment has the scales and the estimates.
-- **The TITAN laid in a case** (`ledlab/case-second-cooler.js`): the pump on a
+- **The TITAN laid in a case** (`orchestratorgb/page/case-second-cooler.js`): the pump on a
   board's socket, its bracket on AM4's four holes and its copper at AM4's lid
   height; the radiator between two rows of fans (push and pull, `rows`); the two
   450 mm tubes laid clear of the fans, the glass, the memory and the board's own
@@ -429,7 +429,7 @@ The cooler:
 
 Fans:
 
-- **Corsair iCUE LINK fans: the QX, the LX and the RX** (`ledlab/case-fans.js`),
+- **Corsair iCUE LINK fans: the QX, the LX and the RX** (`orchestratorgb/page/case-fans.js`),
   drawn from Corsair's product photos: a satin black rounded frame, light loops
   at the bore on the lit faces (QX fans have loops on both faces, LX fans on
   their reference face), a light bar along one side, a ring round the hub,
@@ -490,11 +490,11 @@ Fans:
 
 On the desk:
 
-- **The Home Assistant Connect ZWA-2 Z-Wave antenna** (`ledlab/case-antenna.js`;
+- **The Home Assistant Connect ZWA-2 Z-Wave antenna** (`orchestratorgb/page/case-antenna.js`;
   on the shelf `antenna`), traced from Nabu Casa's renders, 125 × 125 × 315 mm:
   the pole, its flared foot, the grey band and the frosted cap, the base and its
   cable bay. Nothing is asked of it: the view only reads which USB socket it is
-  in (`ledlab/usb_ports.py`). Its USB-C cable runs to the port it is really
+  in (`orchestratorgb/pc/usb_ports.py`). Its USB-C cable runs to the port it is really
   plugged into, from the stream's `usb` event; an unmapped port leaves the cable
   under the case. Its blue status light belongs to Home Assistant (Z-Wave JS UI
   holds the antenna's port, so this app must never open it); it is not in the
@@ -502,7 +502,7 @@ On the desk:
   card with its model, whether the PC sees it and in which port, and what it
   does (`ANTENNA_INFO`, `antennaStatus`): that line is the PC's own to say, its
   build's `about` for the antenna.
-- **The Corsair ST100 RGB headset stand** (`ledlab/case-stand.js`; the part
+- **The Corsair ST100 RGB headset stand** (`orchestratorgb/page/case-stand.js`; the part
   `headset-stand` brings it), traced from Corsair's product photos, 120 × 120 ×
   250 mm: the satin black base, the dark aluminium post and hook arm, its ports.
   It is checked against Corsair's four straight-on photos (renders through
@@ -525,7 +525,7 @@ On the desk:
   unmapped port leaves the cable under the case. Tapping it opens a card like
   the antenna's (`STAND_INFO`, `standStatus`); its description is factual.
   `tests/test_case_stand.mjs` holds that nine colours by id light it.
-- **The Corsair MM700 RGB Extended 3XL mouse pad** (`ledlab/case-mousepad.js`;
+- **The Corsair MM700 RGB Extended 3XL mouse pad** (`orchestratorgb/page/case-mousepad.js`;
   the part `mousepad` brings it): its controller, `1b1c:1bc9`, is the Extended
   3XL (1,220 × 610 × 4 mm), and it is drawn from the 3XL's photos, with the
   3XL's print: the black cloth, the stitched light edge all round, the white
@@ -539,7 +539,7 @@ On the desk:
   glows a little onto the desk. Its USB-C cable goes under the case (its port is
   not mapped). Tapping it opens a card like the antenna's (`PAD_INFO`,
   `padStatus`); its description is factual.
-- **The Corsair NIGHTSWORD RGB mouse** (`ledlab/case-mouse.js`; the part `mouse`
+- **The Corsair NIGHTSWORD RGB mouse** (`orchestratorgb/page/case-mouse.js`; the part `mouse`
   brings it), with its four LED zones, traced from Corsair's straight-on top,
   side, bottom and rear renders at measured scales, its quick start guide's
   drawings and button names, and Legit Reviews' and KitGuru's photos through
@@ -556,7 +556,7 @@ On the desk:
   not yet tied to its place on the I/O shield (`USB_SOCKETS` in `case-board.js`)
   leaves the cable under the case.
 - **The Corsair GALLEON 100 SD keyboard with its Stream Deck**
-  (`ledlab/case-keyboard.js`; the part `keyboard` or `deck` brings it), 448 ×
+  (`orchestratorgb/page/case-keyboard.js`; the part `keyboard` or `deck` brings it), 448 ×
   159 × 42 mm, the deck built into its right end. Its plan is traced from
   Corsair's own top view at the official 448 mm width (the 5-inch screen it
   shows comes out its true size, so the scale holds to about half a percent):
@@ -607,7 +607,7 @@ On the desk:
   two is not known) to the socket its own USB hub is in; with no socket known it
   goes under the case. Corsair ships two braided cables and the PC sees one hub,
   so one is drawn. Its route, length and look are estimates.
-- **The GALLEON 100 SD's palm rest** (`ledlab/case-palm-rest.js`; on the shelf
+- **The GALLEON 100 SD's palm rest** (`orchestratorgb/page/case-palm-rest.js`; on the shelf
   `palm-rest`), the magnetic cushioned rest Corsair lists in the box, 448 × 89
   × 21 mm: its plan traced from Corsair's and Elgato's top views at the
   keyboard's width (to about half a millimetre), its top's profile from a camera
@@ -615,7 +615,7 @@ On the desk:
   the cushion is seen in Elgato's renders, its heights are estimates. The page
   adds it to the keyboard's root against the front edge, so the Keyboard tab's
   box takes it in and a tap on it opens the keyboard's card; it has no lights.
-- **The LG UltraGear evo GX9 39GX950B monitor** (`ledlab/case-monitor.js`; on
+- **The LG UltraGear evo GX9 39GX950B monitor** (`orchestratorgb/page/case-monitor.js`; on
   the shelf `monitor`), a 39-inch curved 5K2K OLED, traced from LG's own front,
   side, back and port views, its manual and two reviews: drawings here are exact
   copies from diagrams and pictures of the real thing. The sources and scales
@@ -646,14 +646,14 @@ On the desk:
 
 A mapped PC:
 
-- **A mapped PC, drawn one way, whoever it is** (`ledlab/case-second-pc.js`,
+- **A mapped PC, drawn one way, whoever it is** (`orchestratorgb/page/case-second-pc.js`,
   `createMappedPC`). One function draws a mapped PC wherever it stands: a slave
   whose map this PC holds, beside the desk (the drawing `second-pc`,
   `createSecondPC`), and the PC the page runs on, in the main place, where the
   part `hubs` brings it (the drawing `own-pc`, `createOwnPC`). Where the map
   names `7000d` the case is the Corsair 7000D AIRFLOW (`case-7000d.js`): for a
   slave with what this PC's build names for it (`second-pc` in
-  `ledlab/build.py`: the HX1200i SHIFT in its bay, `case-psu-hx1200i.js`, and
+  `orchestratorgb/pc/build.py`: the HX1200i SHIFT in its bay, `case-psu-hx1200i.js`, and
   the parts `createSecondPC` builds into it), each by its module above and
   each in its own guard ([AGENTS.md](../AGENTS.md), "More than one machine");
   for this PC the case alone. For any other case name it is the plain box, in the same spot and
@@ -685,20 +685,20 @@ every look keeps, and what each new look is, are in [AGENTS.md](../AGENTS.md),
 
 - **Ember**, **Beads** and **Firefly**, each with:
   - its kept look: the engine's scene of the theme's name (`anims.SCENES`, from
-    `ember2.py`, `beads2.py` and `firefly2.py` over the classes in
+    `themes/ember/kept.py`, `themes/beads/kept.py` and `themes/firefly/kept.py` over the classes in
     `anims.py`), which paints the twelve fans' stage and every device the
     engine lights;
-  - its new look for the whole setup, in `ledlab/rig_ember.py`,
-    `ledlab/rig_beads.py` and `ledlab/rig_firefly.py`: `Look`, the theme on a
-    mapped machine (`ledlab/rig.py`'s top is the contract), and `Scene`, the
+  - its new look for the whole setup, in `orchestratorgb/themes/ember/look.py`,
+    `orchestratorgb/themes/beads/look.py` and `orchestratorgb/themes/firefly/look.py`: `Look`, the theme on a
+    mapped machine (`orchestratorgb/themes/rig.py`'s top is the contract), and `Scene`, the
     theme on a PC with `twelve-fans`. The new look is on trial beside the kept
-    one (`python3 -m ledlab.rig` says which show here), and a new look that
+    one (`python3 -m orchestratorgb.themes.rig` says which show here), and a new look that
     fails gives way to the kept one in that same frame (`engine.Guarded`);
-  - its keyboard (`ledlab/kb_looks.py`, which each scene paints through its
+  - its keyboard (`orchestratorgb/themes/kb_looks.py`, which each scene paints through its
     `render_kb`), its fade on the board's three sections (`board.LOOKS`), its
-    picture on its deck key (`key_icons`), its screen saver scene and its cooler
+    picture on its deck key (`orchestratorgb/themes/<theme>/deck_key.py`), its screen saver scene and its cooler
     screen's pictures (below).
-- **The plain picture** (`ledlab/follow.py`): what a mapped machine shows for a
+- **The plain picture** (`orchestratorgb/link/follow.py`): what a mapped machine shows for a
   theme with no Look, and for a frame a Look cannot give, each hub a row of
   lights from first to last; never dark. The brightness, the fade between
   themes, Time Warp's colour and its hold on the theme's picture are
@@ -714,39 +714,40 @@ every look keeps, and what each new look is, are in [AGENTS.md](../AGENTS.md),
 The Stream Deck built into the GALLEON 100 SD has twelve keys, three across and
 four down, numbered from 0 at the top left, two dials and a screen.
 
-- **The main page** (`ledlab/controls.py`; its pictures `ledlab/deck_icons.py`
-  and `ledlab/key_icons`): key 0 opens the number pad page; keys 1 and 2 show
+- **The main page** (`orchestratorgb/devices/deck/controls.py`; its pictures `orchestratorgb/devices/deck/deck_icons.py`
+  and `orchestratorgb/devices/deck/key_icons`): key 0 opens the number pad page; keys 1 and 2 show
   the theme's colours; keys 3, 4 and 5 open the apps the PC's config names
-  (`launchers`, `ledlab/shortcuts.py`); key 6 puts the monitor to sleep
-  (`ledlab/monitor.py`); key 7 starts and stops the screen saver; key 8 opens
+  (`launchers`, `orchestratorgb/devices/deck/shortcuts.py`); key 6 puts the monitor to sleep
+  (`orchestratorgb/devices/monitor.py`); key 7 starts and stops the screen saver; key 8 opens
   the Time Warp page; keys 9, 10 and 11 choose ember, beads and firefly. The
   left dial is the main brightness and the right one the fans' speed
   ([AGENTS.md](../AGENTS.md), "The fans' dial"); each theme paints the dials'
-  rings. The screen shows the gauges (`ledlab/gauges.py`): the brightness and
+  rings. The screen shows the gauges (`orchestratorgb/devices/deck/gauges.py`): the brightness and
   the fans, and under FANS the intake and exhaust air temperatures from the
   fans' own sensors.
-- **The number pad page** (`ledlab/numpad.py`; its pictures `ledlab/pad_keys`):
+- **The number pad page** (`orchestratorgb/devices/deck/numpad.py`; its pictures `orchestratorgb/devices/deck/pad_keys.py`, each theme's in `orchestratorgb/themes/<theme>/pad_keys.py`):
   a number pad's three columns, 7 8 9, 4 5 6, 1 2 3, then Back, 0 and the full
   stop. It types through a helper outside the app, installed by the owner
   (`deploy/numpad/rgb_numpad.py`, `deploy/install-numpad.sh`), which types 0 to
   9 and the full stop and nothing else ([AGENTS.md](../AGENTS.md), "The deck's
   number pad", has what holds).
-- **The Time Warp page** (`ledlab/warp_page.py`, `ledlab/warp_menu.py`; its
-  pictures `ledlab/warp_keys.py`; on the fans `ledlab/fanhold.py`; the RAM and
-  the board in the picked colour `ledlab/warp_match.py`): Back, Off and the
+- **The Time Warp page** (`orchestratorgb/devices/deck/warp_page.py`, `orchestratorgb/devices/deck/warp_menu.py`; its
+  pictures `orchestratorgb/devices/deck/warp_keys.py`; on the fans `orchestratorgb/engine/fanhold.py`; the RAM and
+  the board in the picked colour `orchestratorgb/engine/warp_match.py`): Back, Off and the
   theme's picture down the middle, nine colours round them; every fan is held in
   Time Warp in the colour picked or on the theme's picture
   ([TIMEWARP.md](TIMEWARP.md); [AGENTS.md](../AGENTS.md), "The lights and the
   engine").
-- **Tornado Mode's show** (`ledlab/tornado.py`, `ledlab/tornado_show.py`): the
+- **Tornado Mode's show** (`orchestratorgb/devices/deck/tornado.py`, `orchestratorgb/devices/deck/tornado_show.py`): the
   deck's easter egg, its keys, rings and screen while it arms, takes its launch
   code and blows ([AGENTS.md](../AGENTS.md), "Tornado Mode").
 
 ## The screen saver's scenes
 
 Each is a live picture drawn by the graphics card at the monitor's own pixels
-and rate, in HDR, under `ledlab/screensaver/scenes`;
-[ledlab/screensaver/README.md](../ledlab/screensaver/README.md) says how one is
+and rate, in HDR: a theme's in its folder (`orchestratorgb/themes/<theme>/screensaver/`), the others
+under `orchestratorgb/screensaver/scenes`;
+[docs/SCREENSAVER.md](SCREENSAVER.md) says how one is
 written, and [AGENTS.md](../AGENTS.md), "The screen saver", what holds.
 
 - **`ember`**, **`beads`** and **`firefly`**: the three themes' scenes, made for
@@ -763,32 +764,32 @@ written, and [AGENTS.md](../AGENTS.md), "The screen saver", what holds.
 ## The cooler screen's pictures
 
 Pictures for a TITAN's round screen (480 by 480; the driver
-`ledlab/coolerscreen.py`), each its theme's own idea: both PCs hold them, by git,
-in `ledlab/cooler_screens`, and one function picks the frame on both
+`orchestratorgb/devices/coolerscreen.py`), each its theme's own idea: both PCs hold them, by git,
+in `orchestratorgb/themes/<theme>/cooler_pictures/`, and one function picks the frame on both
 (`rig.screen_frame`; [AGENTS.md](../AGENTS.md), "The drawn cooler's screen", has
 what holds). Each theme's pictures are drawn by its own tool in `tools/`, and
-its picker is `ledlab/rig_<theme>_screen.py`.
+its picker is `orchestratorgb/themes/<theme>/cooler_screen.py`.
 
-- **Ember** (`rig_ember_screen.py`; `tools/cooler_screen_ember.py`): about 2,800
+- **Ember** (`themes/ember/cooler_screen.py`; `tools/cooler_screen_ember.py`): about 2,800
   embers fly as one flock, like starlings, over the coals' glow, faster on each
   breath. A few seconds before a roar the flock draws into a white-hot knot, and
   it bursts as the roar reaches the cooler's own lights; flames leap while the
   case roars; the flock gathers again. Chosen, the screen opens on that knot
   when no roar is near.
-- **Beads** (`rig_beads_screen.py`; `tools/cooler_screen_beads.py`): the ring
+- **Beads** (`themes/beads/cooler_screen.py`; `tools/cooler_screen_beads.py`): the ring
   round the screen is a bubble wand and the screen its soap film, in the theme's
   fade. A drop falls into it when the lights' drop strikes the cooler, in its
   colour, runs down the rim and hangs as a glossy bead that lets go with the
   lights' bead; nothing comes on a slot that rests. The heavy drop stills the
   film and dims it to 42 % (never dark: a point is made by dimming), its light
   in the swelling bead, and a fresh film is drawn up as it lands.
-- **Firefly** (`rig_firefly_screen.py`; `tools/cooler_screen_firefly.py`): the
+- **Firefly** (`themes/firefly/cooler_screen.py`; `tools/cooler_screen_firefly.py`): the
   wallpaper's own crescent, drawn by the wallpaper's own moon code, big and
   still, without the wandering that spares an OLED: this screen is an LCD.
   Changed for this glass and said so: the unlit side is the night's deepest
   blue, since black on an LCD is a grey glow, and the glow round the crescent is
   stronger. The lights' clouds and veils cross it in step with
-  `rig_firefly.cloud`; thin wisps of its own pass between them; a shooting star
+  `firefly.look.cloud`; thin wisps of its own pass between them; a shooting star
   crosses when the lights' one falls on that tower.
 
 ## Not spoken to at all

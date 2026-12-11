@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FOLDER = ROOT / '.github' / 'workflows'
 USES = re.compile(r'^\s*(?:-\s*)?uses:\s*(\S+)(.*)$')
 PINNED = re.compile(r'^actions/[a-z-]+@[0-9a-f]{40}$')
-RAN = re.compile(r'\bpython3? ((?:tools|tests|deploy|ledlab)/[\w/.-]+\.py)')
+RAN = re.compile(r'\bpython3? ((?:tools|tests|deploy|orchestratorgb)/[\w/.-]+\.py)')
 # what a workflow that only tests has no word for
 NEVER = ('secrets.', 'pull_request_target', 'id-token', 'packages:', 'deployments:', 'gh release', 'git push',
          'twine', 'npm publish', 'docker push', 'upload-artifact', 'curl ', 'wget ', 'scp ', 'ssh ')

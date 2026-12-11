@@ -1,4 +1,4 @@
-"""Tornado Mode's show (ledlab/tornado_show.py): every door (the keys, the knobs' rings
+"""Tornado Mode's show (orchestratorgb/devices/deck/tornado_show.py): every door (the keys, the knobs' rings
 and the screen) answers in the right shape at every stage of a whole launch and of a
 launch called off, read off the doors themselves with storms moved on by hand as
 controls.Controls moves them. No deck, no hub, no app: the clock is the test's own.
@@ -10,8 +10,8 @@ import unittest
 
 from PIL import Image
 
-from ledlab import tornado, tornado_show
-from ledlab.deck import KEYS, LCD_H, LCD_W, RING_STEPS
+from orchestratorgb.devices.deck import tornado, tornado_show
+from orchestratorgb.devices.deck.deck import KEYS, LCD_H, LCD_W, RING_STEPS
 
 ENGINE_FPS = 95          # the keys and rings are asked every engine frame
 RING_HZ = 30             # the rings are sent this often

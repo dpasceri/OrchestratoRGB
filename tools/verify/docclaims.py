@@ -27,8 +27,9 @@ What is checked, and against what:
   name alone (`kinds.py`) is found by its name anywhere in the tree, or must be named by
   the code (a file the app writes when it runs), whole: `board.js` is not
   `case-board.js`. `<name>` and `*` are wildcards, and something must match them; only a
-  folder whose last part is a placeholder (`scenes/<name>_next/`, there only while a
-  scene is reworked) may rest on the folder before it.
+  folder whose last part is a placeholder (`scenes/<name>_next/`), or a scene's reworked
+  copy beside a theme's (`themes/<name>/screensaver_next/`), there only while a scene is
+  reworked, may rest on the folder before it.
 - command: `python3 -m ledlab.x`, `python3 tools/x.py`, `python3 -m unittest ...`,
   `node --test ...`, `bash deploy/x.sh`, `curl` to the app or the viewer, `systemctl`,
   `journalctl`, `systemd-analyze`, `powershell -File`, and a script itself followed by
@@ -79,6 +80,7 @@ import argparse
 import ast
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -91,6 +93,12 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
+# Where a file of the app is in a tree laid out either way (layout.py beside this file): a name
+# this file holds as it was before the app's code had folders is looked up there.
+_SPEC = importlib.util.spec_from_file_location('verify_layout', Path(__file__).resolve().with_name('layout.py'))
+app_files = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(app_files)
+APP = tuple(f'{name}/' for name in app_files.PACKAGES)        # the app's folder, by either of its names
 
 # What a doc names that is not this repository's, each with the reason. A claim is matched
 # by its exact text, only in the docs named (fnmatch patterns). Keep it short: a rule the
@@ -147,7 +155,7 @@ RULES = {
 # not code. The same files' removed lines, over the history, say what the code named once.
 CODE_EXTENSIONS = {'.py', '.js', '.mjs', '.html', '.go', '.sh', '.ps1', '.service', '.socket', '.rules',
                    '.conf', '.toml', '.json', '.frag', '.vert', '.comp', '.glsl', '.desktop', '.txt'}
-NOT_CODE = ('ledlab/vendor/', 'docs/', 'tools/verify/docclaims.py',
+NOT_CODE = ('ledlab/vendor/', 'ledlab/page/vendor/', 'orchestratorgb/page/vendor/', 'docs/', 'tools/verify/docclaims.py',
             'tools/verify/checklist.toml', 'tools/verify/review_eval/cases.toml')
 # Folders that are never the tree, whether it is listed by git or walked on the disk: these
 # names anywhere, and the agents' worktrees (whole copies of the repository).
@@ -862,7 +870,7 @@ class Tree:
         untracked doc is read only when it is named."""
         tracked = self._listing[1]
         pool = self.files if tracked is None else tracked
-        return sorted(p for p in pool if p.endswith('.md') and not p.startswith('ledlab/vendor/'))
+        return sorted(p for p in pool if p.endswith('.md') and not app_files.vendor(p))
 
     def exists(self, rel, folder=None):
         rel = rel.strip('/')
@@ -918,7 +926,7 @@ class Tree:
         if isinstance(held, dict) and {'words', 'classes', 'imports', 'js', 'flags', 'units'} <= set(held):
             held['words'] = set(held['words'])
             return held
-        own = set(self.py_modules) | {'ledlab', 'tests', 'tools'}
+        own = set(self.py_modules) | {*app_files.PACKAGES, 'tests', 'tools'}
         classes, imports, js = {}, set(), {}
         importing = re.compile(r'^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import[ \t]+([^\n#]+)|import[ \t]+([^\n#]+))', re.M)
         for path in self.code_files:
@@ -973,11 +981,15 @@ class Tree:
 
     @cached_property
     def py_modules(self):
-        """A Python module's plain name -> the files that have it (ledlab/kinds.py is `kinds`)."""
+        """A Python module's plain name -> the files that have it (ledlab/kinds.py is `kinds`).
+        An empty __init__.py only makes its folder a package and names nothing: a page's
+        `map.devices` is a field of an answer, not something in ledlab/map/."""
         out = {}
         for path in self.files:
-            if path.endswith('.py') and not path.startswith('ledlab/vendor/'):
+            if path.endswith('.py') and not app_files.vendor(path):
                 p = PurePosixPath(path)
+                if p.name == '__init__.py' and not self.text(path).strip():
+                    continue
                 name = p.parent.name if p.name == '__init__.py' else p.stem
                 out.setdefault(name, []).append(path)
         return out
@@ -1282,7 +1294,7 @@ class Tree:
         have it."""
         out = {}
         for path in sorted(self.files):
-            if path.endswith('.py') and path.startswith(('ledlab/', 'tools/')) and not path.startswith(NOT_CODE) and \
+            if path.endswith('.py') and path.startswith((*APP, 'tools/')) and not path.startswith(NOT_CODE) and \
                     ('add_parser' in self.text(path) or 'choices=' in self.text(path)):
                 for sub in self.py(path).subcommands:
                     out.setdefault(sub, []).append(path)
@@ -1445,12 +1457,14 @@ class Checker:
             return problem
         if '<' in path or '*' in path or '{' in path:
             # a pattern must match something. Only a folder whose last part is a placeholder
-            # (`scenes/<name>_next/`, there only while a scene is reworked) may rest on the
-            # folder before it.
+            # (`scenes/<name>_next/`), or a scene's reworked copy beside it
+            # (`themes/<name>/screensaver_next/`), there only while a scene is reworked, may rest
+            # on the folder before it.
             parts = path.split('/')
             first = next(i for i, part in enumerate(parts) if re.search(r'[<*{]', part))
-            if '*' not in path and first == len(parts) - 1 and (raw.strip().endswith(('/', '\\')) or folder is True):
-                head = '/'.join(parts[:first])
+            rework = first < len(parts) - 1 and parts[-1].endswith('_next')
+            if '*' not in path and (first == len(parts) - 1 or rework) and (raw.strip().endswith(('/', '\\')) or folder is True):
+                head = '/'.join(parts[:-1])
                 if head and self.resolve(head + '/', doc, True):
                     return None
                 return 'nothing matches it, and its folder is not in the tree'
@@ -1559,7 +1573,7 @@ class Checker:
         anywhere in the tree (kinds is ledlab/kinds.py; tools is ledlab/screensaver/tools.py
         when tools/ has no such module)."""
         parts = name.split('.')
-        if parts[0] in ('ledlab', 'tests', 'tools'):
+        if parts[0] in (*app_files.PACKAGES, 'tests', 'tools'):
             for n in range(len(parts), 0, -1):
                 base = '/'.join(parts[:n])
                 for candidate in (base + '.py', base + '/__init__.py'):
@@ -1579,7 +1593,8 @@ class Checker:
             if not rest or any(self._defined(path, rest) for path in files):
                 return None
             # the page's object of the same name (board.sockets: case-board.js's board)
-            for js in (f'ledlab/case-{first}.js', f'ledlab/{first}.js'):
+            for js in (app_files.path(self.tree.root, f'ledlab/case-{first}.js') or f'ledlab/case-{first}.js',
+                       app_files.path(self.tree.root, f'ledlab/{first}.js') or f'ledlab/{first}.js'):
                 if self.tree.exists(js, False) and self.tree.word_in(js, rest[-1]):
                     return None
             if self._was_named(rest[-1]) is False and first in self.tree.library_names:
@@ -1719,6 +1734,7 @@ class Checker:
 
     def check_route(self, method, route, server, port=None):
         source = PORT_SOURCES.get(port)
+        source = (app_files.path(self.tree.root, source) or source) if source else None
         if source and self.tree.exists(source, False) and not self.tree.word_in(source, port):
             return f'{source} names no port {port}: the server is not there'
         route = route.split('?')[0].split('#')[0]
@@ -1729,6 +1745,7 @@ class Checker:
             server = 'api' if route.startswith('/v1') else 'viewer' if route.startswith('/api') else 'either'
         files = {'api': ['ledlab/api.py'], 'viewer': ['ledlab/fan_map.py'],
                  'either': ['ledlab/api.py', 'ledlab/fan_map.py']}[server]
+        files = [app_files.path(self.tree.root, f) or f for f in files]
         files = [f for f in files if self.tree.exists(f, False)]
         if not files:
             raise Skip('outside', 'the server file is not in this tree')
@@ -1878,7 +1895,7 @@ class Checker:
             if module == 'unittest':
                 self._unittest(doc, line, args)
                 return
-            if module.split('.')[0] not in ('ledlab', 'tools', 'tests'):
+            if module.split('.')[0] not in (*app_files.PACKAGES, 'tools', 'tests'):
                 self._skip(doc, line, f'-m {module}', 'library', 'not a module of this repository')
                 return
             path = self._module_file(module)
@@ -2159,7 +2176,7 @@ class DocReader:
         for line, text in body:
             code = re.sub(r'#.*$', '', text)
             code = re.sub(r'(["\']).*?\1', '', code)
-            m = re.match(r'^\s*from\s+(ledlab[\w.]*)\s+import\s+([\w, ]+)', code)
+            m = re.match(r'^\s*from\s+((?:ledlab|orchestratorgb)[\w.]*)\s+import\s+([\w, ]+)', code)
             if m:
                 for name in m.group(2).split(','):
                     name = name.strip().split(' ')[0]
@@ -2390,7 +2407,7 @@ class DocReader:
             s = m.group(1) or m.group(2)
         m = re.fullmatch(r'([a-z_][a-z0-9_]*) ([a-z][\w-]*)(?: .*)?', s)
         if m and m.group(1) in self.tree.py_modules:
-            files = [f for f in self.tree.py_modules[m.group(1)] if f.startswith('ledlab/')]
+            files = [f for f in self.tree.py_modules[m.group(1)] if f.startswith(APP)]
             # a package's command line is in its __main__.py (screensaver show --hold)
             files = [f[:-len('__init__.py')] + '__main__.py' if f.endswith('/__init__.py') and
                      self.tree.exists(f[:-len('__init__.py')] + '__main__.py', False) else f for f in files]
@@ -2400,7 +2417,7 @@ class DocReader:
                 return
         m = DOTTED.fullmatch(s)
         if m:
-            if s.startswith(('tests.', 'ledlab.', 'tools.')) and s.split('.')[0] == 'tests':
+            if s.startswith(('tests.', *(f'{name}.' for name in app_files.PACKAGES), 'tools.')) and s.split('.')[0] == 'tests':
                 c.claim('test', self.doc, line, s, c.check_test, s)
             else:
                 c.claim('name', self.doc, line, s, c.check_dotted, s, self.doc)

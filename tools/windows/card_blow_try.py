@@ -9,7 +9,7 @@ keeper that starts in the middle of a trial, or the master's Tornado Mode beginn
 ending in it, gives the fans back early: run it when neither is about to happen.
 
 It reads the fans' speed and the card's temperature at rest, puts the fans to their most
-by the way the keeper is handed (ledlab/amdfans.py: Way.blow, with its note in the
+by the way the keeper is handed (orchestratorgb/devices/amdfans.py: Way.blow, with its note in the
 keeper's folder), reads both every few seconds while they blow, says what the card
 holds then, gives the fans back, and says how long they take to come back to where they
 were. However it ends, by itself, by an error or by Ctrl-C, the fans are given back.
@@ -29,7 +29,8 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ledlab import amdfans, keeper      # noqa: E402
+from orchestratorgb.devices import amdfans
+from orchestratorgb.engine import keeper      # noqa: E402
 
 NEAR = 1.03                 # back where they were: within this of the speed at rest ...
 STEADY = 3                  # ... for this many readings in a row
@@ -47,8 +48,8 @@ def the_sensors():
 
 
 def held():
-    """What the card holds now, as `python -m ledlab.amdfans` says it: a program of its own."""
-    done = subprocess.run([sys.executable, '-m', 'ledlab.amdfans'], cwd=str(Path(__file__).resolve().parents[2]),
+    """What the card holds now, as `python -m orchestratorgb.devices.amdfans` says it: a program of its own."""
+    done = subprocess.run([sys.executable, '-m', 'orchestratorgb.devices.amdfans'], cwd=str(Path(__file__).resolve().parents[2]),
                           capture_output=True, timeout=amdfans.PATIENCE)
     return (done.stdout or done.stderr).decode('utf-8', 'replace').strip().splitlines()
 

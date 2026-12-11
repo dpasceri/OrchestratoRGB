@@ -1,5 +1,5 @@
 // What of the desk stands on a PC's page: the viewer's word, and what the page makes of it
-// (ledlab/case-desk.js). The viewer's word is read as names, and a viewer that says none is
+// (orchestratorgb/page/case-desk.js). The viewer's word is read as names, and a viewer that says none is
 // told apart from a PC with nothing; a PC with nothing has nothing built and no tab; and each
 // thing stands by its own name, and nothing else brings it. The four made-up PCs below (with
 // everything, with nothing, with a keyboard and a mouse, with the twelve fans) are the ones
@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {DRAWS, CARD_DRAWS, BARE_VIEW, deskSaid, deskPlan, deskWords} = await import(new URL('case-desk.js', assets));
 const {VIEWS, GROUPS, THINGS, HOME_VIEW, VIEW_AIR, ORBIT, viewPose, thingCorners} = await import(new URL('case-views.js', assets));

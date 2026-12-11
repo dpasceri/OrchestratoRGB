@@ -91,8 +91,8 @@ keyboard was listed, and one with no slave in it, each let a changed light pass 
 "0 of 9 tabs changed").
 
 The pictures are drawn by headless Chromium, driven by playwright-core under node, both
-taken from the project's own folder for them, as ledlab/pictures.py of the checkout these
-checks are in says (`python3 -m ledlab.pictures`; `python3 -m ledlab.pictures install` puts
+taken from the project's own folder for them, as orchestratorgb/pc/pictures.py of the checkout these
+checks are in says (`python3 -m orchestratorgb.pc.pictures`; `python3 -m orchestratorgb.pc.pictures install` puts
 them there); the tool hands their two paths to page_shot.mjs in PAGE_PLAYWRIGHT and
 PAGE_CHROMIUM (programs). Where one is missing, nothing is drawn and the command says so in
 that module's words. They are drawn on the display card (AGENTS.md, "Checking"), found
@@ -125,6 +125,10 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]                          # the folder this copy of the checks is in
+# Where a file of the app is in a tree laid out either way (layout.py beside this file).
+_SPEC = importlib.util.spec_from_file_location('verify_layout', HERE / 'layout.py')
+app_files = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(app_files)
 SHOOTER = HERE / 'page_shot.mjs'
 LOOP = '127.0.0.1'
 DRM = '/sys/class/drm'                          # where Linux lists the graphics cards (display_card)
@@ -173,7 +177,7 @@ JUDGE_FILES = ('tools/verify/page.py', 'tools/verify/page_shot.mjs')
 SCOPE = "the page's files"                      # what a page stamp vouches for, as the commit's line names it
 # what a stamp of a viewer that did not stand up vouches for: the viewer is the tree's
 # ledlab/ (fan_map.py and all it loads), and any of it can be what failed
-VIEWER = ("the viewer's files", ['ledlab/'])
+VIEWER = ("the viewer's files", [f'{name}/' for name in app_files.PACKAGES])
 
 
 def note(text):
@@ -494,19 +498,20 @@ def display_card(drm=DRM):
 
 def programs(run=subprocess.run, say=note):
     """The shooter's two programs, playwright-core and Chromium, from the project's own folder
-    for them, as ledlab/pictures.py of the checkout these checks are in says: {PAGE_PLAYWRIGHT,
+    for them, as orchestratorgb/pc/pictures.py of the checkout these checks are in says: {PAGE_PLAYWRIGHT,
     PAGE_CHROMIUM}, for the shooter's environment. Asked in a process of its own (`python3 -m
-    ledlab.pictures --json` in REPO), so that no ledlab is loaded here: tree and world load the
+    orchestratorgb.pc.pictures --json` in REPO), so that no ledlab is loaded here: tree and world load the
     ledlab of the tree they stand up. CouldNotRun, in that module's words, where one is missing:
     nothing is drawn then."""
-    if not (REPO / 'ledlab' / 'pictures.py').is_file():
+    pictures = app_files.module(REPO, 'pictures')
+    if pictures is None:
         raise CouldNotRun(f'{REPO} has no ledlab/pictures.py, which says where the programs the pictures are drawn with are')
-    done = run([sys.executable, '-m', 'ledlab.pictures', '--json'], cwd=REPO, capture_output=True, text=True, timeout=120)
+    done = run([sys.executable, '-m', pictures, '--json'], cwd=REPO, capture_output=True, text=True, timeout=120)
     try:
         said = json.loads((done.stdout or '').strip().splitlines()[-1])
         whole, playwright, chromium, words = bool(said['whole']), said['playwright'], said['chromium'], str(said['words'])
     except (ValueError, IndexError, KeyError, TypeError, AttributeError):
-        raise CouldNotRun(f"ledlab/pictures.py said nothing that reads (exit {done.returncode}): {(done.stderr or '')[-300:]}") from None
+        raise CouldNotRun(f"{pictures} said nothing that reads (exit {done.returncode}): {(done.stderr or '')[-300:]}") from None
     if not whole:
         missing = CouldNotRun('the programs the pictures are drawn with are not all there, so nothing was drawn:\n' + words)
         say(str(missing))           # in plain lines for a person too, besides the report's `error`
@@ -585,10 +590,12 @@ def head_of(folder):
     return done.stdout.strip() or None
 
 
-def holds(folder, repo, commit, part='ledlab'):
-    """Whether `folder`'s `part` is `commit`'s (of the repository at `repo`), file for file
-    and byte for byte: the page, its modules and the viewer that serves them. Python's own
-    __pycache__ folders are left out: a viewer stood up from the folder writes them."""
+def holds(folder, repo, commit, part=None):
+    """Whether `folder`'s `part` (the app's folder, by default) is `commit`'s (of the repository
+    at `repo`), file for file and byte for byte: the page, its modules and the viewer that
+    serves them. Python's own __pycache__ folders are left out: a viewer stood up from the
+    folder writes them."""
+    part = part or app_files.package(folder) or 'ledlab'
     try:
         listing = subprocess.run(['git', '-C', str(repo), 'ls-tree', '-r', '-z', '--full-tree', commit, '--', part],
                                  capture_output=True, check=True).stdout.decode('utf-8', 'surrogateescape')
@@ -674,19 +681,24 @@ def judge_of(root):
     return 'HEAD'
 
 
-def page_files(loaded):
-    """The project's files a page loaded, from the paths it asked the viewer for: the
-    viewer (fan_map.py) serves /case from ledlab/case-view.html, /assets/three/<name> from
-    ledlab/vendor/three/<name> and /assets/<name>.js from ledlab/<name>.js. The API's
-    answers are the viewer's Python, which a shoot does not vouch for."""
+def page_files(loaded, root):
+    """The project's files a page loaded, from the paths it asked the viewer for, as they are
+    named in the tree at `root`: the viewer (fan_map.py) serves /case from case-view.html,
+    /assets/three/<name> from vendor/three/<name> and /assets/<name>.js from <name>.js, each
+    in the page's folder (ledlab/ before the app's code had folders, its page/ after:
+    layout.py). The API's answers are the viewer's Python, which a shoot does not vouch for."""
     files = set()
+    page = ((app_files.path(root, 'ledlab/case-view.html') if root else None) or 'ledlab/case-view.html').rpartition('/')[0]
     for path in loaded:
         if path in ('/case', '/case/'):
-            files.add('ledlab/case-view.html')
+            first = page + '/case-view.html'
         elif path.startswith('/assets/three/') and '/' not in path[len('/assets/three/'):]:
-            files.add('ledlab/vendor/three/' + path[len('/assets/three/'):])
+            first = page + '/vendor/three/' + path[len('/assets/three/'):]
         elif path.startswith('/assets/') and path.endswith('.js') and '/' not in path[len('/assets/'):]:
-            files.add('ledlab/' + path[len('/assets/'):])
+            first = page + '/' + path[len('/assets/'):]
+        else:
+            continue
+        files.add((app_files.path(root, first) if root else None) or first)
     return files
 
 
@@ -822,7 +834,7 @@ def read_world(tree, say=note):
     after, and compare would say they changed too."""
     tree = Path(tree).resolve()
     sys.path.insert(0, str(tree))
-    from ledlab import fan_map, state       # noqa: E402  (the tree's own)
+    fan_map, state = (importlib.import_module(app_files.module(tree, name)) for name in ('fan_map', 'state'))   # the tree's own
     notes = []
     world = {'version': 1, 'captured': time.time(), 'tree': str(tree)}
     readers = {'usb': lambda: fan_map.read_usb(), 'memory': lambda: fan_map.memory_snapshot(), 'gpus': lambda: fan_map.read_gpus(),
@@ -951,18 +963,18 @@ def serve_tree(tree, ports, painting, world, say=note, ready=print, stop=None, h
     that is free, and serve until `stop` (a threading.Event) is set. Prints one JSON line
     with its address when it stands."""
     tree = Path(tree).resolve()
-    if not (tree / 'ledlab' / 'fan_map.py').exists():
+    if app_files.module(tree, 'fan_map') is None:
         raise Trouble(f'{tree} has no ledlab/fan_map.py: not a folder of this project')
     sys.path.insert(0, str(tree))
-    from ledlab import fan_map       # noqa: E402  (the tree's own viewer, serving the tree's own page)
-    from ledlab.state import LIGHTS  # noqa: E402
+    fan_map = importlib.import_module(app_files.module(tree, 'fan_map'))     # the tree's own viewer, serving its own page
+    LIGHTS = importlib.import_module(app_files.module(tree, 'state')).LIGHTS
     pc, told = made_up(world), second_of(world)
     accepted = inspect.signature(fan_map.Server.__init__).parameters
     lights, given = dict(LIGHTS), {}
     if pc is not None:
         if not {'has', 'lights'} <= set(accepted):
             raise Trouble(f"{tree}'s viewer cannot be told what a PC has: a made-up PC (the world's `desk`) needs a tree whose viewer can")
-        from ledlab import parts as shelf       # noqa: E402  (the tree's own shelf of parts)
+        shelf = importlib.import_module(app_files.module(tree, 'parts'))      # the tree's own shelf of parts
         lights = dict(shelf.lights(pc['parts']))
         given = {'lights': tuple(lights.items()), 'has': pc}
         painting = for_lights(painting, lights)
@@ -1149,7 +1161,7 @@ def check_places(old_tree, new_tree, out):
     out = Path(out).resolve()
     for name, tree in (('old', old_tree), ('new', new_tree)):
         tree = Path(tree).resolve()
-        if not (tree / 'ledlab' / 'fan_map.py').exists():
+        if app_files.module(tree, 'fan_map') is None:
             raise Trouble(f'{tree} has no ledlab/fan_map.py: not a folder of this project')
         if tree == out or out in tree.parents:
             raise Trouble(f'the {name} tree {tree} is inside --out {out}: give the pictures a folder of their own')
@@ -1260,7 +1272,7 @@ def compared(old_tree, new_tree, out, stamp, views, shapes, scale, software, pai
     timings['total_s'] = round(time.monotonic() - began, 2)
     ok, summary, unexpected, unchanged, allowed = verdict(shots, diffs, expect)
     summary = f'against {old}: {summary}'
-    loaded = page_files(path for sides in shots.values() for path in sides['new']['page'].get('loaded') or ())
+    loaded = page_files((path for sides in shots.values() for path in sides['new']['page'].get('loaded') or ()), new_tree)
     report = {'command': 'compare', 'ok': ok, 'summary': summary, 'old_tree': str(old_tree), 'old': old, 'new_tree': str(new_tree), 'out': str(out),
               'shapes': list(shapes), 'changed': {shape: diff['changed'] for shape, diff in diffs.items()}, 'unexpected': unexpected,
               'unchanged': unchanged, 'expected': allowed, 'vouched': sorted(loaded), 'world': str(world_path), 'paint': str(paint_path),
@@ -1348,7 +1360,7 @@ def main(argv=None):
             report = shoot(args.url, args.out, views=views, phone=args.phone, scale=args.scale, software=args.software, motion=args.motion,
                            freeze=args.freeze, settle_ms=None if args.settle is None else round(args.settle * 1000))
             report['summary'] = f'{report["shape"]}: {report["summary"]}'
-            report['vouched'] = sorted(page_files(report['page'].get('loaded') or ()))
+            report['vouched'] = sorted(page_files(report['page'].get('loaded') or (), args.root))
             report['stamp'] = stamp.end(report['ok'], report['summary'], seen=report['vouched'])
         elif args.command == 'diff':
             report = diff_folders(args.old, args.new, args.out, args.tolerance)

@@ -1,4 +1,4 @@
-"""The beat's sealed line (ledlab/beatlink.py), on this machine alone: 127.0.0.1 and ports
+"""The beat's sealed line (orchestratorgb/link/beatlink.py), on this machine alone: 127.0.0.1 and ports
 the system picks. No other address is opened, and nothing of the app runs.
 
 The line goes one way: a player says nothing, and a leader throws away
@@ -27,7 +27,7 @@ import unittest
 import unittest.mock
 from unittest import mock
 
-from ledlab import beat, beatlink
+from orchestratorgb.link import beat, beatlink
 
 LOOP = '127.0.0.1'
 NOWHERE = '127.0.0.2'       # a loopback address only compared, never opened: "the leader" no caller here is
@@ -316,7 +316,7 @@ class KeyFileTests(unittest.TestCase):
 
     def test_a_key_file_others_may_read_or_change_is_refused(self):
         if os.name != 'posix':
-            self.skipTest('Windows keeps no such modes: ledlab/private.py is to see to it there')
+            self.skipTest('Windows keeps no such modes: orchestratorgb/link/private.py is to see to it there')
         beatlink.write_key(self.path, beatlink.new_key())
         for mode in (0o640, 0o604, 0o620, 0o602, 0o644, 0o666):
             with self.subTest(mode=f'{mode:o}'):
@@ -396,7 +396,7 @@ class KeyFileTests(unittest.TestCase):
     def test_where_a_mode_means_nothing_the_key_file_goes_through_private(self):
         # Windows' way through the code, walked here with private.py's own Linux half:
         # the file is made by write_private and read only when is_private says so.
-        from ledlab import private
+        from orchestratorgb.link import private
         key = beatlink.new_key()
         with mock.patch.object(beatlink, 'WINDOWS', True):
             beatlink.write_key(self.path, key)
@@ -890,7 +890,7 @@ def saying(*lines, then=None, said=None):
 CUT = r"""
 import subprocess, sys, time
 sys.path.insert(0, sys.argv[1])
-from ledlab import beatlink
+from orchestratorgb.link import beatlink
 subprocess.run(['ip', 'link', 'set', 'lo', 'up'], check=True)
 key = beatlink.new_key()
 settings = lambda: {'theme': 'beads', 'theme_at': 1.0, 'brightness': 0.8, 'warp': False, 'warp_colour': (0, 0, 0), 'warp_turn': 0}
@@ -1612,7 +1612,7 @@ class MapOverTheLineTests(unittest.TestCase):
     go one way: the slave does them and answers nothing."""
 
     def setUp(self):
-        from ledlab import machine
+        from orchestratorgb.map import machine
         self.machine = machine
         self.key = beatlink.new_key()
         self.folder = tempfile.TemporaryDirectory()

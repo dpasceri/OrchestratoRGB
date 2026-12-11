@@ -31,7 +31,7 @@ def channels(count, answering):
 
 class TableTests(unittest.TestCase):
     def test_the_listener_reads_tables_with_the_hub_files_reader(self):
-        from ledlab import linkhub
+        from orchestratorgb.devices import linkhub
         self.assertIs(listen.table, linkhub.table)
 
 

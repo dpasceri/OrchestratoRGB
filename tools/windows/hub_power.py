@@ -32,8 +32,8 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository
-from ledlab import linkhub      # noqa: E402
-from ledlab.psu import decode_report       # noqa: E402  (how the power supply's tables read)
+from orchestratorgb.devices import linkhub      # noqa: E402
+from orchestratorgb.devices.psu import decode_report       # noqa: E402  (how the power supply's tables read)
 
 AMPS, VOLTS = 0x29, 0x28            # the power supply's places
 LOWEST, FULL = linkhub.FAN_FLOOR, 100

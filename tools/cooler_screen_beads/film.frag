@@ -1,6 +1,6 @@
 // The cooler's screen in beads: a soap film stretched across the cooler's ring, as if the
 // ring of lights round the screen were a bubble wand. tools/cooler_screen_beads.py draws every
-// picture with this; ledlab/rig_beads_screen.py says which picture shows when.
+// picture with this; orchestratorgb/themes/beads/cooler_screen.py says which picture shows when.
 //
 // The film's colour is its thickness read as a soap film shows it: bands of colour, one for
 // each order of its interference, laid over the beads' fade from teal at the top (thin) to
@@ -109,7 +109,7 @@ float fringe(float ph) { return 1.0 + uBandB * cos(TAU * ph); }
 
 // --- a drop's colour coming into the film ---------------------------------------------------
 // the s into the drop at which the lights' rivulets pass the angle th (from the top) on the rim:
-// they run from SPLASH_T for RUN_T, eased as rig_beads.ride runs them
+// they run from SPLASH_T for RUN_T, eased as beads.look.ride runs them
 float passTime(float th) { return 0.18 + 0.75 * acos(clamp(1.0 - 2.0 * th / PI, -1.0, 1.0)) / PI; }
 float headDepth(float a) { return (1.50 + 0.25 * (uBig - 1.0)) * (1.0 - exp(-max(a, 0.0) / (0.85 + 0.3 * (uBig - 1.0)))); }
 float tongueWidth(float a) { return (0.24 + 0.30 * smoothstep(0.0, 1.3, a)) * uBig; }

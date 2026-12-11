@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest.mock import Mock
 
-from ledlab import monitor
+from orchestratorgb.devices import monitor
 
 
 class MonitorSwitchTests(unittest.TestCase):

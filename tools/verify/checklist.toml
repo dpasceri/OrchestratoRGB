@@ -34,7 +34,7 @@ why = "A harness once faked five devices but not the headset stand and the mouse
 
 [[item]]
 id = "keyboard-whole-frame"
-paths = ["ledlab/galleon.py", "ledlab/engine.py"]
+paths = ["ledlab/galleon.py", "ledlab/engine.py", "ledlab/devices/galleon.py", "ledlab/engine/engine.py"]
 added = ["\\b4[34]\\d\\b", "(?i)keyboard", "galleon", "MAX_DATA", "LED_COUNT", "write_raw", "kb_payload"]
 removed = ["\\b4[34]\\d\\b", "(?i)keyboard", "galleon", "MAX_DATA", "LED_COUNT", "write_raw", "kb_payload"]
 check = "Every write to the keyboard is the whole 440-byte frame, 00 00 12 00 after its length (e2e.py's keyboard-frames holds every frame of a run to both)."
@@ -44,19 +44,19 @@ why = "A 438-byte frame leaves the right end of the top bar in its memory mode (
 id = "pillow-nearest"
 paths = ["ledlab/*", "tools/*"]
 added = ["\\.resize\\(", "NEAREST"]
-check = "A nearest-neighbour stretch goes through ledlab.stretch.nearest, never Image.resize(..., NEAREST) (tests/test_stretch.py guards ledlab/)."
+check = "A nearest-neighbour stretch goes through orchestratorgb.engine.stretch.nearest, never Image.resize(..., NEAREST) (tests/test_stretch.py guards orchestratorgb/)."
 why = "A Pillow update once broke resize NEAREST: the deck opened, failed to build a picture and dropped every five seconds, showing the owner its icons and then its memory mode."
 seen = ["cb6675e"]
 
 [[item]]
 id = "picture-must-not-raise"
-paths = ["ledlab/deck.py", "ledlab/deck_icons.py", "ledlab/gauges.py", "ledlab/backdrops/*", "ledlab/key_icons/*", "ledlab/pad_keys/*", "ledlab/warp_*.py", "ledlab/screen_sheet.py", "ledlab/deck_view.py"]
+paths = ["ledlab/deck.py", "ledlab/deck_icons.py", "ledlab/gauges.py", "ledlab/backdrops/*", "ledlab/key_icons/*", "ledlab/pad_keys/*", "ledlab/warp_*.py", "ledlab/screen_sheet.py", "ledlab/deck_view.py", "ledlab/devices/deck/deck.py", "ledlab/devices/deck/deck_icons.py", "ledlab/devices/deck/gauges.py", "ledlab/devices/deck/backdrops.py", "ledlab/themes/*/backdrop.py", "ledlab/devices/deck/key_icons/*", "ledlab/themes/*/deck_key.py", "ledlab/themes/*/screensaver_key.py", "ledlab/devices/deck/pad_keys.py", "ledlab/themes/*/pad_keys.py", "ledlab/devices/deck/warp_*.py", "ledlab/page/screen_sheet.py", "ledlab/devices/deck/deck_view.py"]
 check = "Building a deck picture never raises for any value it can be handed: an error there drops the deck, its keep-alive stops, and it falls back to its own screen."
 why = "The Pillow break and the deck's design: a Python error in picture building looks to the owner like the deck dying."
 
 [[item]]
 id = "the-door-between-pcs"
-paths = ["ledlab/beat.py", "ledlab/beatlink.py", "ledlab/pair.py", "ledlab/role.py", "ledlab/leading.py", "ledlab/map_order.py", "ledlab/machine.py", "ledlab/follow.py", "ledlab/keeper.py", "ledlab/private.py", "docs/MULTI_MACHINE.md"]
+paths = ["ledlab/beat.py", "ledlab/beatlink.py", "ledlab/pair.py", "ledlab/role.py", "ledlab/leading.py", "ledlab/map_order.py", "ledlab/machine.py", "ledlab/follow.py", "ledlab/keeper.py", "ledlab/private.py", "docs/MULTI_MACHINE.md", "ledlab/link/beat.py", "ledlab/link/beatlink.py", "ledlab/link/pair.py", "ledlab/link/role.py", "ledlab/link/leading.py", "ledlab/link/map_order.py", "ledlab/map/machine.py", "ledlab/link/follow.py", "ledlab/engine/keeper.py", "ledlab/link/private.py"]
 check = "The beat's line is the only door between machines and its rules are not loosened: a slave says nothing and the master reads nothing a slave sends; no message carries a key press, a file's name, a command or a place to fetch from; every string in a map message is matched whole; nothing a slave sends is added back without the owner's word. This is the lead model's own work, not an agent's."
 why = "AGENTS.md, 'More than one machine': for security, a slave never calls and never answers, and work on this door is the lead model's own from the start."
 seen = ["417efcb"]
@@ -69,7 +69,7 @@ why = "AGENTS.md, 'More than one machine': the whole point is that the owner nev
 
 [[item]]
 id = "typing-and-launching"
-paths = ["ledlab/numpad.py", "ledlab/deck_press.py", "ledlab/shortcuts.py", "ledlab/controls.py", "ledlab/api.py", "ledlab/fan_map.py", "ledlab/case-*.js", "deploy/*"]
+paths = ["ledlab/numpad.py", "ledlab/deck_press.py", "ledlab/shortcuts.py", "ledlab/controls.py", "ledlab/api.py", "ledlab/fan_map.py", "ledlab/case-*.js", "deploy/*", "ledlab/devices/deck/numpad.py", "ledlab/devices/deck/deck_press.py", "ledlab/devices/deck/shortcuts.py", "ledlab/devices/deck/controls.py", "ledlab/engine/api.py", "ledlab/page/fan_map.py", "ledlab/page/case-*.js"]
 added = ["numpad", "Typer", "typist", "shortcut", "launch", "press", "systemd-run"]
 check = "Only the real deck types (digits and a dot only) or launches; a press on the drawn deck, from Home Assistant or the page, can change a theme, a colour or a dial but never type or launch."
 why = "AGENTS.md, 'The deck's number pad' and 'The drawn deck's pictures': keystroke safety is the lead's to keep."
@@ -77,18 +77,18 @@ why = "AGENTS.md, 'The deck's number pad' and 'The drawn deck's pictures': keyst
 [[item]]
 id = "restart-loads-the-folder"
 paths = ["ledlab/*.py", "ledlab/*.js", "ledlab/*.html", "ledlab/*.json", "ledlab/*.glsl", "ledlab/*.frag"]
-check = "Before rgb-app or rgb-viewer is restarted to put this live: git status shows only this change or committed work, every uncommitted ledlab .py imports cleanly, the screen saver is not showing, and Time Warp's state (lost on a restart) is said. `python3 tools/verify/live.py --restart` does those first."
+check = "Before rgb-app or rgb-viewer is restarted to put this live: git status shows only this change or committed work, every uncommitted orchestratorgb .py imports cleanly, the screen saver is not showing, and Time Warp's state (lost on a restart) is said. `python3 tools/verify/live.py --restart` does those first."
 why = "Another session's restart once loaded half-done edits from this folder, and the deck showed an in-between version (the verification rules)."
 
 [[item]]
 id = "same-lights-when-meant"
-paths = ["ledlab/anims.py", "ledlab/ember2.py", "ledlab/beads2.py", "ledlab/firefly2.py", "ledlab/rig*.py", "ledlab/kb_looks.py", "ledlab/looks.py", "ledlab/follow.py", "ledlab/engine.py", "ledlab/palette*.py"]
+paths = ["ledlab/anims.py", "ledlab/ember2.py", "ledlab/beads2.py", "ledlab/firefly2.py", "ledlab/rig*.py", "ledlab/kb_looks.py", "ledlab/looks.py", "ledlab/follow.py", "ledlab/engine.py", "ledlab/palette*.py", "ledlab/themes/anims.py", "ledlab/themes/*/kept.py", "ledlab/themes/rig.py", "ledlab/themes/*/look.py", "ledlab/themes/*/cooler_screen.py", "ledlab/themes/kb_looks.py", "ledlab/themes/looks.py", "ledlab/link/follow.py", "ledlab/engine/engine.py"]
 check = "A change meant to keep the lights as they are (a speedup, a tidy-up) comes out identical on every surface of the old/new comparison; a change to a look names exactly the looks it changes, and is not called done before the owner has seen it."
 why = "AGENTS.md, 'The lights and the engine': a speedup keeps output and rates identical (no quality or rate cuts)."
 
 [[item]]
 id = "no-quality-or-rate-cuts"
-paths = ["ledlab/engine.py", "ledlab/deck.py", "ledlab/telemetry.py", "ledlab/psu.py", "ledlab/linkhub.py", "ledlab/sysfs.py", "ledlab/cpu_sensor.py", "ledlab/controls.py", "ledlab/gauges.py", "ledlab/screensaver/*"]
+paths = ["ledlab/engine.py", "ledlab/deck.py", "ledlab/telemetry.py", "ledlab/psu.py", "ledlab/linkhub.py", "ledlab/sysfs.py", "ledlab/cpu_sensor.py", "ledlab/controls.py", "ledlab/gauges.py", "ledlab/screensaver/*", "ledlab/engine/engine.py", "ledlab/devices/deck/deck.py", "ledlab/engine/telemetry.py", "ledlab/devices/psu.py", "ledlab/devices/linkhub.py", "ledlab/pc/sysfs.py", "ledlab/pc/cpu_sensor.py", "ledlab/devices/deck/controls.py", "ledlab/devices/deck/gauges.py", "ledlab/themes/*/screensaver/*", "ledlab/themes/*/screensaver_next/*"]
 added = ["quality\\s*=", "JPEG", "FPS\\s*=", "_HZ\\s*=", "POLL", "INTERVAL", "every\\s*=", "sleep\\(", "\\.wait\\(",
          "\\.poll\\(\\s*[\\d.]", "\\bnow\\s*\\+\\s*[\\d.(]", "\\b[A-Z][A-Z0-9_]*_S\\s*=\\s*[\\d.(]"]
 removed = ["quality\\s*=", "FPS\\s*=", "_HZ\\s*=", "sleep\\(", "\\.wait\\(", "\\.poll\\(\\s*[\\d.]",
@@ -98,45 +98,45 @@ why = "AGENTS.md, 'The lights and the engine': no speed-up lowers the deck's JPE
 
 [[item]]
 id = "looks-not-gimmicks"
-paths = ["ledlab/anims.py", "ledlab/ember2.py", "ledlab/beads2.py", "ledlab/firefly2.py", "ledlab/rig_*.py", "ledlab/kb_looks.py", "ledlab/key_icons/*", "ledlab/backdrops/*", "ledlab/pad_keys/*"]
+paths = ["ledlab/anims.py", "ledlab/ember2.py", "ledlab/beads2.py", "ledlab/firefly2.py", "ledlab/rig_*.py", "ledlab/kb_looks.py", "ledlab/key_icons/*", "ledlab/backdrops/*", "ledlab/pad_keys/*", "ledlab/themes/anims.py", "ledlab/themes/*/kept.py", "ledlab/themes/*/look.py", "ledlab/themes/*/cooler_screen.py", "ledlab/themes/kb_looks.py", "ledlab/devices/deck/key_icons/*", "ledlab/themes/*/deck_key.py", "ledlab/themes/*/screensaver_key.py", "ledlab/devices/deck/backdrops.py", "ledlab/themes/*/backdrop.py", "ledlab/devices/deck/pad_keys.py", "ledlab/themes/*/pad_keys.py"]
 check = "More impressive, never a party trick: nothing sound-reactive or similar; deck keys are tools, with no monitoring readouts on them; lights dim, never black out; a theme change turns both PCs together."
 why = "No gimmicky lighting, and lights dim, never black out, across both PCs (AGENTS.md, 'The lights and the engine'); a deck key is a tool, and an empty key beats a gimmicky one."
 
 [[item]]
 id = "stateless-looks"
-paths = ["ledlab/kb_looks.py", "ledlab/rig*.py", "ledlab/follow.py", "ledlab/looks.py", "ledlab/beat.py"]
+paths = ["ledlab/kb_looks.py", "ledlab/rig*.py", "ledlab/follow.py", "ledlab/looks.py", "ledlab/beat.py", "ledlab/themes/kb_looks.py", "ledlab/themes/rig.py", "ledlab/themes/*/look.py", "ledlab/themes/*/cooler_screen.py", "ledlab/link/follow.py", "ledlab/themes/looks.py", "ledlab/link/beat.py"]
 added = ["random", "self\\.\\w+\\s*[+\\-*/]?=", "time\\.time\\(", "monotonic"]
 check = "A look that must match across machines takes its colours only from the show time and where the light sits: no dice rolled while it runs, no memory between frames, no wall clock read inside it."
 why = "AGENTS.md, 'More than one machine': both PCs show the same moment from the same numbers."
 
 [[item]]
 id = "gpu-work-on-the-display-card"
-paths = ["tools/*", "ledlab/screensaver/*"]
+paths = ["tools/*", "ledlab/screensaver/*", "ledlab/themes/*/screensaver/*", "ledlab/themes/*/screensaver_next/*"]
 added = ["chromium", "playwright", "DRI_PRIME", "--card", "EGL", "vulkan", "swiftshader"]
 check = "Off-screen drawing goes on the display card and waits while the screen saver shows; never round it with --card unasked."
 why = "AGENTS.md, 'The screen saver': the other graphics cards in a PC may carry other work, and drawing runs them hot."
 
 [[item]]
 id = "case-is-live-in-home-assistant"
-paths = ["ledlab/*.js", "ledlab/*.html", "ledlab/fan_map.py", "ledlab/vendor/*"]
-check = "/case is live in Home Assistant the moment a file is saved: a change to the look was tried on a copy first (`python3 -m ledlab.fan_map --port <spare>` from a copy), and the page was seen drawing at desktop and phone width, its `failed` class read."
+paths = ["ledlab/*.js", "ledlab/*.html", "ledlab/fan_map.py", "ledlab/vendor/*", "ledlab/page/fan_map.py", "ledlab/page/vendor/*"]
+check = "/case is live in Home Assistant the moment a file is saved: a change to the look was tried on a copy first (`python3 -m orchestratorgb.page.fan_map --port <spare>` from a copy), and the page was seen drawing at desktop and phone width, its `failed` class read."
 why = "AGENTS.md, 'Checking': the page is what Home Assistant shows; a broken save shows there at once."
 
 [[item]]
 id = "new-hardware-never-breaks-the-view"
-paths = ["ledlab/case-*.js"]
+paths = ["ledlab/case-*.js", "ledlab/page/case-*.js"]
 check = "Each new part is built in its own guard: one that cannot be built is left out, said once on the console, and the rest of the page stands."
 why = "AGENTS.md, 'New hardware must never break the view'."
 
 [[item]]
 id = "stream-contract"
-paths = ["ledlab/viewer_stream.py", "ledlab/lighting_layout.py", "ledlab/case-live.js", "ledlab/fan_map.py", "docs/VIEWER_API.md"]
+paths = ["ledlab/viewer_stream.py", "ledlab/lighting_layout.py", "ledlab/case-live.js", "ledlab/fan_map.py", "docs/VIEWER_API.md", "ledlab/page/viewer_stream.py", "ledlab/map/lighting_layout.py", "ledlab/page/case-live.js", "ledlab/page/fan_map.py"]
 check = "Every light travels in self-describing rgb8-lights-v1 events; other programs read this stream and the viewer's API: a field renamed or dropped breaks them, and docs/VIEWER_API.md changes in the same commit."
 why = "The stream contract (AGENTS.md); Home Assistant reads it."
 
 [[item]]
 id = "api-contract"
-paths = ["ledlab/api.py", "ledlab/state.py", "ledlab/schema.py", "docs/API.md"]
+paths = ["ledlab/api.py", "ledlab/state.py", "ledlab/schema.py", "docs/API.md", "ledlab/engine/api.py", "ledlab/engine/state.py", "ledlab/engine/schema.py"]
 check = "Other programs (Home Assistant among them) use the API: a route or field changed or removed breaks them, so docs/API.md changes in the same commit; settings still load from an older settings file; a failed save leaves the old file whole; a write is still answered 202 only after it was checked and saved."
 why = "The API's contract (docs/API.md) and the clients that rely on it."
 
@@ -149,14 +149,14 @@ why = "docs/MULTI_MACHINE.md: the app starts on a machine without this PC's hard
 
 [[item]]
 id = "time-warp-limits"
-paths = ["ledlab/timewarp.py", "ledlab/warp_*.py", "ledlab/fanhold.py"]
+paths = ["ledlab/timewarp.py", "ledlab/warp_*.py", "ledlab/fanhold.py", "ledlab/engine/timewarp.py", "ledlab/engine/warp_*.py", "ledlab/devices/deck/warp_*.py", "ledlab/engine/fanhold.py"]
 added = ["warp", "hold", "freeze", "strob"]
 check = "Time Warp's limits hold (tests/warp_check.py): light still while a fan is frozen, a fan keeps a state for MIN_STATE_S, the hub's holds stay in budget. It is kept out of the themes as gimmicky; the deck's page is where it lives."
 why = "docs/TIMEWARP.md: Time Warp is shelved for themes and lives on the deck's page."
 
 [[item]]
 id = "fans-and-the-hub"
-paths = ["ledlab/linkhub.py", "ledlab/fan_speeds.py", "ledlab/controls.py", "ledlab/telemetry.py", "ledlab/pci_cards.py"]
+paths = ["ledlab/linkhub.py", "ledlab/fan_speeds.py", "ledlab/controls.py", "ledlab/telemetry.py", "ledlab/pci_cards.py", "ledlab/devices/linkhub.py", "ledlab/map/fan_speeds.py", "ledlab/devices/deck/controls.py", "ledlab/engine/telemetry.py", "ledlab/pc/pci_cards.py"]
 added = ["duty", "percent", "profile", "fan_minimum_pwm", "status", "channel", "STRAND_ORDER", "(?<![\\w.])25(?![\\w.])"]
 removed = ["duty", "percent", "profile", "fan_minimum_pwm", "status", "channel", "STRAND_ORDER", "(?<![\\w.])25(?![\\w.])"]
 check = "A command to the fans' hub counts only when the hub's own reply says it took it (a packet that went out is not enough); the power supply's channel is never a case fan; a GPU fan is only floored (fan_minimum_pwm: ASUS 30-100, PowerColor 20-100), never set by hand."
@@ -207,7 +207,7 @@ why = "A mapping once recorded as owner-confirmed from an inference was wrong, a
 [[item]]
 id = "universal-or-the-pcs-own"
 paths = ["*.md"]
-check = "Is every line this change adds to a page true for anyone who has the project, on another PC with other parts? What is true of one PC (which parts it has, what was tried on it and what was seen, what its owner said, the day something happened there, what is still to do there) goes in that PC's notes, the folder `python3 -m ledlab.notes` prints, and not in the repository. No page names a particular PC, person or place. Judge it by reading the lines, not by a list of words."
+check = "Is every line this change adds to a page true for anyone who has the project, on another PC with other parts? What is true of one PC (which parts it has, what was tried on it and what was seen, what its owner said, the day something happened there, what is still to do there) goes in that PC's notes, the folder `python3 -m orchestratorgb.pc.notes` prints, and not in the repository. No page names a particular PC, person or place. Judge it by reading the lines, not by a list of words."
 why = "AGENTS.md, 'What goes in the repository, and what stays on the PC': the pages are instructions for other people's agents, and they once filled up with one PC's diary."
 
 [[item]]
@@ -219,12 +219,12 @@ why = "AGENTS.md, 'One project: other people's work, and the hub service': refer
 
 [[item]]
 id = "screen-saver-and-pixels"
-paths = ["ledlab/screensaver/*", "ledlab/monitor.py", "ledlab/display_link.py", "deploy/rgb-screensaver*"]
+paths = ["ledlab/screensaver/*", "ledlab/monitor.py", "ledlab/display_link.py", "deploy/rgb-screensaver*", "ledlab/themes/*/screensaver/*", "ledlab/themes/*/screensaver_next/*", "ledlab/devices/monitor.py", "ledlab/pc/display_link.py"]
 check = "Burnt-in OLED pixels are the biggest worry: nothing bright held still for long, the true black stays black, the saver rests at one frame a second while the monitor sleeps, and nothing tries to wake a monitor that is fully asleep (it cannot)."
 why = "AGENTS.md, 'The screen saver': OLED pixels burn in, and the monitor-off button and the screen saver's rest are there for that."
 
 [[item]]
 id = "the-checks-themselves"
-paths = ["tools/verify/*", "REVIEW.md", ".claude/skills/verify/*"]
+paths = ["tools/verify/*", "docs/REVIEW.md", ".claude/skills/verify/*", "docs/REVIEW_EVAL.md"]
 check = "A change to the checks lands in a commit of its own (no app code with it) and is judged by HEAD's checks; its message says what it would have caught, or now lets through."
 why = "Changes cannot grade themselves (the verification rules); the commit gate holds the first half."

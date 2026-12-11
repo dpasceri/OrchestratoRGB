@@ -32,7 +32,7 @@ here, in `fan-sizes.json`,
 which the app reads too (every 2 s, for a slave's speed on the deck's fan
 gauge); and `PUT /api/layout` saves the validated
 fan layout, which the 3D view draws by and by which this PC's themes in their
-new looks (where `python3 -m ledlab.rig` has turned them on) place the real
+new looks (where `python3 -m orchestratorgb.themes.rig` has turned them on) place the real
 fans' light, read when a theme's scene is made (a theme switch or a restart).
 No stream message changes anything, and no other route changes lighting, fan
 duty or engine state. A read-only proxy in front of the viewer can omit all
@@ -204,7 +204,7 @@ Events:
   is not in this event but in `machine-lighting`. `key` is eight letters
   that name these devices and their counts of lights; a `machine-lighting`
   frame made for them carries the same. `{"machines":[]}` with no slave or
-  no app. `case` is the kind of case that PC's map names (`ledlab/kinds.py`:
+  no app. `case` is the kind of case that PC's map names (`orchestratorgb/map/kinds.py`:
   `7000d`, or `plain` for a case nobody has drawn; `""` when the map says
   none). The 3D view reads it: the 7000D with that PC's
   parts stands for `7000d`, and a plain box (`case-plain.js`) with the fans
@@ -287,7 +287,7 @@ Events:
   reader shows frame n as cell `floor(n / every)`. `cell` is 128, or less
   for a long loop, so that a sheet is at most 1,536 dots a side. `key` is
   eight letters that name these very pictures. They are this PC's own copy of
-  the files that slave plays (`ledlab/cooler_screens`, which travel by
+  the files that slave plays (`orchestratorgb/themes/<theme>/cooler_pictures/`, which travel by
   git); nothing comes from the slave. Sent once a connection and again
   only when the pictures change; `{"themes":[]}` while no slave with such a
   screen follows the beat and for the few seconds the sheets take to make.
@@ -328,8 +328,8 @@ nothing else ([MULTI_MACHINE.md](MULTI_MACHINE.md), "For anyone's PC"):
               "draws": ["frame-5000d", "keyboard", "mouse", "board", "card-top", "monitor", "second-pc"]}}
 
 `parts` are the names of this PC's parts, as its config's `parts` has them
-(`ledlab/parts.py`, in the shelf's order). `draws` are the names of the
-drawings that stand, in the order below, worked out by `ledlab/drawings.py`
+(`orchestratorgb/devices/parts.py`, in the shelf's order). `draws` are the names of the
+drawings that stand, in the order below, worked out by `orchestratorgb/page/drawings.py`
 (`stands`):
 
 | name | the drawing | it stands where |
@@ -346,8 +346,8 @@ drawings that stand, in the order below, worked out by `ledlab/drawings.py`
 | `second-pc` | a slave PC beside this one, with what its own map lists (`machines`) | this PC holds a copy of a slave's map (written down when the slave last told it), that PC on or off |
 
 The config's `drawn` is a list of the names from `board` to `antenna`
-(`python3 -m ledlab.found` prints the line for what it can see on a PC, and
-`python3 -m ledlab.config check` says a drawing that has nothing to stand
+(`python3 -m orchestratorgb.pc.found` prints the line for what it can see on a PC, and
+`python3 -m orchestratorgb.pc.config check` says a drawing that has nothing to stand
 in). A PC whose config names nothing answers `{"parts": [], "draws": []}`.
 
 - It is added to the answer and changes nothing of it: `fans` is the twelve
@@ -362,7 +362,7 @@ in). A PC whose config names nothing answers `{"parts": [], "draws": []}`.
   answers the whole of both shelves, which is no PC's: `frame-5000d` and
   `own-pc` are never one PC's (a config never has `hubs` with `twelve-fans`),
   and a reader told both stands the FRAME 5000D. `python3 -m
-  ledlab.fan_map` is always told this PC's config.
+  orchestratorgb.page.fan_map` is always told this PC's config.
 - When the viewer cannot say it, the answer has `fans` and no `desk`: this
   PC's `config.json` is there and cannot be read as a config at all (cut
   short while it is being saved, not JSON), or its folder cannot be read. No
@@ -386,7 +386,7 @@ builds anything, and builds exactly the drawings named:
   tab with nothing to show is taken out of the page.
 - Where nothing stands it has no tab: the floor, the status pill with the
   list of whatever is lit, and in the middle of the page a line that says
-  this PC's config names nothing to draw and that `python3 -m ledlab.found`
+  this PC's config names nothing to draw and that `python3 -m orchestratorgb.pc.found`
   says what it can name (the element `nothing-drawn`).
 - A light is painted on its drawing where that stands and listed otherwise.
   The case strip's line is the FRAME 5000D's, and the lit memory stands in
@@ -421,19 +421,19 @@ builds anything, and builds exactly the drawings named:
 ## This PC's build (`/assets/case-build.js`)
 
 `GET /assets/case-build.js` is one more of the page's modules, and the only
-one the viewer writes itself, from this PC's build as `ledlab/build.py` read
+one the viewer writes itself, from this PC's build as `orchestratorgb/pc/build.py` read
 and checked it. `desk` above says which drawings a PC has; the build says how
 that PC is put together of them: where the things on its desk stand, which
 graphics card is in which slot, what stands in the other PC on the desk, and
 the words that are this PC's own. The page's files import it
 (`import { BUILD } from './case-build.js'`) and take those from it.
 
-    // A PC's build (ledlab/build.py) as the 3D page reads it. The viewer writes this from the checked data of the PC it runs on; the file of this name in the repository is the sample build, written the same way, and is never served.
+    // A PC's build (orchestratorgb/pc/build.py) as the 3D page reads it. The viewer writes this from the checked data of the PC it runs on; the file of this name in the repository is the sample build, written the same way, and is never served.
     export const BUILD = {"fans":{"1":[-261.0,392.0,45.0]},"places":{"mouse":[-611.0,20.0,312.0]},"names":{"page":"FRAME 5000D \u00b7 Live fans","this-pc":"This PC","other-pc":"The other PC"},"about":{"antenna":"A Z-Wave radio on a USB cable. A home automation system reaches the home's Z-Wave devices through it."},"poses":{"pad":[-825.0,805.0,85.0]},"distances":{"keyboard":94.0},"cards":{"card-top":"turbo"},"second-pc":{"cooler":"titan-360"}};
 
 The module is a line of comment and one `export const BUILD` of plain data,
 in plain ASCII (the example is cut short: every part has more names).
-`ledlab/build.py` says what each part and each name is, and what a PC's own
+`orchestratorgb/pc/build.py` says what each part and each name is, and what a PC's own
 `build.json` may say for it.
 
 - What the page draws by:
@@ -475,8 +475,8 @@ in plain ASCII (the example is cut short: every part has more names).
   page's title), never as markup, and never makes an address or a file's
   name of them.
 - Where the PC has no `build.json`, or one that is wrong anywhere, the
-  module is the sample build (`ledlab/sample-build.json`), whole, never a
-  mix of the two. `python3 -m ledlab.build` says which it is, and why.
+  module is the sample build (`orchestratorgb/pc/sample-build.json`), whole, never a
+  mix of the two. `python3 -m orchestratorgb.pc.build` says which it is, and why.
 - The viewer reads the build once, when it starts. A change to `build.json`
   shows on the page after `rgb-viewer` is restarted, and in the lights after
   `rgb-app` is.
@@ -485,7 +485,7 @@ in plain ASCII (the example is cut short: every part has more names).
   `assets/<lowercase-name>.js`, with no change on its side. A parent may hand
   the page's modules to whoever can reach it, since they are display code:
   so nothing goes into a build that could not stand in the page's own files.
-- `ledlab/case-build.js` in the repository is that module for the sample
+- `orchestratorgb/page/case-build.js` in the repository is that module for the sample
   build, byte for byte as the viewer would write it. It is there for the
   tests that load the page's files from the folder and for whoever reads the
   code. The viewer never answers with that file: what a page is sent is
@@ -537,7 +537,7 @@ the lighting app assigns with its pictures. The names:
 | `warp:back` | leave the Time Warp page | its Back key |
 | `warp:off` | Time Warp off | its Off key |
 | `warp:theme` | Time Warp on the theme's picture (again: a new picture) | its Theme key |
-| `warp:red`, `warp:orange`, `warp:yellow`, `warp:green`, `warp:cyan`, `warp:blue`, `warp:purple`, `warp:pink`, `warp:white` | Time Warp in that colour | its nine colour keys (`ledlab/warp_menu.py` COLORS) |
+| `warp:red`, `warp:orange`, `warp:yellow`, `warp:green`, `warp:cyan`, `warp:blue`, `warp:purple`, `warp:pink`, `warp:white` | Time Warp in that colour | its nine colour keys (`orchestratorgb/devices/deck/warp_menu.py` COLORS) |
 
 A `warp:` choice works whether or not the page is open. A remote turn or press
 of either dial goes through the same code as the real knob's, by the app's own
@@ -706,7 +706,7 @@ fans, the case strip (all 64 clocked positions), the mouse, the mousepad, the he
 Stream Deck keys and dial rings, the LCD background and both RAM sticks.
 Lights, LED counts and order come from the engine's `/v1/lighting`, so
 hardware the engine gains later appears without changes here or in readers.
-On a PC whose config names fewer parts (`ledlab/parts.py`) the layout holds
+On a PC whose config names fewer parts (`orchestratorgb/devices/parts.py`) the layout holds
 that PC's lights and no other, down to none; until the engine has answered,
 the viewer goes by the same config, read when the viewer starts. (A viewer
 left running while a config goes down to no lit part keeps the layout it had
@@ -826,7 +826,7 @@ detail and local render rate are independent of network update rate.
 ## HA-side transport and authentication
 
 Local access stays on loopback by default. For a LAN listener, whoever deploys
-an embedding page can configure `python3 -m ledlab.fan_map` with:
+an embedding page can configure `python3 -m orchestratorgb.page.fan_map` with:
 
 * `--host <PC LAN IP>` and optionally `--port <port>`.
 * `--access-token-file <file>` containing a viewer bearer token of at least

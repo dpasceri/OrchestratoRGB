@@ -1,4 +1,4 @@
-"""The keyboard's own picture in each theme (ledlab/kb_looks.py, through each theme's
+"""The keyboard's own picture in each theme (orchestratorgb/themes/kb_looks.py, through each theme's
 render_kb), judged on what the keyboard is sent (engine.pack_colors(frame.kb, 1.0)): every light
 lit every frame, none ever dark, and no other slot.
 
@@ -15,8 +15,9 @@ from itertools import chain
 from operator import itemgetter, sub
 from unittest.mock import patch
 
-from ledlab import anims, galleon, kb_looks
-from ledlab.engine import FPS as UNPACED, PACED_FPS as FPS, Frame, pack_colors
+from orchestratorgb.themes import anims, kb_looks
+from orchestratorgb.devices import galleon
+from orchestratorgb.engine.engine import FPS as UNPACED, PACED_FPS as FPS, Frame, pack_colors
 
 DT = 1 / FPS
 SEED = 12345                        # tools/regress.py's

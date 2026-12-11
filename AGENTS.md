@@ -7,10 +7,12 @@ nobody has added. Everything below is for whoever changes the project.
 
 Read [README.md](README.md), [docs/API.md](docs/API.md),
 [docs/HARDWARE.md](docs/HARDWARE.md) and [docs/VIEWER_API.md](docs/VIEWER_API.md)
-first, and [ledlab/README.md](ledlab/README.md) before touching the engine, a
+first, and [docs/ENGINE.md](docs/ENGINE.md) before touching the engine, a
 theme or the deck. Device limits live in HARDWARE.md. Many rules below are
 about the 3D case viewer and what other projects rely on; the lights
-themselves have a section of their own.
+themselves have a section of their own. [docs/README.md](docs/README.md) lists
+every page with what it is for, and the main folders of code each have a short note
+on what is in them and which page to read.
 
 On Windows, read [docs/WINDOWS.md](docs/WINDOWS.md) first. Before any work on
 a second machine, the network, the map of the lights or how the code is laid
@@ -28,7 +30,7 @@ to set it up, how to add a part, what it must never do.
 What is true of one PC is that PC's own, and is kept on it, never in the repository:
 which parts it has and where they sit, what was tried on it and what was seen, what its
 owner asked for and in what words, its plans and what is still to do there, its history.
-`python3 -m ledlab.notes` prints the folder those notes are kept in. Notes on a page's
+`python3 -m orchestratorgb.pc.notes` prints the folder those notes are kept in. Notes on a page's
 subject go in a file of the page's own name in that folder (this page's are `AGENTS.md`
 there), so read that file beside this one before working on a PC, and write there, not
 here, what you learn about it.
@@ -37,8 +39,8 @@ The code is split the same way. A module is code in the repository: a driver for
 device, a drawing of a product, a kind of fan or of case, a theme and its looks. How one
 PC is put together of them is data in that PC's own `build.json`, beside its config:
 where its fans and the things on its desk stand, which graphics card is in which slot,
-what its own things are called and what stands in the slave it leads (`ledlab/build.py`
-says what it holds, and `python3 -m ledlab.build` what a PC's file says). So a number or a
+what its own things are called and what stands in the slave it leads (`orchestratorgb/pc/build.py`
+says what it holds, and `python3 -m orchestratorgb.pc.build` what a PC's file says). So a number or a
 name that is true of one PC does not go into the code: it goes into that PC's build or its
 config, and the code reads it from there.
 
@@ -53,7 +55,9 @@ does its one job, with nothing in it about how any one PC is put together. A tes
 PC (its layout, its hubs, what its themes show on its fans, its desk, what was once seen on
 it) is that PC's own, and is kept in `tests` in the PC's own folder
 (`~/.local/state/rgb/tests`; on Windows `%LOCALAPPDATA%\rgb-hardware\tests`), each file
-named for what it holds with `_here` before its ending, never in the repository. Nobody writes rules ahead of time
+named for what it holds with `_here` before its ending, never in the repository. When the
+repository's files move, `python3 tools/moved.py <that folder>` brings them along by the
+same table (`tools/verify/moves.toml`). Nobody writes rules ahead of time
 for a PC they have not seen. You are free to write tests for your own change as you see
 fit: one that holds for anyone goes in the repository's `tests/`, one about the PC you work
 on goes in its folder, and both run with every check ("Checking").
@@ -96,8 +100,8 @@ keep time together: master and slave.
   (`ram.py`, `it8297.py`). THANKS.md has what was learned from its source.
 - "The hub service" is a program that can own a fan hub's USB, a mouse and
   a mouse pad: OpenLinkHub. **The app drives all three itself**
-  (`ledlab/keeper.py`, "The engine's picture"; `ledlab/mm700.py`;
-  `ledlab/nightsword.py`), and nothing in the project speaks to that program
+  (`orchestratorgb/engine/keeper.py`, "The engine's picture"; `orchestratorgb/devices/mm700.py`;
+  `orchestratorgb/devices/nightsword.py`), and nothing in the project speaks to that program
   or builds it. What is left of it in the code is the refusal: on a PC where
   such a program runs or is set to start, which `linkhub.LinuxDoor.held`
   reads from what the PC says of itself, the app takes nothing of the hub,
@@ -121,7 +125,7 @@ keep time together: master and slave.
     light it from the PC leaves its DPI up, DPI down and sniper buttons to a
     program. Those three are held to be buttons that are not sensitive, and
     are off by default. So the app lights the mouse over its lighting
-    interface alone, for writing alone (`ledlab/nightsword.py`); while it
+    interface alone, for writing alone (`orchestratorgb/devices/nightsword.py`); while it
     does, those three buttons do nothing; and the app still reads no button
     and never opens the interface the mouse's movement and buttons come
     from. Acting on those buttons is left to a person's own agent
@@ -133,7 +137,7 @@ keep time together: master and slave.
   - **A device nobody has in hand is not written ahead of time.** The
     project either supports a device or says how to add it, without that
     being annoying or confusing: whoever has the device adds it with their
-    own agent. The app knows every such device by name (`ledlab/known.py`),
+    own agent. The app knows every such device by name (`orchestratorgb/devices/known.py`),
     says that it is not added yet, and sends a person's agent to the page
     that says how to add it. The list those names are kept in is also the
     place where one is ticked off when it has been written.
@@ -144,7 +148,7 @@ keep time together: master and slave.
   GPL, which asks that work built on them is shared on the same terms. The
   copyright line is in [THANKS.md](THANKS.md), "Licence", and in the README;
   write the name on it exactly as it stands there, comma and all.
-  `ledlab/vendor/three` is the only code here not written for this project;
+  `orchestratorgb/page/vendor/three` is the only code here not written for this project;
   its own licence file stays beside it.
 
 ## More than one machine
@@ -152,12 +156,12 @@ keep time together: master and slave.
 [docs/MULTI_MACHINE.md](docs/MULTI_MACHINE.md) says how more than one machine
 plays together. Of it this is built: every file loads on a machine without
 any one PC's hardware or Linux (`tests/test_loads_anywhere.py` holds it); a
-Windows PC drives its own hubs; and the beat: `ledlab/beat.py` and
-`ledlab/beatlink.py` are the line, `ledlab/pair.py` and `ledlab/role.py`
+Windows PC drives its own hubs; and the beat: `orchestratorgb/link/beat.py` and
+`orchestratorgb/link/beatlink.py` are the line, `orchestratorgb/link/pair.py` and `orchestratorgb/link/role.py`
 how two PCs come by its key (the owner's own PIN, pair mode), and a PC set
 up as the master tells its slave what it plays on every beat
-(`ledlab/leading.py`, a thread of the app; `telemetry.playing` is what the
-engine says it plays, once a frame). `ledlab/follow.py` is what a slave
+(`orchestratorgb/link/leading.py`, a thread of the app; `telemetry.playing` is what the
+engine says it plays, once a frame). `orchestratorgb/link/follow.py` is what a slave
 shows from that before it has a map. What holds for new work:
 
 - Do not fit new work tighter to one PC. The project is made to be packaged
@@ -180,7 +184,7 @@ shows from that before it has a map. What holds for new work:
   a file's name, a command or a place to fetch from; no key is ever printed,
   logged or put in a message, a commit or these docs, and no address is
   written into the repository. The master's PIN is the owner's to type into
-  the program themself (`python3 -m ledlab.role`): never ask for it, never
+  the program themself (`python3 -m orchestratorgb.link.role`): never ask for it, never
   take it in a message, and never open the file a PIN or a key is kept in.
   The whole point is that the owner does not type it into a language model,
   and that a model is never able to read it. The programs that need a key
@@ -211,7 +215,7 @@ shows from that before it has a map. What holds for new work:
   may send an order is no wider for it.
   docs/MULTI_MACHINE.md, "The map over the line", has the rules; what
   holds for anyone changing it:
-  - one contract, `ledlab/map_order.py`, read again at every hop, and each
+  - one contract, `orchestratorgb/link/map_order.py`, read again at every hop, and each
     hop forwards only what it rebuilt;
   - a test is the name of one of `machine.py`'s pictures, never a colour or
     a frame; every string in a map message is matched whole against a short
@@ -276,7 +280,7 @@ shows from that before it has a map. What holds for new work:
   its own (above), and the mapper's page works on that copy.
 - A look that must match across machines takes its colours only from the show
   time and where the light sits: no dice rolled while it runs, no memory
-  between frames. The three `rig_<theme>.py` looks keep it (the keyboard's
+  between frames. The three `themes/<theme>/look.py` looks keep it (the keyboard's
   too, drawn from the show time). The kept ember and firefly do not:
   `kb_looks.py` reads their scene's own state, which rolls its dice at each
   start, so two engines would show two keyboards. One engine draws the one
@@ -296,7 +300,7 @@ shows from that before it has a map. What holds for new work:
   `second-pc`; `createSecondPC` in `case-second-pc.js`), from this PC's own
   copy of that slave's map. Where the map names the 7000D, the Corsair 7000D
   AIRFLOW stands there, with what this PC's build names for it (`second-pc`
-  in `ledlab/build.py`: a power supply in its bay, its cable cover, its board
+  in `orchestratorgb/pc/build.py`: a power supply in its bay, its cable cover, its board
   and what stands on the board); a slave in any other case stands in the
   plain box ("Anyone's PC", below). [docs/PARTS.md](docs/PARTS.md) has each of
   those drawings: what it is, what it is traced from and what is an estimate.
@@ -335,8 +339,8 @@ shows from that before it has a map. What holds for new work:
   meter away, so a part set back shows smaller). What holds for the parts in
   it:
   - What goes to the real cooler and card is two files' work:
-    `ledlab/coolerscreen.py` (our own pictures on the screen, a JPEG of 480
-    by 480 at a time) and `ledlab/cardlights.py` (a still colour for each
+    `orchestratorgb/devices/coolerscreen.py` (our own pictures on the screen, a JPEG of 480
+    by 480 at a time) and `orchestratorgb/devices/cardlights.py` (a still colour for each
     lit part of a graphics card; it never tells the card to keep one, so the
     colour its owner saved in the card stays theirs). A card's numbers
     (temperature and the rest) are not read, and are not to be built
@@ -363,27 +367,27 @@ in the chat. What holds for anyone changing the project:
 - **What is one PC's own is in that PC's own folder, never in git.** The
   folder is `pair.state_dir()` (`~/.local/state/rgb`; on Windows
   `%LOCALAPPDATA%\rgb-hardware`), and the part a person or their agent
-  writes by hand is `config.json` (`ledlab/config.py`, whose top says every
+  writes by hand is `config.json` (`orchestratorgb/pc/config.py`, whose top says every
   part): `night`, `launchers`, `ram`, `parts`, `drawn`. Nothing in it is
   taken on trust: a part that is wrong is said in words and left out, and a
-  wrong config stops no light it does not name. `python3 -m ledlab.config
+  wrong config stops no light it does not name. `python3 -m orchestratorgb.pc.config
   check` says whether the file is right, and is run before a restart. A new
   thing that is true of one PC and not of the next (a time of day, a
   program's name, a place on a bus, which devices it has) goes there, with
   a checker and a usual value for the PC that says nothing. It does not go
   into the code, and never into the repository as this PC's value. Beside
   the config stands `build.json`, how the PC is put together
-  (`ledlab/build.py`, whose top says every part): data only, never code, and
+  (`orchestratorgb/pc/build.py`, whose top says every part): data only, never code, and
   a file that is wrong anywhere is not used at all, the sample build
-  (`ledlab/sample-build.json`) standing whole in its place, as it does where
-  a PC has none. `python3 -m ledlab.build` says whether it is whole. And
+  (`orchestratorgb/pc/sample-build.json`) standing whole in its place, as it does where
+  a PC has none. `python3 -m orchestratorgb.pc.build` says whether it is whole. And
   `pictures/` there holds the picture tools' two programs, playwright-core
-  at the one version `ledlab/pictures.py` names and its Chromium: the tools
-  take them from there and nowhere else, and `python3 -m ledlab.pictures
+  at the one version `orchestratorgb/pc/pictures.py` names and its Chromium: the tools
+  take them from there and nowhere else, and `python3 -m orchestratorgb.pc.pictures
   install` puts them there (it downloads them: the person's yes). `tests/`
   there holds the PC's own tests ("Checking").
 - **The app starts, opens, lights and lists what the config's `parts` names,
-  and nothing else.** `ledlab/parts.py` is the shelf: every part the project
+  and nothing else.** `orchestratorgb/devices/parts.py` is the shelf: every part the project
   can drive, by name, with the lights it brings. `app.py` starts each worker
   by it, the state and the API hold only those lights, and the engine has a
   stand-in for a device of a part the PC lacks. With no `parts` the app
@@ -393,7 +397,7 @@ in the chat. What holds for anyone changing the project:
   A test names the parts of the PC it stands up (`State(None, [...])`;
   `PARTS` in `tests/sample.py` is the list of a made-up PC that has every
   part).
-- **`python3 -m ledlab.found` only looks.** It reads what the PC says of
+- **`python3 -m orchestratorgb.pc.found` only looks.** It reads what the PC says of
   itself (USB ids, `/sys`, `/proc`) and the app's own record of what its hub
   holds (`found.json` in the PC's folder, written by the keeper), sends no
   byte to any device and opens none, and prints the `parts` and `drawn`
@@ -401,12 +405,12 @@ in the chat. What holds for anyone changing the project:
   read without touching says they are there: `case-strip` (a strip on a
   header has no id), `ram` and `hubs`. Those are the person's word. Keep it
   so: a look that writes to find out is no look.
-- **The twelve fans' layout stays in the code** (`ledlab/linkmap.py`), as
+- **The twelve fans' layout stays in the code** (`orchestratorgb/map/linkmap.py`), as
   the stage the three kept themes were written for, and the part
   `twelve-fans` switches it on. Taking the fan numbers out of the kept
   themes would change looks that are approved as they are, and a PC's looks
   never change to get the structure right. What draws from a map instead is
-  the other way (`machine.py`'s map, `rig.py` and the `rig_<theme>.py`
+  the other way (`machine.py`'s map, `rig.py` and the `themes/<theme>/look.py`
   looks), which is what another person's PC runs. A new look for anyone's PC
   is written there, never against `linkmap.py`.
 - **The RAM is written only at a person's word, and no new transaction goes
@@ -430,7 +434,7 @@ in the chat. What holds for anyone changing the project:
   `keeper.Keeper` beside the engine, handed what the engine plays
   (`telemetry.playing`) and the show's one clock, so the hubs, the engine's
   own lights and a slave's show the same moment. What is on the hubs is lit
-  by that PC's own map from the `rig_*` looks. A PC has `hubs` or
+  by that PC's own map from the themes' looks (`orchestratorgb/themes/<theme>/look.py`). A PC has `hubs` or
   `twelve-fans`, never both (`config.check` leaves `hubs` out and says so).
   What holds:
   - On Linux the door to a hub (`linkhub.LinuxDoor`) refuses before it
@@ -453,7 +457,7 @@ in the chat. What holds for anyone changing the project:
     run by itself does (`keeper.Keeper.look` finds the pairing first).
     Nothing new crosses the line for it, and the rules of the door above
     are untouched.
-  - The keeper run by itself on a Windows PC (`python -m ledlab.keeper`, its
+  - The keeper run by itself on a Windows PC (`python -m orchestratorgb.engine.keeper`, its
     task, its stop file; docs/WINDOWS.md) is not this and stays as it is.
 - **The twelve fans' hub is the keeper's too** (`twelve-fans`). There is one
   holder of a hub in the code, `keeper.Keeper`, and the engine is one of
@@ -490,7 +494,7 @@ in the chat. What holds for anyone changing the project:
 - **Every drawing ships, and a PC's page shows the ones it has.** The viewer
   says what stands before the page builds anything: `desk` in `GET
   /api/topology`, `{parts, draws}`, worked out from the config by
-  `ledlab/drawings.py` (`BROUGHT`: a part brings its own drawing; `SHELF`:
+  `orchestratorgb/page/drawings.py` (`BROUGHT`: a part brings its own drawing; `SHELF`:
   a thing the app lights nothing of, named in the config's `drawn`). The
   page builds those and nothing else (`case-desk.js`: `DRAWS`, `deskPlan`),
   and its tabs are the ones that have something to show ("The tabs",
@@ -524,7 +528,7 @@ in the chat. What holds for anyone changing the project:
 - **The setup page is tried on a PC that does not exist** before a change
   to it is called done: `python3 tools/walk/pc.py` puts every command of
   SETUP.md on a made-up PC with a made-up hub, in the test sandbox's PC of
-  its own (`tools/walk/README.md` says what is faithful and what is not).
+  its own (`docs/WALK.md` says what is faithful and what is not).
   A cold try is a fresh agent that is handed the repository and that
   prefix and nothing else, with someone playing the person from what the
   made-up hub was really sent (`--seen`). It proves the page's words and
@@ -594,7 +598,7 @@ in the chat. What holds for anyone changing the project:
     (docs/MULTI_MACHINE.md, "Things that react to each other"): write how
     it ends up as a curve of the time, or let the master do the real
     nudging and put its moments on the beat, which the slaves follow and
-    never answer back. `firefly2.py` does the second on one PC already, for
+    never answer back. `themes/firefly/kept.py` does the second on one PC already, for
     its far fireflies, the mouse and the stand. Not built: the beat carries
     no such moments to another PC yet. A designer may ask for either;
     neither is a reason to keep a theme plain.
@@ -621,8 +625,8 @@ in the chat. What holds for anyone changing the project:
     nuance; and it is found by watching the theme run, not settled on paper
     first. The fans' logos are left out: a QX fan's is lit only by the ring
     that lights its blades. It is in the three themes' new looks
-    (`logo_heat` in `rig_ember.py`, `logo_bead` in `rig_beads.py`,
-    `Scene.logo` in `rig_firefly.py`), with every other light shown
+    (`logo_heat` in `themes/ember/look.py`, `logo_bead` in `themes/beads/look.py`,
+    `Scene.logo` in `themes/firefly/look.py`), with every other light shown
     unchanged; the kept looks do not have it. The four stand at equal
     brightness (each look's `LOGO_LEVEL`, `LOGO_TRIM` or equal colours at
     one).
@@ -666,10 +670,10 @@ in the chat. What holds for anyone changing the project:
   something to read, not a base to bolt the next device onto. **The themes
   an owner has stay live and untouched, and each new one is on trial beside
   its old one** until they have looked. How it is built:
-  - One file a theme, `ledlab/rig_<theme>.py`, holds both halves. `Look` is
+  - One file a theme, `orchestratorgb/themes/<theme>/look.py`, holds both halves. `Look` is
     the theme on a mapped machine (a slave, or a PC with `hubs`): handed
     every light with its place, it gives colours from the show time alone
-    (`ledlab/rig.py` is where it plugs in, and its top is the contract).
+    (`orchestratorgb/themes/rig.py` is where it plugs in, and its top is the contract).
     That machine lights itself through it (`keeper.py`, `see_map`) and a
     master draws that machine on the page through the same code
     (`fan_map.py`, `rows_of`), each through a copy of its own. A theme with
@@ -687,7 +691,7 @@ in the chat. What holds for anyone changing the project:
     takes its time from `Frame.show`, the show time of the frame: the app
     makes one show clock (`beat.ShowClock`) and hands it to the engine and
     to the beat.
-  - The trial: `python3 -m ledlab.rig` says which themes show their new
+  - The trial: `python3 -m orchestratorgb.themes.rig` says which themes show their new
     look here, `... new` and `... kept` (with or without a theme's name)
     turn them. The running app sees it within a second and fades as between
     themes; nothing restarts. The choice is a file in the state folder
@@ -706,7 +710,7 @@ in the chat. What holds for anyone changing the project:
     cooler screen's picker wait for a restart. A slave is not asked: it
     shows a theme's Look whenever its copy of the code has one.
   - The three looks, each its theme's essence for the whole setup:
-    - Ember (`rig_ember.py`): each PC a hearth burning the same fire. By
+    - Ember (`themes/ember/look.py`): each PC a hearth burning the same fire. By
       place: low fans the coal bed, stacked fans flames, flat top fans the
       chimney, the lone rear fan the flue; a mapped PC's card three coals,
       its cooler the heart, gold at its hottest. Both breathe by one
@@ -714,14 +718,14 @@ in the chat. What holds for anyone changing the project:
       with `hashf`, 70 to 140 s apart) and catch together when ember is
       chosen (`chosen`). Screen: the fire's sparks as one flock that bursts
       with the roar, 450 frames at 20 a second.
-    - Beads (`rig_beads.py`): one rain on everything. Drops gather where
+    - Beads (`themes/beads/look.py`): one rain on everything. Drops gather where
       a machine's lights hang lowest, fall and splash, and what they land
       in answers; about every 100 s a heavy drop lands on both PCs at the
       same instant. On a mapped PC with a cooler the radiator fan gathers
       the bead, it falls on the cooler and blooms in the card. Screen: a
       soap film in the cooler's ring that each drop falls into, 398 frames
       at 15 a second.
-    - Firefly (`rig_firefly.py`): one summer night, each tower a grove
+    - Firefly (`themes/firefly/look.py`): one summer night, each tower a grove
       under its own moon (the rear fan of the twelve; a mapped PC's
       cooler). Each grove falls into step, the two call and answer half a
       beat apart, burst together and drift apart, about 100 s a round; the
@@ -792,7 +796,7 @@ in the chat. What holds for anyone changing the project:
   own idea and show a rough version early. Questions about behaviour (what a
   key does, when a thing starts) are still fine as concrete choices.
 - The keyboard is the themes' own. Each of the three paints it through
-  `render_kb` (`ledlab/kb_looks.py`): ember's coals and sparks, beads' drops
+  `render_kb` (`orchestratorgb/themes/kb_looks.py`): ember's coals and sparks, beads' drops
   off the top bar, firefly's meadow under the bar's sky. Nothing on it
   reacts to what is typed: the app cannot see keys and must not
   (docs/HARDWARE.md). Judge a keyboard look off the hardware first, with
@@ -802,9 +806,9 @@ in the chat. What holds for anyone changing the project:
   `python3 tools/verify/regress.py` proves what was meant to stay the same
   did (HEAD against the working tree over every surface it has, `--list`
   saying what each holds, `--expect` naming the ones the change means to
-  change). `tools/regress.py OLD/ledlab
-  NEW/ledlab` is the old command for the scenes alone.
-- One engine owns the hardware. `python3 -m ledlab --no-hardware --port 27601`
+  change). `tools/regress.py OLD/orchestratorgb
+  NEW/orchestratorgb` is the old command for the scenes alone.
+- One engine owns the hardware. `python3 -m orchestratorgb --no-hardware --port 27601`
   is the safe way to run a second one. `tools/synctest/harness.py` fakes the
   hub, mouse, deck, strip and RAM, the headset stand, the mousepad and
   `engine.run`'s `timewarp.Link` too (`tests/test_synctest.py` runs it with
@@ -833,13 +837,13 @@ in the chat. What holds for anyone changing the project:
 
 ## The screen saver
 
-Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touching it.
+Read [docs/SCREENSAVER.md](docs/SCREENSAVER.md) before touching it.
 
 - It is painted live, never recorded: nothing here is compressed, and a
   5K 165 Hz film without compression is about 330 GB a minute. Each frame
   is drawn at the monitor's own size and must hold the budget `bench`
   checks (a median of 4.5 ms at 5120 × 2160).
-- `python3 -m ledlab.screensaver show` takes over the owner's monitor. Never
+- `python3 -m orchestratorgb.screensaver show` takes over the owner's monitor. Never
   run it from a test, and say so before running it by hand. With `--hold`, as
   the deck's key runs it, it takes their keyboard too ("it holds the
   keyboard", below).
@@ -880,7 +884,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
   more detail, added until the frame rate would drop. So no supersampling
   or precision work; add things the eye sees from the chair, up to the
   budget `bench` checks.
-- A scene is reworked beside itself, in `scenes/<name>_next/`, and judged by
+- A scene is reworked beside itself, in `themes/<name>/screensaver_next/`, and judged by
   the flip: `show --compare`, key 1 as it runs, key 2 reworked, a left click
   the other one, on the real monitor. It must be plain at a glance. A look
   the owner cannot tell from the old one goes back to the old one.
@@ -958,7 +962,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
   of them) and Esc stop at the picture, and nothing typed reaches a window
   under it, until the key ends it. The pointer is pinned with the keyboard:
   while the picture holds, the mouse moves nothing, and the pointer is where
-  it was left when the picture ends. The README's "The hold" says how.
+  it was left when the picture ends. [docs/SCREENSAVER.md](docs/SCREENSAVER.md), "The hold", says how.
   What holds for anyone changing it:
   - The desktop asks its owner once whether the picture may (Allow or Deny)
     and keeps the answer. That answer is the owner's click. Never write it
@@ -994,7 +998,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
   white). Sending more than a screen has flattens the brightest spots and
   pales their colour, so the monitor's own number is the safe one and
   stays. `--headroom` and the `hdrcheck` scene are there to try another.
-- The key left of it (key 6, `ledlab/monitor.py`) puts the monitor to sleep,
+- The key left of it (key 6, `orchestratorgb/devices/monitor.py`) puts the monitor to sleep,
   so that an OLED's pixels rest. A second press brings the picture back only
   while the monitor is still on its socket; once fully asleep it cannot be
   woken from the PC (docs/HARDWARE.md). A press must ask the desktop for its
@@ -1022,7 +1026,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
   - the signed reads `topology`, `layout` and `stream`.
 
   Anything else is a 404 there. A new module needs a lowercase name in
-  `ledlab/`, an entry in `ASSETS` (`fan_map.py`) and a `modulepreload` line in
+  `orchestratorgb/page/`, an entry in `ASSETS` (`fan_map.py`) and a `modulepreload` line in
   `case-view.html`; `tests/test_fan_map.py` enforces this. Restart
   `rgb-viewer` after adding the entry and before saving the page that imports
   the module, or Home Assistant gets a page whose module is a 404. New data goes onto
@@ -1074,7 +1078,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
   shows. It must never load a phone, and it must stay smooth: enlarged, the
   glass reads it through a soft filter, never as squares. When a real scene
   is reworked, port its copy again from the new shaders and compare with
-  stills of the real one (`python3 -m ledlab.screensaver shots`).
+  stills of the real one (`python3 -m orchestratorgb.screensaver shots`).
 - `lit` comes from the connector's `dpms` in sysfs (`On` with `connected`).
   Seen on one PC: `On` while lit, and nothing connected once the monitor
   had fallen fully asleep. A monitor put to sleep but still on its socket
@@ -1115,7 +1119,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
   pictures, because it is on a PC that says nothing: a live reading from
   that PC has no way onto the page, by the project's own design.
 - So nothing comes from that PC for it, as for its lights. Both PCs hold the
-  same pictures (`ledlab/cooler_screens`, by git) and go by the same clock,
+  same pictures (`orchestratorgb/themes/<theme>/`, by git) and go by the same clock,
   and **one function picks the frame on both**: `rig.screen_frame` (the
   theme, the show time, when the theme was chosen, how many pictures, how
   many a second). The slave's keeper shows the frame it names (`keeper.py`,
@@ -1125,7 +1129,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
 - What the screen may show is whatever both PCs can work out by themselves:
   scripted, not only still. A theme's pictures are a plain loop unless the
   theme picks for itself, with `screen_frame(t, chosen, count, rate)` in
-  `ledlab/rig_<theme>_screen.py`: then a moment of the theme (a roar, a
+  `orchestratorgb/themes/<theme>/cooler_screen.py`: then a moment of the theme (a roar, a
   landing drop) can fall on the screen when it falls in the lights. The
   timetable rule binds a picker as it binds a Look. One that fails, or
   answers no whole number in range, is the plain loop, so a faulty picker
@@ -1168,7 +1172,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
   the most basic thing that could be drawn there; [docs/PARTS.md](docs/PARTS.md)
   has what each is:
   - Firefly's is drawn by the wallpaper's own moon code
-    (`tools/cooler_screen_firefly.py` reads `scenes/firefly`; nothing of the
+    (`tools/cooler_screen_firefly.py` reads `themes/firefly/screensaver`; nothing of the
     moon is copied). **When the wallpaper's moon changes, draw this screen
     again** with that tool, and a slave shows it after its next fetch.
   - What holds for the next one: a picture for this screen is its theme's
@@ -1235,7 +1239,7 @@ Read [ledlab/screensaver/README.md](ledlab/screensaver/README.md) before touchin
 
 ## The deck's number pad
 
-Read `ledlab/numpad.py`'s header and docs/HARDWARE.md ("The number pad and
+Read `orchestratorgb/devices/deck/numpad.py`'s header and docs/HARDWARE.md ("The number pad and
 typing") before touching it. It is the one place the app has anything to do
 with typing.
 
@@ -1245,9 +1249,9 @@ with typing.
   Enter. The keys match the theme, and the page types nothing for a third
   of a second after it opens (a second press of the key that opened it
   would type the 7 now under it). The pictures are one family a theme
-  (`pad_keys/`), and the digits are one size across the families: each
+  (`orchestratorgb/themes/<theme>/pad_keys.py`), and the digits are one size across the families: each
   keeps its own attributes, and none is scaled smaller or squeezed beside
-  another. The sizes are in `pad_keys/__init__.py` (`DIGIT_H` for the page,
+  another. The sizes are in `orchestratorgb/devices/deck/pad_keys.py` (`DIGIT_H` for the page,
   `DOOR_H`, `DOOR_W` and `DOOR_Y` for the 123 key); each family draws to
   them in its own way, and `tests/test_numpad.py` measures every family's
   `sign()` against them, so a new or reworked family draws to the same
@@ -1352,7 +1356,7 @@ holds for anyone touching it:
 ## Tornado Mode
 
 The deck's one easter egg, and the one gimmick the project has on purpose.
-Read `ledlab/tornado.py`'s header before touching it.
+Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
 
 - **What it is.** Both knobs are pressed and held at the same time; an
   animation starts, and the hold is kept up to confirm. Then comes a launch
@@ -1380,7 +1384,7 @@ Read `ledlab/tornado.py`'s header before touching it.
   left knob's press still acts at once, as it always did, so with the
   lights dimmed they flash up for the instant between the two knobs. That
   keeps the knob's ordinary press exactly as it was.
-- **The graphics cards' fans** (`ledlab/cardfans.py`,
+- **The graphics cards' fans** (`orchestratorgb/devices/cardfans.py`,
   `deploy/cardfans/`): the cards let only root set anything, and only the
   slowest their fans may turn. The app is not root. It asks a helper the
   owner installs once (`sudo bash deploy/install-cardfans.sh "$USER"`),
@@ -1397,7 +1401,7 @@ Read `ledlab/tornado.py`'s header before touching it.
 - **The power supplies' own fans are left out**, on every PC: reaching them
   may be possible, and there is no benefit in going that far.
 - **A slave**: its hubs' fans follow the dial's 100. On Windows its
-  graphics card's fans go through AMD's own library (`ledlab/amdfans.py`,
+  graphics card's fans go through AMD's own library (`orchestratorgb/devices/amdfans.py`,
   handed to the keeper's `blow_card`; docs/windows/keeper.md, "The master's
   Tornado Mode: a slave's graphics card's fans"): every point of the card's fan curve to 100 %, and what
   stood before put back after, also by the next keeper when one was killed
@@ -1407,7 +1411,7 @@ Read `ledlab/tornado.py`'s header before touching it.
   power limit there, that has to change first (`amdfans.Fans(reset=False)`).
   The message is one flag of the master's and is not answered ("More than
   one machine", above).
-- **The show** (`ledlab/tornado_show.py`) only draws: the keys as twelve
+- **The show** (`orchestratorgb/devices/deck/tornado_show.py`) only draws: the keys as twelve
   solid colours, the two rings, the screen. It decides nothing, and a show
   that fails gives the gauges back and takes nothing down. The show is a
   storm that gathers under the hands and touches down, grey until it does
@@ -1605,7 +1609,7 @@ Read `ledlab/tornado.py`'s header before touching it.
   HARDWARE.md; [docs/PARTS.md](docs/PARTS.md) has how they are drawn). Change
   one only from a new photo of a test frame.
 - The board's own three lights are the app's, the light `board`
-  (`ledlab/board.py`; docs/HARDWARE.md, "The board's light chip";
+  (`orchestratorgb/devices/board.py`; docs/HARDWARE.md, "The board's light chip";
   [docs/PARTS.md](docs/PARTS.md) has its sections, its looks and what has
   been seen). Its top left section is six lights that nothing found sets one
   by one: HARDWARE.md has what was tried; read it before trying again. A fade
@@ -1656,9 +1660,9 @@ holds:
   other. `--pc-tests DIR` names another folder and `--no-pc-tests` leaves them
   out; a PC without that folder (a stranger's, GitHub's) runs the repository's
   alone. They run in a copy of the checkout the check makes for them, read-only
-  as the checkout is: they import `ledlab`, the repository's test helpers
+  as the checkout is: they import `orchestratorgb`, the repository's test helpers
   (`tests/sample.py`, `tests/props.py`, the made-up hubs of
-  `tests/test_linkhub.py`) and `../ledlab/` by the names a test in the checkout
+  `tests/test_linkhub.py`) and `../orchestratorgb/` by the names a test in the checkout
   uses, and a name the repository's `tests/` has is refused for one of them.
   One by hand: `python3 tools/verify/sandbox/run.py
   ~/.local/state/rgb/tests/test_x_here.py`.
@@ -1701,12 +1705,12 @@ holds:
     `python3 tools/verify/page.py compare` (its top says how, and which runs
     are stamped);
   - the live services after a restart: `python3 tools/verify/live.py --restart`
-    (its stamp vouches for ledlab/, what the services load).
+    (its stamp vouches for orchestratorgb/, what the services load).
 - **Every commit says how it was checked.** git's hooks (installed with
   `python3 tools/verify/stamp.py install`) write a `Verified:` line from the
   stamps the checks leave, matched to the exact content each check saw;
   `Verified: none` when nothing saw it. Two checks vouch for part of the tree
-  and the line names it: live for ledlab/ (`live passed (ledlab/: ...)`), the
+  and the line names it: live for orchestratorgb/ (`live passed (orchestratorgb/: ...)`), the
   3D page for its own files (`page passed (the page's files: ...)`); a file
   the commit carries that no check saw is named at the line's end (`not seen:
   ...`), and the gate would stop that commit. The line says `[on an older
@@ -1751,8 +1755,8 @@ holds:
   do not pass on GitHub's Windows machine yet (the file's top says what
   fails there).
 - **Changes cannot grade themselves.** check.py runs the checks as HEAD has
-  them, the checklist and REVIEW.md are read from HEAD, and a change to
-  `tools/verify/`, REVIEW.md or the verify skill lands in a commit of its own,
+  them, the checklist and docs/REVIEW.md are read from HEAD, and a change to
+  `tools/verify/`, docs/REVIEW.md or the verify skill lands in a commit of its own,
   with no app code beside it.
 - **Three rounds, then the owner.** A check still failing after three rounds
   of fixing: stop and say in plain words what fails, what was tried and what
@@ -1761,28 +1765,28 @@ holds:
   cause or taken out with the reason in the commit. A wall-clock bound in a
   test fails whenever other sessions load the cores: count the work, or
   measure the thread's own processor time.
-- **One reviewer, by REVIEW.md.** For a change beyond a few lines, one
-  reviewer with nothing but the diff reviews it by [REVIEW.md](REVIEW.md) as
+- **One reviewer, by `docs/REVIEW.md`.** For a change beyond a few lines, one
+  reviewer with nothing but the diff reviews it by [docs/REVIEW.md](docs/REVIEW.md) as
   HEAD has it; a second round is handed the first one's findings. How well a
   reviewer finds this project's own past bugs is tried with
   `tools/verify/review_eval/`: in one trial three reviewers a change caught 7
   of the 13 tuning cases and 4 of the 7 held out, and 11 of the 12 changes
   taken as clean turned out not to be.
 - **Misses become rules, and rules are pruned.** A bug a check missed gets the
-  rule that would have caught it (a checklist item, a REVIEW.md rule, a test)
+  rule that would have caught it (a checklist item, a docs/REVIEW.md rule, a test)
   in the same change as its fix; an item that has stopped earning its place is
   taken out, saying so.
 - The Claude app's built-in browser has no WebGL (the page says "This device
   could not start the 3D view"). `tools/verify/page.py` draws the page in
   headless Chromium through playwright-core, both from the project's own
-  folder for them (`python3 -m ledlab.pictures` says whether they are there),
+  folder for them (`python3 -m orchestratorgb.pc.pictures` says whether they are there),
   on the display card, and stops while the screen saver shows. By hand, a
   page that starts WebGL the moment that browser opens loses its context
   (seen in two loads of three): first open `about:blank` there, make a WebGL
   context on it and wait a second, then load the page. Still read the page's
   `failed` class before believing a picture.
 - `/case` is live wherever it is shown as soon as a file is saved: try changes to
-  the look on a copy first (`python3 -m ledlab.fan_map --port <spare>` from a
+  the look on a copy first (`python3 -m orchestratorgb.page.fan_map --port <spare>` from a
   copy of the checkout reads the same engine and changes nothing but
   `displays.json` in the state directory, the monitor's remembered socket,
   which it writes with what the live service would write), or with

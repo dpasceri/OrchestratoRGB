@@ -1,4 +1,4 @@
-"""ledlab/ram.py writes to a board's memory bus: the one part of the project that could harm
+"""orchestratorgb/devices/ram.py writes to a board's memory bus: the one part of the project that could harm
 a stranger's PC. What holds (docs/MULTI_MACHINE.md, "For anyone's PC"):
 
 - no bus's device file is opened and not one ioctl goes out unless this PC's own config says
@@ -12,7 +12,7 @@ a stranger's PC. What holds (docs/MULTI_MACHINE.md, "For anyone's PC"):
 - every write, the move at 0x77 among them, goes to the config's two places or to 0x77 and
   nowhere else (PlacesTests);
 - what the config may say of the sticks (PartTests), what is read of the kernel
-  (KernelTests), what `python3 -m ledlab.ram` says (CommandTests);
+  (KernelTests), what `python3 -m orchestratorgb.devices.ram` says (CommandTests);
 - the controller's own name can be read, by a function nothing calls (NameTests).
 
 No test here opens a real bus. ram.py's `os` and `fcntl` are stand-ins in every one of them
@@ -39,30 +39,33 @@ from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from ledlab import config, kinds, ram
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.pc import config
+from orchestratorgb.devices import ram
+from orchestratorgb.map import kinds
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 from tests.sample import CONFIG_RAM, RAM
 
 ROOT = Path(__file__).resolve().parents[1]
-# ledlab/ram.py as it was before a person's word was asked for (103b1eb:ledlab/ram.py), every
-# line of its code as it was, with two of its comments reworded: BEFORE_BLOB is git's own name
+# orchestratorgb/devices/ram.py as it was before a person's word was asked for (103b1eb:ledlab/ram.py), every
+# line of its code as it was, with two of its comments reworded and its import lines naming the
+# files where they are now (the app's code was given folders): BEFORE_BLOB is git's own name
 # for the record's content (`git hash-object`). It asks nobody before it writes, so
 # it is kept as a record to compare with, not as a file Python finds: nothing but before()
 # below loads it, and nothing runs it but on the made-up bus. When the RAM's writes are next
 # changed on purpose the comparison has done its work: take it and the record out in that
 # change, and say so.
 BEFORE = ROOT / 'tests' / 'ram_until_2026_12_02.txt'
-BEFORE_BLOB = '63d7b39d1e22fbfa203dbb5308ef39bc3776ed2d'
+BEFORE_BLOB = '4134832bc085a9e3bcd529bcf4e0a6534ffd9f59'
 BUS_NAME = 'SMBus PIIX4 adapter port 0 at 0b00'         # as a real PC's kernel names its memory bus
 PARK, NEAR, FAR = 0x77, 0x73, 0x74
 READ, WRITE = ram.SMBUS_READ, ram.SMBUS_WRITE
 
 
 def before():
-    """The file as it was, run as a module of ledlab's so that its own imports hold."""
-    module = ModuleType('ledlab.ram_until_2026_12_02')
-    module.__package__ = 'ledlab'
+    """The file as it was, run as a module of orchestratorgb's so that its own imports hold."""
+    module = ModuleType('orchestratorgb.ram_until_2026_12_02')
+    module.__package__ = 'orchestratorgb'
     exec(compile(BEFORE.read_text(encoding='utf-8'), str(BEFORE), 'exec'), module.__dict__)
     return module
 
@@ -763,7 +766,7 @@ class PlacesTests(MadeUpPC):
 
 
 class CommandTests(MadeUpPC):
-    """python3 -m ledlab.ram: what the PC and its config say, and nothing touched."""
+    """python3 -m orchestratorgb.devices.ram: what the PC and its config say, and nothing touched."""
 
     def said(self):
         bus, lines = Bus([Stranger(place) for place in (PARK, NEAR, FAR)]), []
@@ -822,9 +825,9 @@ class NameTests(MadeUpPC):
 
     def test_nothing_calls_it(self):
         uses = {str(path.relative_to(ROOT)): len(re.findall(r'\bene_name\b', path.read_text(encoding='utf-8')))
-                for path in sorted((ROOT / 'ledlab').rglob('*.py')) + sorted((ROOT / 'tools').rglob('*.py'))}
+                for path in sorted((ROOT / 'orchestratorgb').rglob('*.py')) + sorted((ROOT / 'tools').rglob('*.py'))}
         self.assertGreater(len(uses), 100)                          # every file, each under its own path
-        self.assertEqual({name: count for name, count in uses.items() if count}, {'ledlab/ram.py': 1})
+        self.assertEqual({name: count for name, count in uses.items() if count}, {'orchestratorgb/devices/ram.py': 1})
 
 
 if __name__ == '__main__':

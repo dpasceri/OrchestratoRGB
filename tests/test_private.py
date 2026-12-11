@@ -1,4 +1,4 @@
-"""A file only its owner can read (ledlab/private.py), on Linux and on Windows.
+"""A file only its owner can read (orchestratorgb/link/private.py), on Linux and on Windows.
 
 The same tests run on both. On Windows two more ask Windows itself, through its own
 `icacls`, who is let into the file: a proof by another way than the one the file under
@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import unittest
 
-from ledlab import private
+from orchestratorgb.link import private
 
 KEY = bytes(range(32))
 

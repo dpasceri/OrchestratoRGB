@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createSecondRam, SECOND_RAM, B550_DIMM_KEY, RIPJAWS_NOTCH, DDR4_SEAT} = await import(new URL('case-second-ram.js', assets));
 const {createB550Tomahawk, b550Point, B550_DIMM_SLOTS, B550_DIMM_RUN, B550_SOCKET} = await import(new URL('case-board-b550tomahawk.js', assets));

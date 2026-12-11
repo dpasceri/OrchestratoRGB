@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createScreen, screenShows, sceneShader, SCREEN_SIZE, SCREEN_HZ, SCREEN_SLOW_HZ, FADES, STANDING, GLOW} = await import(new URL('case-screen.js', assets));
 const {createCaseGpus, displayPlace, DISPLAY_PORTS, DISPLAY_CARDS, GPU_MODELS} = await import(new URL('case-gpus.js', assets));

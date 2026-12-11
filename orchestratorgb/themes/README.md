@@ -1,0 +1,14 @@
+# orchestratorgb/themes/
+
+The themes. A folder for each (`ember/`, `beads/`, `firefly/`) holds what is that theme's
+alone: its look for a mapped PC (`look.py`), its scene on the engine (`kept.py`), its pictures
+for the deck's keys and screen, its cooler screen's pictures and their picker, and its screen
+saver scene (`screensaver/`). Beside them is what the themes share: the engine's scenes
+(`anims.py`, `SCENES`), where a look plugs in (`rig.py`, `THEMES`), what the looks share
+(`looks.py`) and the keyboard's picture in each theme (`kb_looks.py`).
+
+A new theme is a folder of its own here, its look copied from `beads/look.py` and its name in
+`THEMES`: [docs/ADDING.md](../../docs/ADDING.md), "A theme", has the rest.
+
+Read [AGENTS.md](../../AGENTS.md), "The lights and the engine", before designing or changing a
+theme, and [docs/PARTS.md](../../docs/PARTS.md), "Themes and looks", for what each theme has.

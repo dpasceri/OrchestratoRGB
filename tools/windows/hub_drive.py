@@ -3,7 +3,7 @@
     .venv\\Scripts\\python.exe tools\\windows\\hub_drive.py --seconds 300 --rate 60 --fans 34CD=20,AB12=45
 
 Every hub named (or every hub plugged in) is taken with the hub file
-(`ledlab/linkhub.py`), given a moving test picture at `--rate` frames a second,
+(`orchestratorgb/devices/linkhub.py`), given a moving test picture at `--rate` frames a second,
 asked for its speeds and temperatures once a second as iCUE asks, and handed
 back at the end, also on Ctrl-C. The pump gets `--pump` percent, the fans what
 `--fans` says, or stay as the hub had them.
@@ -24,7 +24,7 @@ import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))        # the repository, for the hub file
-from ledlab import linkhub      # noqa: E402
+from orchestratorgb.devices import linkhub      # noqa: E402
 
 WHEEL = [bytes(int(round(255 * part)) for part in colorsys.hsv_to_rgb(step / 360, 1.0, 1.0)) for step in range(360)]
 TURN = 5.0                      # seconds for the wheel to go once round

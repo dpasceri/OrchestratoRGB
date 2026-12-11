@@ -32,9 +32,10 @@ from unittest import mock
 
 from tests.props import (Gen, booleans, bytes_, floats, forall, ints, lists, one_of, sampled, text,
                          tuples)
-from ledlab import beat, beatlink, controls as controlsmod, deck_press, gauges, map_order, numpad
-from ledlab.controls import Controls
-from ledlab.state import State
+from orchestratorgb.link import beat, beatlink, map_order
+from orchestratorgb.devices.deck import controls as controlsmod, deck_press, gauges, numpad
+from orchestratorgb.devices.deck.controls import Controls
+from orchestratorgb.engine.state import State
 from tests.sample import LAUNCHERS
 
 # -- each kind of field, as the docs say it ------------------------------------------
@@ -78,7 +79,7 @@ def _from(pattern_chars, first, most):
 MOST = 4096             # bytes in a line, its newline included (docs/MULTI_MACHINE.md, "A message")
 FAN_LEAST = 10          # the least a fans message may say: the dial's own lowest (docs/API.md: 10 to 100)
 MINUTES_MOST = 60       # a test picture is ordered for 1 to 60 minutes (docs/MULTI_MACHINE.md)
-TURN_MOST = 3           # the blades' way: seven places, -3 .. 3 (ledlab/README.md, Time Warp)
+TURN_MOST = 3           # the blades' way: seven places, -3 .. 3 (docs/ENGINE.md, Time Warp)
 
 LOWER, DIGITS = 'abcdefghijklmnopqrstuvwxyz', '0123456789'
 GOOD = {

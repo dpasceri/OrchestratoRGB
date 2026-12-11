@@ -1,4 +1,4 @@
-"""The firefly theme's pictures for the cooler's round screen (ledlab/cooler_screens/firefly/):
+"""The firefly theme's pictures for the cooler's round screen (orchestratorgb/themes/firefly/cooler_pictures/):
 every picture is one the screen takes. The other names here are helpers a PC's own tests import."""
 import importlib.util
 import io
@@ -9,14 +9,17 @@ import unittest
 
 from PIL import Image, ImageChops, ImageFilter, JpegImagePlugin
 
-from ledlab import coolerscreen, follow, rig, rig_firefly_screen as table
+from orchestratorgb.devices import coolerscreen
+from orchestratorgb.themes import rig
+from orchestratorgb.themes.firefly import cooler_screen as table
+from orchestratorgb.link import follow
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDER = ROOT / 'ledlab' / 'cooler_screens' / 'firefly'
-STILL = ROOT / 'ledlab' / 'cooler_screens' / 'firefly.jpg'
+FOLDER = ROOT / 'orchestratorgb' / 'themes' / 'firefly' / 'cooler_pictures'
+STILL = ROOT / 'orchestratorgb' / 'themes' / 'firefly' / 'cooler_still.jpg'
 TOOL = ROOT / 'tools' / 'cooler_screen_firefly.py'
 SHADERS = ROOT / 'tools' / 'cooler_screen_firefly'
-SCENE = ROOT / 'ledlab' / 'screensaver' / 'scenes' / 'firefly'    # the wallpaper (its moon is the scene's own)
+SCENE = ROOT / 'orchestratorgb' / 'themes' / 'firefly' / 'screensaver'    # the wallpaper (its moon is the scene's own)
 T0 = 27_000_000.0                   # a show time in November 2026 (seconds since 2026-01-01)
 RATE = table.RATE
 

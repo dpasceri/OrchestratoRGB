@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {counted} from './build_work.mjs';
 import {readFileSync} from 'node:fs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const psu = await import(new URL('case-psu-hx1200i.js', assets));
 const {createHX1200iShift, HX1200I_SHIFT_DIMENSIONS: SIZE, HX1200I_SHIFT_FRAME: FRAME, HX1200I_SHIFT_HOLES: HOLES, HX1200I_SHIFT_INFO: INFO} = psu;

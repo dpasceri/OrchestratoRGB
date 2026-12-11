@@ -1,15 +1,15 @@
 # PSU integration
 
 The producer is the **`rgb-app.service` user service**, implemented in
-`ledlab/psu.py`. The app holds the hub itself: its keeper asks
-the hub for the PSU's volts and amps once a second (`ledlab/keeper.py`),
-`ledlab/psu.py` checks every answer, and an atomic file is published about
+`orchestratorgb/devices/psu.py`. The app holds the hub itself: its keeper asks
+the hub for the PSU's volts and amps once a second (`orchestratorgb/engine/keeper.py`),
+`orchestratorgb/devices/psu.py` checks every answer, and an atomic file is published about
 once per second:
 
 `~/.local/state/rgb-psu/telemetry.json`
 
 It is written only on a PC whose config names the part `power-supply`
-(`ledlab/parts.py`).
+(`orchestratorgb/devices/parts.py`).
 
 Reopen the file for every read. For a container, mount its parent directory
 read-only; binding a single file can pin the old inode after atomic replacement.

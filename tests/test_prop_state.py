@@ -1,5 +1,5 @@
-"""Property checks for what the app keeps (ledlab/state.py) and the contract it
-serves for it (ledlab/schema.py): settings made up many times over, leaning on
+"""Property checks for what the app keeps (orchestratorgb/engine/state.py) and the contract it
+serves for it (orchestratorgb/engine/schema.py): settings made up many times over, leaning on
 the edges, against the rules docs/API.md and the two files' own words state.
 
 Each property says what must hold for every input: a setting the API takes is
@@ -21,9 +21,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ledlab import schema, state as statemod
-from ledlab.anims import SCENES
-from ledlab.state import FAN_WAYS, LIGHTS, ONBOARD, State, atomic_json, fan_dial, fan_setting, light_setting, own_way
+from orchestratorgb.engine import schema, state as statemod
+from orchestratorgb.themes.anims import SCENES
+from orchestratorgb.engine.state import FAN_WAYS, LIGHTS, ONBOARD, State, atomic_json, fan_dial, fan_setting, light_setting, own_way
 
 from tests.props import Gen, booleans, dicts, floats, forall, ints, just, lists, one_of, sampled, text
 
@@ -674,7 +674,7 @@ class KeptTests(unittest.TestCase):
         """Coming into SYNC from a solo way whose number is not 50, with the settings'
         file failing to be written: the step is refused, and a restart does not come up
         half in it (the dial's way new, this PC's number put back: half_saved). A finding
-        of this file, fixed in ledlab/state.py: the dial's file is put back as it was."""
+        of this file, fixed in orchestratorgb/engine/state.py: the dial's file is put back as it was."""
         with folder() as where:
             state = State(where / 'settings.json')
             for done in history:

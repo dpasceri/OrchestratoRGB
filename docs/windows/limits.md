@@ -28,7 +28,7 @@ start of the serial of the hub whose lights or fans are measured:
 ```
 
 How: the power supply behind a hub reports the amps it gives on its 12 V
-rail, read through the hub as `ledlab/psu.py` reads them. With every light
+rail, read through the hub as `orchestratorgb/devices/psu.py` reads them. With every light
 black and every fan at its lowest (20 percent) that is the whole PC. Then
 one thing at a time is changed and the difference read. **Every figure below
 is what a thing adds**, and each carries the PC's own swings, about 0.1 to
@@ -100,7 +100,7 @@ Read and seen, not opened:
 
 ## 2. The rule in our file
 
-Built, with tests, in `ledlab/linkhub.py` (`budgeted`, `PORT_BUDGET`;
+Built, with tests, in `orchestratorgb/devices/linkhub.py` (`budgeted`, `PORT_BUDGET`;
 `tests/test_linkhub.py`, "BudgetTests").
 
 - A port's budget is in what its lights draw for the frame in hand: a light

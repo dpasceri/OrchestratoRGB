@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {requestParentURL,requestParentPress,ParentEventSource,PRESS_CODES} from '../ledlab/case-parent.js';
+import {requestParentURL,requestParentPress,ParentEventSource,PRESS_CODES} from '../orchestratorgb/page/case-parent.js';
 
 // A sandboxed frame: its document origin is opaque ("null"), its URL is the parent's.
 const host={location:{origin:'null',href:'https://ha.example.invalid/api/example_panel/view/case?embed=1&transport=parent'},parent:{postMessage(message,origin,ports){

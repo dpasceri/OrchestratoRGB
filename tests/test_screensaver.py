@@ -14,8 +14,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-from ledlab import controls as controlsmod
-from ledlab.screensaver import control, show, wl
+from orchestratorgb.devices.deck import controls as controlsmod
+from orchestratorgb.screensaver import control, show, wl
 
 
 class SwitchTests(unittest.TestCase):
@@ -35,9 +35,9 @@ class SwitchTests(unittest.TestCase):
         cmd = calls[0]
         self.assertEqual(cmd[:2], ['systemd-run', '--user'])           # outlives the RGB app
         self.assertIn('--unit=rgb-screensaver', cmd)
-        self.assertEqual(cmd[cmd.index('--') + 2:], ['-m', 'ledlab.screensaver', 'show', '--hold'])   # the key's showing holds the keyboard
+        self.assertEqual(cmd[cmd.index('--') + 2:], ['-m', 'orchestratorgb.screensaver', 'show', '--hold'])   # the key's showing holds the keyboard
         folder = next(arg for arg in cmd if arg.startswith('WorkingDirectory=')).split('=', 1)[1]
-        self.assertTrue(os.path.isdir(os.path.join(folder, 'ledlab', 'screensaver')))
+        self.assertTrue(os.path.isdir(os.path.join(folder, 'orchestratorgb', 'screensaver')))
 
     def test_a_press_stops_it_when_it_is_on(self):
         switch, done, calls = self.switch(True)
@@ -52,8 +52,8 @@ def spare_card():
     there skips: once a card is there, a fault in making its context fails the tests that
     draw."""
     try:
-        from ledlab.screensaver import gl                      # Linux's own drawing libraries
-        from ledlab.screensaver.tools import Showing, card_for
+        from orchestratorgb.screensaver import gl                      # Linux's own drawing libraries
+        from orchestratorgb.screensaver.tools import Showing, card_for
     except (ImportError, OSError):
         return False
     if gl._MISSING:                                            # it loads, and says there is nothing to draw with
@@ -109,7 +109,7 @@ class MotePlaces:
 
     def __init__(self, rig, folder):
         import ctypes
-        from ledlab.screensaver import gl as G
+        from orchestratorgb.screensaver import gl as G
         self.G, self.ctypes, self.rig = G, ctypes, rig
         self.scene = scene = rig.renderer.scene
         with open(os.path.join(folder, 'mote-probe.frag'), 'w') as out:
@@ -123,7 +123,7 @@ class MotePlaces:
 
     def handed(self, t):
         """What the scene hands its fireflies and motes in its frame at t: (uniforms, buffers)."""
-        from ledlab.screensaver.engine import Frame
+        from orchestratorgb.screensaver.engine import Frame
         scene, kit, seen = self.scene, self.scene.kit, {}
         draw = kit.draw_instances
 
@@ -174,7 +174,8 @@ class SkyTests(unittest.TestCase):
 
     def scenes(self):
         import importlib
-        return [importlib.import_module(f'ledlab.screensaver.scenes.{name}') for name in firefly_scenes()]
+        from orchestratorgb.screensaver.engine import scene_place
+        return [importlib.import_module(scene_place(name)[0]) for name in firefly_scenes()]
 
     @staticmethod
     def before(scene, t):
@@ -227,7 +228,7 @@ class SceneTests(unittest.TestCase):
     SIZE = (640, 270)
 
     def rig(self, name, step_hz=165.0, options=None, size=None, showing=None):
-        from ledlab.screensaver.tools import Rig, Showing
+        from orchestratorgb.screensaver.tools import Rig, Showing
         try:
             rig = Rig(name, size or self.SIZE, step_hz=step_hz, options=options, showing=showing)
         except Showing as why:                                         # the owner switched it on mid-run
@@ -238,11 +239,11 @@ class SceneTests(unittest.TestCase):
 
     def scenes(self):
         """The themes' scenes, and beside each its reworked version while there is one."""
-        from ledlab.screensaver.engine import NAMES
+        from orchestratorgb.screensaver.engine import NAMES
         return NAMES + tuple(name + show.NEXT for name in NAMES if show.reworked(name))
 
     def test_every_theme_has_a_scene_that_draws(self):
-        from ledlab.screensaver.engine import NAMES
+        from orchestratorgb.screensaver.engine import NAMES
         self.assertEqual(set(NAMES), {name for name, _ in controlsmod.THEME_KEYS.values()})
         for name in self.scenes() + ('example',):
             with self.subTest(name=name):
@@ -263,7 +264,7 @@ class ToolTests(unittest.TestCase):
     def test_the_tools_draw_on_the_monitors_card_and_not_at_all_while_the_screen_saver_shows(self):
         """The tools draw on the monitor's card and never move to another by themselves (another
         card may be busy with other work), and draw nothing while the screen saver shows."""
-        from ledlab.screensaver import tools
+        from orchestratorgb.screensaver import tools
         with patch.object(control, 'running', return_value=False):
             self.assertEqual(tools.card_for(), 'screen')               # the monitor's card, never another
         with patch.object(control, 'running', return_value=True):
@@ -278,7 +279,7 @@ class MadeUpCard:
     and a wait moves on, and a screen saver that shows from `comes` to `ends` on it."""
 
     def __init__(self, test, comes, ends=math.inf, cost=0.01, turn=0.0):
-        from ledlab.screensaver import tools
+        from orchestratorgb.screensaver import tools
         self.tools, self.now, self.comes, self.ends, self.cost = tools, 0.0, comes, ends, cost
         self.drawn, self.said = [], []
         made_up = self
@@ -349,7 +350,7 @@ class HoldTests(unittest.TestCase):
     `python3 tools/hold_trial.py` tries it on a hidden one."""
 
     def window(self, hold='waiting'):
-        from ledlab.screensaver import window
+        from orchestratorgb.screensaver import window
         win = window.Window.__new__(window.Window)
         win.keys, win.closed, win.reason, win.hold = [], False, '', hold
         win.surface, win.d, win._holder, win._forward = Mock(), Mock(), Mock(), Mock()
@@ -434,7 +435,7 @@ class HoldTests(unittest.TestCase):
         request and names a new object, the surface and the seat; coming forward is the fourth request
         of the window's GTK object, with the moment 0; the pin is the constraints' second request and
         names a new object, the surface, the pointer, no region (the whole window) and how long it lasts."""
-        from ledlab.screensaver.protocols import INTERFACES
+        from orchestratorgb.screensaver.protocols import INTERFACES
         sent = []
         display = Mock()
         display._send.side_effect = lambda ident, opcode, body, fds: sent.append((ident, opcode, body))
@@ -453,7 +454,7 @@ class HoldTests(unittest.TestCase):
                                 (12, 1, struct.pack('<IIIII', 40, 8, 11, 0, 2))])
 
     def test_the_journal_has_words_for_every_way_the_hold_can_stand(self):
-        from ledlab.screensaver import window
+        from orchestratorgb.screensaver import window
         self.assertEqual(set(show.HOLD_SAYS), {window.HELD, 'released'})
         self.assertEqual(set(show.HOLD_WHY), {'absent', 'waiting', 'asked'})
         self.assertEqual(set(show.POINTER_SAYS), {True, False})
@@ -461,7 +462,7 @@ class HoldTests(unittest.TestCase):
     def test_the_desktop_knows_the_window_by_the_name_its_answer_is_kept_under(self):
         """The desktop remembers the owner's Allow only for a window it knows as an app: a desktop entry
         named after the window's own app id. Without it the question comes back at every showing."""
-        from ledlab.screensaver import window
+        from orchestratorgb.screensaver import window
         app_id = inspect.signature(window.Window.__init__).parameters['app_id'].default
         entry = os.path.join(control.REPO, 'deploy', app_id + '.desktop')
         with open(entry) as text:

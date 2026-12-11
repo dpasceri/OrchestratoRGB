@@ -1,4 +1,4 @@
-"""tools/walk: the made-up PC that SETUP.md is walked on (tools/walk/README.md).
+"""tools/walk: the made-up PC that SETUP.md is walked on (docs/WALK.md).
 
 What can be held here, inside the test sandbox: that a walk stays off the real PC. The
 made-up PC hides the real one's lighting programs (its covers) and is never made in the real
@@ -31,7 +31,7 @@ import pc as walk  # noqa: E402
 import standins  # noqa: E402
 import walk_inside  # noqa: E402
 
-from ledlab import kinds, machine  # noqa: E402
+from orchestratorgb.map import kinds, machine  # noqa: E402
 
 LINUX = sys.platform.startswith('linux')
 HUB = madeup.SERIAL[:4]
@@ -39,11 +39,12 @@ HUB = madeup.SERIAL[:4]
 
 def _forget(*names):
     """A file that was loaded is loaded anew at its next import, here and in its package."""
-    import ledlab
     for name in names:
-        sys.modules.pop(f'ledlab.{name}', None)
-        if hasattr(ledlab, name):
-            delattr(ledlab, name)
+        sys.modules.pop(f'orchestratorgb.{name}', None)
+        package, _, last = f'orchestratorgb.{name}'.rpartition('.')
+        held = sys.modules.get(package)
+        if held is not None and hasattr(held, last):
+            delattr(held, last)
 
 
 @unittest.skipUnless(LINUX, 'a walk is of the Linux path: the door, /sys and the PC of its own are Linux')
@@ -56,17 +57,17 @@ class OnAMadeUpPC(unittest.TestCase):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory())) / 'pc'
         madeup.make(self.folder, **self.has)
         walk_inside.install(self.folder)
-        _forget('linkhub')
+        _forget('devices.linkhub')
         self.addCleanup(self.leave)
-        self.linkhub = importlib.import_module('ledlab.linkhub')
+        self.linkhub = importlib.import_module('orchestratorgb.devices.linkhub')
         self.said = []
 
     def leave(self):
         walk_inside.uninstall()
-        _forget('linkhub')
+        _forget('devices.linkhub')
 
     def front(self, *words):
-        """python3 -m ledlab.linkhub WORDS, in this program: (exit code, what it said)."""
+        """python3 -m orchestratorgb.devices.linkhub WORDS, in this program: (exit code, what it said)."""
         self.said = []
         return self.linkhub.main(list(words), say=self.said.append), '\n'.join(self.said)
 

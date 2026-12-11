@@ -44,8 +44,8 @@ view it has no tab for is refused. Without --views: desk and second; on such a P
 desk, and second where it leads a slave.
 
 The pictures are drawn by headless Chromium, driven by playwright-core under node, both
-taken from the project's own folder for them (ledlab/pictures.py: `python3 -m
-ledlab.pictures` says whether they are there, and `python3 -m ledlab.pictures install` puts
+taken from the project's own folder for them (orchestratorgb/pc/pictures.py: `python3 -m
+orchestratorgb.pc.pictures` says whether they are there, and `python3 -m orchestratorgb.pc.pictures install` puts
 them there); the tool hands their two paths to tools/twin_shot.mjs in TWIN_PLAYWRIGHT and
 TWIN_CHROMIUM. Where one is missing, it says what that command says and draws nothing. They
 are drawn on the display card (AGENTS.md, "Checking"), the card a monitor is plugged into,
@@ -70,10 +70,13 @@ import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))        # the repository
-from ledlab import beat, build, config, fan_map, leading, linkmap, machine, pair, pictures      # noqa: E402
-from ledlab import parts as shelf      # noqa: E402
-from ledlab.found import record_file      # noqa: E402
-from ledlab.state import LIGHTS, STATE_DIR      # noqa: E402
+from orchestratorgb.link import beat, leading, pair
+from orchestratorgb.pc import build, config, pictures
+from orchestratorgb.page import fan_map
+from orchestratorgb.map import linkmap, machine      # noqa: E402
+from orchestratorgb.devices import parts as shelf      # noqa: E402
+from orchestratorgb.pc.found import record_file      # noqa: E402
+from orchestratorgb.engine.state import LIGHTS, STATE_DIR      # noqa: E402
 
 LOOP = '127.0.0.1'
 VIEWS = ('pc', 'front', 'back', 'second', 'second-front', 'desk', 'screen', 'keyboard', 'mouse')
@@ -95,7 +98,7 @@ def display_card(drm=DRM):
     """The display card, as DRI_PRIME names a card ('pci-' and its PCI address with _ for
     : and .): the card a monitor is plugged into (of several, the one the PC booted its
     picture on), else the one the PC booted its picture on (a sleeping monitor drops off
-    its socket, and the desktop still draws on that card), as ledlab/screensaver/gl.py
+    its socket, and the desktop still draws on that card), as orchestratorgb/screensaver/gl.py
     reads them from /sys. A card that is not on the PCI bus is not taken. None when no
     card is either, and when several have a monitor and none of them showed that picture,
     so that which is the display card cannot be told: off-screen drawing goes on the
@@ -130,7 +133,7 @@ def display_card(drm=DRM):
 
 def programs():
     """The two programs the pictures are drawn with, in the project's own folder for them
-    (ledlab/pictures.py): a pictures.Spot."""
+    (orchestratorgb/pc/pictures.py): a pictures.Spot."""
     return pictures.look()
 
 

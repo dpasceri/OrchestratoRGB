@@ -1,4 +1,4 @@
-"""Tornado Mode (ledlab/tornado.py), the deck's one easter egg: that only the real deck's
+"""Tornado Mode (orchestratorgb/devices/deck/tornado.py), the deck's one easter egg: that only the real deck's
 own knobs and keys begin it, enter the code or end it, through a real Controls, that
 nothing that is kept changes and every fan is where it stood once it ends, the stages, and
 the show's keys paced so that the deck never hangs. No deck, no hub, no network, no
@@ -11,11 +11,12 @@ import zlib
 
 from PIL import Image
 
-from ledlab import controls, deck_view, engine, key_icons, tornado
-from ledlab.deck import KEYS
-from ledlab.deck_icons import HZ, IconBank
-from ledlab.state import State
-from ledlab.telemetry import Telemetry
+from orchestratorgb.devices.deck import controls, deck_view, key_icons, tornado
+from orchestratorgb.engine import engine
+from orchestratorgb.devices.deck.deck import KEYS
+from orchestratorgb.devices.deck.deck_icons import HZ, IconBank
+from orchestratorgb.engine.state import State
+from orchestratorgb.engine.telemetry import Telemetry
 from tests.sample import LAUNCHERS
 
 LEFT, RIGHT = 0, 1

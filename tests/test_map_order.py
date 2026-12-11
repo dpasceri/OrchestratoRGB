@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from ledlab import beat, leading, map_order
-from ledlab.api import AppAPI, Server as AppServer
-from ledlab.fan_map import Server as ViewerServer
+from orchestratorgb.link import beat, leading, map_order
+from orchestratorgb.engine.api import AppAPI, Server as AppServer
+from orchestratorgb.page.fan_map import Server as ViewerServer
 
 GOOD = [({'machine': '1', 'order': 'forget', 'device': 'AB12-3'}, ('AB12-3',)),
         ({'machine': '1', 'order': 'test', 'picture': 'split', 'device': 'AB12-3', 'minutes': 10}, ('split', 'AB12-3', 10)),
@@ -206,7 +206,8 @@ class SlavesTests(unittest.TestCase):
         self.assertEqual((said.count('ok'), said.count('busy'), len(one.orders)), (10, 5, 10))
 
     def test_the_beats_thread_tells_which_callers_run_and_takes_them_away_when_it_stops(self):
-        from ledlab import beatlink, pair, role, telemetry
+        from orchestratorgb.link import beatlink, pair, role
+        from orchestratorgb.engine import telemetry
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         role.write('master', folder.name)
@@ -232,8 +233,8 @@ class AppRouteTests(unittest.TestCase):
     """GET /v1/machines and POST /v1/machines/order on the app's own API."""
 
     def setUp(self):
-        from ledlab.state import State
-        from ledlab.telemetry import Telemetry
+        from orchestratorgb.engine.state import State
+        from orchestratorgb.engine.telemetry import Telemetry
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.slaves, self.caller = leading.Slaves(), FakeCaller()
@@ -321,7 +322,7 @@ class ViewerDoorTests(unittest.TestCase):
         def app(request, timeout=None):
             sent.append((request.get_method(), request.full_url, request.data, dict(request.header_items()), timeout))
             return Answer(b'{"ok":true}')
-        with patch('ledlab.fan_map.urlopen', side_effect=app):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=app):
             self.assertEqual(self.post(b' { "order" : "forget" , "device" : "AB12-3" , "machine" : "1" } ', self.own), (200, {'ok': True}))
             self.assertEqual(self.post(GOOD[3][0], self.own), (200, {'ok': True}))
         self.assertEqual([s[:3] for s in sent], [
@@ -331,7 +332,7 @@ class ViewerDoorTests(unittest.TestCase):
         self.assertEqual(sent[0][3], {'Content-type': 'application/json'}, "Built here: one header, nothing of the caller's")
 
     def test_no_one_else_may_order(self):
-        with patch('ledlab.fan_map.urlopen', side_effect=AssertionError('Nothing from elsewhere is forwarded')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('Nothing from elsewhere is forwarded')):
             for body in (GOOD[0][0], SIZE):             # the viewer's own order has the same door, no wider
                 # Home Assistant's server, which may press the drawn deck, sends no Origin: not the mapper's door.
                 self.assertEqual(self.post(body)[0], 403)
@@ -346,7 +347,7 @@ class ViewerDoorTests(unittest.TestCase):
         self.assertFalse(self.server.sizes.path.exists())
 
     def test_what_is_not_an_order_never_leaves_the_viewer(self):
-        with patch('ledlab.fan_map.urlopen', side_effect=AssertionError('Nothing refused is forwarded')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('Nothing refused is forwarded')):
             for raw in BAD:
                 if raw:
                     with self.subTest(raw=raw[:60]):
@@ -368,14 +369,14 @@ class ViewerDoorTests(unittest.TestCase):
                 raise HTTPError(request.full_url, code, 'no', {}, io.BytesIO(body))
             return app
         for code, heard in ((422, (422, 'refused')), (429, (429, 'busy')), (503, (503, 'unavailable')), (500, (503, 'unavailable')), (401, (503, 'unavailable'))):
-            with patch('ledlab.fan_map.urlopen', side_effect=refusing(code)):
+            with patch('orchestratorgb.page.fan_map.urlopen', side_effect=refusing(code)):
                 self.assertEqual(self.post(GOOD[0][0], self.own), (heard[0], {'ok': False, 'error': heard[1]}))
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('down')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=OSError('down')):
             self.assertEqual(self.post(GOOD[0][0], self.own), (503, {'ok': False, 'error': 'unavailable'}))
 
         class Odd(io.BytesIO):
             status = 200
-        with patch('ledlab.fan_map.urlopen', side_effect=lambda request, timeout=None: Odd(b'{"ok":true,"more":1}')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=lambda request, timeout=None: Odd(b'{"ok":true,"more":1}')):
             self.assertEqual(self.post(GOOD[0][0], self.own), (503, {'ok': False, 'error': 'unavailable'}))
 
     def test_the_slaves_are_read_through_and_rebuilt_field_by_field(self):
@@ -395,7 +396,7 @@ class ViewerDoorTests(unittest.TestCase):
             out = r.status, json.loads(r.read())
             c.close()
             return out
-        with patch('ledlab.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(told).encode())):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(told).encode())):
             status, value = get()
         self.assertEqual(status, 200)
         drawn = value['machines'][0].pop('drawn')                   # the same map, drawn (DrawnMapTests)
@@ -403,7 +404,7 @@ class ViewerDoorTests(unittest.TestCase):
         self.assertEqual(set(drawn['devices']['AB12-3']), {'rings', 'faces', 'pose', 'lit', 'colours', 'way'})
         # The same, as the stream's `machines` event carries it to the 3D view: each placed device with its
         # pose and the owner's word on its air; its lights one by one only while a split test shows it.
-        with patch('ledlab.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(told).encode())):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(told).encode())):
             event = self.server.stream_machines()
         self.assertEqual([(one['machine'], one['live'], one['case'], len(one['devices'])) for one in event['machines']],
                          [('1', True, '7000d', 1), ('2', False, '', 0)])
@@ -418,12 +419,12 @@ class ViewerDoorTests(unittest.TestCase):
         # test picture stands there it shows no theme, so no such frame is made for it.
         self.assertRegex(event['machines'][0]['key'], '^[0-9a-f]{8}$')
         self.assertEqual(self.server.machine_plans, ())
-        with patch('ledlab.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(
                 {'machines': [dict(told['machines'][0], map=dict(told['machines'][0]['map'], test=''))]}).encode())):
             self.assertIsNone(self.server.stream_machines()['machines'][0]['devices'][0]['colours'])       # no test: no lights told
         (number, plan), = self.server.machine_plans                 # it follows the beat: its lights are drawn from it
         self.assertEqual((number, plan['key'], plan['hubs'], plan['devices']), ('1', event['machines'][0]['key'], {'AB12': 18, '34CD': 44}, [('AB12', 0, 18)]))
-        with patch('ledlab.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(
                 {'machines': [dict(told['machines'][0], live=False, map=dict(told['machines'][0]['map'], test=''))]}).encode())):
             self.server.stream_machines()
         self.assertEqual(self.server.machine_plans, ())             # not on the line: nobody knows what it shows
@@ -432,14 +433,14 @@ class ViewerDoorTests(unittest.TestCase):
         # a row of its own, by its name's first four letters.
         carded = {'machines': [dict(told['machines'][0], map=dict(told['machines'][0]['map'], test='', devices=told['machines'][0]['map']['devices'] + [
             {'name': '7550-1', 'kind': 'aorus', 'lights': 5, 'place': None, 'facing': None, 'turn': None, 'layer': None, 'air': None}]))]}
-        with patch('ledlab.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(carded).encode())):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=lambda request, timeout=None: Answer(json.dumps(carded).encode())):
             event = self.server.stream_machines()
         card = event['machines'][0]['devices'][-1]
         self.assertEqual((card['name'], card['kind'], card['lights'], card['place'], card['at'], card['rings'], card['colours'], card['size']),
                          ('7550-1', 'aorus', 5, None, None, None, None, None))
         (_, plan), = self.server.machine_plans
         self.assertEqual((plan['hubs']['7550'], plan['devices'][-1], plan['names'][-1]), (5, ('7550', 0, 5), '7550-1'))
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('down')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=OSError('down')):
             self.assertEqual(self.server.stream_machines(), {'machines': []})
         self.assertEqual(self.server.machine_plans, ())
         # Each device also says its size, which is the viewer's and not the slave's: a fan's, 120 when nothing
@@ -453,7 +454,7 @@ class ViewerDoorTests(unittest.TestCase):
         self.assertEqual(value['machines'][1], {'machine': '2', 'live': False, 'map': None, 'drawn': None})
         for broken in (OSError('down'), lambda request, timeout=None: Answer(b'{"machines":[{"machine":"1"}]}'),
                        lambda request, timeout=None: Answer(b'not json')):
-            with patch('ledlab.fan_map.urlopen', side_effect=broken):
+            with patch('orchestratorgb.page.fan_map.urlopen', side_effect=broken):
                 self.assertEqual(get(), (200, {'machines': []}))
 
     # A slave's map as an app holds it, made up: two fans and a cooler, each in a place.
@@ -478,7 +479,7 @@ class ViewerDoorTests(unittest.TestCase):
 
     def test_a_fans_size_is_kept_by_the_viewer_and_goes_to_no_one(self):
         sent, path = [], self.server.sizes.path
-        with patch('ledlab.fan_map.urlopen', side_effect=self.app_that_tells(sent)):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=self.app_that_tells(sent)):
             self.assertEqual(self.post(SIZE, self.own), (200, {'ok': True}))
             self.assertEqual(json.loads(path.read_text(encoding='utf-8')), {'version': 1, 'sizes': {'AB12-1': 140}})
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
@@ -500,14 +501,14 @@ class ViewerDoorTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), before)
         self.assertEqual({method for method, _ in sent}, {'GET'})          # the app was only read, the slaves' maps
         # While the app cannot say what that slave has, nothing is kept.
-        with patch('ledlab.fan_map.urlopen', side_effect=OSError('down')):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=OSError('down')):
             self.assertEqual(self.post(SIZE, self.own), (503, {'ok': False, 'error': 'unavailable'}))
         self.assertEqual(path.read_bytes(), before)
 
     def test_sizes_past_the_mappers_rate_are_busy(self):
         now = [1.0]
         self.server.own_rate = map_order.Rate(clock=lambda: now[0])
-        with patch('ledlab.fan_map.urlopen', side_effect=self.app_that_tells([])):
+        with patch('orchestratorgb.page.fan_map.urlopen', side_effect=self.app_that_tells([])):
             said = [self.post(dict(SIZE, size=(140, 120)[n % 2]), self.own) for n in range(12)]
             self.assertEqual([status for status, _ in said], [200] * 10 + [429] * 2)
             self.assertEqual(said[-1][1], {'ok': False, 'error': 'busy'})
@@ -515,8 +516,8 @@ class ViewerDoorTests(unittest.TestCase):
             self.assertEqual(self.post(SIZE, self.own), (200, {'ok': True}))
 
     def test_the_viewers_file_is_read_back_strictly(self):
-        from ledlab import fan_map
-        from ledlab.state import STATE_DIR
+        from orchestratorgb.page import fan_map
+        from orchestratorgb.engine.state import STATE_DIR
         path = Path(self.folder.name) / 'other-sizes.json'
         sizes = fan_map.Sizes(path)
         self.assertEqual(sizes.read(), {})                          # no file: nothing said
@@ -564,7 +565,8 @@ class DrawnMapTests(unittest.TestCase):
         {'name': '34CD-13', 'kind': 'titan', 'lights': 44, 'place': None, 'facing': None, 'turn': None, 'layer': None}]}
 
     def test_the_places_are_the_cases_own_and_every_light_is_where_the_looks_code_puts_it(self):
-        from ledlab import fan_map, kinds, machine
+        from orchestratorgb.page import fan_map
+        from orchestratorgb.map import kinds, machine
         drawn = fan_map.drawn_map(self.TOLD)
         self.assertEqual(set(drawn['places']), set(kinds.CASES['7000d']))
         # a place's up and side: a turn is counted from the one, the split picture's lit half is on the other
@@ -630,7 +632,8 @@ class DrawnMapTests(unittest.TestCase):
         json.dumps(drawn, allow_nan=False)
 
     def test_each_placed_device_has_the_pose_the_3d_view_stands_it_in(self):
-        from ledlab import fan_map, kinds
+        from orchestratorgb.page import fan_map
+        from orchestratorgb.map import kinds
         drawn = fan_map.drawn_map(self.TOLD)
         # In front, its lit face out, turned 90: its middle the place's, up the case's up, each ring from the turn on.
         self.assertEqual(drawn['devices']['AB12-3']['pose'], {'at': [204.5, 360.0, 0.0], 'up': [0.0, 1.0, 0.0], 'lit': [1.0, 0.0, 0.0],
@@ -644,14 +647,15 @@ class DrawnMapTests(unittest.TestCase):
         self.assertEqual(pose['rings'], [[0, 1], [90, -1], [0, 1], [90, -1]])
 
     def test_a_case_this_project_does_not_know_is_not_drawn_and_not_guessed(self):
-        from ledlab import fan_map
+        from orchestratorgb.page import fan_map
         self.assertIsNone(fan_map.drawn_map(dict(self.TOLD, case='')))
         self.assertIsNone(fan_map.drawn_map(dict(self.TOLD, case='tower-9')))
 
     def test_a_pc_in_the_plain_case_is_drawn_from_that_cases_own_places(self):
         # A PC whose case nobody has drawn says `plain`: the page is told that case's places, the floor's
         # and the glass side's among them, and where each light of a fan there is, as for any case.
-        from ledlab import fan_map, kinds, machine
+        from orchestratorgb.page import fan_map
+        from orchestratorgb.map import kinds, machine
         told = {'case': 'plain', 'test': '', 'test_device': '', 'age': 0.1, 'devices': [
             {'name': 'B400-1', 'kind': 'lx', 'lights': 18, 'place': 'bottom-2', 'facing': 'out', 'turn': 0, 'layer': 'outer'},
             {'name': 'B400-2', 'kind': 'lx', 'lights': 18, 'place': 'glass-1', 'facing': 'out', 'turn': 0, 'layer': 'outer'},
@@ -690,7 +694,7 @@ class PageTests(unittest.TestCase):
     """The mapper's page as a file: what it may and may not do, read from its source."""
 
     def setUp(self):
-        folder = Path(__file__).parent.parent / 'ledlab'
+        folder = Path(__file__).parent.parent / 'orchestratorgb' / 'page'
         self.script = (folder / 'machine-map.js').read_text(encoding='utf-8')
         self.page = (folder / 'machine-map.html').read_text(encoding='utf-8')
         import re
@@ -805,7 +809,7 @@ class PageTests(unittest.TestCase):
 
     def test_the_page_loads_only_its_own_script_and_the_viewer_serves_both(self):
         import re
-        from ledlab.fan_map import ASSETS
+        from orchestratorgb.page.fan_map import ASSETS
         self.assertEqual(re.findall(r'<script[^>]*src="([^"]+)"', self.page), ['./assets/machine-map.js'])
         self.assertIn('/assets/machine-map.js', ASSETS)
         for module in re.findall(r"from '\./([^']+)'", self.script):

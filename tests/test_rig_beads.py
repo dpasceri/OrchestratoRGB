@@ -1,4 +1,4 @@
-"""Beads' look for a mapped machine (ledlab/rig_beads.py): it keeps rig.py's contract and
+"""Beads' look for a mapped machine (orchestratorgb/themes/beads/look.py): it keeps rig.py's contract and
 lights any machine, here one of made-up parts. The other names here are helpers a PC's own tests
 import."""
 import math
@@ -7,8 +7,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from ledlab import engine, rig, rig_beads as rb, state
-from ledlab.controls import Dials
+from orchestratorgb.engine import engine, state
+from orchestratorgb.themes import rig
+from orchestratorgb.themes.beads import look as rb
+from orchestratorgb.devices.deck.controls import Dials
 
 # A slave's map as it told it: its devices, in its hubs' order, with
 # their places. The card is the map's one more row of five lights, with no place.

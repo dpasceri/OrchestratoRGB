@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {counted} from './build_work.mjs';
 import {readFileSync} from 'node:fs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const board = await import(new URL('case-board-b550tomahawk.js', assets));
 const {createB550Tomahawk, b550Point, B550_DIMENSIONS: SIZE, B550_HOLES: HOLES, B550_HOLE_DIAMETER, B550_IO_SHIELD: SHIELD,

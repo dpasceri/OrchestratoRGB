@@ -82,26 +82,26 @@ class FileRules(unittest.TestCase):
         self.assertIsNotNone(self.p.open(f'{RUNTIME}/rgb-app.lock', os.O_RDONLY))
 
     def test_the_checkout_is_read_and_not_written_but_for_byte_code(self):
-        self.assertIsNone(self.p.open('/src/rgb/ledlab/state.py', os.O_RDONLY))
-        self.assertIn('into the checkout', self.p.open('/src/rgb/ledlab/fan-layout.js', os.O_WRONLY | os.O_TRUNC))
-        self.assertIsNone(self.p.open('/src/rgb/ledlab/__pycache__/x.cpython-314.pyc', os.O_WRONLY | os.O_CREAT))
+        self.assertIsNone(self.p.open('/src/rgb/orchestratorgb/engine/state.py', os.O_RDONLY))
+        self.assertIn('into the checkout', self.p.open('/src/rgb/orchestratorgb/page/fan-layout.js', os.O_WRONLY | os.O_TRUNC))
+        self.assertIsNone(self.p.open('/src/rgb/orchestratorgb/__pycache__/x.cpython-314.pyc', os.O_WRONLY | os.O_CREAT))
 
     def test_the_checkout_a_pcs_own_tests_run_in_is_read_and_not_written_but_for_byte_code(self):
         """Its names are links into the checkout beside a copy of the PC's own tests
         (sandbox.Run.mirror_of): a write there would land in the checkout, or change the tests
         under the next one, wherever the guard alone keeps it."""
         own = policy(mirror='/tmp/rgb-verify-x/pc')
-        self.assertIsNone(own.open('/tmp/rgb-verify-x/pc/ledlab/engine.py'))
+        self.assertIsNone(own.open('/tmp/rgb-verify-x/pc/orchestratorgb/engine/engine.py'))
         self.assertIsNone(own.open('/tmp/rgb-verify-x/pc/tests/test_x_here.py'))
-        for path in ('/tmp/rgb-verify-x/pc/ledlab/engine.py', '/tmp/rgb-verify-x/pc/tests/made.txt'):
+        for path in ('/tmp/rgb-verify-x/pc/orchestratorgb/engine/engine.py', '/tmp/rgb-verify-x/pc/tests/made.txt'):
             with self.subTest(path=path):
                 self.assertIn("into the checkout a PC's own tests run in", own.open(path, os.O_WRONLY | os.O_CREAT))
         self.assertIsNone(own.open('/tmp/rgb-verify-x/pc/tests/__pycache__/x.pyc', os.O_WRONLY | os.O_CREAT))
 
     def test_a_checkout_and_folders_under_dev_shm_keep_their_rules(self):
         shm = policy(tree='/dev/shm/x/rgb', own='/dev/shm/x/run/t-1')
-        self.assertIn('into the checkout', shm.open('/dev/shm/x/rgb/ledlab/state.py', os.O_WRONLY | os.O_TRUNC))
-        self.assertIsNone(shm.open('/dev/shm/x/rgb/ledlab/state.py', os.O_RDONLY))
+        self.assertIn('into the checkout', shm.open('/dev/shm/x/rgb/orchestratorgb/engine/state.py', os.O_WRONLY | os.O_TRUNC))
+        self.assertIsNone(shm.open('/dev/shm/x/rgb/orchestratorgb/engine/state.py', os.O_RDONLY))
         self.assertIsNone(shm.open('/dev/shm/x/run/t-1/home/x.json', os.O_RDWR | os.O_CREAT))
         self.assertIn("screen saver's lock", shm.open('/dev/shm/x/run/t-1/runtime/rgb-screensaver.lock', os.O_RDWR))
         self.assertIsNone(shm.open('/dev/shm/sem.mp-1', os.O_RDWR | os.O_CREAT))       # what Python's own locks make there
@@ -116,7 +116,7 @@ class FileRules(unittest.TestCase):
                 self.assertIsNone(p.open(f'{here}/{name}', os.O_RDONLY))
                 self.assertIn("the sandbox's own", p.open(f'{here}/{name}', os.O_WRONLY | os.O_TRUNC))
         self.assertIn("the sandbox's own", p.open(f'{here}/new.py', os.O_WRONLY | os.O_CREAT))
-        for name in ('Desktop/RGB/tools/verify/check.py', 'Desktop/RGB/ledlab/state.py',
+        for name in ('Desktop/RGB/tools/verify/check.py', 'Desktop/RGB/orchestratorgb/engine/state.py',
                      'Desktop/RGB/tools/verify/sandbox-old/unit.py', '.local/state/rgb/settings.json'):
             with self.subTest(name=name):                       # nothing else of the home opens up
                 self.assertIn("owner's home", p.open(f'{HOME}/{name}', os.O_RDONLY))
@@ -217,7 +217,7 @@ class ProgramRules(unittest.TestCase):
         self.assertIsNotNone(self.p.shell('sleep 1; systemctl --user restart rgb-app'))
 
     def test_the_tests_own_programs_start(self):
-        for argv in (['python3', '-c', 'print(1)'], [sys.executable, '-m', 'ledlab.screensaver', 'shots'],
+        for argv in (['python3', '-c', 'print(1)'], [sys.executable, '-m', 'orchestratorgb.screensaver', 'shots'],
                      ['node', '--test', 'tests/test_case_model.mjs'], ['git', 'status'], ['openssl', 'req'],
                      ['unshare', '-Urn', 'python3', '-c', 'import os'], ['ip', 'link', 'set', 'lo', 'up']):
             with self.subTest(argv=argv):
@@ -466,13 +466,13 @@ class TestFiles(unittest.TestCase):
         that checkout nor the checkout itself takes a write from them. A name the checkout's
         tests/ has is refused for one of them, saying which. In a tree made for this test."""
         mine = ('import errno, os, unittest\nfrom pathlib import Path\n\nfrom helper import HELPED\n'
-                'from ledlab.thing import VALUE\n\nHERE = Path(__file__).resolve().parent\n\n\n'
+                'from orchestratorgb.thing import VALUE\n\nHERE = Path(__file__).resolve().parent\n\n\n'
                 'class T(unittest.TestCase):\n'
                 '    def test_it_finds_the_code_and_what_the_tests_use(self):\n'
                 '        self.assertEqual((HELPED, VALUE), (True, 7))\n'
-                "        self.assertEqual((HERE.parent / 'ledlab' / 'thing.py').read_text(), 'VALUE = 7\\n')\n\n"
+                "        self.assertEqual((HERE.parent / 'orchestratorgb' / 'thing.py').read_text(), 'VALUE = 7\\n')\n\n"
                 '    def test_its_checkout_takes_no_write(self):\n'
-                "        for made in (HERE.parent / 'ledlab' / 'made', HERE / 'made'):\n"
+                "        for made in (HERE.parent / 'orchestratorgb' / 'made', HERE / 'made'):\n"
                 '            with self.assertRaises(OSError) as caught:\n'
                 '                os.mkdir(made)\n'
                 '            self.assertEqual(caught.exception.errno, errno.EROFS)\n')
@@ -480,13 +480,13 @@ class TestFiles(unittest.TestCase):
                    "import { mkdirSync, readFileSync } from 'node:fs';\nimport { helped } from './helper.mjs';\n"
                    "test('it finds the code and what the tests use', () => {\n"
                    '  assert.equal(helped, true);\n'
-                   "  assert.equal(readFileSync(new URL('../ledlab/thing.py', import.meta.url), 'utf8'), 'VALUE = 7\\n');\n"
+                   "  assert.equal(readFileSync(new URL('../orchestratorgb/thing.py', import.meta.url), 'utf8'), 'VALUE = 7\\n');\n"
                    '});\n'
                    "test('its checkout takes no write', () => {\n"
-                   "  assert.throws(() => mkdirSync(new URL('../ledlab/made', import.meta.url)), { code: 'EROFS' });\n"
+                   "  assert.throws(() => mkdirSync(new URL('../orchestratorgb/made', import.meta.url)), { code: 'EROFS' });\n"
                    "  assert.throws(() => mkdirSync(new URL('./made', import.meta.url)), { code: 'EROFS' });\n"
                    '});\n')
-        root = self.tree({'ledlab/__init__.py': '', 'ledlab/thing.py': 'VALUE = 7\n', 'tests/helper.py': 'HELPED = True\n',
+        root = self.tree({'orchestratorgb/__init__.py': '', 'orchestratorgb/thing.py': 'VALUE = 7\n', 'tests/helper.py': 'HELPED = True\n',
                           'tests/helper.mjs': 'export const helped = true;\n', 'tests/test_repo.py': OK_FILE},
                          sandbox_copy=True)
         own = Path(tempfile.mkdtemp(prefix='sandbox-own-'))
@@ -910,9 +910,9 @@ class FolderRules(unittest.TestCase):
                     self.assertEqual(os.listdir(temporary), [])
 
     def test_a_pcs_own_tests_are_kept_in_the_folder_the_app_keeps_as_its_own(self):
-        """sandbox.own_tests() writes ledlab/state.state_dir()'s rule out again, so that the
+        """sandbox.own_tests() writes orchestratorgb/state.state_dir()'s rule out again, so that the
         checks load nothing of the code they judge: the two name one folder."""
-        from ledlab import state
+        from orchestratorgb.engine import state
         for env in ({'HOME': '/home/owner'}, {'HOME': '/home/owner', 'XDG_STATE_HOME': '/var/owner-state'}):
             with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=True):
                 self.assertEqual(sandbox.own_tests(), state.state_dir() / 'tests')

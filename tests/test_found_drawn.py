@@ -1,4 +1,4 @@
-"""ledlab/found.py's second look: which of the things the page only draws (ledlab/drawings.py)
+"""orchestratorgb/pc/found.py's second look: which of the things the page only draws (orchestratorgb/page/drawings.py)
 are on a PC, as far as it can be known for sure, which are the person's word, and which
 have nowhere to stand on that PC's page.
 
@@ -16,10 +16,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from ledlab import drawings, found
+from orchestratorgb.page import drawings
+from orchestratorgb.pc import found
 from tests.test_found import Pc, Record, twelve
 
-# Graphics cards as a PC's own files give their ids (ledlab/pci_cards.py: the card's two, then its
+# Graphics cards as a PC's own files give their ids (orchestratorgb/pc/pci_cards.py: the card's two, then its
 # maker's two for that model), a processor as the kernel names it, and a monitor's own picture.
 ASUS, POWERCOLOR = ('1002', '7551', '1043', '0626'), ('1002', '7551', '148c', '2443')
 PROCESSOR = 'AMD Ryzen 9 5900XT 16-Core Processor'

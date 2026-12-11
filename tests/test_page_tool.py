@@ -177,15 +177,16 @@ class ShooterTests(unittest.TestCase):
 
 class PlacesTests(unittest.TestCase):
     def tree(self, folder):
-        (folder / 'ledlab').mkdir(parents=True)
-        (folder / 'ledlab' / 'fan_map.py').write_text('')
+        (folder / 'orchestratorgb').mkdir(parents=True)
+        (folder / 'orchestratorgb' / '__init__.py').write_text('')        # a checkout's app folder, known by it
+        (folder / 'orchestratorgb' / 'fan_map.py').write_text('')
         return folder
 
     def test_the_pictures_never_go_where_a_tree_is(self):
         # `compare --old-tree W/old --new-tree W/new --out W` must never delete both trees.
         work = Folder(self).root
         old, new = self.tree(work / 'old'), self.tree(work / 'new')
-        for out in (work, old, new / 'pictures', old / 'ledlab'):
+        for out in (work, old, new / 'pictures', old / 'orchestratorgb'):
             with self.subTest(out=out), self.assertRaises(page.Trouble):
                 page.check_places(old, new, out)
         page.check_places(old, new, work / 'pictures')                    # beside them is fine
@@ -194,7 +195,7 @@ class PlacesTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as said:
             self.assertEqual(page.main(['compare', '--old-tree', str(old), '--new-tree', str(new), '--out', str(work)]), 2)
         self.assertEqual(json.loads(said.getvalue())['could_not_run'], True)
-        self.assertTrue((old / 'ledlab' / 'fan_map.py').exists() and (new / 'ledlab' / 'fan_map.py').exists())
+        self.assertTrue((old / 'orchestratorgb' / 'fan_map.py').exists() and (new / 'orchestratorgb' / 'fan_map.py').exists())
 
 
 if __name__ == '__main__':

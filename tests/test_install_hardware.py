@@ -57,7 +57,7 @@ class PrintTests(unittest.TestCase):
         self.assertEqual([line for line in rule.splitlines() if 'OWNER=' in line and 'OWNER="root"' not in line], [])
 
     def test_of_the_fans_hub_only_its_control_interface_is_the_groups(self):
-        # the keeper opens interface 0 alone (ledlab/linkhub.py, INTERFACE); the hub's other interface is in no line
+        # the keeper opens interface 0 alone (orchestratorgb/devices/linkhub.py, INTERFACE); the hub's other interface is in no line
         rule = [line for line in self.run_it('--print', 'walker').stdout.splitlines() if not line.startswith('#')]
         self.assertEqual([line for line in rule if '0c3f' in line],
                          ['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0c3f", '
@@ -70,7 +70,7 @@ class PrintTests(unittest.TestCase):
             self.assertIn('ATTRS{idProduct}=="2b0c", ENV{ID_USB_INTERFACE_NUM}!="01", OWNER="root", GROUP="root", MODE="0600"', rule)
 
     def test_of_the_mousepad_and_the_mouse_only_the_lighting_interface_is_opened_and_only_for_writing_and_the_rest_is_roots(self):
-        # the app lights the pad and the mouse itself (ledlab/mm700.py, ledlab/nightsword.py) and reads neither:
+        # the app lights the pad and the mouse itself (orchestratorgb/devices/mm700.py, orchestratorgb/devices/nightsword.py) and reads neither:
         # each has one line for its interface 1, which lets the group write and nobody but root read, and one
         # that names every other interface of it (the mouse's movement, buttons and wheel) as root's alone
         for has in ('openlinkhub', ''):

@@ -49,9 +49,9 @@ same sandbox, judged the same way: `python3 tools/verify/sandbox/run.py tests/<f
 |---|---|
 | a look, a theme, the engine, the deck's pictures, anything a device is sent, the fans' commands, a sensor's polling | `python3 tools/verify/regress.py`: old against new on every surface it has (`--list` says what each holds; not the RAM's or the IT8297's own writes, nor the monitor's DDC), identical unless the change means to change one (`--expect <surfaces>`). The surfaces that hold the fans' hub, the mouse pad or the mouse compare only trees whose app drives them itself: from `b0ee5fc` on for the fans' hub (`fans-and-sensors`, `fans-hub`), `2a0eaf5` for the pad (`pad-bytes`), `e21b7ea` for the mouse (`mouse-bytes`) and for `stream` and `engine`, which hold all three. An older tree handed them to a second program, which the checks no longer stand up: it has no such surface, and the run says so in words (`--list` names the commit for each) |
 | anything the owner drives: deck keys, dials, Time Warp, the number pad, the screen saver key, the API | `python3 tools/verify/e2e.py`: the whole app on fake devices, each feature of `tools/verify/features.toml` driven and checked by what the owner would see, then the stop's hand-back of every device and every keyboard frame a colour frame of its whole 440 bytes; a guard's stop or anything left running fails it too (about three minutes). It runs a tree whose app drives the fans' hub, the mouse pad and the mouse itself (from `e21b7ea` on); an older one is refused by the fakes, in words. On a tree whose shelf has the part `hubs`, three more made-up PCs are stood up after the first, each in a sandbox of its own (a PC whose own hub the app drives, that one with a keyboard, and that one with a hub of fans alone and no cooler): about a minute and a half more |
-| the 3D page (`ledlab/*.js`, `*.html`, `fan_map.py`) | `python3 tools/verify/page.py compare --old-tree <a git archive of HEAD> --new-tree . --out <a folder outside both>`: every tab drawn from both, at desktop and phone size, the pictures diffed; `--held` stands up the slave's held colours; then look at the marked pictures. A passing run is stamped only when it is whole and against a git archive of HEAD, a run of some tabs, one shape or `--scale` only when it fails; with `--paint`, a looser `--tolerance` or another old tree only a new page that does not draw is stamped, and a run given `--world` never |
+| the 3D page (`orchestratorgb/page/*.js`, `*.html`, `fan_map.py`) | `python3 tools/verify/page.py compare --old-tree <a git archive of HEAD> --new-tree . --out <a folder outside both>`: every tab drawn from both, at desktop and phone size, the pictures diffed; `--held` stands up the slave's held colours; then look at the marked pictures. A passing run is stamped only when it is whole and against a git archive of HEAD, a run of some tabs, one shape or `--scale` only when it fails; with `--paint`, a looser `--tolerance` or another old tree only a new page that does not draw is stamped, and a run given `--world` never |
 | the door between the PCs, keys, typing | the property tests run in step 1; the change is the lead model's own work, and its review reads every line |
-| ledlab code that runs live | step 3 |
+| orchestratorgb code that runs live | step 3 |
 | only notes | step 1 is enough |
 
 ## 3. Live: the services as the owner has them
@@ -59,19 +59,19 @@ same sandbox, judged the same way: `python3 tools/verify/sandbox/run.py tests/<f
     python3 tools/verify/live.py --restart
 
 Looks first and refuses with the reason when it should not go ahead (the screen
-saver showing; Time Warp on, which a restart turns off; an uncommitted ledlab
+saver showing; Time Warp on, which a restart turns off; an uncommitted orchestratorgb
 file that does not load, which another session may be in the middle of). Then it
 restarts rgb-app and rgb-viewer, waits, and checks the new start: frame rate,
 stalls, the hub, every device of the last good run, the journal, the page and
 its stream. Restarting to put your own tested work live needs no asking; say
-afterwards what restarted and how it came up. Its stamp vouches for ledlab/
+afterwards what restarted and how it came up. Its stamp vouches for orchestratorgb/
 alone, and the commit's line says so.
 
 ## 4. The review
 
 For any change beyond a few lines, one reviewer (an agent of its own, with
-nothing of yours but the diff) reviews by `REVIEW.md` as HEAD has it
-(`git show HEAD:REVIEW.md`), with the checklist's questions. A second round is
+nothing of yours but the diff) reviews by `docs/REVIEW.md` as HEAD has it
+(`git show HEAD:docs/REVIEW.md`), with the checklist's questions. A second round is
 handed the first round's findings and what was done about each. A finding is
 fixed, or answered in one line; a finding marked pre-existing is not yours.
 Before acting on a finding, reproduce it: a reviewer's claim is a claim.
@@ -94,12 +94,12 @@ change (SendUserFile) instead of describing them.
   cause, or taken out with the reason in the commit. A wall-clock bound in a
   test is a flaky test waiting for a busy machine: count the work, or measure
   the thread's own processor time.
-- **Changes cannot grade themselves.** A change to `tools/verify/`, `REVIEW.md`
+- **Changes cannot grade themselves.** A change to `tools/verify/`, `docs/REVIEW.md`
   or this skill lands in a commit of its own, with no app code; it is judged by
   the checks HEAD has, and takes effect from the next commit.
 - **The monitor's card is the owner's first.** Drawing goes on the display card
   only, never beside the screen saver: the project's tools look about once a
-  second while they draw (`ledlab/screensaver/tools.py`, `Lookout`;
+  second while they draw (`orchestratorgb/screensaver/tools.py`, `Lookout`;
   `tools/verify/page_shot.mjs`, `LOOK_MS`); a script
   of your own must look too (`systemctl --user is-active --quiet
   rgb-screensaver`).
@@ -108,7 +108,7 @@ change (SendUserFile) instead of describing them.
   every file whole between edits, and read `git status` before a restart.
 - **Feed misses back.** When a check missed a real bug, add the rule that would
   have caught it: a checklist item (with its trigger, its check and the
-  incident), a rule in `REVIEW.md` ("Rules from misses"), or a test. Prune an
+  incident), a rule in `docs/REVIEW.md` ("Rules from misses"), or a test. Prune an
   item that has stopped earning its place.
 
 ## Where things are

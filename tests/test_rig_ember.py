@@ -1,15 +1,16 @@
-"""Ember's moments (ledlab/rig_ember.py): every machine shares them, so they come from
+"""Ember's moments (orchestratorgb/themes/ember/look.py): every machine shares them, so they come from
 the show time alone. The other names here are helpers a PC's own tests import."""
 from pathlib import Path
 import unittest
 import unittest.mock
 
 
-from ledlab import controls, engine
-from ledlab import rig_ember as ember
+from orchestratorgb.devices.deck import controls
+from orchestratorgb.engine import engine
+from orchestratorgb.themes.ember import look as ember
 
 SHOW = 27_600_090.0             # a show time on 2026-11-15 (seconds since 2026-01-01)
-LOOP = Path(ember.__file__).with_name('cooler_screens') / 'ember'
+LOOP = Path(ember.__file__).with_name('cooler_pictures')
 NO_LAYOUT = Path(__file__).with_name('no-such-fan-layout.json')     # no saved layout: the scene stands POSES
 
 

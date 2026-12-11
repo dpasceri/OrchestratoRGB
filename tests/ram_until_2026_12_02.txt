@@ -29,9 +29,9 @@ try:
 except ImportError:               # not Linux: this file still loads, and find_bus finds no bus
     fcntl = None
 
-from . import warp_match
-from .anims import SCENES
-from .case_strip import night_now
+from .engine import warp_match
+from .themes.anims import SCENES
+from .devices.case_strip import night_now
 
 RAM_LEDS_PER = 5             # LEDs per stick
 

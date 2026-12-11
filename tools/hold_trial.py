@@ -3,7 +3,7 @@ and stored answers are not touched.
 
     python3 tools/hold_trial.py
 
-`show --hold` (ledlab/screensaver/window.py) cannot be tried by a test: it needs a desktop, and on
+`show --hold` (orchestratorgb/screensaver/window.py) cannot be tried by a test: it needs a desktop, and on
 the owner's own it takes their keyboard and puts a question to them. So this stands up a second
 desktop with no monitor (the same gnome-shell, on a bus of its own, its settings and data in a
 folder that is thrown away) and types on it through that desktop's own remote-desktop door. It
@@ -38,10 +38,10 @@ import time
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from ledlab.screensaver import gl as G                   # noqa: E402
-from ledlab.screensaver.control import UNIT              # noqa: E402
-from ledlab.screensaver.tools import card_for            # noqa: E402
-from ledlab.screensaver.window import HELD, Window       # noqa: E402
+from orchestratorgb.screensaver import gl as G                   # noqa: E402
+from orchestratorgb.screensaver.control import UNIT              # noqa: E402
+from orchestratorgb.screensaver.tools import card_for            # noqa: E402
+from orchestratorgb.screensaver.window import HELD, Window       # noqa: E402
 
 NAME = 'rgb-hold-trial'                                   # the hidden desktop's socket, beside the real one
 ESC, ENTER, A, TAB, ALT, SUPER, SHIFT = 1, 28, 30, 15, 56, 125, 42     # keys, as the kernel numbers them

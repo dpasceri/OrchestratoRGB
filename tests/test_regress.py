@@ -87,21 +87,21 @@ class GuardTests(unittest.TestCase):
         self.assertIsNotNone(self.refused('open', '/sys/class/hwmon/hwmon3/temp1_input', 'r', 0))
         self.assertIsNotNone(self.refused('open', '/run/udev/data/+dmi:id', 'r', 0))
         self.assertIsNotNone(self.refused('open', '/home/owner/.local/state/rgb/fan-layout.json', 'r', 0))
-        self.assertIsNotNone(self.refused('open', '/home/owner/RGB/ledlab/x.py', 'w', 0))    # a tree is read only
+        self.assertIsNotNone(self.refused('open', '/home/owner/RGB/orchestratorgb/x.py', 'w', 0))    # a tree is read only
 
     def test_its_own_folder_the_trees_and_the_system_libraries_are_fine(self):
         for path, mode in (('/dev/null', 'wb'), ('/tmp/regress-x/state/rgb/looks.json', 'w'),
-                           ('/home/owner/RGB/ledlab/anims.py', 'rb'), ('/usr/share/fonts/a.ttf', 'rb'),
+                           ('/home/owner/RGB/orchestratorgb/themes/anims.py', 'rb'), ('/usr/share/fonts/a.ttf', 'rb'),
                            ('/proc/self/maps', 'r')):
             self.assertIsNone(self.refused('open', path, mode, 0), path)
         self.assertIsNone(self.refused('open', 3, 'rb', 0))
 
     def test_a_tree_is_read_wherever_it_is_kept_and_nothing_else_there(self):
         roots = ('/dev/shm/rgb-x/copy', '/dev/shm/rgb-x/tools/verify')
-        self.assertIsNone(regress.refusal('open', ('/dev/shm/rgb-x/copy/ledlab/__init__.py', 'rb', 0), self.OWN, roots, self.HOME))
+        self.assertIsNone(regress.refusal('open', ('/dev/shm/rgb-x/copy/orchestratorgb/__init__.py', 'rb', 0), self.OWN, roots, self.HOME))
         self.assertIsNone(regress.refusal('open', ('/dev/shm/rgb-x/tools/verify/regress.py', 'rb', 0), self.OWN, roots, self.HOME))
         self.assertIsNotNone(regress.refusal('open', ('/dev/shm/someone-else/x', 'rb', 0), self.OWN, roots, self.HOME))
-        self.assertIsNotNone(regress.refusal('open', ('/dev/shm/rgb-x/copy/ledlab/x.py', 'w', 0), self.OWN, roots, self.HOME))
+        self.assertIsNotNone(regress.refusal('open', ('/dev/shm/rgb-x/copy/orchestratorgb/x.py', 'w', 0), self.OWN, roots, self.HOME))
 
     def test_no_network_no_program_no_device_call_no_change_outside(self):
         self.assertIsNotNone(self.refused('_posixsubprocess.fork_exec', ['python3'], None, None))     # multiprocessing's spawn
@@ -111,7 +111,7 @@ class GuardTests(unittest.TestCase):
                                           ['made-up-launcher', 'second', '--new-window'], None, None))
         self.assertIsNotNone(self.refused('os.system', b'made-up-launcher third'))
         self.assertIsNotNone(self.refused('fcntl.ioctl', 5, 0xC0284806, b''))
-        self.assertIsNotNone(self.refused('os.remove', '/home/owner/RGB/ledlab/anims.py', -1))
+        self.assertIsNotNone(self.refused('os.remove', '/home/owner/RGB/orchestratorgb/themes/anims.py', -1))
         self.assertIsNone(self.refused('os.remove', '/tmp/regress-x/state/a.tmp', -1))
 
 
@@ -179,7 +179,7 @@ class RunTests(unittest.TestCase):
         self.assertFalse(outside.exists())
 
 
-# A follow.py of a few lines: what the surface `follow` asks of ledlab/follow.py, with BLUE in each
+# A follow.py of a few lines: what the surface `follow` asks of orchestratorgb/link/follow.py, with BLUE in each
 # light of its plain rows.
 FOLLOW = '''BLUE = {blue}
 

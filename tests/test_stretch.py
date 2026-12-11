@@ -1,4 +1,4 @@
-"""ledlab.stretch.nearest, and that nothing goes back to Image.resize's nearest
+"""orchestratorgb.engine.stretch.nearest, and that nothing goes back to Image.resize's nearest
 path, which Ubuntu's python3-pil 12.1.1-2ubuntu1.5 broke (every call raised
 SystemError, and the deck dropped every five seconds)."""
 import ast
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from ledlab.stretch import nearest
+from orchestratorgb.engine.stretch import nearest
 
 REPO = Path(__file__).resolve().parents[1]
 MODES = ('RGB', 'L', 'RGBA', 'P', '1', 'LA', 'I', 'F')
@@ -85,10 +85,10 @@ def _nearest_resizes(path):
 class NoNearestResizeTests(unittest.TestCase):
     def test_no_code_calls_resize_nearest(self):
         found = []
-        for folder in ('ledlab', 'tools'):
+        for folder in ('orchestratorgb', 'tools'):
             for path in sorted((REPO / folder).rglob('*.py')):
                 found += [f'{path.relative_to(REPO)}:{line}' for line in _nearest_resizes(path)]
-        self.assertEqual(found, [], 'use ledlab.stretch.nearest instead of resize(..., Image.NEAREST)')
+        self.assertEqual(found, [], 'use orchestratorgb.engine.stretch.nearest instead of resize(..., Image.NEAREST)')
 
 
 if __name__ == '__main__':

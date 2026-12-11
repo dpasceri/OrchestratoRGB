@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exact old/new float-list comparison; no hardware, no network.
 
-python3 tools/regress.py /path/to/before/ledlab /path/to/after/ledlab [2000]
+python3 tools/regress.py /path/to/before/orchestratorgb /path/to/after/orchestratorgb [2000]
 Each isolated interpreter seeds random once per scene and uses t=k*dt, dt=1/36;
 a scene's own unseeded random.Random() streams are seeded by the order they are
 made in, from 1 again for each scene, so two runs of the same code match.

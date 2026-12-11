@@ -40,8 +40,10 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ledlab import anims, backdrops, controls, engine, gauges, tornado, tornado_show     # noqa: E402
-from ledlab.deck import KEYS, LCD_H, LCD_W, RING_ANGLE, RING_STEPS                       # noqa: E402
+from orchestratorgb.themes import anims
+from orchestratorgb.devices.deck import backdrops, controls, gauges, tornado, tornado_show
+from orchestratorgb.engine import engine     # noqa: E402
+from orchestratorgb.devices.deck.deck import KEYS, LCD_H, LCD_W, RING_ANGLE, RING_STEPS                       # noqa: E402
 
 FPS = 95                 # the engine's frames (keys, rings)
 LCD_HZ = engine.LCD_HZ   # the screen's

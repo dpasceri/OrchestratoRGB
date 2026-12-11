@@ -1,4 +1,4 @@
-"""A slave's graphics card's fans for the master's Tornado Mode (ledlab/amdfans.py):
+"""A slave's graphics card's fans for the master's Tornado Mode (orchestratorgb/devices/amdfans.py):
 to their most, and back to exactly what stood before, also after a keeper that was killed;
 the program a keeper starts for it; and the places it calls in AMD's library, which is
 loaded by its whole path, held exactly, since a wrong place would set something else.
@@ -13,7 +13,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from ledlab import amdfans
+from orchestratorgb.devices import amdfans
 
 CURVE =[(30, 20), (50, 36), (56, 52), (63, 68), (70, 100)]     # as the real card holds it (docs/windows/card.md)
 BLOWN = [(30, 100), (50, 100), (56, 100), (63, 100), (70, 100)]

@@ -35,7 +35,7 @@ from Task Scheduler and holds the fans ([windows/keeper.md](windows/keeper.md)).
   a hub's answers go to the wrong one. Before every sending session listen
   for two seconds (`tools/windows/hub_listen.py`): a hub that is answering
   someone is not ours yet. Once the keeper runs it has the hubs: stop it for
-  anything else that takes them (`python -m ledlab.keeper --stop`), and start
+  anything else that takes them (`python -m orchestratorgb.engine.keeper --stop`), and start
   it again after.
 - The hub without a pump goes first, every time something is tried on a real
   hub for the first time.
@@ -56,7 +56,7 @@ from Task Scheduler and holds the fans ([windows/keeper.md](windows/keeper.md)).
   Python. No monitoring program, and nothing that loads a driver of its own
   (WinRing0 and its like are a way into the whole PC). On a card's I2C lines
   nothing is written, and no address on them is tried, not even to read, but
-  what `ledlab/cardlights.py` sends to the card it is written for: the probe
+  what `orchestratorgb/devices/cardlights.py` sends to the card it is written for: the probe
   and the words of `cardlights.words()`, to the two addresses in
   `cardlights.ADDRESSES`. No other address, no other word. Other things than
   lights hang on a card's lines (the monitors' own memory, the card's power
@@ -106,7 +106,7 @@ rules, no cut to a rate or to quality, and the thanks rule.
 - **Every step has a "done when".** A step is done when those lines are true
   and saved, and not before. What a step finds on this PC (its numbers, what
   was seen, what the owner said, and the day) is saved in this PC's notes, the
-  folder `python -m ledlab.notes` prints; what holds for every unit of a part
+  folder `python -m orchestratorgb.pc.notes` prints; what holds for every unit of a part
   goes into the pages ([AGENTS.md](../AGENTS.md), "What goes in the
   repository, and what stays on the PC").
 - Steps 1 to 4 do not need the app: they need Windows' own tools and, for
@@ -198,7 +198,7 @@ meanwhile.
 
 ## Step 3: our own file for the hub
 
-The file is `ledlab/linkhub.py`. It belongs in the end-devices layer
+The file is `orchestratorgb/devices/linkhub.py`. It belongs in the end-devices layer
 (MULTI_MACHINE.md, "The layers"): one Python file that knows how the hub is
 spoken to on Windows, and nothing else.
 
@@ -211,7 +211,7 @@ It is done in parts, each saved before the next: what was tried, what the
 hub answered, what is still not understood. First quit iCUE, then listen: if
 a hub still answers someone, a part of iCUE is still talking and has to stop
 too. If stopping it needs the permission box, that is a hand to ask for. The
-file has a small front, run as `python -m ledlab.linkhub`: `ask` (questions
+file has a small front, run as `python -m orchestratorgb.devices.linkhub`: `ask` (questions
 only: the firmware, the list, speeds, temperatures, once or every second),
 `colour` (one plain colour on one hub, then hand back), `handback`.
 
@@ -297,7 +297,7 @@ why it has none.
 ## After that
 
 **The keeper** holds the hubs once iCUE is gone: one small program on top of
-`ledlab/linkhub.py` that starts when the owner signs in (Windows' own Task
+`orchestratorgb/devices/linkhub.py` that starts when the owner signs in (Windows' own Task
 Scheduler, for this user; no service, no driver) and takes every hub.
 Nothing else is installed for it. The pump first, at 70, as the hub file
 insists. With a liquid cooler on a hub, the fans are on curves from the
@@ -331,7 +331,7 @@ if drawing ever cannot keep up, the lights give way, never the fans.
 - **Write no address into the repository**: this PC's and the master's
   belong in this machine's own settings (`%LOCALAPPDATA%\rgb-hardware`).
 - **The key, by the master's PIN.** Nothing is carried over, and **the PIN
-  is never given to an agent**. The owner runs `python -m ledlab.role`
+  is never given to an agent**. The owner runs `python -m orchestratorgb.link.role`
   themself, in a window of their own, answers that this PC is a slave and
   types the master's PIN there; then opens pair mode on the master. It says
   "Paired". The key it keeps is in `%LOCALAPPDATA%\rgb-hardware\beat.key`,
@@ -339,7 +339,7 @@ if drawing ever cannot keep up, the lights give way, never the fans.
   it, ever; the programs that need it read it themselves
   ([windows/setup.md](windows/setup.md), "Step 3: the key, by the master's
   PIN, typed by the owner and by nobody else").
-- **Do not change** `ledlab/beat.py`, `beatlink.py`, `pair.py`, `role.py` or
+- **Do not change** `orchestratorgb/link/beat.py`, `beatlink.py`, `pair.py`, `role.py` or
   `private.py` from here: they are the door between the PCs. If one of them
   is wrong for this PC, say what and stop.
 - **A slave says nothing on the line**: the master reads nothing a slave
@@ -356,7 +356,7 @@ if drawing ever cannot keep up, the lights give way, never the fans.
   picture shows it. The entries are written after that, by `machine set`; an
   entry the master's mapper sends is written the same way
   (MULTI_MACHINE.md, "The map over the line").
-- `ledlab/machine.py`, which writes the map's files, tries again for up to a
+- `orchestratorgb/map/machine.py`, which writes the map's files, tries again for up to a
   second when Windows refuses to replace or take away a file another program
   has open.
 
@@ -375,9 +375,9 @@ minutes, or until it is restarted on the new code. So a fetch that brings a
 new message is worth restarting the keeper for at once.
 
 **The graphics card's fans**, which are on no hub, follow the master's
-Tornado Mode through AMD's own library (`ledlab/amdfans.py`): to the most the
+Tornado Mode through AMD's own library (`orchestratorgb/devices/amdfans.py`): to the most the
 card allows, and given back after. What stood before is written down in the
 keeper's folder first, so a keeper killed in the middle is made good by the
 next one. Giving the fans back resets all of the card's tuning in AMD's
-program (`ledlab/amdfans.py` says what that undoes, and the way for a PC
+program (`orchestratorgb/devices/amdfans.py` says what that undoes, and the way for a PC
 whose owner tunes the card).

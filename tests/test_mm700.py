@@ -1,4 +1,4 @@
-"""ledlab/mm700.py, the MM700 RGB mousepad lit by the app itself, on a made-up PC: no
+"""orchestratorgb/devices/mm700.py, the MM700 RGB mousepad lit by the app itself, on a made-up PC: no
 pad, no node of /dev.
 
 What is made up, and the driver pointed at it (its SYS and DEV, and the hub file's own
@@ -34,7 +34,8 @@ import time
 import unittest
 from unittest import mock
 
-from ledlab import engine, linkhub, mm700
+from orchestratorgb.engine import engine
+from orchestratorgb.devices import linkhub, mm700
 from tests.test_prop_wire import Clock
 
 LINUX = sys.platform.startswith('linux')
@@ -203,7 +204,7 @@ class TakingTests(OnAMadeUpPC):
 
     def test_the_file_has_no_way_to_read_a_node(self):
         # read as text: nothing in it reads a node, asks one a control call or waits on one
-        source = (ROOT / 'ledlab' / 'mm700.py').read_text()
+        source = (ROOT / 'orchestratorgb' / 'devices' / 'mm700.py').read_text()
         outside_the_words = source.split('"""')[2::2]           # what is code: every second piece after the top's words
         code = '\n'.join(line.split('#')[0] for piece in outside_the_words for line in piece.splitlines())
         for word in ('os.read', 'O_RDWR', 'O_RDONLY', 'select', 'ioctl', '.recv', 'os.pread', 'os.readv'):

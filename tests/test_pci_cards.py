@@ -4,7 +4,7 @@ import sys
 import tempfile
 import unittest
 
-from ledlab.pci_cards import read_gpus
+from orchestratorgb.pc.pci_cards import read_gpus
 
 ONLY_LINUX = ("what it reads is Linux's /sys, and its copy here names folders as Linux does "
               "(0000:31:00.0), with colons, which Windows allows in no name")

@@ -8,7 +8,7 @@ import string
 import struct
 import unittest
 
-from ledlab import boardlight, cardlights, coolerscreen, linkhub
+from orchestratorgb.devices import boardlight, cardlights, coolerscreen, linkhub
 from tests.props import Gen, booleans, bytes_, colours, dicts, floats, forall, ints, one_of, sampled, text, tuples
 
 COMMANDS = (linkhub.SOFTWARE, linkhub.HANDBACK, linkhub.FIRMWARE, linkhub.OPEN, linkhub.CLOSE, linkhub.READ, linkhub.WRITE,

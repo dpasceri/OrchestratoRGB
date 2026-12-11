@@ -1,4 +1,4 @@
-"""Time Warp's limits (ledlab/timewarp.py), held against a scene's own frames.
+"""Time Warp's limits (orchestratorgb/engine/timewarp.py), held against a scene's own frames.
 
 Feed it every frame a scene draws, in order, as engine.run() would have it:
 
@@ -27,9 +27,9 @@ done() returns what the scene did, for a test to ask more of:
 """
 from collections import deque
 
-from ledlab import timewarp
-from ledlab.engine import clamp_colors
-from ledlab.linkmap import FAN_LEDS
+from orchestratorgb.engine import timewarp
+from orchestratorgb.engine.engine import clamp_colors
+from orchestratorgb.map.linkmap import FAN_LEDS
 
 STILL = 1e-6         # two colors this close are the same color
 

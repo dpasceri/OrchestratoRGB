@@ -19,9 +19,9 @@ a read means the API answered; individual readings can still be unavailable.
 Check `status` and use `null` as missing, never as zero.
 
 The app drives and lists only the parts this PC's config names (`parts` in its
-`config.json`: names from the project's shelf, `ledlab/parts.py`; `python3 -m
-ledlab.found` prints the line for what it can see on a PC, `python3 -m
-ledlab.config` says what the file holds). `/v1/state` carries them as `parts`.
+`config.json`: names from the project's shelf, `orchestratorgb/devices/parts.py`; `python3 -m
+orchestratorgb.pc.found` prints the line for what it can see on a PC, `python3 -m
+orchestratorgb.pc.config` says what the file holds). `/v1/state` carries them as `parts`.
 `/v1/lighting`, `/v1/devices`, `/openapi.json` and the
 frames' `lights` hold this PC's lights and no other: a light of a part the PC has
 not is answered as one nobody knows (404), a fan of it too, and what an older
@@ -33,11 +33,11 @@ empty, `/v1/devices` and `/v1/fans` hold only what the kernel shows by itself
 on this page are those of a PC that has every part but `hubs`.
 
 `hubs` is a PC's own iCUE LINK hubs, taken by the app itself
-(`ledlab/ownshow.py`). It brings none of the lights
+(`orchestratorgb/engine/ownshow.py`). It brings none of the lights
 above: what is on such a hub is read from the hub when it is taken and lit by
 this PC's own map, from `scene` and `brightness_percent` as every other light
 is, and none of it is in `/v1/lighting`, `/v1/devices` or the frames. Its fans
-and its pump are set by the app's own rule (`ledlab/keeper.py`), one of two:
+and its pump are set by the app's own rule (`orchestratorgb/engine/keeper.py`), one of two:
 
 - Where a hub has a liquid cooler, the fans go by its coolant, and nothing on
   this page reaches them: `fan_percent` does not.
@@ -127,7 +127,7 @@ case strip/RAM keep their independent day/night brightness. Use per-device
 lighting overrides; send `{"mode":"scene"}` to release an override.
 
 The Stream Deck's second row of keys opens apps: which, is this PC's own, the
-`launchers` of its config (`python3 -m ledlab.config`; with none said the three keys
+`launchers` of its config (`python3 -m orchestratorgb.pc.config`; with none said the three keys
 are empty). Each
 app runs in its own systemd user unit so it outlives restarts of
 this service; their keys show animated icons. The bottom row of keys picks one of
@@ -139,7 +139,7 @@ and letting a pink bead go, a firefly in a meadow): the selected one
 plays at full color, the other two sleep dimmed, and a press squeezes the key.
 
 The middle key of the row between them turns the full-screen screen saver on and
-off ([ledlab/screensaver](../ledlab/screensaver/README.md)): a live picture of the
+off ([orchestratorgb/screensaver](SCREENSAVER.md)): a live picture of the
 lights' theme on the monitor, in `rgb-screensaver.service`, a unit of its own. It
 never starts by itself. The key shows a small curved monitor playing the theme,
 asleep while the screen saver is off. The themes still paint this key as one of
@@ -227,7 +227,7 @@ and shaded by its cloud, the logo is a glow-worm that brightens with the mouse's
 firefly, and when the case's fireflies flash together their light ripples round
 the rim a beat behind. Other scenes paint their palette from the long edge to
 the logo.
-In the themes' new looks (where `python3 -m ledlab.rig` has turned them on) the four
+In the themes' new looks (where `python3 -m orchestratorgb.themes.rig` has turned them on) the four
 Corsair logos on the desk, the middle of the keyboard's bar, the mouse's palm, the
 mousepad's hub and the headset stand's post, are one voice: the same colour at the
 same moment on all four, taken from the theme's own moments. In `ember` they rest
@@ -265,7 +265,7 @@ never dimmed by the main brightness, so the knobs stay easy to find.
 | --- | --- |
 | `fan-1`, `fan-2`, `fan-4`, `fan-6`, `fan-13`, `fan-15`, `fan-18` | 34 logical LEDs per QX fan |
 | `fan-3`, `fan-5`, `fan-14`, `fan-16`, `fan-17` | 18 logical LEDs per LX fan |
-| `keyboard` | 146 protocol slots; named keys are in `ledlab/galleon-keymap.json`; slots 139–145 are the top light bar's seven blocks, left to right |
+| `keyboard` | 146 protocol slots; named keys are in `orchestratorgb/devices/galleon-keymap.json`; slots 139–145 are the top light bar's seven blocks, left to right |
 | `deck-keys` | 12 keys, row-major in a 3-column × 4-row grid |
 | `deck-rings` | 8 pixels: left dial's four, then right dial's four, each seen from the seat: top, left, bottom, right |
 | `deck-lcd` | Solid LCD background; scene/off also supported; no pixel-array mode |
@@ -486,7 +486,7 @@ that is on its own gives an empty list.
 "forget", "device"}` or `{"machine", "order": "air", "device", "air": "intake"
 | "exhaust" | ""}` (which way a fan blows, as its owner says; `""` takes the
 word back), as UTF-8 JSON of at most 256 bytes with no name twice
-(`ledlab/map_order.py`). `{"ok": true}` means it waits for the line, not that
+(`orchestratorgb/link/map_order.py`). `{"ok": true}` means it waits for the line, not that
 the slave did it: nothing comes back from a slave. As the order goes out the
 app does it on its own copy of that slave's map, which `GET /v1/machines`
 then shows. Otherwise
@@ -503,7 +503,7 @@ a fan is) is the viewer's own and never comes here: sent here, it is refused
 this PC itself, where the app drives its own hubs ("This PC's own hubs"
 below). An order for `"own"` is one of the same four shapes, checked by the
 same contract word for word, and is handed to no line: the app does it on this
-PC's own map, by the code that does a typed `python3 -m ledlab.machine`
+PC's own map, by the code that does a typed `python3 -m orchestratorgb.map.machine`
 command and a master's order on a slave (`ownshow.Shown.order`, the keeper's
 `machine.Mapper`), which checks it again as if it had been typed there.
 `{"ok": true}` then means it is done, and `GET /v1/own` shows the map as it
@@ -517,7 +517,7 @@ Nothing of such an order goes on the network.
 ## This PC's own hubs
 
 For a PC whose config names the part `hubs`: the app takes
-its iCUE LINK hubs itself (`ledlab/ownshow.py`), and none of what is on them is
+its iCUE LINK hubs itself (`orchestratorgb/engine/ownshow.py`), and none of what is on them is
 among the lights above. For whoever draws them:
 
 ```bash
@@ -536,7 +536,7 @@ curl -s http://127.0.0.1:27600/v1/own
   nothing can be played.
 - `map`: `null` until the app has looked at a hub, else what `GET
   /v1/machines` gives as a slave's `map`, from this PC's own map file as it
-  stands (`python3 -m ledlab.machine`) and what was found plugged in: `case`,
+  stands (`python3 -m orchestratorgb.map.machine`) and what was found plugged in: `case`,
   `test`, `test_device`, `age` (always 0: the file is read as this is asked)
   and `devices`, each with `name`, `kind`, `lights`, `place`, `facing`,
   `turn`, `layer` and `air`, the last five `null` for a device nobody has
@@ -571,7 +571,7 @@ curl -s http://127.0.0.1:27600/v1/own
 The frame stream's `event: own` carries `standing` alone, so a reader need
 not poll for a change of theme. `GET /v1/own` sets nothing: the theme and the
 brightness are `/v1/controls`, and the fans and the pump on those hubs go by
-the app's own rule. The map is changed with `python3 -m ledlab.machine` on that
+the app's own rule. The map is changed with `python3 -m orchestratorgb.map.machine` on that
 PC, or by the mapper's page through `POST
 /v1/machines/order` with `"machine": "own"` ("The paired slaves, for the
 mapper" above). Either way it is the map's file that is written, and `map`

@@ -1,4 +1,4 @@
-"""ledlab/nightsword.py, the NIGHTSWORD RGB mouse lit by the app itself, on a made-up PC:
+"""orchestratorgb/devices/nightsword.py, the NIGHTSWORD RGB mouse lit by the app itself, on a made-up PC:
 no mouse, no node of /dev.
 
 What is made up, and the driver pointed at it (its SYS and DEV, and the hub file's own
@@ -32,7 +32,8 @@ import time
 import unittest
 from unittest import mock
 
-from ledlab import engine, linkhub, nightsword
+from orchestratorgb.engine import engine
+from orchestratorgb.devices import linkhub, nightsword
 from tests.test_mm700 import A_KEYBOARD, A_MOUSE, OWN_PAGE, MadeUpPC
 from tests.test_prop_wire import Clock
 
@@ -148,7 +149,7 @@ class TakingTests(OnAMadeUpPC):
     def test_the_file_has_no_way_to_read_a_node_and_names_no_report_but_its_three(self):
         # read as text: nothing in it reads a node, asks one a control call or waits on one,
         # and the only commands it knows are the mode's two and the colours'
-        source = (ROOT / 'ledlab' / 'nightsword.py').read_text()
+        source = (ROOT / 'orchestratorgb' / 'devices' / 'nightsword.py').read_text()
         outside_the_words = source.split('"""')[2::2]           # what is code: every second piece after the top's words
         code = '\n'.join(line.split('#')[0] for piece in outside_the_words for line in piece.splitlines())
         for word in ('os.read', 'O_RDWR', 'O_RDONLY', 'select', 'ioctl', '.recv', 'os.pread', 'os.readv', 'evdev', '/dev/input'):

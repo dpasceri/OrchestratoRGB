@@ -20,13 +20,13 @@ import live      # noqa: E402
 START = 1_794_882_164.0         # the made-up run began 2026-11-16 21:22:44, in the zone its own lines name
 LIGHTS = [('fan-1', 34), ('fan-3', 18), ('keyboard', 146), ('deck-lcd', 1), ('mouse', 4)]
 LATE = {'n': 1024, 'p50': 8.37, 'p90': 12.91, 'max': 16.45}     # /health's hub_latency_ms, as a real run said it
-EXEC = ('{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -m ledlab ; ignore_errors=no ; start_time=[Mon '
+EXEC = ('{ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 -m orchestratorgb ; ignore_errors=no ; start_time=[Mon '
         '2026-11-16 21:22:44 EST] ; stop_time=[n/a] ; pid=1935156 ; code=(null) ; status=0/0 }')
 
 # The start of rgb-app's run at START as its journal has it: (seconds in, line, from systemd).
 START_LINES = [
     (0.0, 'Started rgb-app.service - RGB hardware API and engine.', True),
-    (0.16, '2026-11-16 21:22:44,196 INFO ledlab.app: RGB API listening on http://127.0.0.1:27600 (hardware=True)', False),
+    (0.16, '2026-11-16 21:22:44,196 INFO orchestratorgb.engine.app: RGB API listening on http://127.0.0.1:27600 (hardware=True)', False),
     (0.37, 'headset stand: ST100 RGB on /dev/hidraw11 (9 LEDs)', False),
     (0.37, "streaming to controller 0: 'iCUE LINK System Hub' (328 LEDs) — its lights handed over, the hub "
            "service's own renderer paused", False),
@@ -288,16 +288,17 @@ class RestartTests(Guarded):
 
     def test_a_half_done_edit_is_never_loaded_force_or_not(self):
         root = self.folder / 'RGB'
-        (root / 'ledlab').mkdir(parents=True)
-        (root / 'ledlab' / 'looks.py').write_text('X = hashf(1)\n')          # another session's edit, half done
-        self.pc.checkout, self.pc.status = str(root), ' M ledlab/looks.py\0'
+        (root / 'orchestratorgb').mkdir(parents=True)
+        (root / 'orchestratorgb' / '__init__.py').write_text('')                  # a checkout's app folder, known by it
+        (root / 'orchestratorgb' / 'thing.py').write_text('X = hashf(1)\n')          # another session's edit, half done
+        self.pc.checkout, self.pc.status = str(root), ' M orchestratorgb/thing.py\0'
         self.pc.load_answer = lambda module: (False, "Traceback ...\nNameError: name 'hashf' is not defined")
         report = live.restart(self.pc, self.record, force=True)
         self.assertEqual((self.pc.restarts, self.stamp.calls), ([], []))
-        self.assertEqual(self.pc.loads, ['ledlab.looks', 'ledlab.app', 'ledlab.fan_map'])
-        self.assertIn("not restarted: ledlab.looks does not load in a fresh Python: NameError: name 'hashf' is not defined",
+        self.assertEqual(self.pc.loads, ['orchestratorgb.thing', *live.entry_modules(root)])     # the edit, then the services' first files
+        self.assertIn("not restarted: orchestratorgb.thing does not load in a fresh Python: NameError: name 'hashf' is not defined",
                       failures(report))
-        self.assertIn(f'uncommitted in {root}/ledlab, which the restart loads: ledlab/looks.py', said(report, 'checkout'))
+        self.assertIn(f'uncommitted in {root}/orchestratorgb, which the restart loads: orchestratorgb/thing.py', said(report, 'checkout'))
 
 
 if __name__ == '__main__':

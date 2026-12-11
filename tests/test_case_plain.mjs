@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createCasePlain, CASE_PLAIN_BODY, CASE_PLAIN_DIMENSIONS, CASE_PLAIN_MOUNTS, CASE_PLAIN_COOLER, GLASS_PLAIN, TRAY_PLAIN, VENT_PLAIN,
   PLAIN_STEP, PLAIN_INSET} = await import(new URL('case-plain.js', assets));

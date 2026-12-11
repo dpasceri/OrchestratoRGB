@@ -2,11 +2,11 @@ import threading
 import unittest
 from unittest.mock import Mock
 
-from ledlab import key_icons
-from ledlab.controls import Controls
-from ledlab import shortcuts as shortcutsmod
-from ledlab.shortcuts import Shortcuts, launch_keys, paint_shortcut_keys
-from ledlab.state import State
+from orchestratorgb.devices.deck import key_icons
+from orchestratorgb.devices.deck.controls import Controls
+from orchestratorgb.devices.deck import shortcuts as shortcutsmod
+from orchestratorgb.devices.deck.shortcuts import Shortcuts, launch_keys, paint_shortcut_keys
+from orchestratorgb.engine.state import State
 from tests.sample import LAUNCHERS
 
 

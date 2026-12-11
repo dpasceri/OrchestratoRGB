@@ -2,7 +2,7 @@
 
 **A stand-in.** Without iCUE, a hub left to itself runs its fans loud.
 Where the app does not run, one small program keeps the hubs:
-`ledlab/keeper.py`, on top of our own file for the hubs. When the app runs
+`orchestratorgb/engine/keeper.py`, on top of our own file for the hubs. When the app runs
 on the PC as a slave, the keeper goes; the end of this page says how.
 
 **It also follows a master**: on a slave, from the master's first beat on,
@@ -86,7 +86,7 @@ file, and the keeper takes a change up within a second:
 
 The master's app calls its slave all the time and says on every beat what
 it plays: the theme, the show time it was chosen at, the brightness, Time
-Warp. `ledlab/follow.py` turns that and the show time into a plain picture
+Warp. `orchestratorgb/link/follow.py` turns that and the show time into a plain picture
 for a row of lights. The keeper puts the two together.
 
 **When it follows.** Every five seconds the keeper asks whether this PC is
@@ -206,7 +206,7 @@ colour then.
 
 ## The map's test pictures
 
-`ledlab/machine.py` holds a machine's map and makes the test pictures a
+`orchestratorgb/map/machine.py` holds a machine's map and makes the test pictures a
 person tells the devices apart by; the keeper is what shows them on its
 hubs.
 
@@ -216,7 +216,7 @@ hubs.
   `tools\windows\devices.py` makes a person's list from it and from the
   map, with no hub touched.
 - **What it shows.** Once a second it asks whether a test stands
-  (`python -m ledlab.machine test all`, `test one AB12-3`, `test off`).
+  (`python -m orchestratorgb.map.machine test all`, `test one AB12-3`, `test off`).
   While one does, each hub shows that picture, the same bytes again and
   again, in place of the master's picture or the still colour. A fan in
   Time Warp is taken out of it first. When the test ends, by its time or by
@@ -233,7 +233,7 @@ Held by tests on the made-up hubs, and the list by tests of its own.
 
 ### The split picture
 
-`python -m ledlab.machine test split` lights every device to show how it
+`python -m orchestratorgb.map.machine test split` lights every device to show how it
 is turned, and `test split AB12-3` one device with the rest dark
 (`machine.py` and `kinds.py` make the picture; the keeper shows it):
 
@@ -301,7 +301,7 @@ The master has a page, the mapper, on which a person chooses one of a
 slave's devices, sees it light up there alone, and says where it sits
 (MULTI_MACHINE.md, "The map over the line"). Its messages come over the
 beat's line, and the keeper hands its listener this machine's map, in
-`ledlab/keeper.py`:
+`orchestratorgb/engine/keeper.py`:
 
 1. **One `machine.Mapper` for the keeper's life**, on the folder the map is
    in (the one `machine.order` is asked with), and on the keeper's own wall
@@ -354,7 +354,7 @@ Asking whether a test stands costs about a fifth of a millisecond each time
 
 ### What was built
 
-All of it is in `ledlab/keeper.py`; the file's own words at its top say it
+All of it is in `orchestratorgb/engine/keeper.py`; the file's own words at its top say it
 whole.
 
 - **The card is one more row of five lights.** While the master is
@@ -442,7 +442,7 @@ card before AMD's own programs have started.
 ## The three themes' own looks in the keeper
 
 The keeper shows each theme's own look for the machine, made from the
-machine's map (`ledlab/rig_ember.py`, `rig_beads.py`, `rig_firefly.py`), on
+machine's map (`orchestratorgb/themes/ember/look.py`, `themes/beads/look.py`, `themes/firefly/look.py`), on
 the hubs, the card and the screen. Where it cannot, its log says "the look
 for ... is not used", or "this machine's looks could not be made".
 
@@ -553,7 +553,7 @@ fans, the coolant at 25 to 26 C):
   about seven seconds going up by ten percent, and comes down about 50 rpm
   a second. So a fan that comes from a far faster speed (a hub running
   itself) takes longer than half a minute to settle at 20 %.
-- `ledlab/fan_speeds.py` holds these rows as `MEASURED`, for each of the
+- `orchestratorgb/map/fan_speeds.py` holds these rows as `MEASURED`, for each of the
   four.
 
 ## Time Warp on the theme's picture
@@ -607,7 +607,7 @@ two minutes at the longest.
 
 ### What was built for Tornado Mode
 
-- **`ledlab/amdfans.py`**: the card's fans through AMD's own newer library
+- **`orchestratorgb/devices/amdfans.py`**: the card's fans through AMD's own newer library
   (ADLX), the door AMD's own program uses and the one
   `tools/windows/card_fans.py` already goes through for Zero RPM. Its
   `blow(True)` gives every point of the card's fan curve the most the card
@@ -615,7 +615,7 @@ two minutes at the longest.
   card did not take it (what the card holds is read back each time), and
   either word may be said again.
 - **Each word is a program of its own**, started by the keeper and waited
-  for (`python -m ledlab.amdfans blow`, `... rest`; a third of a second for
+  for (`python -m orchestratorgb.devices.amdfans blow`, `... rest`; a third of a second for
   the first, six seconds more for the second). AMD's library does not take
   being opened twice in one program ([card.md](card.md), "The fans keep
   turning"), and a
@@ -627,7 +627,7 @@ two minutes at the longest.
   `card-fans-before.json`, whole or not at all. It is taken away when all
   of it is back and read back from the card. A note that is already there
   is never written over: it is what stood before the first time.
-- **In the keeper** (`ledlab/keeper.py`): `main` hands the way in
+- **In the keeper** (`orchestratorgb/engine/keeper.py`): `main` hands the way in
   (`open_card_fans=the_card_fans`), and before it keeps anything it looks
   for a note (`card_fans_left`): one that is there means a keeper before it
   was killed while Tornado Mode blew, and the fans are given back before a
@@ -733,7 +733,7 @@ And as they are:
   within the minute, for ten minutes). A Tornado Mode that finds it on
   switches it off while it blows and on again after: what stood is what is
   put back.
-- **Each word runs `ledlab/amdfans.py` as the folder has it at that
+- **Each word runs `orchestratorgb/devices/amdfans.py` as the folder has it at that
   moment**: an edit to that one file is live at the next Tornado Mode
   without the keeper being started again.
 - **While the keeper does not follow** (no master, or the lights given way)
@@ -781,7 +781,7 @@ day's switching-on second; Windows' System record has when the PC came on.
 on the beat's port (TCP 27610, its one wired address). A firewall rule lets
 in the master's address and no other ([setup.md](setup.md)); the listener
 itself closes any other caller before a byte is read, and nobody without
-the key gets past the handshake (`ledlab/beatlink.py`).
+the key gets past the handshake (`orchestratorgb/link/beatlink.py`).
 
 ## How it starts, stops and is looked at
 
@@ -791,7 +791,7 @@ rights. No service, no driver, nothing installed. What the task runs, in the
 checkout:
 
 ```
-.venv\Scripts\pythonw.exe -m ledlab.keeper
+.venv\Scripts\pythonw.exe -m orchestratorgb.engine.keeper
 ```
 
 Windows then lists two programs named `pythonw.exe` with that same line.
@@ -801,12 +801,12 @@ first).
 
 | To | Do |
 | --- | --- |
-| stop it for now (it hands the hubs back) | `.venv\Scripts\python.exe -m ledlab.keeper --stop` |
+| stop it for now (it hands the hubs back) | `.venv\Scripts\python.exe -m orchestratorgb.engine.keeper --stop` |
 | start it again | `schtasks /run /tn "rgb-hardware keeper"` |
 | see what it is doing | `%LOCALAPPDATA%\rgb-hardware\keeper.log`: a line of readings every 10 seconds, one for every speed it sends, and while it follows the master a line a minute of what that did |
-| make it stop following, and go back to the still colour | set this PC on its own again: `.venv\Scripts\python.exe -m ledlab.role --single`. The keeper stops listening within five seconds. **To follow again the PC has to be paired again**, with the master's PIN: nothing sets it back to a slave with the pairing it holds. Proven on the made-up hubs, not tried on a real PC |
-| see what the graphics card's fans are set to (it only reads) | `.venv\Scripts\python.exe -m ledlab.amdfans` |
-| give the graphics card's fans back by hand, if they were ever left at their most | `.venv\Scripts\python.exe -m ledlab.amdfans rest` (it does nothing when there is no note of what stood before); `%LOCALAPPDATA%\rgb-hardware\card-fans.log` has a line for each time they were set |
+| make it stop following, and go back to the still colour | set this PC on its own again: `.venv\Scripts\python.exe -m orchestratorgb.link.role --single`. The keeper stops listening within five seconds. **To follow again the PC has to be paired again**, with the master's PIN: nothing sets it back to a slave with the pairing it holds. Proven on the made-up hubs, not tried on a real PC |
+| see what the graphics card's fans are set to (it only reads) | `.venv\Scripts\python.exe -m orchestratorgb.devices.amdfans` |
+| give the graphics card's fans back by hand, if they were ever left at their most | `.venv\Scripts\python.exe -m orchestratorgb.devices.amdfans rest` (it does nothing when there is no note of what stood before); `%LOCALAPPDATA%\rgb-hardware\card-fans.log` has a line for each time they were set |
 
 **Any other program of ours that drives the hubs needs the keeper stopped
 first.** While it runs the hubs answer it, and our tools then leave them
@@ -825,7 +825,7 @@ themselves, loud.
 When the app runs on this PC as a slave, or whenever the owner wants it gone:
 
 ```
-.venv\Scripts\python.exe -m ledlab.keeper --stop
+.venv\Scripts\python.exe -m orchestratorgb.engine.keeper --stop
 schtasks /delete /tn "rgb-hardware keeper" /f
 rmdir /s /q "%LOCALAPPDATA%\rgb-hardware"
 ```

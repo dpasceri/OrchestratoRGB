@@ -71,8 +71,8 @@ import time
 KEEP = 300                  # stamps kept; older ones are removed as new ones come
 LOOK = 60                   # newest stamps a commit is matched against
 EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
-JUDGE = ('tools/verify/', 'REVIEW.md', '.claude/skills/verify/')     # the checks' own files
-APP = ('ledlab/', 'deploy/')                                          # what the checks judge
+JUDGE = ('tools/verify/', 'REVIEW.md', 'docs/REVIEW.md', 'docs/REVIEW_EVAL.md', '.claude/skills/verify/')     # the checks' own files
+APP = ('ledlab/', 'orchestratorgb/', 'deploy/')                                         # what the checks judge
 STAGES = ('check', 'regress', 'e2e', 'page', 'live')
 MARK = '# rgb-hardware verify launcher'
 TRAILER = 'Verified'
@@ -497,7 +497,7 @@ def reasons_to_stop(value, facts):
         why.append('no check saw ' + ', '.join(facts['unseen'][:5]) + ' (the checks named saw only their own part): '
                    'run python3 tools/verify/check.py, or say why not in the message as "Verified: none (<reason>)"')
     if facts.get('judge_and_app'):
-        why.append("a change to the checks (tools/verify, REVIEW.md, the verify skill) lands in a commit "
+        why.append("a change to the checks (tools/verify, docs/REVIEW.md, the verify skill) lands in a commit "
                    "of its own, never with the app's code it would judge")
     return why
 

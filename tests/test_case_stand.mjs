@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {counted, cpuMs} from './build_work.mjs';
 
-const assets = new URL('../ledlab/', import.meta.url);
+const assets = new URL('../orchestratorgb/page/', import.meta.url);
 const T = await import(new URL('vendor/three/three.module.min.js', assets));
 const {createCaseStand, paintCaseStand, setStandCable, STAND_LEDS, STAND_POSE, STAND_DIMENSIONS, PERIMETER} =
   await import(new URL('case-stand.js', assets));

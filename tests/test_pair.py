@@ -1,4 +1,4 @@
-"""Pairing by a PIN (ledlab/pair.py): the agreement against RFC 5054's own numbers, the
+"""Pairing by a PIN (orchestratorgb/link/pair.py): the agreement against RFC 5054's own numbers, the
 four lines of a try against everything that is not one, and a leader and a player on
 this machine alone (127.0.0.1) agreeing on a key, or not."""
 import ipaddress
@@ -11,7 +11,7 @@ import time
 import unittest
 from pathlib import Path
 
-from ledlab import beatlink, pair, role
+from orchestratorgb.link import beatlink, pair, role
 
 
 def number(text):
@@ -597,7 +597,7 @@ class PairingTests(unittest.TestCase):
 
 
 class RoleTests(unittest.TestCase):
-    """The questions of the install (ledlab/role.py), each PC with a folder of its own."""
+    """The questions of the install (orchestratorgb/link/role.py), each PC with a folder of its own."""
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()

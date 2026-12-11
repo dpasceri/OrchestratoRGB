@@ -1,4 +1,4 @@
-"""The twelve fans' hub between the engine and the keeper: the stage (ledlab/stage.py), and the
+"""The twelve fans' hub between the engine and the keeper: the stage (orchestratorgb/engine/stage.py), and the
 keeper playing the engine's picture on a made-up hub (keeper.py, "The engine's picture").
 
 No hub, no hub service, and no waiting: the made-up hub is the hub file's tests' own
@@ -12,7 +12,9 @@ import threading
 import unittest
 from unittest import mock
 
-from ledlab import keeper, linkhub, linkmap, psu, stage, timewarp
+from orchestratorgb.engine import keeper, stage, timewarp
+from orchestratorgb.devices import linkhub, psu
+from orchestratorgb.map import linkmap
 from test_keeper import Wire
 from test_linkhub import LX, PLAIN_B_FANS, QX, TWELVE, made_up_plain_b, made_up_twelve
 
@@ -143,7 +145,7 @@ class PlayTests(unittest.TestCase):
         self.assertNotIn(SERIAL, self.log())
 
     def test_it_follows_no_master_and_plays_no_settings_of_its_own(self):
-        from ledlab import pair, role
+        from orchestratorgb.link import pair, role
         role.write('slave', self.where)
         made = self.keeper()
         with mock.patch.object(made, 'paired', side_effect=AssertionError('a pairing was looked for')):

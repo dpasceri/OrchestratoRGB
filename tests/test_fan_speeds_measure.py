@@ -14,7 +14,7 @@ import sys
 import tempfile
 import unittest
 
-from ledlab import linkhub
+from orchestratorgb.devices import linkhub
 from test_linkhub import PLAIN_A, PLAIN_A_SPEEDS, PLAIN_A_TEMPERATURES, PLAIN_B, PLAIN_B_SPEEDS, PLAIN_B_TEMPERATURES, MadeUpHub
 
 PATH = Path(__file__).resolve().parents[1] / 'tools' / 'windows' / 'fan_speeds_measure.py'

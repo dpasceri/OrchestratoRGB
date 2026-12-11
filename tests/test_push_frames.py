@@ -11,13 +11,16 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from ledlab import api, beat, engine, follow, keeper, leading, machine, rig
-from ledlab.fan_map import Server, lights_plan, standing_of
-from ledlab.linkmap import FAN_LEDS, STRAND_LEN
-from ledlab.lighting_layout import layout
-from ledlab.state import LIGHTS, State
-from ledlab.telemetry import Telemetry
-from ledlab.viewer_stream import LiveFeed, deck_event, lighting_frame
+from orchestratorgb.engine import api, engine, keeper
+from orchestratorgb.themes import rig
+from orchestratorgb.link import beat, follow, leading
+from orchestratorgb.map import machine
+from orchestratorgb.page.fan_map import Server, lights_plan, standing_of
+from orchestratorgb.map.linkmap import FAN_LEDS, STRAND_LEN
+from orchestratorgb.map.lighting_layout import layout
+from orchestratorgb.engine.state import LIGHTS, State
+from orchestratorgb.engine.telemetry import Telemetry
+from orchestratorgb.page.viewer_stream import LiveFeed, deck_event, lighting_frame
 
 
 def engine_frame(telemetry, seed, number=1):

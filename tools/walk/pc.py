@@ -16,7 +16,7 @@ kind no table has, `--keyboard` a GALLEON keyboard (by its ids; nothing is behin
 `--service` a hub service that runs and starts with the PC, and with `--rule` the user
 may open the hub from the start.
 
-Every COMMAND then sees that PC and no other (tools/walk/README.md says how far that
+Every COMMAND then sees that PC and no other (docs/WALK.md says how far that
 goes, and what is not faithful):
 
 - it runs in the test sandbox's PC of its own (tools/verify/sandbox/private.py): a
@@ -284,7 +284,8 @@ def off(folder, say=print, patience=25.0):
 
 
 def seen(folder, say=print):
-    from ledlab import kinds, linkhub, machine
+    from orchestratorgb.map import kinds, machine
+    from orchestratorgb.devices import linkhub
     for line in madeup.seen(folder, link=linkhub, kinds=kinds, machine=machine):
         say(line)
     try:

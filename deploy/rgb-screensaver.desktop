@@ -1,7 +1,7 @@
 # Tells the desktop what the wallpaper's window is, by the name that window gives itself
 # (rgb-screensaver). The desktop keeps the owner's answer to "may this window hold the keyboard?"
 # only for a window it knows as an app; for any other it asks again at every showing
-# (ledlab/screensaver/README.md, "The hold"). Nothing starts the wallpaper from here: the deck's
+# (docs/SCREENSAVER.md, "The hold"). Nothing starts the wallpaper from here: the deck's
 # key does, in a unit of its own that the same key stops.
 [Desktop Entry]
 Type=Application

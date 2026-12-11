@@ -1,4 +1,4 @@
-"""The deck's Time Warp page on the fans (ledlab/fanhold.py): the hold alone, frame by
+"""The deck's Time Warp page on the fans (orchestratorgb/engine/fanhold.py): the hold alone, frame by
 frame as engine.run() hands it each frame: a picked colour fades in with nothing asked,
 then stands still and is asked; a new place of the left dial (warp_page.TURNS) reaches the
 fans no sooner than timewarp.MIN_STATE_S after their last change, the newest winning; Off
@@ -13,13 +13,14 @@ import types
 import unittest
 from unittest.mock import Mock, patch
 
-from ledlab import anims, engine, fanhold, timewarp
-from ledlab.anims import smoothstep
-from ledlab.engine import Frame
-from ledlab.fanhold import FADE_IN_S, FADE_OUT_S, FROZEN, SPANS, Hold
-from ledlab.linkmap import FAN_LEDS, STRAND_LEN
-from ledlab.state import State
-from ledlab.warp_page import TURNS
+from orchestratorgb.themes import anims
+from orchestratorgb.engine import engine, fanhold, timewarp
+from orchestratorgb.themes.anims import smoothstep
+from orchestratorgb.engine.engine import Frame
+from orchestratorgb.engine.fanhold import FADE_IN_S, FADE_OUT_S, FROZEN, SPANS, Hold
+from orchestratorgb.map.linkmap import FAN_LEDS, STRAND_LEN
+from orchestratorgb.engine.state import State
+from orchestratorgb.devices.deck.warp_page import TURNS
 
 FPS = 95
 ALL = frozenset(FAN_LEDS)
@@ -270,7 +271,7 @@ def run_engine(seconds, actions=(), hold=True, hub=HubModel, scene='test-a', wat
     monitor and screen saver mocked: actions [(s, act(ctl, state))] run on the
     first frame at or after s (Controls reads the same clock, so a press's time
     is that frame's). Returns (sent, link, ctl): sent[device] = [(s, payload)]."""
-    from ledlab import controls
+    from orchestratorgb.devices.deck import controls
     clock, sent, made, todo = [1000.0], {}, [], sorted(actions, key=lambda a: a[0])
 
     class Device:

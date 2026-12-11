@@ -1,7 +1,7 @@
 // Property checks for the page's own reading of the lighting stream
-// (ledlab/case-live.js, format rgb8-lights-v1): for made-up sets of lights and
-// colours, the frames the viewer's Python side packs (ledlab/lighting_layout.py,
-// ledlab/viewer_stream.py) decode in the page's code to the same colours for the
+// (orchestratorgb/page/case-live.js, format rgb8-lights-v1): for made-up sets of lights and
+// colours, the frames the viewer's Python side packs (orchestratorgb/map/lighting_layout.py,
+// orchestratorgb/page/viewer_stream.py) decode in the page's code to the same colours for the
 // same lights. The rules are docs/VIEWER_API.md's, "Lighting stream" and its
 // "Compatibility contract": size and slice frames from the layout, never assume
 // a number of devices or LEDs or an order; a frame for another revision waits for
@@ -12,8 +12,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {decodeLighting, validLightingLayout, LiveConnection} from '../ledlab/case-live.js';
-import {listedLights, stripReadout} from '../ledlab/case-lights.js';
+import {decodeLighting, validLightingLayout, LiveConnection} from '../orchestratorgb/page/case-live.js';
+import {listedLights, stripReadout} from '../orchestratorgb/page/case-lights.js';
 import {forall, gen} from './props.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -27,15 +27,15 @@ function python(script, input = null) {
 // packed with it from what /v1/lighting says each light shows.
 const PACK = `
 import json, sys
-from ledlab.lighting_layout import layout
-from ledlab.viewer_stream import lighting_frame
+from orchestratorgb.map.lighting_layout import layout
+from orchestratorgb.page.viewer_stream import lighting_frame
 packed = []
 for lights, lighting in json.load(sys.stdin):
     described = layout(tuple((device, count) for device, count in lights))
     packed.append({'layout': described, 'frame': lighting_frame(described, lighting)})
 print(json.dumps(packed))
 `;
-const LIGHTS = python('import json; from ledlab.state import LIGHTS; print(json.dumps(list(LIGHTS.items())))');
+const LIGHTS = python('import json; from orchestratorgb.engine.state import LIGHTS; print(json.dumps(list(LIGHTS.items())))');
 const STRANGERS = ['cooler', 'widget-7', 'fan-99', 'ram-9', 'gpu-1', 'monitor', 'deck-dial', 'case strip', 'ключ', ''];
 
 // Every try's input first, so that one python3 run packs them all; then the same
