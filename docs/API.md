@@ -129,10 +129,10 @@ end, or at 50 for a press) leaves a fan's own setting as it is.
 The left dial controls the same `brightness_percent` as `/v1/controls` and resets
 to 100%, except while Time Warp is on (the deck's page, below): then it turns the
 held fans' blades and the main brightness is full, while `brightness_percent` keeps
-what was set and applies again once Time Warp is off. The main brightness dims the fans, keyboard,
-mouse, mousepad, headset stand, deck keys and LCD background. Dial rings and gauge text stay legible, and the
-case strip, the RAM and the board do not follow it. Use per-device
-`brightness_percent` for those lights or to dim one main output further.
+what was set and applies again once Time Warp is off. The main brightness dims the fans, the RAM, keyboard,
+mouse, mousepad, headset stand, deck keys and LCD background: at 0 each of them is dark. Dial rings and gauge
+text stay legible, and the case strip and the board do not follow it. Use per-device
+`brightness_percent` for those two lights or to dim one main output further.
 
 `GET /v1/scenes` lists scene names. Scene selection preserves explicit per-device
 lighting overrides; send `{"mode":"scene"}` to release an override.

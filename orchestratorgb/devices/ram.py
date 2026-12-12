@@ -31,7 +31,14 @@ waits for its stop.
 While the deck's Time Warp page holds the fans in a colour, both sticks stand
 in that colour. It lies over the swaps as a tint
 (warp_match.py) that comes and goes with the fans; the swaps go on under it,
-so the sticks come back wherever the trade has got to."""
+so the sticks come back wherever the trade has got to.
+
+The main brightness (the deck's left dial, the API's `brightness_percent`)
+dims both sticks as it dims the fans. The worker sets only the colour of each
+light, so a dimmer stick is sent darker colours and at 0 every light is sent
+black. It takes the brightness the engine says every light is at
+(telemetry.playing), so the sticks are at full while Time Warp is on, as the
+fans are (RamOutput)."""
 import ctypes
 import glob
 import json
@@ -404,8 +411,9 @@ def fade_to(client, grid, target, secs, stop):
 
 def dwell(client, grid, secs, stop, pair):
     """Idle, repainting ~1/s so anything a stray writer did gets undone, and
-    every tick while Time Warp's colour comes or goes over the sticks; cut
-    short when the standing pair changes (theme switched)."""
+    every tick while Time Warp's colour comes or goes over the sticks or the
+    main brightness moves; cut short when the standing pair changes (theme
+    switched)."""
     end = time.monotonic() + secs
     last = 0.0
     while not stop and time.monotonic() < end and client.pair() == pair:
@@ -446,30 +454,41 @@ class RamOutput:
     def __init__(self, client, state, telemetry):
         self.client, self.state, self.telemetry = client, state, telemetry
         self.tint = warp_match.Tint()       # Time Warp's colour over the sticks
-        self.painted = None                 # the tint as last painted: (its colour, its share)
+        self.level = 1.0                    # the main brightness both sticks are painted at, 0 to 1 (tinted)
+        self.painted = None                 # what was last painted: (the tint's colour, its share, the main brightness)
 
     def pair(self):
         return standing_pair(self.state.view()['scene'])
 
-    def _tint(self):
-        """The tint to paint now: (the time it is painted for, what is painted of it)."""
+    def _now(self):
+        """What to paint now: (the time the tint is painted for, (the tint's colour, its
+        share, the main brightness)), all from one look at what the engine says it plays
+        (telemetry.playing). The main brightness is the one every light is at there: what
+        the left dial or the API set, and full while Time Warp is on. So the sticks dim
+        with the fans. Before the engine's first frame it is the one the settings hold."""
+        playing = self.telemetry.playing
         now = time.monotonic()
-        self.tint.see(self.telemetry.playing, now)
+        self.tint.see(playing, now)
         now += TINT_AHEAD
-        return now, self.tint.at(now)
+        level = self.state.view()['brightness_percent'] / 100 if playing is None else playing[2]
+        return now, (*self.tint.at(now), level)
 
     def due(self):
-        """Whether the tint has moved since the last paint: while it comes or
-        goes, the worker paints every tick."""
-        return self._tint()[1] != self.painted
+        """Whether the tint or the main brightness has moved since the last paint:
+        while the tint comes or goes, or the dial turns, the worker paints every tick."""
+        return self._now()[1] != self.painted
 
     def tinted(self, grid):
-        """Both sticks' colours with Time Warp's colour over them, at one moment for both."""
-        now, self.painted = self._tint()
+        """Both sticks' colours with Time Warp's colour over them, at one moment for
+        both; that moment's main brightness is kept for both as well (update_leds)."""
+        now, self.painted = self._now()
+        self.level = self.painted[2]
         return [self.tint.over(row, now) for row in grid]
 
     def update_leds(self, dev, colors):
         colors = self.state.colors(f'ram-{dev}', colors)
+        if self.level != 1.0:           # the main brightness, over whatever is set for the stick itself
+            colors = [tuple(part * self.level for part in color) for color in colors]
         self.client.update_leds(dev, colors)
         self.telemetry.output(f'ram-{dev}', True, colors)
 

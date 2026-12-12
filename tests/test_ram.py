@@ -7,6 +7,8 @@ a stranger's PC. What holds (its own checks, before anything is opened):
 - with the config naming the sticks, the worker runs from its start to its stop over a
   made-up bus: after a cold start and after a warm one, with one stick moved and one not,
   through a bus that fails, and with nothing there (WorkerTests);
+- the sticks follow the main brightness: sent darker colours as it goes down, black at
+  nothing, a turn of the dial painted at the worker's next tick (BrightnessTests);
 - every write, the move at 0x77 among them, goes to the config's two places or to 0x77 and
   nowhere else (PlacesTests);
 - what the config may say of the sticks (PartTests), what is read of the kernel
@@ -670,6 +672,106 @@ class WorkerTests(MadeUpPC):
         bus, said = self.worked(lambda: [], seconds=12)
         self.assertEqual(said[0], 'i2c error (no ENE controllers found (neither mapped nor parked)) — retrying in 5s')
         self.assertEqual(bus.writes(), [])
+
+
+def playing(level):
+    """What the engine says it plays (telemetry.playing) with every light at the brightness
+    `level`: the theme, when it was chosen, that brightness, Time Warp's choice, the blades'
+    way, the picture the fans are held on."""
+    return ('beads', 0.0, level, None, 0, None)
+
+
+GRID = [[(0, 168, 255)] * ram.RAM_LEDS_PER, [(38, 56, 255)] * ram.RAM_LEDS_PER]     # the two sticks, each in one colour
+BLACK = [[(0, 0, 0)] * ram.RAM_LEDS_PER] * 2
+
+
+class BrightnessTests(MadeUpPC):
+    """The main brightness on the sticks: they are sent their colours dimmed by the brightness
+    the engine says every light is at, black at nothing, over whatever is set for a stick
+    itself, and a turn of the dial is painted at the worker's next tick, while the sticks
+    trade as well."""
+
+    def lit(self):
+        """(a RamOutput over two moved sticks on a made-up bus, the bus, the state and the
+        telemetry it reads)."""
+        self.config()
+        bus, state, telemetry = Bus(moved()), State(None), Telemetry()
+        self.enterContext(self.on(bus))
+        out = ram.RamOutput(ram.ENEDirect(), state, telemetry)
+        self.addCleanup(out.close)
+        return out, bus, state, telemetry
+
+    @staticmethod
+    def shown(bus):
+        """The two sticks' lights as their registers hold them."""
+        return [stick.lights() for stick in bus.things]
+
+    def test_the_sticks_are_dimmed_by_the_brightness_the_engine_says_it_plays(self):
+        out, bus, state, telemetry = self.lit()
+        telemetry.playing = playing(1.0)
+        ram.paint(out, GRID)
+        self.assertEqual(self.shown(bus), GRID)
+        self.assertFalse(out.due(), 'standing: nothing to paint')
+        telemetry.playing = playing(0.5)
+        self.assertTrue(out.due(), 'a turn of the dial is painted at the next tick')
+        ram.paint(out, GRID)
+        half = [[(0, 84, 127)] * ram.RAM_LEDS_PER, [(19, 28, 127)] * ram.RAM_LEDS_PER]
+        self.assertEqual(self.shown(bus), half)
+        self.assertFalse(out.due())
+        self.assertEqual([telemetry.outputs()[f'ram-{dev}']['rendered_colors'] for dev in (0, 1)],
+                         [[list(light) for light in stick] for stick in half], 'and reported as they are sent')
+
+    def test_at_nothing_every_light_is_black_and_full_brings_them_back(self):
+        out, bus, state, telemetry = self.lit()
+        telemetry.playing = playing(0.0)
+        ram.paint(out, GRID)
+        self.assertEqual(self.shown(bus), BLACK)
+        telemetry.playing = playing(1.0)
+        self.assertTrue(out.due())
+        ram.paint(out, GRID)
+        self.assertEqual(self.shown(bus), GRID)
+
+    def test_before_the_engines_first_frame_the_settings_own_brightness_holds(self):
+        out, bus, state, telemetry = self.lit()
+        self.assertIsNone(telemetry.playing)
+        state.controls({'brightness_percent': 0})
+        ram.paint(out, GRID)
+        self.assertEqual(self.shown(bus), BLACK, 'a start at nothing lights no stick for a moment')
+
+    def test_a_stick_set_through_the_api_is_dimmed_over_its_own_setting(self):
+        out, bus, state, telemetry = self.lit()
+        state.lighting({'ram-0': {'mode': 'solid', 'color': [200, 200, 40]},
+                        'ram-1': {'mode': 'scene', 'brightness_percent': 50}})
+        telemetry.playing = playing(0.5)
+        ram.paint(out, GRID)
+        self.assertEqual(self.shown(bus), [[(100, 100, 20)] * ram.RAM_LEDS_PER, [(9, 14, 63)] * ram.RAM_LEDS_PER])
+
+    def worked(self, levels, looks, seconds=20):
+        """The worker from its start to its stop over two moved sticks, the engine saying it
+        plays every light at full and then as `levels` has it: ((seconds after the start, the
+        brightness from then on), ...). What the sticks' lights held at each moment of `looks`."""
+        self.config()
+        bus, state, telemetry, seen = Bus(moved()), State(None), Telemetry(), []
+        telemetry.playing = playing(1.0)
+        for after, level in levels:
+            bus.clock.at.append((bus.clock.now + after, lambda level=level: setattr(telemetry, 'playing', playing(level))))
+        for after in looks:
+            bus.clock.at.append((bus.clock.now + after, lambda: seen.append(self.shown(bus))))
+        with self.on(bus), WATCH.watching() as touched, contextlib.redirect_stdout(io.StringIO()):
+            ram.run(Stop(bus.clock, seconds), state, telemetry)
+        self.assertEqual(touched, [])
+        return seen
+
+    def test_the_worker_follows_the_dial_within_a_quarter_of_a_second_while_the_sticks_trade(self):
+        looks = (4.75, 5.25, 10.25, 15.25)
+        full = self.worked((), looks)               # the same dice and the same clock: the same trades
+        turned = self.worked(((5.0, 0.5), (10.0, 0.0), (15.0, 1.0)), looks)
+        self.assertEqual(len(full), len(looks))
+        self.assertNotIn(BLACK, full)
+        self.assertEqual(turned[0], full[0], 'at full, as ever')
+        self.assertEqual(turned[1], [[tuple(part // 2 for part in light) for light in stick] for stick in full[1]])
+        self.assertEqual(turned[2], BLACK)
+        self.assertEqual(turned[3], full[3], 'and back where the trade has got to')
 
 
 class PlacesTests(MadeUpPC):

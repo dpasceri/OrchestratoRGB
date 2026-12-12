@@ -213,15 +213,16 @@ steps = [
   { expect = "solid", light = "mousepad", color = [32, 80, 160], within_s = 2, fail = "the mouse pad was not dimmed to 80 %: {saw}" },
   { expect = "solid", light = "headset-stand", color = [160, 32, 80], within_s = 2, fail = "the headset stand was not dimmed to 80 %: {saw}" },
   { expect = "solid", light = "deck-keys", color = [160, 80, 32], within_s = 2, fail = "the deck's keys were not dimmed to 80 %: {saw}" },
+  { expect = "solid", light = "ram-0", color = [160, 160, 32], within_s = 2, fail = "the RAM was not dimmed to 80 %: {saw}" },
   { expect = "solid", light = "deck-rings", color = [100, 40, 200], within_s = 1, fail = "the knobs' rings were dimmed (they never are, so the knobs stay easy to find): {saw}" },
   { expect = "solid", light = "case-strip", color = [40, 200, 100], within_s = 1, fail = "the case strip followed the main brightness (it keeps its own): {saw}" },
-  { expect = "solid", light = "ram-0", color = [200, 200, 40], within_s = 1, fail = "the RAM followed the main brightness (it keeps its own): {saw}" },
   { expect = "solid", light = "board", color = [40, 40, 200], within_s = 1, fail = "the board's lights followed the main brightness: {saw}" },
   { expect = "deck", dials = { left = "80 %" }, within_s = 2, fail = "the drawn deck's left knob does not say 80 %: {saw}" },
   { do = "push", dial = "left", says = "press the left knob" },
   { expect = "state", path = "brightness_percent", equals = 100, within_s = 2, fail = "a press of the left knob left the brightness at {saw}, not 100" },
   { expect = "solid", light = "fan-1", color = [250, 125, 50], within_s = 2 },
   { expect = "solid", light = "keyboard", color = [200, 100, 40], within_s = 2 },
+  { expect = "solid", light = "ram-0", color = [200, 200, 40], within_s = 2, fail = "the RAM did not come back to full with the press: {saw}" },
 ]
 
 [[feature]]

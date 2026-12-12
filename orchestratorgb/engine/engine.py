@@ -1486,7 +1486,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
             # on the theme's picture (nothing at all while nothing is chosen), under
             # what the owner set for a fan through the API
             still = hold.apply(frame, page.choice, now, own_fans, switch is not None, page.setting)
-            # for the beat to the slaves, and the RAM's and the board's tint: what is played, whole
+            # for the beat to the slaves, the RAM's brightness, and the RAM's and the board's tint: what is played, whole
             # and of one frame; the blades' way as the held fans are asked it (fanhold.Hold spaces
             # the dial's places), so a slave's fans turn with these; last, when the fans are held
             # on the theme's picture, the frame it was taken on

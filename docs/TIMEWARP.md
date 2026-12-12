@@ -123,7 +123,8 @@ These lights are not in Time Warp, so their light may move, and it moves with th
 - the RAM's swaps go on under the colour, unseen, so the sticks come back wherever the
   trade has got to;
 - the brightness set for one of them through the API stays, and one set to a colour of
-  its own there is left alone, as a fan is.
+  its own there is left alone, as a fan is. The RAM follows the main brightness too,
+  which is full while Time Warp is on (below).
 
 They stand in the colour at full numbers, and a fan in Time Warp looks about a fifth as bright as
 a normal one (the limits, below), so the RAM and the board look brighter than the
@@ -209,8 +210,8 @@ about the blades' speed, the word in the middle is the speed (or STILL), and und
 TIME WARP stands the way. The dial's light ring is the themes' and is unchanged.
 
 Every light is at full brightness while Time Warp is on. The held fans already get all
-there is (the make-up), so the knob would only dim the keyboard, the mouse, the pad,
-the headset stand and the deck's own keys and screen; the case strip, the RAM and the
+there is (the make-up), so the knob would only dim the RAM, the keyboard, the mouse, the
+pad, the headset stand and the deck's own keys and screen; the case strip and the
 board never follow it. The brightness the app saves is not touched: when Time Warp goes off the
 lights stay at full while the fans rest, then come back to it as the fans fade back to
 the theme (`Warp.brightness`), and the dial is the brightness again. So an app restart

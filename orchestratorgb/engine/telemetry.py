@@ -31,7 +31,8 @@ class Telemetry:
         self.hub_latency = HubLatency()     # engine sends + the hub's answers (sync_probe.py)
         # What the engine is playing, set whole once a frame: (the theme, the stopwatch time it
         # was chosen at, the brightness the lights are at, Time Warp's choice, the blades' way).
-        # The beat to the slaves reads it (leading.py); None until the engine's first frame.
+        # The beat to the slaves reads it (leading.py), and the RAM's worker takes its brightness
+        # from it (ram.py); None until the engine's first frame.
         self.playing = None
         self.data = {'hub': {}, 'psu': {}, 'sensors': [], 'outputs': {},
                      'link_sensors': {}, 'engine': {}, 'fan_control': {}, 'hub_frames': {}}

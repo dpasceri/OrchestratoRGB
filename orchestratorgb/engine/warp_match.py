@@ -32,7 +32,8 @@ Each worker keeps a Tint of its own and shows it what the engine says it plays
 threads but that one value. How bright the colour stands is each light's own
 business: the brightness set for it through the API stays as it is, and a
 light the owner set some other way through the API is left alone
-(ram.RamOutput, case_strip.board_wanted).
+(ram.RamOutput, case_strip.board_wanted). The RAM follows the main brightness
+as well, which is full for as long as Time Warp is on.
 """
 from . import fanhold, timewarp
 from ..themes.looks import smoothstep
