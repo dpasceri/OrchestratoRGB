@@ -248,7 +248,8 @@ order; each step needs only the ones before it.
    restarted, and the person says the part is lit.
 10. **Its drawing, and its place on the 3D page**, by "A drawing of a part",
     below: drawn from its maker's manual, published dimensions and photos,
-    stood where the person says it stands (their PC's build), and the
+    seen by itself in pictures before it goes on the live page, stood where
+    the person says it stands (their PC's build), and the
     picture checked by the person against their desk. Where they have not
     decided where it stands, the drawing is made all the same (it needs only
     the maker's papers and pictures), and its place and their check of the
@@ -459,18 +460,22 @@ checks, as a file of its own, so the next person with that part has it too
    `orchestratorgb/page/case-mouse.js` are the pattern;
    `orchestratorgb/page/case-7000d.js` says how each of its pictures' cameras
    was worked out.
-3. **Fresh eyes check it.** Render the drawing from each picture's camera,
-   and hand a second agent the maker's pictures and those renders and nothing
-   else: no code, no top comment, no notes of yours. It lists every
-   difference it sees (outline, seams, ports, marks, where the lights sit,
-   the finish). Mend, render again and hand it the new renders, until all it
-   lists are the estimates the top names. No tool of the project renders one
-   drawing from a camera of your choosing: build it headless under node with
-   the bundled three.js, as its test does, and project its points through a
-   camera placed as the picture's was (`edges` in `tests/test_case_desk.mjs`
-   projects points so), or draw it on a page of your own in the picture
-   tools' Chromium (below). Those scripts and pictures stay outside the
-   checkout.
+3. **See it by itself, before the live page.** The 3D page is live wherever
+   it is shown, so a new drawing is first seen alone: its file drawn into
+   pictures by itself, from the front, the side, the top and at an angle, and
+   from each maker's picture's camera. Look at them as a person would and
+   mend what is off. Then **fresh eyes**: hand a second agent the maker's
+   pictures and those renders and nothing else (no code, no top comment, no
+   notes of yours). It lists every difference it sees (outline, seams, ports,
+   marks, where the lights sit, the finish). Mend, render again and hand it
+   the new renders, until all it lists are the estimates the top names. The
+   project has no command yet that draws one part's file by itself: the first
+   agent that needs one makes it, in `tools/`, with a short test, the way the
+   picture tools draw (`tools/verify/page_shot.mjs`: the Chromium of the PC's
+   own folder, on the display card, looking out for the screen saver), so the
+   next part has it. The pictures stay outside the checkout. How a drawing is
+   built headless and its points put through a camera: `edges` in
+   `tests/test_case_desk.mjs`.
 4. **Its lights**, where the app lights the part. Which light is which is
    the person's word on test frames (rule 2, at the top of this page), and
    the driver's top says the order they saw. The drawing shows every light
