@@ -120,6 +120,7 @@ shader files beside it: a theme's is in its theme's folder,
 from ...engine import Scene                       # a theme's scene: from ....screensaver.engine import Scene
 
 class Mine(Scene):
+    KEEP_BLACK = False                            # True leaves exact black out of the final dither
     BLOOM = 0.3                                   # shared glow added on top; 0 = none
     BLOOM_WEIGHTS = (0.2, 0.5, 1, 1, 0.8, 0.5)    # tight halo ... wide veil (each twice as wide)
 

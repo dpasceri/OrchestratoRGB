@@ -80,8 +80,8 @@ def _clips():
             ('cloud-narrow', CLOUD_PICTURES, 'cloud', 0.30, 0.62, 3.0, 1, (0.111, 0.905), 1),
             ('cloud-wide', CLOUD_PICTURES, 'cloud', 0.42, 0.72, 11.0, 1, (0.111, 0.937), 1),
             ('veil', VEIL_PICTURES, 'veil', 0.67, 0.28, 5.0, 2, (0.0, 1.0), 1),
-            ('wisps-a', WISP_PICTURES, 'wisps', 0.50, 0.30, 7.0, 3, (-0.55, 0.20), 1),
-            ('wisps-b', WISP_PICTURES, 'wisps', 0.55, 0.26, 41.0, 3, (-0.35, 0.40), 1),
+            ('wisps-a', WISP_PICTURES, 'wisps', 0.50, 0.27, 7.0, 3, (-0.55, 0.20), 1),
+            ('wisps-b', WISP_PICTURES, 'wisps', 0.55, 0.24, 41.0, 3, (-0.35, 0.40), 1),
             ('meteor-to-rear', METEOR_PICTURES, 'meteor', 0.0, 0.0, 1.0, 1, None, 1),
             ('meteor-to-front', METEOR_PICTURES, 'meteor', 0.0, 0.0, 2.0, 1, None, -1),
             ('dawn', DAWN_PICTURES, 'dawn', 0.0, 0.0, 0.0, 1, None, 1)):

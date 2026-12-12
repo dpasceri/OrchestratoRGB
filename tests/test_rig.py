@@ -511,14 +511,14 @@ def write(path, text, later=0):
         os.utime(path, ns=(held.st_atime_ns, held.st_mtime_ns + int(later * 1e9)))
 
 
-def run_on_trial(folder, theme, made, seconds=2.0, then=(), screen=None):
+def run_on_trial(folder, theme, made, seconds=2.0, then=(), screen=None, parts=None, fps=36):
     """engine.run() on a made-up clock with only the fans present (and the deck, when `screen`
     is given: each frame of its screen is handed to it, as the deck's own thread takes them),
     the state and the trial's file in `folder`, and `theme` chosen and on trial. Its new look
     is `made` (rig.scene_class patched to it), or the real one when `made` is None. `then`:
     (s, call(state)) done as the clock passes s. timewarp.Link and the screen rest are faked
     (AGENTS.md), no device is opened. Returns what the fans were sent ((s, every light's
-    bytes)), what the engine said, and the trial's file afterwards."""
+    bytes)), each case picture, what the engine said, and the trial's file afterwards."""
     from orchestratorgb.engine import engine
     from orchestratorgb.engine.state import State
     clock, fans = [1000.0], []
@@ -549,7 +549,8 @@ def run_on_trial(folder, theme, made, seconds=2.0, then=(), screen=None):
         def close(self, restore):
             pass
 
-    state = State(folder / 'settings.json')
+    case = []
+    state = State(folder / 'settings.json', parts=parts)
     state.controls({'scene': theme})
     rig.write_trial(folder / rig.TRIAL_FILE, [theme])
     later = sorted(then, key=lambda event: event[0])
@@ -559,12 +560,13 @@ def run_on_trial(folder, theme, made, seconds=2.0, then=(), screen=None):
             return clock[0] - 1000.0 >= seconds
 
         def wait(self, delay):
+            case.append((clock[0] - 1000.0, telemetry.case_lights))
             clock[0] += delay
             while later and clock[0] - 1000.0 >= later[0][0]:
                 later.pop(0)[1](state)
             return False
 
-    telemetry = unittest.mock.Mock()
+    telemetry = unittest.mock.Mock(case_lights=None)
     telemetry.hub_frames.side_effect = lambda: 90
     fake_time = types.SimpleNamespace(monotonic=lambda: clock[0], perf_counter=lambda: clock[0], time=lambda: clock[0],
                                       sleep=lambda s: None)
@@ -580,8 +582,8 @@ def run_on_trial(folder, theme, made, seconds=2.0, then=(), screen=None):
         if made is not None:
             faked.enter_context(unittest.mock.patch.object(rig, 'scene_class', lambda name: made if name == theme else None))
         said = faked.enter_context(contextlib.redirect_stdout(io.StringIO()))
-        engine.run(state, telemetry, Stop(), fps=36, show=show)
-    return types.SimpleNamespace(fans=fans, said=said.getvalue(), trial=rig.read_trial(folder / rig.TRIAL_FILE))
+        engine.run(state, telemetry, Stop(), fps=fps, show=show)
+    return types.SimpleNamespace(fans=fans, case=case, said=said.getvalue(), trial=rig.read_trial(folder / rig.TRIAL_FILE))
 
 
 class GuardTests(unittest.TestCase):
@@ -717,6 +719,58 @@ class TrialRunTests(unittest.TestCase):
         self.assertEqual(run.trial['new'], [])
         self.assertIn('broke while fading out', run.trial['failed'].get('beads', ''))
         self.assertEqual(run.said.count('its new look failed'), 1)
+
+    def test_case_moves_while_leaving_and_falls_on_the_last_hook(self):
+        class Late(Lit):
+            def render_case(self, show):
+                return [(show % 200., 20, 30)] * 64, [[LIT] * 5] * 2, [LIT] * 3
+
+            def render_deck(self, frame, t, dt):
+                if t > 1.5:
+                    raise RuntimeError('deck failed during the fade')
+                super().render_deck(frame, t, dt)
+
+        run = run_on_trial(self.folder, 'beads', Late, then=[(1., lambda s: s.controls({'scene': 'ember'}))])
+        self.assertIn('deck failed during the fade', run.trial['failed']['beads'])
+        self.assertTrue(all(pic is None for t, pic in run.case if t > 1.5))
+        fading = [pic for t, pic in run.case if 1. < t < 1.5]
+        self.assertLess(fading[-1].weight, fading[0].weight)
+        self.assertGreater(fading[-1].strip[0][0], next(pic.strip[0][0] for t, pic in run.case if .9 < t < 1.))
+
+    def test_case_without_fast_lights_still_gets_the_worker_rate(self):
+        from orchestratorgb.engine import engine
+
+        frames_drawn, samples = [], []
+
+        class Drops(Lit):
+            def render(self, frame, t, dt):
+                frames_drawn.append(t)
+                super().render(frame, t, dt)
+
+            def render_case(self, show):
+                samples.append(show)
+                return [LIT] * 64, [[LIT] * 5] * 2, [LIT] * 3
+
+        def frames(made, fps=None):
+            run = run_on_trial(self.folder, 'beads', made, seconds=1., parts=['it8297-strip'], fps=fps)
+            return len(run.case)
+
+        self.assertEqual(frames(Lit), engine.IDLE_FPS)
+        self.assertEqual(frames(Drops), 16)
+        self.assertEqual(samples, [6000. + i / 16 for i in range(16)])
+        self.assertEqual(len(frames_drawn), engine.IDLE_FPS)
+        self.assertEqual(frames(Drops, 8), 8)
+
+        class Broken(Drops):
+            def render_case(self, show):
+                if show > 6000.:
+                    raise ValueError('between frames')
+                return super().render_case(show)
+
+        run = run_on_trial(self.folder, 'beads', Broken, seconds=1., parts=['it8297-strip'], fps=None)
+        self.assertIn('between frames', run.trial['failed']['beads'])
+        self.assertIsNotNone(run.case[0][1])
+        self.assertTrue(all(pic is None for t, pic in run.case if t > 0.))
 
     def test_a_look_whose_file_does_not_load_is_written_down_and_the_command_says_so(self):
         code = self.folder / 'code'

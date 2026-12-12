@@ -185,6 +185,16 @@ class Board:
         return [tuple(int(c * level(programme, max(0.0, now - since))) for c in programme[1])
                 for programme, since in zip(self.sent, self.since)]
 
+    def trial(self, now, programmes, delays=TOGETHER):
+        """A trial entering or leaving, or an override over it. Do not let
+        a staggered fade send the old colour seconds after the change.
+        A fade is applied one section at a time and show replaces all three.
+        Leave a steady packet group to finish its one shared apply."""
+        if self.queue and programmes != self.sent and any(p[0] == 'fade' for _, _, p, _ in self.queue):
+            self.queue.clear()
+            self.next_show = now
+        self.show(now, programmes, delays)
+
     def show(self, now, programmes, delays=TOGETHER):
         """Queue what differs from what the chip has. Steady colours go
         section by section, the last bringing one apply for all that changed.

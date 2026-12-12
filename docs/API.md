@@ -182,6 +182,20 @@ a start another press does not stop it.
 With a `deck-keys` override the bottom row shows that color instead (the Time Warp
 page still shows its pictures).
 
+The descriptions of `beads` below are for the kept look unless marked as a trial.
+In the trial, the lower fans mirror the side column. Paired drops merge on the
+keyboard and on the towers. Light spreads from each impact along the pad and
+back up the wall. The mouse catches the second beat, the stand the first.
+The keys and dial rings carry the same rain, with a light under the finger
+as each dial turns. The strip and sticks catch the drops and the board runs
+a swell down its three sections every 3.6 seconds.
+
+The Ember descriptions below cover the kept look. In the trial, a seam opens
+through the keys and a spark lifts over the back log into the glow on the wall.
+Both rings breathe with the coals under the deck keys. The wheel and the short
+end of the pad pick up stray sparks. Two glowing edges move around the stand.
+All four logos share the same timing, described below.
+
 On the fans: `ember`'s fire has an edge, the
 columns burning gold to orange below it and staying banked above, with tongues
 that leap into the top fans; each bellows breath crosses the coal bed from
@@ -243,16 +257,20 @@ Corsair logos on the desk, the middle of the keyboard's bar, the mouse's palm, t
 mousepad's hub and the headset stand's post, are one voice: the same colour at the
 same moment on all four, taken from the theme's own moments. In `ember` they rest
 as one orange coal, swell toward gold a little
-ahead of each breath of the fire, and climb to white-hot in the two seconds
+ahead of each breath of the fire, and climb to white-hot in the 2.4 seconds
 before a roar, while the room is still red, holding it until the roar has
 crossed the desk. In `beads` they are the side column's bead: as it gathers they
 turn to its teal or pink and swell, they are brightest as it lands in the pool,
 and they keep its colour until the next one gathers; while the heavy drop hangs
 they fill as the rest of the room dims, and ring with its shock. In `firefly`
-they are one firefly in four places that keeps the beat: they flash together on
-this PC's grove's beat while the swarm is still scattered, with each grove while
-the two answer each other, and in the trains at the peak, with a glow-worm's
-glow between flashes; a shooting star over this PC glints on all four.
+they show moonlight between flashes. They brighten with this PC's grove while
+the swarm is scattered, with each grove while the two answer each other, and
+in trains at the peak. A shooting star over this PC glints on all four.
+In this trial the other mouse lights carry a firefly from the back to the
+wheel. Two insects glow on the near rim of the stand. The mousepad edge
+reflects the sky slowly. The dial rings have arcs of sky with a firefly
+that follows a turn, and a press draws an answer from the keys and fans.
+The other Firefly descriptions here are for the kept look.
 The light rings round the deck's two knobs follow the theme as well, and play
 along when a knob is turned: a light rides round under the finger, with a tail
 behind it the faster it turns, and a press sets off a flash. In `ember` the

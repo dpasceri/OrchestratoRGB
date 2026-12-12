@@ -1406,7 +1406,10 @@ it while this project's own app is the one that holds it;
   user's name in it, a token, a picture that carries notes of its own.
   `tests/test_sweep.py` runs it at every check. What no machine can tell is
   a person's to read: a serial number, a name, a place. No password or key
-  is in the tracked files.
+  is in the tracked files. A file git keeps out of every archive of the tree
+  (marked `export-ignore`) is read for a token alone: it is in no release
+  made as an archive, though a push or a clone carries it
+  (`tools/verify/released.py`).
 - **A public repository starts from a clean history.** Every commit carries
   the address of whoever made it, and a repository's history holds what was
   since taken out of its files. `python3 tools/clean_start.py` makes a new

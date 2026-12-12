@@ -13,7 +13,10 @@ In order, cheapest first:
 3. The project's rules on the added lines (rules.py), every path, command and test a
    changed doc names (docclaims.py), and the checklist items the change fires
    (checklist.py): an item with a command is run, the others are questions for
-   whoever commits. A module that is not there yet is skipped, saying so.
+   whoever commits. A module that is not there yet is skipped, saying so. A changed
+   file git keeps out of a release (released.py) is passed over by all three, but for
+   what must never be in git at all (a name like a key's or the PIN's, a private key
+   block), and the summary says how many were.
 4. The whole test suite, every time: each tests/test_*.py in a Python of its own
    and each tests/test_*.mjs under node --test, many at once, every one in the
    sandbox (tools/verify/sandbox: a PC of its own, so no test touches the real one).
@@ -180,6 +183,23 @@ def load(name):
     if not (HERE / f'{name}.py').is_file():
         return None
     return importlib.import_module(name)
+
+
+def passed_over(root, change, out):
+    """The changed files git keeps out of a release (released.py), which the docs' claims
+    pass over and the rules and the checklist read for a key alone: said in the summary, so
+    that no check is quiet about what it did not judge."""
+    module = load('checklist')
+    paths = sorted(set(present(change)) | set(change['deleted']))
+    if module is None or not paths:
+        return []
+    passed = sorted(module.kept_out(root, paths))           # never one named like a key's: that name stops the change
+    if passed:
+        shown = ', '.join(passed[:3]) + (' ...' if len(passed) > 3 else '')
+        out['notes'].append(f'{len(passed)} changed file(s) are kept out of a release by git (export-ignore): they were '
+                            f"read for a key alone, and the docs' claims passed them over ({shown}). A push or a clone "
+                            'still carries them')
+    return passed
 
 
 def run_rules(root, change, out):
@@ -802,6 +822,7 @@ def check(root, args, judge):
     change = changes(root)
     result['changes'] = change
     result['parse'] = parse_all(root, present(change), jobs)
+    result['passed_over'] = passed_over(root, change, result)
     result['rules'] = run_rules(root, change, result)
     result['docclaims'] = run_docclaims(root, change, result)
     runs, questions = run_checklist(root, result)

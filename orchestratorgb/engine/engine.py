@@ -31,7 +31,7 @@ get RING_HZ: every ring pixel is a feature write the deck needs 3 ms apart
 rings each), mouse, pad, stand and towers run on latest-frame-wins output threads, so
 a slow device never holds the fan loop back.
 """
-from collections import deque
+from collections import deque, namedtuple
 from functools import partial, partialmethod
 from itertools import chain
 import math
@@ -473,6 +473,39 @@ def _clear(frame):
     frame.clear()
 
 
+class CaseLights(namedtuple('CaseLights', 'strip ram board weight theme', defaults=(None,))):
+    """The latest trial colours under the workers' own overrides. Take a
+    copy while still in the guard. No worker calls into a theme."""
+    __slots__ = ()
+
+    @classmethod
+    def picture(cls, rows):
+        strip, (near, far), board = rows
+
+        def checked(row, count):
+            if not lights_sound(row, count):
+                raise ValueError(f'bad case light: {_unsound(row, count)}')
+            return tuple(clamp_colors(row, 1.))
+
+        return cls(checked(strip, 64), (checked(near, 5), checked(far, 5)), checked(board, 3), 1.)
+
+    def between(self, before, age):
+        """Two trials paint their own cases. Crossfade the moving lights
+        as the fans turn. The board takes one programme, never a stream
+        of intermediate colours that would keep restarting the chip."""
+        if age >= FADE_S:
+            return self
+        mix = self._replace(weight=smoothstep(age / FADE_S))
+        return self._replace(strip=tuple(mix.over(before.strip, self.strip)),
+                             ram=tuple(tuple(mix.over(a, b)) for a, b in zip(before.ram, self.ram)))
+
+    def over(self, base, colours):
+        if self.weight == 1.:
+            return list(colours)
+        return [tuple(a + self.weight * (b - a) for a, b in zip(old, new))
+                for old, new in zip(base, colours)]
+
+
 class Guarded:
     """A theme's new look on trial (rig.py), with the kept theme behind it. It
     is a scene like any other to the engine. The first time anything of the new one
@@ -497,6 +530,7 @@ class Guarded:
 
     def _take(self, scene, new=False):
         self.scene, self._hooks = scene, desk_hooks(scene)
+        self.case_lights = None
         self._wash = (getattr(scene, 'palette', palette), new)     # one tuple: the deck's thread reads it whole
 
     def _fall(self, error):
@@ -537,6 +571,9 @@ class Guarded:
                 if self._later is not None:
                     raise self._later
                 self.scene.render(frame, t, dt)
+                case = getattr(self.scene, 'render_case', None)
+                if case is not None:
+                    self.case_lights = CaseLights.picture(case(frame.show))._replace(theme=self._name)
                 if not lights_sound(frame.buf, STRAND_LEN):
                     raise ValueError(f'its fans drew {_unsound(frame.buf, STRAND_LEN)}')
                 if not _warp_sound(frame.warp):
@@ -546,6 +583,16 @@ class Guarded:
                 self._fall(error)
                 _clear(frame)
         self.scene.render(frame, t, dt)
+
+    def case_between(self, show, share):
+        """A PC with no fast lights can still have a strip or sticks.
+        Draw only those in the gaps between its four frames a second."""
+        try:
+            self.case_lights = CaseLights.picture(self.scene.render_case(show))._replace(theme=self._name)
+            return self.case_lights._replace(weight=smoothstep(share))
+        except Exception as error:
+            self._fall(error)
+            return None
 
     def _desk(self, name, frame, t, dt, *args):
         if self.failed is None:
@@ -1428,6 +1475,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     # keeper of a PC's own hubs read it, each at a beat's pace), so there it goes round IDLE_FPS times a second and
     # no faster, unless a rate was asked for. Where one such light is lit, not a frame or a rate changes.
     lit = fans or deck or any(light in have for light in ('keyboard', 'mouse', 'headset-stand', 'mousepad', 'light-towers'))
+    case_only = not lit and fps is None and ('case-strip' in have or 'ram-0' in have)
     fps = frame_rate(fps) if fps is not None else PACED_FPS if fans else FPS if lit else IDLE_FPS
     period = 1.0 / fps
     ctl = controlsmod.Controls(state, telemetry)
@@ -1451,6 +1499,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     towers_here = 'light-towers' in have      # the towers are drawn only on a PC that has them
     tw = Peripheral("light-towers", lt100.LT100) if towers_here else NotHere()
     scene_name = scene = hooks = switch = scene_fresh = None
+    case_source, case_share = None, 0.
     # the themes shown in their new look, on trial beside the kept ones (rig.py)
     trial = rig.Trial(None if getattr(state, 'path', None) is None else state.path.parent / rig.TRIAL_FILE)
     frame = Frame()
@@ -1477,6 +1526,9 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
             if settings['scene'] != scene_name or fresh != scene_fresh:
                 if scene is not None:               # None at startup: no fade
                     switch = Switch(scene, hooks, now, switch)
+                    # On a second press during a fade, start from the blend
+                    # the workers have, not the last theme at full strength.
+                    switch.case_start = getattr(telemetry, 'case_lights', None) if switch.leaving else None
                 if settings['scene'] != scene_name:         # the same theme in its other look is no new theme to the slaves
                     scene_name, scene_since = settings['scene'], now
                 scene_fresh = fresh
@@ -1603,6 +1655,28 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
             render_deck(frame, t, dt)
             if switch is not None:
                 switch.light(frame, 'deck', t, dt, now)
+            # After the last guarded hook, so a faulty trial leaves no
+            # part of its picture on the workers. Fade both ways, including
+            # when the owner flips a look without changing the theme.
+            drawing = isinstance(scene, Guarded) and scene.case_lights is not None
+            if drawing or case_source is not None:
+                if drawing:
+                    case_source = scene
+                    case_share = min(1., case_share + dt / FADE_S) if switch else 1.
+                else:
+                    case_share = max(0., case_share - dt / FADE_S)
+                # Switch.fans keeps rendering the outgoing guard, even in
+                # a second switch. Take its latest picture or its failure.
+                picture = case_source.case_lights
+                if picture is None or not case_share:
+                    case_source, case_share, picture = None, 0., None
+                elif case_share < 1.:
+                    picture = picture._replace(weight=smoothstep(case_share))
+                if drawing and switch is not None:
+                    before = switch.old.case_lights if isinstance(switch.old, Guarded) else switch.case_start
+                    if isinstance(before, CaseLights):
+                        picture = picture.between(before, now - switch.t0)
+                telemetry.case_lights = picture
             controlsmod.paint_theme_keys(frame.deck_keys, scene_name, t)
             shortcuts.paint_shortcut_keys(frame.deck_keys, ctl.launchers)
             frame.deck_keys[:] = state.colors('deck-keys', frame.deck_keys, settings)
@@ -1641,6 +1715,24 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                 telemetry.engine(frames, late, fps, scene_name)
             frames += 1
             next_t += period
+            if case_only and case_source is not None:
+                # The viewer chooses its clock once per connection. Keep
+                # the frame stream at IDLE_FPS across changes of theme but
+                # feed the 8 and 10 Hz workers at 16 Hz during the trial.
+                for steps in (3, 2, 1):
+                    wait = next_t - steps * period / 4 - time.monotonic()
+                    if wait <= 0:
+                        continue
+                    if stop.wait(wait) or stop.is_set():
+                        break
+                    elapsed = time.monotonic() - now
+                    share = case_share + (elapsed if drawing else -elapsed) / FADE_S
+                    picture = case_source.case_between(frame.show + elapsed, share)
+                    if picture is not None and drawing and switch is not None and isinstance(before, CaseLights):
+                        picture = picture.between(before, now + elapsed - switch.t0)
+                    telemetry.case_lights = picture
+                    if picture is None:
+                        break
             delay = next_t - time.monotonic()
             if delay > 0:
                 stop.wait(delay)

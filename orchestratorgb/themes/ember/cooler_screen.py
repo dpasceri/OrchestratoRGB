@@ -62,10 +62,10 @@ CUT = follow.ROLL + follow.FADE / 2
 CATCH = CATCH_S + DELAY
 # how the breath drives the flock: its clock is look.drive, the pace the flue's arms turn
 # by, LAG s late as the cooler's ring holds the breath (look: the heart's lag on that
-# map): it runs 1 + PACE * 0.417 * look.breath seconds a second, from 0.7 of the show's pace
-# between two pushes of the bellows to 1.3 at the height of one (a wider swing makes the
+# map): it runs 1 + PACE * 0.417 * look.breath seconds a second, from 0.73 of the show's pace
+# between two pushes of the bellows to 1.27 at the height of one (a wider swing makes the
 # screen hold one picture for two ticks, or skip one, too often: the flock judders)
-PACE = 0.72
+PACE = 0.64
 LAG = 0.9
 # the most the easing toward the next performance may add to or take from the flock's pace, at
 # its height (a third of the stretch's middle): past it the flock would crawl or race, so a

@@ -103,5 +103,93 @@ class LookTests(unittest.TestCase):
         self.assertEqual(machine.faults, {})
 
 
+
+class RainTests(unittest.TestCase):
+    def test_towers_show_the_fall_and_the_echo_at_their_own_rate(self):
+        scene, frame = rb.Scene(), engine.Frame()
+        rows = []
+        for i in range(-180, 100):
+            frame.show = HEAVY_AT + i / 30
+            scene.render_towers(frame, 0., 0.)
+            row = sent(frame.towers)
+            self.assertEqual(len(row), 54)
+            self.assertGreaterEqual(min(map(max, row)), 27)
+            if rows:
+                self.assertLessEqual(step(row, rows[-1]), 20)
+            rows.append(row)
+        for base in (0, 27):
+            # The heavy drop visits the top first and ends in both feet.
+            times = [max(range(180), key=lambda i: sum(rows[i][base + j])) for j in (23, 13, 3)]
+            self.assertLess(times[0], times[1])
+            self.assertLess(times[1], times[2])
+            self.assertGreater(sum(rows[190][base]), sum(rows[140][base]))
+        self.assertNotEqual(rows[-1][:27], rows[-1][27:])
+
+    def test_case_picture_survives_a_swap_and_honours_overrides(self):
+        from orchestratorgb.devices import case_strip, ram
+        from orchestratorgb.engine.telemetry import Telemetry
+        tele, settings = Telemetry(), state.State(None)
+        output = ram.RamOutput(None, settings, tele)
+        base = [[(10, 20, 30)] * 5, [(40, 50, 60)] * 5]
+        first = engine.CaseLights.picture(rb.Scene.render_case(HEAVY_AT - 1.))
+        last = engine.CaseLights.picture(rb.Scene.render_case(HEAVY_AT + .32))
+        self.assertNotEqual(first.strip[:15], last.strip[:15])
+        self.assertNotEqual(first.ram, last.ram)
+        self.assertEqual(first.board, last.board)
+        tele.case_lights = first
+        self.assertEqual(output.tinted(base), [list(row) for row in first.ram])
+        self.assertTrue(output.due())
+        tele.case_lights = last._replace(weight=.5)
+        self.assertEqual(output.tinted(base)[0][0], ram.lerp(base[0][0], last.ram[0][0], .5))
+        tele.case_lights = None
+        self.assertTrue(output.due())
+        self.assertEqual(output.tinted(base), base)
+        self.assertFalse(output.due())
+        cfg = {'scene': 'beads', 'lighting': {'board': {'mode': 'scene', 'brightness_percent': 50}}}
+        fades, delays = case_strip.board_wanted(settings, cfg, 0., rb.palette, picture=last)
+        self.assertEqual(fades[0][1], tuple(int(c / 2) for c in rb.BLUE))
+        self.assertAlmostEqual(sum(fades[0][2:5]) / 1000., rb.SLOT)
+        self.assertEqual(delays, (0., 1.2, 2.4))
+        held, _ = case_strip.board_wanted(settings, cfg, 0., rb.palette, (20, 40, 60), last)
+        self.assertEqual(held, [('steady', (10, 20, 30))] * 3)
+        cfg['lighting']['board'] = {'mode': 'off'}
+        off, _ = case_strip.board_wanted(settings, cfg, 0., rb.palette, picture=last)
+        self.assertEqual(off, [('steady', (0, 0, 0))] * 3)
+
+    def test_board_does_not_queue_a_second_drop_or_keep_a_cancelled_one(self):
+        from orchestratorgb.devices import board, case_strip
+        sections = board.Board(mock.Mock())
+        sections.ours = True
+        cfg = {'scene': 'beads', 'lighting': {}}
+        pic = engine.CaseLights.picture(rb.Scene.render_case(0.))._replace(weight=.02)
+        sections.show(0., *case_strip.board_wanted(None, cfg, 0., rb.palette))
+        self.assertTrue(sections.step(0.))
+        new = case_strip.board_wanted(None, cfg, .1, rb.palette, picture=pic)
+        sections.trial(.1, *new)
+        self.assertTrue(sections.step(.1))
+        self.assertEqual(sections.sent[0][2:5], (1600, 1600, 400))
+        sections.trial(.3, *new)
+        self.assertFalse(sections.step(.3))
+        held = case_strip.board_wanted(None, cfg, .4, rb.palette, (20, 40, 60), pic)
+        sections.trial(.4, *held)
+        for now in (.4, .45, .50):
+            self.assertTrue(sections.step(now))
+        self.assertEqual(sections.picture(.6), [(20, 40, 60)] * 3)
+        self.assertFalse(sections.step(2.6))
+
+    def test_bad_case_picture_puts_the_trial_away(self):
+        from orchestratorgb.themes import anims
+        scene = rb.Scene()
+        guarded = engine.Guarded(scene, anims.SCENES['beads'], 'beads')
+        frame = engine.Frame()
+        guarded.render(frame, 0., .01)
+        self.assertIsNotNone(guarded.case_lights)
+        with mock.patch.object(rb, 'sticks', return_value=[[], []]):
+            guarded.render(frame, .01, .01)
+        self.assertIsNotNone(guarded.failed)
+        self.assertIsNone(guarded.case_lights)
+        self.assertIsInstance(guarded.scene, anims.SCENES['beads'])
+
+
 if __name__ == '__main__':
     unittest.main()

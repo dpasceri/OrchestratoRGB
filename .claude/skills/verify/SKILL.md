@@ -25,6 +25,10 @@ A few minutes: it runs every test.
   (`tools/verify/docclaims.py`).
 - The diff's checklist is asked: the items of `tools/verify/checklist.toml`
   this change fires, each from a real incident or one of the owner's rules.
+- The rules, the docs' claims and the checklist judge what a release holds: a
+  changed file git keeps out of an archive of the tree (marked
+  `export-ignore`, `tools/verify/released.py`) is passed over, but for a key,
+  and the summary's notes say how many were.
 - The whole test suite runs, every file in its own process, in a sandbox
   (`tools/verify/sandbox/`). It fails any test that opens a real device,
   starts a program on the desktop, or talks to the live services or the beat

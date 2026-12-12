@@ -34,6 +34,9 @@ class Telemetry:
         # The beat to the slaves reads it (leading.py), and the RAM's worker takes its brightness
         # from it (ram.py); None until the engine's first frame.
         self.playing = None
+        # One complete optional picture for the slower case workers. Like
+        # playing, this is replaced whole and never edited by a reader.
+        self.case_lights = None
         self.data = {'hub': {}, 'psu': {}, 'sensors': [], 'outputs': {},
                      'link_sensors': {}, 'engine': {}, 'fan_control': {}, 'hub_frames': {}}
         # The engine's newest frame, exactly as sent: (number, monotonic time, payloads).

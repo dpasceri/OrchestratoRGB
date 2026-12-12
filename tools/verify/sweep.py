@@ -4,7 +4,10 @@
 rules.py holds the lines a change adds to the project's rules. This reads every file git
 tracks in a tree (and each new one it does not ignore), before that tree is ever made
 public (docs/MULTI_MACHINE.md, "The repository, and going public"), for what the rules
-do not hold:
+do not hold. A file git keeps out of a release (marked export-ignore: released.py) is in
+no archive of the tree, and is read only for what must never be in git at all, a token;
+the last line says how many such files there are. A push or a clone still carries such a
+file: it belongs only in a repository that is itself private. What is looked for:
 
 - a network address anywhere, the tests too, that could be a real machine's: every one
   is this machine's own (loopback), no machine's (0.0.0.0, the broadcast address, a
@@ -190,6 +193,11 @@ def files(root):
                                                       '--exclude-standard'))))
 
 
+def kept_out(root, names):
+    """Those of `names` git keeps out of a release (released.py)."""
+    return checklist.kept_out(root, names)
+
+
 def check(root, names=None):
     """Findings on every file of the tree: rule, level, path, line, message, why. `names`
     (this_pc()'s) adds the PC's own names to what is looked for."""
@@ -201,8 +209,29 @@ def check(root, names=None):
 
     names = names or {}
     words = {key: _word(names[key]) for key in ('user', 'host') if len(names.get(key) or '') >= 3}
-    for path in files(root):
+    listed = files(root)
+    passed = kept_out(root, listed)
+    for path in listed:
         if checklist.app_files.vendor(path) or checklist.secret(path):
+            continue
+        if path in passed:                                  # no release holds it: a token alone is looked for
+            if (root / path).is_symlink():
+                continue                                    # a link is never read through
+            try:
+                data = (root / path).read_bytes()
+            except OSError:
+                continue
+            if picture(data) is not None:
+                continue                                    # a picture: its notes go nowhere public
+            try:
+                text = data.decode('utf-8')
+            except UnicodeDecodeError:
+                say('not-read', 'ask', path, None, 'not text, and not a JPEG or a PNG this can follow: nothing in it was read',
+                    'what no check read, a person looks at before it is in git')
+                continue
+            for number, line in enumerate(text.splitlines(), 1):
+                if TOKEN.search(line):
+                    say('token', 'stop', path, number, 'a token of the kind a web service hands out', 'no key is ever put in a commit')
             continue
         file = root / path
         try:
@@ -276,7 +305,11 @@ def tell(found, out=print, most=6):
 def main(argv):
     rest = [a for a in argv if a != '--this-pc']
     root = Path(rest[0]).resolve() if rest else Path(__file__).resolve().parents[2]
-    return 1 if tell(check(root, this_pc() if '--this-pc' in argv else None)) else 0
+    stops = tell(check(root, this_pc() if '--this-pc' in argv else None))
+    passed = len(kept_out(root, files(root)))
+    if passed:
+        print(f'{passed} file(s) are kept out of a release by git (export-ignore): a token alone was looked for in them')
+    return 1 if stops else 0
 
 
 if __name__ == '__main__':

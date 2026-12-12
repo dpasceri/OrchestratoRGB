@@ -68,8 +68,8 @@ SCREEN_R = 0.5 * GLASS_MM / kinds.KINDS['titan'].rings[0].radius   # the glass's
 
 # the screen's own: where the moon hangs and how big, and the sky round it (linear light, 1.0 the desktop's white)
 MOON = (0.0, 0.0, 0.785)                # its middle (screen radii from the glass's middle), its radius
-SKY_DEEP = (0.0014, 0.0036, 0.065)      # the night away from the moon: the tower's own deep blue (rig_firefly.NIGHT's top)
-SKY_GLOW = ((0.008, 0.020, 0.150), 0.13)   # the moon's light in the blue air all round its disc, at its edge; how far it reaches
+SKY_DEEP = (0.0042, 0.0040, 0.068)      # the night away from the moon: the tower's own deep blue (rig_firefly.NIGHT's top)
+SKY_GLOW = ((0.012, 0.024, 0.152), 0.13)   # the moon's light in the blue air all round its disc, at its edge; how far it reaches
                                         # (moon radii): the dark disc stands out against it, as the wallpaper's black disc does
 STARS = (16.0, 0.35, 0.25, 1.6)         # stars round it: cells across the glass, share of cells with one, brightness, size (dots drawn)
 DUSK = (0.0010, 0.0090, 0.0120)         # the last of the dusk, on the sun's side (the scene's TWILIGHT, lifted)

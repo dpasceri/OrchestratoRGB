@@ -114,5 +114,46 @@ class LookContractTests(unittest.TestCase):
         self.assertEqual(one.frame(SHOW, set()), [])
 
 
+class MeadowTests(unittest.TestCase):
+    def test_the_posts_wash_the_wall_slowly_and_the_feet_answer(self):
+        scene, frame = R.Scene(), Frame()
+        difference, washes = [], set()
+        at = when(.39)
+        last = None
+        for tick in range(30 * 8):
+            frame.show = at + tick / 30
+            scene.render_towers(frame, 0., 0.)
+            row = sent(frame.towers)
+            self.assertEqual(len(row), 54)
+            self.assertGreaterEqual(min(map(max, row)), 27)
+            if last:
+                step = max(abs(a - b) for c, d in zip(row, last) for a, b in zip(c, d))
+                self.assertLess(step, 12)
+            difference.append(row[0][0] - row[27][0])
+            washes.add(tuple(row[1:27]))
+            for first in (0, 27):
+                self.assertGreater(row[first + 1][1], row[first + 1][2])
+                self.assertGreater(row[first + 26][2], row[first + 26][1])
+            last = row
+        self.assertGreater(max(difference), 45)
+        self.assertLess(min(difference), -45)
+        self.assertGreater(len(washes), 20)
+        frame.show = when(.66)
+        scene.render_towers(frame, 0., 0.)
+        self.assertEqual(frame.towers[0], frame.towers[27])
+
+    def test_case_light_uses_show_time_and_leaves_the_hardware_fades_alone(self):
+        scene = R.Scene()
+        strip, sticks, board = scene.render_case(SHOW)
+        self.assertEqual((len(strip), *map(len, sticks), len(board)), (64, 5, 5, 3))
+        self.assertNotEqual(sticks[0], sticks[1])
+        later, bars, colours = scene.render_case(SHOW + 1.3)
+        self.assertEqual(board, colours)
+        self.assertNotEqual(sticks, bars)
+        self.assertNotEqual(strip[:15], later[:15])
+        self.assertEqual(strip[15:], later[15:])
+        self.assertEqual((strip, sticks, board), scene.render_case(SHOW))
+
+
 if __name__ == '__main__':
     unittest.main()

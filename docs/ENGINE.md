@@ -33,7 +33,7 @@ short note of their own on what they hold.
 | `devices/deck/deck_view.py` | Small stills of what the deck's keys and screen show, for the case viewer's drawn deck (`GET /v1/deck`, `/v1/deck/screen`): a key's once per picture, the screen's only when asked; no presses |
 | `devices/deck/deck_press.py` | Presses on the case viewer's drawn deck: the contract's names and body rules (checked by the API and again by the viewer) and the queue to the deck's input thread, where `Controls.remote` does what the same press on the real deck does |
 | `themes/ember/kept.py`, `themes/beads/kept.py`, `themes/firefly/kept.py` | The ember, beads and firefly scenes: each a rework standing on its class in `anims.py` |
-| `themes/kb_looks.py` | The keyboard's picture in each of those three themes (their `render_kb`) |
+| `themes/kb_looks.py` | The keyboard geometry, shared drawing tools and kept pictures (the trials paint their own in `render_kb`) |
 | `engine/stage.py` | The twelve fans' hub between the engine that paints it and the keeper that holds it: the newest frame with the Time Warp it asks, whether the hub is held and why not, what the hub answered (`engine.Hub` is this) |
 | `devices/psu.py` | What the fans' hub said, checked and told once a second: the power supply's watts from its volts and amps, the fans' RPM and the hub's temperatures; the power supply's readings and their file only where the PC has `icue-link-psu` |
 | `engine/telemetry.py` | Timestamped observations and kernel sensor reads |
@@ -108,14 +108,21 @@ shows which way, and every light is at full
 brightness (`Warp.brightness`, read once a frame in `engine.run`; the saved brightness
 is not touched and comes back with the fans after Off).
 A scene may paint the keyboard the same way (`render_kb`, the 146 slots of `frame.kb`), or it gets the palette
-wash too (`default_kb`). The three themes do, each with its picture in `kb_looks.py`. In
+wash too (`default_kb`). The three themes do, sharing the geometry in `kb_looks.py`. In
 ember every key is a lump of coal on its own slow clock, banked at the F row and hot toward
 the hand; the bellows' breath crosses the bed from the case's side, a coal pops gold now
 and then, most pops throw a spark up the board, and the top bar is the back log, catching
-for a moment where a spark lands. In beads the keys wear the theme's fade, teal at the back to
+for a moment where a spark lands. In the Ember trial a pocket of air opens a seam
+between keys and lifts a spark over the log. The same flight feeds a plume on one
+of the two wall-facing towers, even if the keyboard is absent. A slower swell
+climbs the strip of each tower while its foot picks up the desk glow. Under the
+glass, `render_case` paints the two sticks, the strip and the board's three fade
+colours for the case workers. In beads the keys wear the theme's fade, teal at the back to
 pink at the hand, poured down the rows; on the desk's drip clock a bead swells on the bar,
 lets go, runs down the keys and splashes along the front row in its colour, two to each
-slot, each somewhere new. In firefly the keyboard is the night laid flat: the bar is the
+slot in the kept look. In the trial (`themes/beads/look.py`) a drop on the bar
+overtakes a smaller one on the keys. The two close into one and a little bead
+bounces back above the splash. In firefly the keyboard is the night laid flat: the bar is the
 sky with the moon at the logo, the F row the tree line, the rows below grass combed by
 the wind; the swarm's flashes show in the grass a little after their fans, a cloud over
 the moon drags its shadow across the keys, and a shooting star that crosses the case
@@ -145,6 +152,18 @@ frame being made to the hub answering its last packet, as the keeper's thread ha
 that answer (`sync_probe.py`). The
 case strip keeps its 8 FPS cadence and the RAM its 10 FPS cadence. The hub's readings
 and kernel polling are told separately.
+
+A look on trial can draw the case on the shared clock with `render_case(show)`.
+Ember and Beads give the strip 64 colours, the two sticks five each and the board three.
+`Guarded` checks and copies the rows before the engine hands the latest whole
+picture to the workers as `telemetry.case_lights`. The strip and sticks fade
+over their usual patterns. The board starts its own long rise on entry and
+goes back to its usual programme when the picture ends. On a PC with only
+these slower outputs the frame stream keeps its four frames a second.
+During the trial, three extra samples of the strip and sticks between frames
+give their workers 16 pictures a second. No worker runs the look or waits
+for it. The workers still
+apply the owner's settings and the board and sticks still take Time Warp's tint.
 
 The `timewarp` scene (it strobes the LEDs from the PC; it is
 not Corsair's Time Warp, for which see `timewarp.py`) uses the shared RPM snapshot

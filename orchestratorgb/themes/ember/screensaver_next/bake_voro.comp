@@ -1,0 +1,43 @@
+// Bake, once: a tiling block of 3D cells. Every lump's crack pattern is read from it.
+// r: distance to the nearest cell wall (exact), g: distance to the cell's own point,
+// b, a: two random numbers of the cell. Distances in cells.
+#include "lib/hash.glsl"
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+layout(rgba16f, binding = 0) uniform writeonly image3D uOut;
+uniform int uSize;
+uniform int uCells;
+// Charcoal splits into bricks, not honeycomb: the cells stand in rows along x (the
+// grain), each row started at its own random place, so the cross cracks of one row
+// end against the long cracks beside it.
+const vec3 JITTER = vec3(0.55, 0.42, 0.42);
+
+ivec3 wrapCell(ivec3 c) { return ((c % uCells) + uCells) % uCells; }
+vec3 cellPoint(ivec3 c) {
+    ivec3 w = wrapCell(c);
+    float row = hash33(vec3(7.5, vec2(w.yz) + 0.5)).x;
+    return vec3(c) + vec3(row, 0.5, 0.5) + JITTER * (hash33(vec3(w) + 0.5) - 0.5);
+}
+
+void main() {
+    ivec3 g = ivec3(gl_GlobalInvocationID);
+    vec3 x = (vec3(g) + 0.5) / float(uSize) * float(uCells);
+    ivec3 ci = ivec3(floor(x));
+    float best = 1e9;
+    vec3 pb = vec3(0.0);
+    ivec3 cb = ci;
+    for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -2; i <= 2; i++) {
+        ivec3 c = ci + ivec3(i, j, k);
+        vec3 pt = cellPoint(c);
+        float d = dot(pt - x, pt - x);
+        if (d < best) { best = d; pb = pt; cb = c; }
+    }
+    float wall = 1e9;
+    for (int k = -2; k <= 2; k++) for (int j = -2; j <= 2; j++) for (int i = -3; i <= 3; i++) {
+        ivec3 c = cb + ivec3(i, j, k);
+        if (c == cb) continue;
+        vec3 pt = cellPoint(c);
+        wall = min(wall, dot(0.5 * (pb + pt) - x, normalize(pt - pb)));
+    }
+    vec3 r = hash33(vec3(wrapCell(cb)) + vec3(40.5, 17.5, 93.5));
+    imageStore(uOut, g, vec4(wall, sqrt(best), r.x, r.y));
+}

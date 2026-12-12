@@ -17,8 +17,10 @@ rgb-app = "orchestratorgb.engine.app:main"
 [tool.setuptools]
 packages = ["orchestratorgb", "orchestratorgb.devices.deck.key_icons", "orchestratorgb.screensaver", "orchestratorgb.screensaver.scenes",
             "orchestratorgb.screensaver.scenes.example", "orchestratorgb.themes.ember.screensaver",
-            "orchestratorgb.themes.beads.screensaver", "orchestratorgb.themes.firefly.screensaver",
+            "orchestratorgb.themes.ember.screensaver_next",
+            "orchestratorgb.themes.beads.screensaver", "orchestratorgb.themes.beads.screensaver_next", "orchestratorgb.themes.firefly.screensaver",
             "orchestratorgb.screensaver.scenes.hdrcheck", "orchestratorgb.map", "orchestratorgb.link", "orchestratorgb.pc", "orchestratorgb.devices",
+            "orchestratorgb.themes.firefly.screensaver_next",
             "orchestratorgb.devices.deck", "orchestratorgb.engine", "orchestratorgb.page", "orchestratorgb.themes", "orchestratorgb.themes.beads",
             "orchestratorgb.themes.ember", "orchestratorgb.themes.firefly"]
 
@@ -30,8 +32,10 @@ packages = ["orchestratorgb", "orchestratorgb.devices.deck.key_icons", "orchestr
 "orchestratorgb.pc" = ["sample-build.json"]
 "orchestratorgb.devices" = ["galleon-keymap.json"]
 "orchestratorgb.page" = ["*.html", "*.js", "vendor/three/*"]
+"orchestratorgb.themes.firefly.screensaver_next" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
 "orchestratorgb.screensaver.scenes.example" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
 "orchestratorgb.themes.ember.screensaver" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
+"orchestratorgb.themes.ember.screensaver_next" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
 "orchestratorgb.themes.beads.screensaver" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
 "orchestratorgb.themes.firefly.screensaver" = ["*.frag", "*.vert", "*.comp", "*.glsl"]
 "orchestratorgb.screensaver.scenes.hdrcheck" = ["*.frag", "*.vert", "*.comp", "*.glsl"]

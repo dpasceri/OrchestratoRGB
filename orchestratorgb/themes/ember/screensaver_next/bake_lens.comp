@@ -1,0 +1,80 @@
+// Bake, once: the lens. Every point of the sharp picture is spread into the disc a
+// real lens would make of it at its distance (nothing at the focus distance, wide
+// far behind and close in front), and near things spread over what is behind them.
+// Two pictures are blurred at once, with the same discs. Each comes out in two
+// parts for bake_join.comp: what is at this pixel's own depth or behind, and what
+// spreads over it from nearer things (colour already times its cover, and the cover).
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(rgba16f, binding = 0) uniform writeonly image2D uSame0;
+layout(rgba16f, binding = 1) uniform writeonly image2D uSame1;
+layout(rgba16f, binding = 2) uniform writeonly image2D uFront0;
+layout(rgba16f, binding = 3) uniform writeonly image2D uFront1;
+uniform sampler2D uSrc0;
+uniform sampler2D uSrc1;
+uniform sampler2D uGeo;         // a = depth along the camera's axis (FAR = sky)
+uniform sampler2D uReach;       // per tile: the radius to gather over
+uniform vec3 uLens;             // blur at infinity (pixels), focus distance, widest blur (pixels)
+uniform int uTaps;              // most samples per pixel
+
+float cocOf(float z) { return clamp(uLens.x * (1.0 - uLens.y / z), -uLens.z, uLens.z); }
+// 1 for a point nearer than the plane of focus and blurred: the layer that lies over the rest
+float nearness(float coc) { return smoothstep(0.75, 2.5, -coc); }
+
+void main() {
+    ivec2 pix = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = textureSize(uGeo, 0);
+    if (pix.x >= size.x || pix.y >= size.y) return;
+    vec2 texel = 1.0 / vec2(size);
+    vec2 uv = (vec2(pix) + 0.5) * texel;
+    float zi = texelFetch(uGeo, pix, 0).a;
+    float ci = cocOf(zi), si = max(abs(ci), 0.5), fi = nearness(ci);
+    float R = textureLod(uReach, uv, 0.0).r;
+    vec4 mine0 = texelFetch(uSrc0, pix, 0), mine1 = texelFetch(uSrc1, pix, 0);
+    vec4 result0 = mine0, result1 = mine1, over0 = vec4(0.0), over1 = vec4(0.0);
+    if (R >= 0.75 && uTaps > 0) {
+        R = max(R, si);
+        int N = clamp(int(3.14159 * R * R / 1.4), 8, uTaps);
+        float spacing = R * sqrt(3.14159 / float(N));
+        float area = 3.14159 * R * R / float(N);
+        float soft = max(1.0, 0.6 * spacing);
+        float wCentre = 1.0 / (3.14159 * si * si);
+        vec4 front0 = mine0 * (wCentre * fi), front1 = mine1 * (wCentre * fi);
+        vec4 same0 = mine0 * (wCentre * (1.0 - fi)), same1 = mine1 * (wCentre * (1.0 - fi));
+        float aFront = wCentre * fi, wSame = wCentre * (1.0 - fi);
+        float sigma = 0.45 * si;
+        for (int j = 0; j < N; j++) {
+            float r = R * sqrt((float(j) + 0.5) / float(N)), a = float(j) * 2.39996323;
+            vec2 q = vec2(pix) + 0.5 + r * vec2(cos(a), sin(a));
+            ivec2 qi = clamp(ivec2(q), ivec2(0), size - 1);
+            float zj = texelFetch(uGeo, qi, 0).a;
+            float cj = cocOf(zj), sj = max(abs(cj), 0.5), fj = nearness(cj);
+            // the near layer: each point's own disc
+            float wf = fj * clamp((sj - r) / soft + 0.5, 0.0, 1.0) * area / (3.14159 * sj * sj);
+            // the rest. In front of this pixel's own surface a point spreads freely; at the
+            // same depth or behind, no wider than this pixel's own blur (a sharp thing hides
+            // what is behind it)
+            float inFront = smoothstep(0.03, 0.12, (zi - zj) / min(zi, 50.0));
+            float s = mix(min(sj, si), sj, inFront);
+            float ws = clamp((s - r) / soft + 0.5, 0.0, 1.0) * area / (3.14159 * s * s);
+            // ... and where this pixel is itself a near, blurred thing, what is behind it was
+            // never seen: take what lies around it
+            ws = (1.0 - fj) * mix(ws, exp(-0.5 * r * r / (sigma * sigma)) * area / (6.28318 * sigma * sigma), fi);
+            if (wf + ws <= 0.0) continue;
+            float lod = log2(max(min(spacing, 2.0 * sj) * 0.75, 1.0));
+            vec2 quv = q * texel;
+            vec4 c0 = textureLod(uSrc0, quv, lod), c1 = textureLod(uSrc1, quv, lod);
+            front0 += c0 * wf; front1 += c1 * wf;
+            same0 += c0 * ws; same1 += c1 * ws;
+            aFront += wf; wSame += ws;
+        }
+        float norm = 1.0 / max(aFront, 1.0), cover = min(aFront, 1.0);
+        result0 = same0 / max(wSame, 1e-7); result1 = same1 / max(wSame, 1e-7);
+        over0 = vec4(front0.rgb * norm, cover); over1 = vec4(front1.rgb * norm, cover);
+    } else if (uTaps > 0) {
+        over0 = vec4(mine0.rgb * fi, fi); over1 = vec4(mine1.rgb * fi, fi);
+    }
+    imageStore(uSame0, pix, result0);
+    imageStore(uSame1, pix, result1);
+    imageStore(uFront0, pix, over0);
+    imageStore(uFront1, pix, over1);
+}

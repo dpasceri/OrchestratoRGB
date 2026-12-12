@@ -13,6 +13,12 @@ code once named up in the git repository at DIR (for a copy of the tree that has
 history of its own). From Python: check(root, docs) gives the findings, scan(root, docs)
 the whole report.
 
+The tree is what a release holds. A file git keeps out of a release (marked export-ignore,
+released.py beside this file) is not in it: a doc that names such a file names what the
+tree lacks, and is judged as for any other name it lacks; its words are no words of the
+code; and when it is a doc itself it is not read, named or not. git is asked which files
+those are, so a tree walked without git is taken whole (Tree._listing).
+
 What is checked, and against what:
 
 - link: a Markdown link to a file must resolve from the doc's own folder, and a
@@ -98,6 +104,10 @@ ROOT = Path(__file__).resolve().parents[2]
 _SPEC = importlib.util.spec_from_file_location('verify_layout', Path(__file__).resolve().with_name('layout.py'))
 app_files = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(app_files)
+# Which files git keeps out of a release (released.py beside this file): they are not the tree's.
+_SPEC = importlib.util.spec_from_file_location('verify_released', Path(__file__).resolve().with_name('released.py'))
+released = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(released)
 APP = tuple(f'{name}/' for name in app_files.PACKAGES)        # the app's folder, by either of its names
 
 # What a doc names that is not this repository's, each with the reason. A claim is matched
@@ -812,10 +822,24 @@ class Tree:
         return bool(PRUNE.intersection(parts)) or any(p.endswith('.egg-info') for p in parts) or \
             path.startswith(tuple(p + '/' for p in PRUNE_PATHS))
 
+    def kept_out(self, paths):
+        """Those of `paths` git keeps out of a release (released.py); none where git cannot
+        be asked, so that such a tree is judged with all it holds."""
+        if not (self.root / '.git').exists():
+            return set()
+        try:
+            return released.kept_out(self.root, paths)
+        except (OSError, subprocess.CalledProcessError):
+            return set()
+
     @cached_property
     def _listing(self):
         """(every file on the disk that is the tree's, the files git tracks or None when
-        the tree is walked without git). Both ways leave out the same folders."""
+        the tree is walked without git). Both ways leave out the same folders. A file git
+        keeps out of a release is not the tree's, where git lists it. A tree walked without
+        git cannot ask it and is taken whole: a copy made as a release is made (git archive)
+        holds no such file, and any other copy is judged with all it holds, which finds too
+        much sooner than too little."""
         listed = None
         if (self.root / '.git').exists():
             # H: in git, ?: new, R: in git but deleted from the disk
@@ -825,7 +849,8 @@ class Tree:
             gone = {e[2:] for e in entries if e[0] == 'R'}
             tracked = {e[2:] for e in entries if e[0] not in '?R' and e[2:] not in gone}
             others = {e[2:] for e in entries if e[0] == '?' and not self._pruned(e[2:])}
-            return tracked | others, tracked
+            passed = self.kept_out(tracked | others)
+            return (tracked | others) - passed, tracked - passed
         found = set()
         for folder, dirs, names in os.walk(self.root):
             rel = os.path.relpath(folder, self.root).replace(os.sep, '/')
@@ -2497,6 +2522,8 @@ def scan(root=ROOT, docs=None, history=None):
         docs = tree.docs
     else:
         docs = [os.path.relpath(Path(root, d).resolve(), tree.root).replace(os.sep, '/') for d in docs]
+        passed = tree.kept_out(docs)
+        docs = [doc for doc in docs if doc not in passed]        # no release holds it: not read, though named
     for doc in docs:
         if not (tree.root / doc).is_file():
             checker.report.findings.append({'doc': doc, 'line': 0, 'claim': doc, 'problem': 'no such doc'})

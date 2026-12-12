@@ -13,6 +13,9 @@
 #            in one of the matching files, matches one (with no `paths`: any file)
 #   removed  the same, for lines the change takes away
 #   run      a command, run from the repository's top; exit 0 means it holds
+#   anywhere true: also asked of a file git keeps out of a release (marked
+#            export-ignore, released.py). Without it an item is about what a
+#            release holds, and such a file does not fire it
 #   seen     commits where the incident happened or was fixed
 #
 # Keep it short and true: an item that has not fired usefully in months, or whose
@@ -63,6 +66,7 @@ seen = ["417efcb"]
 
 [[item]]
 id = "keys-and-pins-unread"
+anywhere = true
 added = ["beat-pin", "beat\\.key", "players/", "\\.key['\"]", "read_bytes\\(\\).*key", "PIN"]
 check = "Nothing opens the file that holds the PIN or a key except the program that needs it; a check asks only whether the file is there and private (private.is_private). No key or PIN is printed, logged, put in a message, a commit or the docs, and the owner is never asked for one."
 why = "AGENTS.md, 'More than one machine': the whole point is that the owner never types a PIN or a key into a language model, and no model can ever read one."

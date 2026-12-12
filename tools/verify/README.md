@@ -8,7 +8,10 @@ of the diff, and every test, each in the sandbox (`sandbox/`). Then, by what the
 after a restart). `stamp.py` writes on each commit how it was checked, and `review_eval/`
 tries a reviewer on past changes. `moves.toml` holds where each file of the app went when its
 code was given folders, and `layout.py` reads it, so every check reads a tree from before or
-after that alike.
+after that alike. `released.py` says which files git keeps out of an archive of the tree
+(marked `export-ignore`): the rules, the docs' claims, the checklist and `sweep.py` judge
+what a release holds, and look in such a file for a key alone. A push or a clone still
+carries such a file.
 
 How a missed bug becomes an item in `checklist.toml`, a rule in `rules.py` or a test, and how
 a change to this folder lands: [AGENTS.md](../../AGENTS.md), "Checking". A new device's fake

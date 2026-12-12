@@ -1,0 +1,83 @@
+// Every frame: the ash. Flakes of ash lie on the coals; moving air lifts them. A flake
+// weighs next to nothing: it goes where the air goes (the same air the smoke shows,
+// air_move.frag), sinking a little through it, sideslipping as it turns over, and is
+// gone when it has drifted out of the fire's light.
+#include "lib/hash.glsl"
+#include "lib/noise.glsl"
+#include "air.glsl"
+layout(local_size_x = 64) in;
+struct Flake {
+    vec4 pos_life;      // where (lumps), seconds left (<= 0: gone)
+    vec4 vel_turn;      // velocity (lumps a second), how far it has turned over (radians)
+    vec4 misc;          // seconds it lasts in all, size (lumps), a random number, how fast it turns (radians a second)
+};
+layout(std430, binding = 0) buffer Flakes { Flake flakes[]; };
+uniform int uCount;
+uniform float uDt;
+uniform float uAshT;            // slow clock for the eddies
+uniform vec4 uLift;             // flakes lifted this frame: first slot, how many, a random number, how hard the air blows (0..1)
+uniform vec3 uWind;             // the wind's push across the bed (x, z) and its strength
+uniform sampler2D uPos;         // where each pixel of the bake looks: b = 1 on the bed, a = its distance
+uniform sampler2D uHeat;        // g = the wind over the bed there
+uniform sampler2D uAirVel;
+uniform float uAirOn;
+uniform vec2 uSpan;
+uniform vec3 uCamPos;
+uniform float uPitch;
+uniform float uFocal;
+uniform vec3 uLens;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uint(uCount)) return;
+    Flake s = flakes[i];
+    float c = cos(uPitch), sn = sin(uPitch);
+    if (uLift.y > 0.0 && mod(float(i) - uLift.x + float(uCount), float(uCount)) < uLift.y) {
+        // it lifts where the air moves most, of a few places tried: mostly near the plane of focus
+        uint seed = i * 2654435761u + uint(uLift.z * 1048576.0);
+        float best = 0.0, depth = 0.0;
+        vec2 at = vec2(0.0);
+        for (uint n = 0u; n < 5u; n++) {
+            vec3 r = hash3u(seed + n * 7919u);
+            vec2 uvb = vec2(0.02 + 0.96 * r.x, 0.02 + 0.60 * r.y);
+            vec4 where = textureLod(uPos, uvb, 0.0);
+            if (where.b < 0.6 || where.a > 11.0 || where.a < 2.6) continue;
+            float blur = uLens.x * abs(1.0 - uLens.y / where.a) / 0.008;
+            float score = (0.25 + textureLod(uHeat, uvb, 0.0).g) * (0.1 + 1.0 / (1.0 + blur * blur)) + 0.03 * r.z;
+            if (score > best) { best = score; at = uvb; depth = where.a; }
+        }
+        vec3 q = hash3u(seed + 77u), r = hash3u(seed + 131u);
+        if (best > 0.0) {
+            vec2 p = (at - 0.5) * uSpan;
+            vec3 world = uCamPos + vec3(p.x, p.y * c - uFocal * sn, uFocal * c + p.y * sn) * (depth / uFocal);
+            float life = 5.0 + 9.0 * q.x;
+            s.pos_life = vec4(world + vec3(0.0, 0.04, -0.03), life);
+            s.vel_turn = vec4((q.y - 0.5) * 0.4, 0.15 + 0.5 * q.z + 0.6 * uLift.w, (r.x - 0.5) * 0.4, 6.2832 * r.y);
+            s.misc = vec4(life, 0.005 + 0.013 * r.z * r.z, q.y, (2.0 + 5.0 * r.x) * (r.y < 0.5 ? -1.0 : 1.0));
+        }
+    }
+    if (s.pos_life.w > 0.0) {
+        vec3 p = s.pos_life.xyz, v = s.vel_turn.xyz;
+        float turn = s.vel_turn.w + s.misc.w * uDt;
+        vec3 eddy = vec3(gnoise(vec3(p * 1.3 + 13.0) + uAshT), gnoise(vec3(p * 1.3 + 41.0) - uAshT * 0.7),
+                         gnoise(vec3(p * 1.3 + 77.0) + uAshT * 0.5));
+        vec3 air = vec3(0.0, 0.35 * exp(-max(p.y, 0.0) * 0.6), 0.0) + 0.35 * eddy
+                 + vec3(uAirOn > 0.0 ? 0.0 : uWind.x, 0.1 * uWind.z, uWind.y) * 2.2 * uWind.z;
+        if (uAirOn > 0.0) {
+            vec3 rel = p - uCamPos;
+            float far = max(rel.z * c - rel.y * sn, 0.35);
+            vec2 pic = uFocal * vec2(rel.x, rel.y * c + rel.z * sn) / far;
+            vec2 field = pic / uSpan + 0.5;
+            air.xy += airVel(uAirVel, field) * far / uFocal * smoothstep(-0.03, 0.03, field.y);
+        }
+        // it sinks a little through the air, and sideslips as it turns over
+        air += vec3(0.16 * sin(turn * 0.5 + 6.2832 * s.misc.z), -0.10 - 0.10 * s.misc.z, 0.10 * cos(turn * 0.37));
+        v += (air - v) * (1.0 - exp(-uDt / 0.14));
+        p += v * uDt;
+        float left = s.pos_life.w - uDt;
+        if (p.y < -0.75 || p.y > 4.5) left = 0.0;
+        s.pos_life = vec4(p, left);
+        s.vel_turn = vec4(v, turn);
+    }
+    flakes[i] = s;
+}

@@ -242,6 +242,33 @@ class SceneTests(unittest.TestCase):
         from orchestratorgb.screensaver.engine import NAMES
         return NAMES + tuple(name + show.NEXT for name in NAMES if show.reworked(name))
 
+    def test_the_crescent_keeps_its_shadow_off_even_through_haze_and_dither(self):
+        import ctypes as C
+        from orchestratorgb.screensaver import gl as G
+        from orchestratorgb.themes.firefly import screensaver_next as sky
+        rig = self.rig('firefly_next', size=(1280, 540), step_hz=12.)
+        output = rig.ctx.target(rig.w, rig.h, 'rgb10a2')
+        for t in (2., 130.):                 # clear, then the first bank of haze
+            rig.advance_to(t)
+            x, y = sky.moon_place(rig.renderer.t)
+            dx, dy = (d * sky.MOON_RADIUS for d in sky.SUN_DIR)
+
+            def patch(distance):
+                px = round(rig.w / 2 + (x + distance * dx) * rig.h)
+                py = round(rig.h / 2 - (y + distance * dy) * rig.h)
+                return px - 3, py - 3, 7, 7
+
+            rect = patch(-.5)
+            self.assertEqual(rig.picture('sdr', rect).getextrema(), ((0, 0),) * 3)
+            self.assertGreater(max(hi for _, hi in rig.picture('sdr', patch(.85)).getextrema()), 150)
+            rig.renderer.encode(output, 'hdr')
+            raw = (C.c_float * (7 * 7 * 4))()
+            G.gl.glBindFramebuffer(G.FRAMEBUFFER, output.fbo)
+            G.gl.glReadPixels(rect[0], rig.h - rect[1] - 7, 7, 7, G.RGBA, G.FLOAT, raw)
+            self.assertEqual(rig.ctx.errors(), [])
+            self.assertEqual(min(raw[3::4]), 1.)
+            self.assertEqual(max(max(raw[c::4]) for c in range(3)), 0.)
+
     def test_every_theme_has_a_scene_that_draws(self):
         from orchestratorgb.screensaver.engine import NAMES
         self.assertEqual(set(NAMES), {name for name, _ in controlsmod.THEME_KEYS.values()})

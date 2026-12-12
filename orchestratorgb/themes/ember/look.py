@@ -1,18 +1,11 @@
 """Ember: one fire, read from where every light is.
 
-The idea. Every case is a hearth, and every hearth burns one fire: coals at the foot,
-flames with an edge licking up the columns of fans, banked red above, sparks that rise
-and hang, a flue at the back that draws the flames round, and over it all one bellows
-breathing. Both PCs breathe with the same breath at the same instant, because the breath
-is a curve of the show time; and every 70 to 140 seconds one breath really blows, the
-roar, in both cases at once, from the fans that take the air in to the ones that let it
-out. Each light's part in the fire comes from where it is, not from which device it is:
-a fan low in a case that stands alone is a coal, fans stacked one over another are a
-column of flame, a fan at the very back is the flue, fans lying flat at the top are the
-chimney. Two kinds of device have parts of their own: the cooler is the fire's heart
-(its ring the hottest light in the case, its cap the rim round its screen, where the
-fire's sparks fly as one flock and burst with each roar: themes/ember/cooler_screen.py) and the
-graphics card's three fans are the three big coals of its bed.
+The same draught feeds the two cases and the coals raked out over the desk. A
+thin orange seam splits each log. On the fans it opens into tongues with bright
+folds, then thins into smoke. On the keys it breaks into pockets. An ember can
+leave one, catch in the log across the back and lift into the glow on the wall.
+The four desk logos anticipate the wind. A roar opens the seams together and
+the flock on the cooler breaks through its ring (cooler_screen.py).
 
 The rule that binds it (docs/MULTI_MACHINE.md, "The timetable rule"): a colour comes only
 from the show time and from where the light is. No dice while it runs and no memory from
@@ -27,12 +20,8 @@ asked again on every frame it lasts: kept or not, every colour is the same.
   devices it is asked for.
 - `Scene`: the theme on this PC, an engine scene. Its fans are the same fire, drawn by
   the same Look over this PC's own lights (linkmap's fans set in this case's millimetres
-  where the 3D page stands them, _this_pc), with the knobs added, which only this PC has. Its desk lights are the
-  hearth's apron: the keyboard the raked-out coals (kb_looks.ember on the show time),
-  the stand, the mouse and the pad lit by the fire, embers that escape by the flue
-  landing on the pad, the dial rings the grate and the draft. The four Corsair logos on
-  the desk (keyboard, mouse, pad, stand) are one voice, the same heat on all four and a
-  step ahead of the fire: gold before each breath, white-hot before each roar (logo_heat).
+  where the 3D page stands them, _this_pc), with the knobs added. Its case lights take
+  the same breath at their workers' own pace. Its desk lights follow the bed all the way to the towers.
 """
 from bisect import bisect_left, bisect_right
 import functools
@@ -42,7 +31,7 @@ from pathlib import Path
 import zlib
 
 from ..looks import (EMBER_PALETTE, FAN_MM, PLACES, WHITE_HOT, flash, hashf, smoothstep, spark_color,
-                     toward, travel)
+                     make_palette, toward, travel)
 from ..rig import Light
 from ...map.kinds import PLAIN
 
@@ -52,7 +41,13 @@ ROAR_CAP = 0.92         # no roar or stoke lifts a flame or a coal past this: th
 
 # One table for every colour: heat 0 (a dull coal) to 1 (gold), on to white-hot at 1.3.
 STEPS = 400
-_HEAT = tuple(spark_color(i / STEPS) for i in range(int(1.3 * STEPS) + 1))
+# A little reflected ash in the darkest cracks. Keep the reds separate from
+# the amber centres. Only the moving points and the logos get to cream.
+_CINDERS = make_palette([(0.00, (36, 8, 7)), (0.22, (83, 7, 5)), (0.38, (167, 10, 2)),
+                         (0.54, (244, 37, 1)), (0.78, (255, 119, 6)), (1.00, (255, 185, 41))])
+_HEAT = tuple(_CINDERS(i / STEPS) if i <= STEPS else
+              toward(_CINDERS(1.0), WHITE_HOT, (i / STEPS - 1.0) / 0.3)
+              for i in range(int(1.3 * STEPS) + 1))
 _TOP = len(_HEAT) - 1
 
 
@@ -179,20 +174,20 @@ def catch_at(t, chosen, delay=0.0):
 # -- how the fire moves (themes/ember/kept.py's numbers, where they fit) --------------------------------
 
 # the licks: (cycles up a column, cycles a second, weight). The finer, the faster they climb.
-LICKS = ((1.63, 0.55, 0.52), (2.92, 1.2, 0.30), (5.25, 2.6, 0.18))
-ROAR_PACE = 1.4                 # the licks climb this much faster at the height of a roar
-LICK_REACH = 0.26               # of a column: how far a crest lifts the edge
-LICK_GLOW = 0.15                # heat a crest adds where it passes
+LICKS = ((1.43, 0.34, 0.54), (2.48, 0.62, 0.31), (4.75, 1.35, 0.15))
+ROAR_PACE = 0.85                 # the licks climb this much faster at the height of a roar
+LICK_REACH = 0.19               # of a column: how far a crest lifts the edge
+LICK_GLOW = 0.11                # heat a crest adds where it passes
 ROAR_LICK = 0.6                 # and how much more in a roar
-TIP = 0.52                      # the edge at rest: 0 the foot of a column, 1 its top
-TIP_BREATH, TIP_STOKE, TIP_ROAR = 0.14, 0.3, 0.8
-TIP_DANCE = ((0.31, 0.11), (0.73, 0.08), (1.27, 0.05))      # (a second, height): the edge's own dance
-SWAY = ((0.23, 0.5), (0.57, 0.3))       # (a second, share of a fan's half width): the flame leans
-POINT, HOLLOW = 0.22, 0.07      # the edge lower at a fan's side than under the tongue, the body cooler there
+TIP = 0.58                      # the edge at rest: 0 the foot of a column, 1 its top
+TIP_BREATH, TIP_STOKE, TIP_ROAR = 0.18, 0.3, 0.72
+TIP_DANCE = ((0.17, 0.11), (0.43, 0.065), (0.87, 0.035))      # (a second, height): the edge's own dance
+SWAY = ((0.14, 0.44), (0.33, 0.22))       # (a second, share of a fan's half width): the flame leans
+POINT, HOLLOW = 0.19, 0.11      # the edge lower at a fan's side than under the tongue, the body cooler there
 SOFT, SOFT_TOP = 0.12, 0.8      # the edge's softness, and how much softer at the top
-CORE = (0.50, 0.30)             # heat in the body: at the top, and how much more at the foot
-CORE_DISC, CORE_BACK = 0.10, 0.04   # more on the blades, less on a QX's far ring
-BANK = (0.07, 0.36)             # heat above the edge: at the top, and how much more at the foot
+CORE = (0.47, 0.22)             # heat in the body: at the top, and how much more at the foot
+CORE_DISC, CORE_BACK = 0.115, 0.055   # more on the blades, less on a QX's far ring
+BANK = (0.105, 0.22)             # heat above the edge: at the top, and how much more at the foot
 ROAR_HEAT = 0.05                # heat a roar adds to the body (its lift is the edge's)
 STOKE_LIFT = 0.18               # heat a knob turned hard adds (this PC)
 LEAP_SLOT = 1.6                 # s: at most one leap in each, in each column
@@ -205,56 +200,56 @@ SPARK_SLOT = 0.2                # s: at most one launch (and the one behind it) 
 SPARK_RATE = 0.3                # launches a second in a column at rest (x (1 + 1.5 b))
 ROAR_SPARKS = 2.2               # launches a second more at the height of a roar
 SPARK_PAIR = 0.35               # share with a second one just behind
-SPARK_V = (1.45, 2.2)           # columns a second at launch
-SPARK_DRAG = 0.45               # s
-SPARK_LIFE = (0.75, 1.35)       # s
+SPARK_V = (0.95, 1.58)           # columns a second at launch
+SPARK_DRAG = 0.63               # s
+SPARK_LIFE = (1.15, 1.80)       # s
 SPARK_FROM = (0.12, 0.24)       # where in a column it is born
 SPARK_SIZE = 0.05               # of a column (sigma)
-SPARK_BODY, SPARK_GAIN, SPARK_OCCLUDE = 1.25, 1.8, 0.7
+SPARK_BODY, SPARK_GAIN, SPARK_OCCLUDE = 1.25, 1.45, 0.85
 
 # the coal bed: lumps of coal with a darker crust between them
-CRUST = (0.30, 0.10, 0.08)      # (heat, what the drifting glow adds, what a breath adds), between two coals
-HEART = (0.53, 0.34, 0.26)      # ... at a coal's heart
-DISC = (0.52, 0.26, 0.24)       # ... on the blades
+CRUST = (0.16, 0.13, 0.08)      # (heat, what the drifting glow adds, what a breath adds), between two coals
+HEART = (0.68, 0.24, 0.24)      # ... at a coal's heart
+DISC = (0.55, 0.29, 0.24)       # ... on the blades
 DEEP = 0.05                     # a QX's far ring lies deeper in the bed
-OWN = 0.10                      # each coal's own slow breath
+OWN = 0.13                      # each coal's own slow breath
 GLOW = ((1.1, 0.5, 1 / 5.2, 0.3), (1.9, -0.9, 1 / 3.3, 0.2))     # (per 600 mm front to back, top to bottom, a second, weight)
 GLOW_PACE = (0.8, 1.5)          # it drifts this much faster at a full breath, and in a roar
 BED_MPS = 0.35                  # m/s: a breath crossing the fire from where the air comes in
 ROAR_MPS = 1.2                  # m/s: a roar blowing through
 CATCH = ((0.0, 1.0), (0.45, 0.72), (1.0, 0.47), (1.7, 0.25))    # a coal flares at once and cools slowly: (s ago, weight)
-SHIMMER, SHIMMER_HZ, SHIMMER_FROM = 0.05, (5.0, 9.0), 0.03
+SHIMMER, SHIMMER_HZ, SHIMMER_FROM = 0.034, (2.4, 5.4), 0.03
 COAL_ROAR = 0.22
-POP_SLOT, POP_RATE, POP_T = 0.25, 1.2, 0.7      # coal pops: s a slot, a second over the bed, s each
+POP_SLOT, POP_RATE, POP_T = 0.25, 0.79, 1.03      # coal pops: s a slot, a second over the bed, s each
 CRACKLE_SLOT, CRACKLE_RATE = 0.2, 0.5           # bursts of glints: a second when calm (x (1 + 2 b + 6 R))
-CRACKLE_FLICK = (0.02, 0.09)                    # s: a glint's rise and length
+CRACKLE_FLICK = (0.079, 0.25)                    # s: a glint's rise and length
 CRACKLE_HEAT = 1.2
 
 # the flue: two arms of flame drawn round into it
-FLUE_DRAFT = 0.6                # turns for each turn of the fans' draft
-FLUE_BREATH, FLUE_ROAR = 2.0, 6.0   # rad a second more at a full breath, and at the height of a roar
+FLUE_DRAFT = 0.24                # turns for each turn of the fans' draft
+FLUE_BREATH, FLUE_ROAR = 0.91, 1.65   # rad a second more at a full breath, and at the height of a roar
 ARM_RISE = 0.8                  # rad: an arm comes up over this and cools away behind it
-FLUE_RINGS = ((0.14, 0.58, 0.0), (0.12, 0.50, 0.45), (0.30, 0.26, -0.9), (0.30, 0.14, -0.5))   # (between, arm, trail)
+FLUE_RINGS = ((0.24, 0.65, 0.0), (0.14, 0.54, 0.45), (0.37, 0.35, -0.9), (0.27, 0.27, -0.5))   # (between, arm, trail)
 
 # the chimney: fans lying flat at the top of a case
-CHIMNEY = (0.18, 0.10)          # banked heat, and what its slow shimmer adds
+CHIMNEY = (0.10, 0.23)          # banked heat, and what its slow shimmer adds
 CHIMNEY_BREATH, CHIMNEY_ROAR, CHIMNEY_CAP = 0.10, 0.42, 0.74
 EMBER_SLOT, EMBER_RATE = 1.0, 0.45      # embers drawn up and out across it: s a slot, a second
 EMBER_LIFE = (1.6, 2.8)         # s
 EMBER_MPS = (0.16, 0.26)        # m/s toward the back
-EMBER_SIZE = 32.0               # mm (sigma)
+EMBER_SIZE = 44.0               # mm (sigma)
 
 # the cooler: the heart, and the rim of its window
 HEART_HEAT = (0.80, 0.14, 0.40)     # at rest, what a full breath adds, what the height of a roar adds (to gold at most)
 HEART_KNEE = 0.85                   # above this the heart's heat eases toward gold (1.0) and never passes it:
                                     # past gold is white-hot, a spark's colour, and only a spark going by makes it
-RIM = (0.68, 0.34)                  # the window's rim: at its foot, at its top
+RIM = (0.77, 0.22)                  # the window's rim: at its foot, at its top
 RIM_LICK, RIM_BREATH, RIM_ROAR = 0.09, 0.12, 0.30
 
 # the graphics card: three coals in a row and two logos (cardlights.PARTS); s after the air
 # comes in that a breath reaches each, from the front fan to the back one
 CARD_LAG = (1.15, 0.75, 0.35, 0.75, 0.75)
-CARD_COAL = (0.60, 0.70, 0.64)  # each coal's heat at rest: the middle one burns hottest
+CARD_COAL = (0.52, 0.73, 0.57)  # each coal's heat at rest: the middle one burns hottest
 CARD_POP_SLOT, CARD_POP_RATE = 0.5, 0.12
 CARD_ROAR_POPS = 5.0            # and this many times as often at the height of a roar
 # a pop on the card throws a spark up through the case: s after the pop that it passes the
@@ -464,7 +459,7 @@ class Look:
             pieces = (3 + (hashf(d.salt, r) < 0.5)) if is_outer else 2 if len(ring) >= 6 else 1
             turn = TWO_PI * hashf(d.salt, 10 + r)
             hearts = [turn + TWO_PI * (j + 0.5 * (hashf(d.salt, 20 + 7 * r + j) - 0.5)) / pieces for j in range(pieces)]
-            widths = [(0.24 + 0.10 * hashf(d.salt, 40 + 7 * r + j)) * TWO_PI / pieces for j in range(pieces)]
+            widths = [(0.19 + 0.095 * hashf(d.salt, 40 + 7 * r + j)) * TWO_PI / pieces for j in range(pieces)]
             for j, light in zip(members, ring):
                 a = self._angle(d, light)
                 w, heart = max((math.exp(-(((a - c + math.pi) % TWO_PI) - math.pi) ** 2 / (2.0 * wd * wd)), n)
@@ -630,21 +625,26 @@ class Look:
         out = []
         for h, s, back, p0, p1, p2, span, bank, sharp, swell, _ in self.rows[d.name]:
             n = a0 * sin(p0 + w0) + a1 * sin(p1 + w1) + a2 * sin(p2 + w2)
-            x = s - lean
-            x *= x
-            q = ((tip1 if back else tip0) - POINT * x + reach * n - h) * sharp
-            heat = bank + (span - HOLLOW * x) * (0.5 + 0.5 * q / (1.0 + (q if q > 0.0 else -q))) + swell * breath_ + glow * n
+            # A sheet of flame folds in the draught. Two hot edges climb
+            # through a fan, separate, meet and fall away in the smoke.
+            x = s - lean - 0.42 * sin(w0 - 9.1 * h + back * 0.8)
+            fold = abs(x) - (0.27 + 0.20 * sin(w1 - 14.0 * h + lean))
+            seam = 1.0 / (1.0 + 13.0 * fold * fold)
+            q = ((tip1 if back else tip0) - POINT * x * x + reach * n - h) * sharp
+            burning = 0.5 + 0.5 * q / (1.0 + abs(q))
+            heat = (bank + (span - HOLLOW * x * x + 0.29 * seam) * burning
+                    + swell * breath_ + glow * n + 0.085 * seam)
             if add > 0.0:
                 y = heat + add
                 heat = y if y <= ROAR_CAP else heat if heat > ROAR_CAP else ROAR_CAP
             i = int(heat * STEPS)
             out.append(heat_[0 if i < 0 else top_ if i > top_ else i])
         if sparks:
-            self._spark_paint(d, out, sparks)
+            self._spark_paint(d, out, sparks, m)
         return out
 
-    def _spark_paint(self, d, out, sparks):
-        """Sparks on one device of a column: each a band across the column at its height,
+    def _spark_paint(self, d, out, sparks, m):
+        """Sparks on one device of a column: each a fleck following the fold,
         drawn along the path it covered in the last frame (so a fast one is a streak, not
         a jump from light to light), its whole light kept, and softer at the fan's sides."""
         info = self.column_info[d.column]
@@ -656,6 +656,9 @@ class Look:
         rows = self.rows[name]
         root = math.sqrt(TWO_PI) * SPARK_SIZE
         for hs, env, c, before in sparks:
+            # Follow the moving air sideways as well as up. A spark
+            # grazes one rim more strongly than the other.
+            lane = 0.65 * math.sin(m.licks[0] - 9.1 * hs)
             path = hs - before
             lo, hi = bisect_left(heights, before - reach), bisect_right(heights, hs + reach)
             norm = root / (root + path)
@@ -669,8 +672,8 @@ class Look:
                     dh = before - h
                 else:
                     dh = 0.0
-                side = rows[j][1]
-                w = env * exp(-dh * dh / s2) * body * norm * (0.55 + 0.45 * exp(-2.0 * side * side))
+                side = rows[j][1] - lane
+                w = env * exp(-dh * dh / s2) * body * norm * (0.18 + 0.82 * exp(-1.9 * side * side))
                 if w < 0.02:
                     continue
                 r, g, b = out[j]
@@ -726,8 +729,10 @@ class Look:
         lift = 0.12 * b + 0.25 * Rf
         cos, pi = math.cos, math.pi
         out = []
+        sin_fold = math.sin(m.glow[0])
         for angle, heat, gain, sharp in info['rows']:
-            behind = (head - angle) % pi
+            # A broken curl, one side fuller, its inner light lagging.
+            behind = (head - angle + 0.24 * sin_fold * cos(angle)) % pi
             if not sharp:
                 arm = 0.5 + 0.5 * cos(2.0 * (behind - rise))
             elif behind < rise:
@@ -735,7 +740,7 @@ class Look:
             else:
                 arm = 0.5 + 0.5 * cos(down * (behind - rise))
                 arm *= arm
-            out.append(colour(heat + gain * arm + lift))
+            out.append(colour(heat + gain * arm * (0.85 + 0.15 * cos(angle - spin)) + lift))
         return out
 
     # the chimney ------------------------------------------------------------------------
@@ -747,7 +752,9 @@ class Look:
         out = []
         for x, z, lag, roar, ph in self.rows[d.name]:
             shimmer = 0.5 + 0.5 * sin(TWO_PI * (x / 260.0 + t / 6.1) + ph * 0.3) * sin(TWO_PI * (z / 190.0 - t / 9.7) + 1.3)
-            h = base + wave * shimmer + CHIMNEY_BREATH * resp(lag)
+            # The last place a hot fold shows, on the top row, under ash.
+            curl = 0.5 + 0.5 * sin(x / 63.0 + m.glow[0] - 0.6 * sin(z / 37.0 + m.glow[1]))
+            h = base + wave * shimmer + CHIMNEY_BREATH * resp(lag) + 0.27 * curl ** 5
             R = max(roar_at(t, roar), m.catch_at(roar)) if m.roaring else 0.0
             if R > 0.0:
                 y = h + CHIMNEY_ROAR * R
@@ -796,11 +803,17 @@ class Look:
         foot, top = RIM
         sin = math.sin
         out = []
+        knot = _logo_call(t - info['roar'] - roar_start(math.floor((t + LOGO_CALL) / ROAR_SLOT)))
+        if m.chosen is not None:
+            knot = max(knot, m.catch_at(info['roar']))
         for up, side in info['rows']:
             v = 0.5 - 0.5 * up                              # 1 at the window's foot, 0 at its top
             lick = sin(w0 - TWO_PI * 0.9 * (1.0 - v)) * 0.6 + sin(w1 - TWO_PI * 1.7 * (1.0 - v) + 2.0 * side) * 0.4
             h = top + (foot - top) * v + RIM_LICK * lick * (0.4 + 0.6 * v) + RIM_BREATH * e + RIM_ROAR * R
-            out.append(colour(min(0.98, h)))
+            # A pair of points lift round the glass, then draw together
+            # as the flock on the other side of it gathers for the burst.
+            wave = 0.5 + 0.5 * sin(w0 - 3.8 * up + 0.65 * side)
+            out.append(colour(min(1.0, h + 0.21 * wave ** 4 + 0.22 * knot * (1.0 - v))))
         return out
 
     # the graphics card: three coals in a row and two logos ------------------------------
@@ -1026,7 +1039,7 @@ def _flares(look, m):
     slot = math.floor(t / CRACKLE_SLOT)
     hot = spark_color(CRACKLE_HEAT)
     rise, length = CRACKLE_FLICK
-    for n in (slot - 2, slot - 1, slot):
+    for n in range(slot - 3, slot + 1):
         got = _crackle_slot(n, salt, count, m.chosen)
         if got is None:
             continue
@@ -1252,11 +1265,6 @@ def __getattr__(name):
 
 DESK_LAG = 0.45                 # s: the desk is lit by the fire, which takes this long to swell with a breath
 ROAR_DESK = 0.8                 # what a roar adds to the breath on the mouse, the stand and the rings
-PAD_ROAR = (0.25, 0.30)         # heat it adds to the pad's edge and right end,
-PAD_ROAR_CAP = (0.80, 0.95)     # never past these (the rim stays orange)
-TONGUE_AMP = 0.24
-TONGUES = ((0.42, 0.55), (0.78, 0.30), (1.45, 0.15))       # (a second, weight): the desk's licks, slower than the fans'
-
 # The four Corsair logos (the keyboard's in the middle of its bar, the mouse's under the palm,
 # the pad's on its hub, the stand's on its post) are one voice of the fire: the same heat on
 # all four at the same instant, wherever they are, and always a step ahead of the fire. The
@@ -1267,10 +1275,10 @@ TONGUES = ((0.42, 0.55), (0.78, 0.30), (1.45, 0.15))       # (a second, weight):
 # they hold it until the roar has left the desk's last light, and cool with it. They have no
 # clock and no chance of their own: bellows and roar_start, read ahead, are all they go by.
 LOGO_LEAD = 0.6                 # s the logos are ahead of the fire's breath
-LOGO_REST = 0.56                # their heat between breaths
+LOGO_REST = 0.54                # their heat between breaths
 LOGO_AIR = 0.50                 # what a full breath adds: to gold
 LOGO_HOT = 1.3                  # their heat in a roar: white-hot
-LOGO_CALL = 2.0                 # s before a roar begins that they start to climb
+LOGO_CALL = 2.4                 # s before a roar begins that they start to climb
 LOGO_HOLD = ROAR_SHAPE[0] + ROAR_SHAPE[1] + 1.5     # s after it begins that they stay there: the roar's own rise and
                                                     # hold, and its way to the desk's last light (the pad's edge, DESK_ROAR)
 # Each logo's brightness, for evening them out: by how bright, never by when. On the 3D page
@@ -1336,8 +1344,20 @@ ESCAPE_ROLL = 0.2               # s on, under the mouse
 ESCAPE_MOUSE = 0.3              # share that roll under it
 ESCAPE_SALT = 0xE5CA
 
-# the deck's six free keys: a window onto the fire (the shortcut row stands where the middle fans would)
-KEY_WINDOW = {0: 'fan-14', 1: 'fan-15', 2: 'fan-1', 6: 'fan-17', 7: 'fan-13', 8: 'fan-4'}
+# One air pocket at most per slot. Its position in key widths is known to the
+# wall even with the keyboard unplugged. The log catches at age "flight".
+LIFT_SLOT = 1.72
+
+
+@functools.lru_cache(maxsize=16)
+def _lift(n):
+    from .. import kb_looks as kb
+    at = LIFT_SLOT * (n + 0.84 * hashf(n, 501))
+    if hashf(n, 502) > 0.73 + 0.27 * bellows(at):
+        return None
+    x = 1.0 + (kb.W - 2.0) * hashf(n, 503)
+    return (at, x, kb.H * (0.48 + 0.43 * hashf(n, 504)), x + 2.6 * (hashf(n, 505) - 0.5),
+            1.25 + 0.53 * hashf(n, 506), 0.63 + 0.34 * hashf(n, 507))
 
 
 def escapes(t):
@@ -1380,7 +1400,7 @@ class Scene:
     this PC has: the knobs, and the embers that escape by its flue onto the desk. The desk
     lights take their moments from the same show time."""
 
-    palette = staticmethod(EMBER_PALETTE)                   # the strip, the board and the deck's wash follow it
+    palette = staticmethod(EMBER_PALETTE)                   # keep the deck's wash
     RAM = ((0xFF, 0x28, 0x00), (0xFF, 0x8C, 0x00))          # the memory as it stands in ember: flame and amber (ram.py)
     ROAR_CAP = ROAR_CAP
     bellows = staticmethod(bellows)
@@ -1389,10 +1409,11 @@ class Scene:
         """`layout`: the page's saved layout to stand the fans by (a path; None: the one in
         the state folder)."""
         from .. import kb_looks
-        from ...devices import mm700, nightsword, st100
+        from ...devices import lt100, mm700, nightsword, st100
         from ..anims import DECK_KEYS, KeyPainter
         from ..looks import RING_ANGLE
-        self._kb = kb_looks.ember
+        self._kb = kb_looks
+        self._towers = lt100
         self._mouse_leds = (nightsword.FRONT, nightsword.SCROLL, nightsword.LOGO, nightsword.REAR)
         self._pad_leds = (mm700.EDGE, mm700.RIGHT, mm700.LOGO)
         # the stand's band: (light, where the heat wave reaches it, its two slow clocks), and its logo
@@ -1405,8 +1426,6 @@ class Scene:
         self._kb_logo = kb_looks.LOGO
         self._logo_kept = None      # (show time, chosen, the logos' colour): kept so the four hooks of a frame work it out once
         self._ring_angle = RING_ANGLE
-        self._grate = tuple((TWO_PI * (0.07 + 0.15 * hashf(j, 71)), TWO_PI * hashf(j, 72),
-                             TWO_PI * (0.25 + 0.25 * hashf(j, 73)), TWO_PI * hashf(j, 74)) for j in range(len(RING_ANGLE)))
         self._deck_keys = DECK_KEYS
         self.desk_roar = desk_roar()    # when a roar reaches each place on the desk
         self.look = self._look(layout)
@@ -1415,9 +1434,10 @@ class Scene:
         self.flue = [(j, row[0]) for j, row in enumerate(self.look.rows['fan-1']['rows']) if row[3]]
         self.flue_first = names['fan-1'].first
         self.bed_names = [d.name for d in self.look.devices if d.role == 'bed']
-        # each free deck key's fan, eight of its lights spread round it
-        self._windows = {k: tuple(range(names[n].first, names[n].first + names[n].count, max(1, names[n].count // 8)))
-                         for k, n in KEY_WINDOW.items()}
+        # Keys across and down the bed, with each coal's phase and speed.
+        self._keys = tuple((slot, x, y / kb_looks.H, hashf(slot, 401) * TWO_PI,
+                            0.47 + hashf(slot, 402) * 0.65)
+                           for slot, x, y in kb_looks.KEYS)
         self.chosen = None          # the show time ember was chosen at: its first frame
         self.presses = [None, None]     # each knob's last press: the show time of it
         self.seen = [None, None]
@@ -1447,7 +1467,7 @@ class Scene:
         return Look(this_pc())
 
     def roar_at(self, t, delay=0.0):
-        """For kb_looks.ember: the roar, and the fire catching, where it arrives `delay` s on."""
+        """On the desk: the roar, and the fire catching, where it arrives `delay` s on."""
         r = roar_at(t, delay)
         c = catch_at(t, self.chosen, delay)
         return r if r > c else c
@@ -1539,7 +1559,7 @@ class Scene:
                     env *= 1.0 - smoothstep((age - ESCAPE_RISE) / ESCAPE_DRAW)
                 for d in self.look.columns[side]:
                     out = buf[d.first:d.first + d.count]
-                    self.look._spark_paint(d, out, [(h, env, c, before)])
+                    self.look._spark_paint(d, out, [(h, env, c, before)], m)
                     buf[d.first:d.first + d.count] = out
             elif age < rise_end + ESCAPE_WHIP:
                 p = (age - rise_end) / ESCAPE_WHIP
@@ -1549,7 +1569,7 @@ class Scene:
                 first = self.flue_first
                 for j, angle in self.flue:
                     d = (angle - head + math.pi) % TWO_PI - math.pi
-                    w = env * (math.exp(-d * d / (2 * 0.45 * 0.45)) + (0.6 * math.exp(d / 1.2) if d < 0.0 else 0.0))
+                    w = env * (math.exp(-d * d / (2 * 0.45 * 0.45)) + (0.6 * math.exp(d / 1.2) * smoothstep(-d / 0.42) if d < 0.0 else 0.0))
                     if w > 0.02:
                         buf[first + j] = toward(buf[first + j], c, min(0.9, w))
 
@@ -1560,13 +1580,6 @@ class Scene:
             m = self.moment = Moment(frame.show, self.chosen)
             self.escaping = escapes(frame.show)
         return m
-
-    @staticmethod
-    def _licks(m, scale=1.0, k=0.0):
-        """The desk's licks: the fans' three, slowed, as one swing (TONGUES)."""
-        w0, w1, w2 = m.licks
-        return TONGUE_AMP * scale * (0.55 * math.sin(w0 * 0.76 + k) + 0.30 * math.sin(w1 * 0.65 + 1.7 + k)
-                                     + 0.15 * math.sin(w2 * 0.56 + 3.4 + k))
 
     def _logo(self, show, light):
         """The colour of a Corsair logo at this show time: the one all four share
@@ -1579,148 +1592,157 @@ class Scene:
         return kept[2] if level == 1.0 else (r * level, g * level, b * level)
 
     def render_kb(self, frame, t, dt):
-        """The keyboard: the coals raked out across the desk (kb_looks.ember), on the show
-        time; the logo in the middle of its bar is the logos' shared voice (logo_heat)."""
-        self._kb(self, frame, frame.show, dt)
-        frame.kb[self._kb_logo] = self._logo(frame.show, 'kb')
+        """Wide, broken seams between banks of char. Each key has a slow
+        life of its own inside the seam. A pop can cross the back log."""
+        m = self._now(frame)
+        kb, row, s = self._kb, frame.kb, m.t
+        g, f = m.glow
+        lag = self.desk_roar['keys']
+        air = [m.response(round(DESK_LAG + (kb.W - i) * kb.KEY_M / BED_MPS, 1))
+               for i in range(int(kb.W) + 1)]
+        roar = m.roar_delayed(lag)
+        for slot, x, y, phase, speed in self._keys:
+            # Two crossing fronts shear the bed. Only their nearest edges
+            # burn pale, leaving the wide caps and space bar readable.
+            grain = math.sin(phase + s * speed)
+            u = 0.87 * x + 3.4 * y + 0.69 * math.sin(f * 0.42 + y * 9.0) + 0.32 * grain
+            vein = 0.5 + 0.5 * math.sin(u + g * 0.38)
+            pocket = 0.5 + 0.5 * math.sin(1.23 * x - 5.0 * y - f * 0.29)
+            h = (0.176 + 0.26 * y + 0.082 * grain + 0.32 * vein ** 3
+                 + 0.16 * pocket ** 4 + 0.17 * air[int(x)] + 0.19 * roar)
+            row[slot] = colour(min(0.99, h))
+        for slot, x in kb.BAR:
+            seam = 0.5 + 0.5 * math.sin(x * 0.81 + 0.42 * g + 0.58 * math.sin(f * 0.37 + x))
+            row[slot] = colour(0.28 + 0.48 * seam * seam + 0.19 * air[int(x)] + 0.14 * roar)
+        for at, origin, y, end, flight, strength in _recent(_lift, s, LIFT_SLOT, 3.8):
+            age = s - at
+            kb.spot(row, origin, y, colour(1.12), 0.86 * flash(age, 0.28, 1.8), 1.0, 0.84, caps=True)
+            p = (age - 0.22) / flight
+            if 0.0 < p < 1.0:
+                q = p * (1.6 - 0.6 * p)
+                x = origin + (end - origin) * q + 0.53 * math.sin(7.0 * q) * math.sin(math.pi * q)
+                env = smoothstep(6.0 * p) * smoothstep(4.0 * (1.0 - p))
+                kb.spot(row, x, y + (kb.BAR_Y - y) * q, colour(1.27 - 0.36 * p),
+                        strength * env, 0.62, 0.86, caps=True)
+            kb.bar_spot(row, end, colour(1.09), strength * flash(age - flight, 0.37, 1.85), 0.78)
+        row[self._kb_logo] = self._logo(s, 'kb')
+
+    def render_towers(self, frame, t, dt):
+        """The feet catch light from the desk. On the wall behind the screen
+        a broad plume rises, bending and thinning. An ember that cleared the
+        log is lost in the smoke high up. The two plumes share the draught."""
+        m = self._now(frame)
+        kit, s = self._towers, m.t
+        lifts = _recent(_lift, s, LIFT_SLOT, 8.0)
+        top = len(kit.STRIP) - 1
+        for side in range(kit.TOWERS):
+            start = side * kit.PER_TOWER
+            delay = self.desk_roar['pad-right' if side == 0 else 'pad-edge']
+            b = m.response(delay)
+            roar = m.roar_delayed(delay)
+            g, f = m.glow
+            drift = 0.63 * g + side * 2.1 + 0.51 * math.sin(0.29 * f)
+            # Right half of the keyboard feeds the first tower.
+            plumes = []
+            for at, _, _, end, flight, strength in lifts:
+                if (end < self._kb.W * 0.5) != bool(side):
+                    continue
+                p = (s - at - flight - 0.45) / 4.9
+                if 0.0 < p < 1.0:
+                    plumes.append((1.18 * p - 0.05, strength * math.sin(math.pi * p) ** 2))
+            foot = 0.42 + 0.08 * math.sin(drift) + 0.18 * b + 0.16 * roar
+            frame.towers[start + kit.BASE] = colour(foot)
+            for j, led in enumerate(kit.STRIP):
+                h = j / top
+                fold = 0.5 + 0.5 * math.sin(drift - 7.4 * h + 0.58 * math.sin(f * 0.48 - 10.0 * h))
+                plume = 0.20 * fold * fold + 0.06 * math.sin(f * 0.37 - 12.0 * h + side)
+                for centre, energy in plumes:
+                    plume += 0.23 * energy * math.exp(-24.0 * (h - centre) ** 2)
+                # Across the wall a roar takes longer to rise than in the glass.
+                wind = m.response(round(delay + h * 2.8, 1))
+                flare = m.roar_delayed(delay + 0.93 * h)
+                heat = 0.48 - 0.39 * h + plume + 0.18 * wind + (0.12 + 0.13 * h) * flare
+                frame.towers[start + led] = colour(min(0.92, heat))
 
     def render_mouse(self, frame, t, dt):
-        """A coal in the hand: its front licks with the flames, the wheel is the hottest
-        coal, the back banked; sparks leave from under the palm and fly out past the
-        front; an ember that lands on the pad rolls on under it now and then and its back
-        glows. The logo under the palm is the logos' shared voice (logo_heat)."""
-        FRONT, SCROLL, LOGO, REAR = self._mouse_leds
+        """A coal cupped in the hand. The wheel is the open seam."""
+        front, wheel, logo, rear = self._mouse_leds
         m = self._now(frame)
         s, ms = m.t, frame.mouse
-        b = bellows(s - DESK_LAG) + ROAR_DESK * self.roar_at(s, self.desk_roar['mouse'])
-        sin = math.sin
-        ms[FRONT] = colour(0.58 + 0.14 * b + self._licks(m))
-        ms[SCROLL] = colour(0.80 + 0.10 * b + 0.06 * sin(TWO_PI * 0.9 * s) + 0.04 * sin(TWO_PI * 2.3 * s + 1.0))
-        ms[LOGO] = self._logo(s, 'mouse')
-        ms[REAR] = colour(0.20 + 0.10 * b + 0.05 * sin(TWO_PI * s / 5.1 + 2.0))
-        for at, life, _ in _recent(_mouse_spark_slot, s, 0.5, 0.9):
-            age = s - at
-            if age >= life:
-                continue
-            p = age / life
-            x = LOGO - (LOGO - FRONT + 0.4) * (1.0 - (1.0 - p) ** 2)
-            env = min(1.0, age / 0.08) * (1.0 - p) ** 1.5
-            c = spark_color(1.3 - p)
-            for i in (FRONT, SCROLL, REAR):         # a spark passes under the logo and does not colour it
-                ms[i] = toward(ms[i], c, env * (1.0 - abs(i - x) / 0.8))
-        land = ESCAPE_SPAN - 1.0
+        g, f = m.glow
+        heat = m.response(DESK_LAG) + ROAR_DESK * m.roar_delayed(self.desk_roar['mouse'])
+        ms[front] = colour(0.41 + 0.20 * heat + 0.10 * math.sin(g - 0.74))
+        ms[wheel] = colour(0.74 + 0.15 * heat + 0.09 * math.sin(g) + 0.042 * math.sin(f))
+        ms[logo] = self._logo(s, 'mouse')
+        ms[rear] = colour(0.33 + 0.16 * heat + 0.10 * math.sin(g + 0.82))
+        for at, life, _ in _recent(_mouse_spark_slot, s, 0.5, 1.4):
+            for led, lag in ((wheel, 0.0), (front, 0.38)):
+                ms[led] = toward(ms[led], colour(1.13), 0.63 * flash(s - at - life * lag, 0.23, life))
         for n, at in self.escaping:
-            tau = s - at - land
-            if 0.0 < tau < 0.6 and hashf(n, ESCAPE_SALT + 7) < ESCAPE_MOUSE:
-                ms[REAR] = toward(ms[REAR], spark_color(1.0), 0.6 * _swell(tau, 0.1, 0.6))
+            if hashf(n, ESCAPE_SALT + 7) < ESCAPE_MOUSE:
+                ms[rear] = toward(ms[rear], colour(1.0), 0.65 * flash(s - at - ESCAPE_SPAN + 1.0, 0.19, 0.94))
 
-    def render_stand(self, frame, t, dt):
-        """A ring of coals round the post: each coal on two slow clocks of its own, a wave of
-        heat creeping from the front round both sides to the post, rolling hot and fast
-        with each breath. Now and then a coal pops, and a spark leaves the hottest coal.
-        The logo on the post is the logos' shared voice (logo_heat)."""
-        m = self._now(frame)
-        s, st = m.t, frame.stand
+    def _bank(self, s):
+        """A split coal under the post. Two lit edges creep round the foot
+        at different speeds. A glint breaks off the brighter one."""
         b = bellows(s - DESK_LAG) + ROAR_DESK * self.roar_at(s, self.desk_roar['stand'])
-        draft = TWO_PI * (0.14 * s + 0.36 * drive(s))
-        roll = 0.14 + 0.26 * b
-        sin, cos = math.sin, math.cos
-        w0, w1, w2 = m.licks
-        a0, a1, a2 = w0 * 0.76, w1 * 0.65 + 1.7, w2 * 0.56 + 3.4
-        amp = 0.25 * TONGUE_AMP
-        base = 0.24 + 0.16 * b
+        drift = 0.54 * s + 0.56 * drive(s)
         for led, dp, r1, q1, r2, q2, k in self._band:
-            g = 0.5 + 0.32 * sin(r1 * s + q1) + 0.18 * sin(r2 * s + q2)
-            c = 0.5 + 0.5 * cos(dp - draft)
-            c *= c
-            lick = amp * (0.55 * sin(a0 + k) + 0.30 * sin(a1 + k) + 0.15 * sin(a2 + k))
-            st[led] = colour(base + 0.44 * g * g + roll * c * c + lick)
-        st[self._stand_logo] = self._logo(s, 'stand')
-        band = self._band_leds
-        for at, k in _recent(_stand_pop_slot, s, 1.0, POP_T):
-            led = band[k]
-            st[led] = toward(st[led], WHITE_HOT, 0.85 * math.sin(math.pi * (s - at) / POP_T) ** 2)
-        for (at,) in _recent(_stand_spark_slot, s, 0.6, 0.3):
-            age = s - at
-            led = band[self._hottest_coal(at)]
-            e = min(1.0, age / 0.04) * (1.0 - age / 0.3) ** 2
-            st[led] = toward(st[led], spark_color(1.3 - age), 0.9 * e)
+            gap = 0.50 + 0.34 * math.sin(r1 * s + q1) + 0.16 * math.sin(0.5 * r2 * s + q2)
+            edge = 0.5 + 0.5 * math.cos(dp - drift + 0.33 * math.sin(k + 0.7 * s))
+            yield colour(0.23 + 0.32 * gap * gap + 0.32 * edge ** 3 + 0.19 * b)
 
     def _hottest_coal(self, s):
-        """Which coal of the stand's band (its place in st100.BAND) burns hottest at show
-        time s, as render_stand lights them: where a spark born then leaves from, so it
-        flashes out of a bright coal, not a dark one."""
-        b = bellows(s - DESK_LAG) + ROAR_DESK * self.roar_at(s, self.desk_roar['stand'])
-        draft = TWO_PI * (0.14 * s + 0.36 * drive(s))
-        roll = 0.14 + 0.26 * b
-        T = s + ROAR_PACE * roar_area(s)
-        (_, f0, _), (_, f1, _), (_, f2, _) = LICKS
-        a0, a1, a2 = TWO_PI * f0 * T * 0.76, TWO_PI * f1 * T * 0.65 + 1.7, TWO_PI * f2 * T * 0.56 + 3.4
-        amp = 0.25 * TONGUE_AMP
-        sin, cos = math.sin, math.cos
-        best = hottest = None
-        for n, (_, dp, r1, q1, r2, q2, k) in enumerate(self._band):
-            g = 0.5 + 0.32 * sin(r1 * s + q1) + 0.18 * sin(r2 * s + q2)
-            c = 0.5 + 0.5 * cos(dp - draft)
-            c *= c
-            heat = 0.44 * g * g + roll * c * c + amp * (0.55 * sin(a0 + k) + 0.30 * sin(a1 + k) + 0.15 * sin(a2 + k))
-            if best is None or heat > best:
-                best, hottest = heat, n
-        return hottest
+        return max(enumerate(self._bank(s)), key=lambda pair: pair[1][1])[0]
+
+    def render_stand(self, frame, t, dt):
+        s, st, band = frame.show, frame.stand, self._band_leds
+        for led, c in zip(band, self._bank(s)):
+            st[led] = c
+        st[self._stand_logo] = self._logo(s, 'stand')
+        for (at,) in _recent(_stand_spark_slot, s, 0.6, 1.25):
+            k = self._hottest_coal(at)
+            for n in (-1, 0, 1):
+                led = band[(k + n) % len(band)]
+                w = flash(s - at - abs(n) * 0.16, 0.21, 1.05)
+                st[led] = toward(st[led], colour(1.15), (0.82 if not n else 0.33) * w)
 
     def render_pad(self, frame, t, dt):
-        """The hearth's rim round the desk: deep red at rest, orange with each breath, the
-        right end by the case a step hotter, a wave of heat rolling round to it and warmed
-        now and then by a pop; an ember escaping by the flue lands on the corner. The logo
-        on its hub is the logos' shared voice (logo_heat)."""
-        EDGE, RIGHT, LOGO = self._pad_leds
+        """Most of the rim is one light. Let its reflected red linger,
+        and keep the small disturbances on the short end by the mouse."""
+        edge, right, logo = self._pad_leds
         m = self._now(frame)
         s, pad = m.t, frame.pad
-        b = bellows(s - DESK_LAG)
-        Re, Rr = self.roar_at(s, self.desk_roar['pad-edge']), self.roar_at(s, self.desk_roar['pad-right'])
-        draft = TWO_PI * (0.09 * s + 0.30 * drive(s) + 0.30 * roar_area(s, self.desk_roar['pad-right']))
-        roll = 0.08 + 0.20 * b
-        sin, cos = math.sin, math.cos
-        ce = (0.5 + 0.5 * cos(draft)) ** 2
-        cr = (0.5 + 0.5 * cos(draft - 1.4)) ** 2
-        lick = 0.3 * self._licks(m)
-        g = 0.5 + 0.3 * sin(TWO_PI * s / 3.3) + 0.2 * sin(TWO_PI * s / 5.9 + 2.0)
-        heat = [0.27 + 0.27 * b + 0.18 * g * g + lick + roll * ce * ce,
-                0.50 + 0.30 * b + 0.06 * sin(TWO_PI * s / 2.7 + 1.0) + 0.6 * lick + roll * cr * cr]
-        for k, (add, r, cap) in enumerate(zip(PAD_ROAR, (Re, Rr), PAD_ROAR_CAP)):
-            if r > 0.0 and heat[k] < cap:
-                heat[k] = min(heat[k] + add * r, cap)
-        pad[EDGE], pad[RIGHT], pad[LOGO] = colour(heat[0]), colour(heat[1]), self._logo(s, 'pad')
-        for light, w, c in _pad_glows(s, RIGHT, self.escaping):
-            pad[light] = toward(pad[light], c, w)
+        g, f = m.glow
+        for led, place, base, lift in ((edge, 'pad-edge', 0.31, 0.13), (right, 'pad-right', 0.47, 0.19)):
+            lag = self.desk_roar[place]
+            echo = 0.046 * math.sin(0.39 * g - lag) + 0.032 * math.sin(0.23 * f - lag)
+            pad[led] = colour(base + echo + lift * (m.response(lag) + m.roar_delayed(lag)))
+        pad[logo] = self._logo(s, 'pad')
+        for light, w, c in _pad_glows(s, right, self.escaping):
+            pad[light] = toward(pad[light], c, 0.63 * w)
 
     def render_rings(self, frame, t, dt, dials):
-        """The left dial's ring is a grate of four coals; the right's is the draft, two arms
-        of hot air turning as fast as the fans are set to blow. A turn works the bellows: the
-        ring roars hotter the harder it is turned, a gold tongue rides round under the
-        finger with a tail cooling behind it, and a quick turn throws sparks. A press pops
-        it: a white-hot flash under the finger that runs round both sides."""
+        """Two pockets in the grate. Heat gathers at the lower lip.
+        A turn draws it round under the finger. A press runs round both sides."""
         m = self._now(frame)
         s, rings = m.t, frame.rings
         b = bellows(s - DESK_LAG) + ROAR_DESK * self.roar_at(s, self.desk_roar['rings'])
-        sin, cos = math.sin, math.cos
-        for e, dial in enumerate(dials):
-            stir = dial.stir
+        g, f = m.glow
+        for e in range(2):
+            dial = dials[e] if e < len(dials) else None
+            seam = 0.5 + 0.5 * math.sin(g * 0.57 + 2.1 * (e + 1) + 0.48 * math.sin(f * 0.32))
+            stir = dial.stir if dial else 0.0
             tongue = spark_color(1.05 + 0.2 * stir)
             ember = spark_color(0.7 + 0.2 * stir)
-            pop = dial.pressed if dial.pressed is not None and dial.pressed < POP_T else None
+            pop = dial.pressed if dial and dial.pressed is not None and dial.pressed < POP_T else None
             for j, a in enumerate(self._ring_angle):
-                lick = self._licks(m, 1.25, 2.1 * j)
-                if e == 0:                                  # the grate
-                    r1, q1, r2, q2 = self._grate[j]
-                    g = 0.5 + 0.32 * sin(r1 * s + q1) + 0.18 * sin(r2 * s + q2)
-                    c = 0.5 + 0.5 * cos(TWO_PI * (a - 0.06 * s))
-                    c *= c
-                    heat = 0.24 + 0.16 * b + 0.42 * g * g + (0.12 + 0.24 * b) * c * c + 0.3 * lick
-                else:                                       # the draft, as fast as the fans
-                    arm = 0.5 + 0.5 * cos(2.0 * TWO_PI * (a - 0.6 * dial.whirl))
-                    heat = 0.28 + 0.16 * b + 0.40 * arm * arm + 0.3 * lick
-                col = colour(max(0.0, min(1.0, heat)) + RING_STOKE * stir)
+                low = 0.5 - 0.5 * math.cos(TWO_PI * a + 0.71 * math.sin(g + e * 2.6))
+                heat = 0.28 + 0.34 * low + 0.23 * seam * seam + 0.14 * b + 0.05 * math.sin(2.1 * j + f)
+                col = colour(min(1.0, heat) + RING_STOKE * stir)
+                if dial is None:
+                    rings[4 * e + j] = col
+                    continue
                 head, trail = dial.ride(a)
                 if trail > 0.0:
                     col = toward(col, ember, 0.8 * trail)
@@ -1747,25 +1769,40 @@ class Scene:
             self.ring_sparks = keep
 
     def render_deck(self, frame, t, dt):
-        """The six free keys are a window onto the fire: each shows a fan of it, the
-        columns' tops and feet, the flue and the coals, as that fan shows now."""
-        buf, want = frame.buf, {}
-        for k in self._deck_keys:
-            r = g = b = 0.0
-            lights = self._windows[k]
-            for i in lights:
-                c = buf[i]
-                most = c[0] if c[0] > c[1] else c[1]
-                if c[2] > most:
-                    most = c[2]
-                if most > 255.0:
-                    q = 255.0 / most
-                    r, g, b = r + c[0] * q, g + c[1] * q, b + c[2] * q
-                else:
-                    r, g, b = r + c[0], g + c[1], b + c[2]
-            n = len(lights)
-            want[k] = tuple(0.0 if v <= 0.0 else v if v >= 4.0 else 4.0 for v in (r / n, g / n, b / n))
+        """Glow seen through six openings in the grate. The two bare keys
+        under the dials share a wandering hot edge with their rings."""
+        m = self._now(frame)
+        g, f = m.glow
+        heat = m.response(DESK_LAG) + 0.85 * m.roar_delayed(self.desk_roar['rings'])
+        want = {}
+        for key in self._deck_keys:
+            x, y = key % 3, key // 6
+            crest = 0.5 + 0.5 * math.sin(g * 0.57 + 2.1 * x - 1.3 * y + 0.48 * math.sin(f * 0.32))
+            want[key] = colour(0.39 + 0.12 * y + 0.38 * crest ** 2 + 0.17 * heat)
         self.key_painter.show(frame, want, dt)
+
+    def render_case(self, s):
+        """A seam climbing the two sticks, a split log under the fans and
+        the three coals the board breathes on its own. Full brightness."""
+        m = self.moment if self.moment and self.moment.t == s else Moment(s, self.chosen)
+        g, f = m.glow
+        b = m.response(0.8)
+        roar = m.roar_delayed(0.24)
+        sticks = []
+        for side in range(2):
+            row = []
+            for i in range(5):                      # top first
+                fold = 0.5 + 0.5 * math.sin(g * 0.77 + i * 1.04 - 1.62 * side + 0.51 * math.sin(f * 0.34))
+                h = 0.26 + 0.045 * i + 0.46 * fold ** 3 + 0.16 * b + 0.22 * roar
+                row.append(colour(min(0.98, h)))
+            sticks.append(row)
+        strip = []
+        for i in range(15):                         # first three repeat round the button
+            crack = 0.5 + 0.5 * math.sin(1.07 * i + 0.31 * g + 0.79 * math.sin(f * 0.41 - i * 0.56))
+            h = 0.29 + 0.38 * crack ** 3 + 0.14 * m.response(0.0) + 0.19 * m.R
+            strip.append(colour(h))
+        # The case clocks 64 positions. Only the first 15 show.
+        return strip + [strip[-1]] * (64 - len(strip)), sticks, [colour(0.52), colour(0.70), colour(0.83)]
 
 
 def _swell(tau, rise, length):
@@ -1800,11 +1837,6 @@ def _mouse_spark_slot(n):
     if hashf(n, 0x3201) >= 0.35 * (1.0 + 1.5 * bellows(start)) * 0.5:
         return None
     return start + 0.5 * hashf(n, 0x3202), 0.5 + 0.4 * hashf(n, 0x3203), hashf(n, 0x3204) < 0.5
-
-
-@functools.lru_cache(maxsize=16)
-def _stand_pop_slot(n):
-    return (n + hashf(n, 0x3302), int(hashf(n, 0x3303) * 8)) if hashf(n, 0x3301) < 0.15 else None
 
 
 @functools.lru_cache(maxsize=16)

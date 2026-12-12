@@ -238,6 +238,7 @@ class Renderer:
     def encode(self, target, mode='sdr', fade=1.0, flip=False):
         """Write the last drawn frame into `target` as the signal `mode` names."""
         self.ctx.draw(self.encode_program, target, self._post(
+            uKeepBlack=int(getattr(self.scene, 'KEEP_BLACK', False)),
             uFade=float(fade), uReference=float(self.reference), uMode=self.MODES[mode],
             uLevels=1023.0 if mode == 'hdr' else 255.0, uFlip=int(flip), uFrame=int(self.n)))
 

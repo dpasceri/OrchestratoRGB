@@ -18,6 +18,11 @@ change that has one, by that name. A new link is taken as git takes one, by the
 name it points at, so a link of another name never opens such a file either; and a
 name is kept byte for byte as the file system has it, so one that is not UTF-8 is
 still left out of what git is asked for.
+
+A file git keeps out of a release (marked export-ignore: released.py beside this file) fires
+only the items that say `anywhere = true`: those guard what must never be in git at all (a
+key, the PIN), where the others ask about what a release holds. changes() still has such a
+file, lines and all, for those items and for rules.py.
 """
 import fnmatch
 import importlib.util
@@ -36,6 +41,10 @@ import tomllib
 _SPEC = importlib.util.spec_from_file_location('verify_layout', Path(__file__).resolve().with_name('layout.py'))
 app_files = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(app_files)
+# Which files git keeps out of a release (released.py beside this file).
+_SPEC = importlib.util.spec_from_file_location('verify_released', Path(__file__).resolve().with_name('released.py'))
+released = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(released)
 
 HERE = 'tools/verify/checklist.toml'
 NEVER = (HERE, 'ledlab/vendor/*', 'ledlab/page/vendor/*', 'orchestratorgb/page/vendor/*',
@@ -91,6 +100,14 @@ def _by_name(change, paths):
     return change
 
 
+def kept_out(root, paths, source=None):
+    """Those of `paths` git keeps out of a release (released.kept_out: by the marks that are
+    staged and, for a new file, the working tree's; or by the commit `source`). A file named
+    like a key's or the PIN's is never asked about, so it is never one of them: its name
+    stops a change wherever it lies."""
+    return released.kept_out(root, [path for path in paths if not secret(path)], source)
+
+
 def load(root, base='HEAD'):
     """The items, and where they were read from ('HEAD' or 'tree')."""
     try:
@@ -102,6 +119,7 @@ def load(root, base='HEAD'):
         for key in ('paths', 'added', 'removed', 'skip', 'seen'):
             item.setdefault(key, [])
         item.setdefault('run', None)
+        item.setdefault('anywhere', False)
     return items, source
 
 
@@ -170,11 +188,14 @@ def _named(path, globs):
     return any(_matches(name, globs) for name in app_files.names(path))
 
 
-def fire(items, change):
-    """The items a change fires, each with `because`: the files that fired it."""
+def fire(items, change, passed=()):
+    """The items a change fires, each with `because`: the files that fired it. `passed` are
+    the change's files that git keeps out of a release (kept_out): only an item that says
+    `anywhere` is fired by one of those."""
     fired = []
     for item in items:
-        files = [p for p in change if not _matches(p, NEVER) and not _named(p, item['skip'])]
+        files = [p for p in change if not _matches(p, NEVER) and not _named(p, item['skip'])
+                 and (item.get('anywhere') or p not in passed)]
         if item['paths']:
             files = [p for p in files if _named(p, item['paths'])]
         if not files:
@@ -194,8 +215,9 @@ def fire(items, change):
 
 def matching(root, base='HEAD'):
     items, _ = load(root, base)
+    change = changes(root, base)
     return [{'id': i['id'], 'check': i['check'], 'why': i['why'], 'run': i['run'], 'because': i['because']}
-            for i in fire(items, changes(root, base))]
+            for i in fire(items, change, kept_out(root, change))]
 
 
 def run(item, root, timeout=900):
@@ -217,7 +239,7 @@ def main(argv):
     root = Path(_git(Path.cwd(), 'rev-parse', '--show-toplevel').decode().strip())
     items, source = load(root, f'{args.commit}^' if args.commit else 'HEAD')
     change = changes_of_commit(root, args.commit) if args.commit else changes(root)
-    fired = fire(items, change)
+    fired = fire(items, change, kept_out(root, change, args.commit))     # a commit by the marks it has
     print(f'{len(fired)} of {len(items)} items fire (the list as {source} has it):')
     failed = 0
     for item in fired:

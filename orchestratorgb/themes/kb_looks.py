@@ -21,8 +21,7 @@ switches on; light is laid over what is under it instead of piling up to
 white; and the legends stay readable, so no key is ever left fully dark.
 
 Not every look shows the same keyboard on two engines. For the new looks'
-keyboards (drawn from the show time: themes/ember/look.py hands `ember` the show
-time, themes/beads/look.py and themes/firefly/look.py draw their own with the pieces here),
+keyboards (drawn from the show time in each theme's look.py with the pieces here),
 everything is a function of the time handed in, so two engines show the same
 picture. The kept beads' is a function of the time too, but the engine hands
 it its own time since it started, so two engines show it out of step by

@@ -8,6 +8,10 @@ cries wolf is worse than none, so a rule that misfires is narrowed or made `ask`
 
     python3 tools/verify/rules.py            the working tree's changes against HEAD
     python3 tools/verify/rules.py --whole    every line of every file, as if all of it were added
+
+A file git keeps out of a release (marked export-ignore: released.py) is held to the rules
+about git itself: a name like a key's or the PIN's, a private key block, a file too big
+for git. The address rule is about what a release holds, and passes it over.
 """
 import ipaddress
 from pathlib import Path
@@ -67,6 +71,7 @@ def check(root, changed=None, base='HEAD'):
     change = checklist.changes(root, base)
     if changed is not None:
         change = {p: c for p, c in change.items() if p in set(changed)}
+    passed = checklist.kept_out(root, change)       # no release holds these: no address is looked for in them
     found = []
 
     def say(rule, level, path, line, message, why):
@@ -86,6 +91,8 @@ def check(root, changed=None, base='HEAD'):
         for number, text in added:
             if '-----BEGIN' in text and 'PRIVATE KEY' in text:
                 say('no-keys-in-git', 'stop', path, number, 'a private key block', 'no key is ever put in a commit')
+            if path in passed:
+                continue
             address = None if path.startswith(TESTS) else _address(text)
             if address:
                 level = 'stop' if path.startswith(CODE) else 'ask'

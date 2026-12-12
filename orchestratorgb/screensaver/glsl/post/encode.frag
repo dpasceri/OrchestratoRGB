@@ -12,6 +12,7 @@ uniform float uHeadroom;      // how many times the desktop's white the screen c
 uniform float uReference;     // nits of 1.0
 uniform float uLevels;        // 1023 for 10 bits, 255 for 8
 uniform int uMode;            // 0 HDR signal, 1 SDR picture, 2 brightness zones, 3 hard clip at white
+uniform int uKeepBlack;       // leave exact black off, including after the dither
 uniform int uFlip;
 uniform int uFrame;
 
@@ -29,6 +30,12 @@ void main() {
     vec2 p = uFlip == 1 ? vec2(uv.x, 1.0 - uv.y) : uv;
     vec3 c = textureLod(uScene, p, 0.0).rgb;
     if (uBloomAmount > 0.0) c += uBloomAmount * textureLod(uBloom, p, 0.0).rgb;
+    // In the moon's shadow a positive half-step of noise would round
+    // even a zero channel up to one. Leave all other pixels dithered.
+    if (uKeepBlack != 0 && all(equal(c, vec3(0.0)))) {
+        color = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
     c *= uFade;
     if (uMode == 0) {
         c = max(mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0114, 0.8956) * c, 0.0);

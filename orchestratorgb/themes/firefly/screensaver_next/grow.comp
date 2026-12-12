@@ -1,0 +1,97 @@
+// The live meadow, grown ONCE when the scene is built: every plant between LIVE_Z0
+// and LIVE_Z1 metres gets its place and its nature from its number, so the meadow is
+// the same every night. They are kept from the farthest to the nearest, which is
+// the order live.vert draws them in (nearer grass covers farther grass).
+// What grows: the short blades of the thatch, grass blades, stalks with a seed head,
+// and in drifts the meadow's flowers, shut or gone to seed for the night: the pale
+// flat heads of wild carrot, dandelion clocks, daisies closed to a bud; and here and
+// there a tall grass in flower, its open plume well above the rest. Where the ground
+// falls to the hollow, reeds stand in beds, their plumes pale in the moon.
+#include "lib/noise.glsl"
+#include "world.glsl"
+#include "live.glsl"
+layout(local_size_x = 64) in;
+layout(std430, binding = 0) writeonly buffer Plants { Plant plants[]; };
+uniform int uCount;
+uniform int uSeed;
+uniform float uZcdf[33];      // metres away at equal shares of the plants: [0] the farthest .. [32] the nearest
+uniform float uSide;          // metres the meadow is sown past each side of the picture
+uniform vec4 uFlowers;        // share of the plants that are: seed stalks, umbels, clocks, buds (where their drifts are)
+uniform float uThatch;        // share that is the short thatch (little of it is ever seen from so low: the blades hide it)
+uniform vec2 uPlumes;         // share that is tall plumed grass: at the near edge, at the far one
+uniform vec2 uReeds;          // the reed beds: metres away they begin; share of the plants there that are reeds
+uniform float uDocks;         // share of the plants, in its small patches, that are the broad leaves of dock
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= uint(uCount)) return;
+    uint tuft = id / 3u, seed = uint(uSeed);
+    vec3 ht = hash3u(tuft * 2u + seed * 7919u + 1u);
+    vec3 hb = hash3u(id * 3u + seed * 104729u + 5u);
+    vec3 hc = hash3u(id * 5u + seed * 15485863u + 11u);
+    vec3 hd = hash3u(id * 7u + seed * 32452843u + 17u);
+    vec3 he = hash3u(id * 11u + seed * 49979687u + 23u);
+    float tufts = float((uCount + 2) / 3);
+    float t = (float(tuft) + ht.x) / tufts * 32.0;
+    int cell = min(int(t), 31);
+    float z = mix(uZcdf[cell], uZcdf[cell + 1], t - float(cell));
+    float halfw = 0.5 * ASPECT * z / FOCAL + uSide;
+    float az = 6.2832 * hb.x;                                         // which way it leans out of its tuft
+    vec3 root = vec3((ht.y * 2.0 - 1.0) * halfw + cos(az) * 0.05 * hb.y, 0.0, z + sin(az) * 0.05 * hb.y);
+    root.y = ground(root.x, root.z);
+
+    // taller and shorter patches, so the meadow's top is not a ruled line (as blade.vert has them)
+    float lush = (0.62 + 0.76 * vnoise(root.xz * 0.42 + 31.0)) * (0.8 + 0.4 * vnoise(root.xz * 0.09 + 7.0));
+    // the flowers stand in drifts, each kind in its own
+    float drift1 = smoothstep(0.50, 0.78, vnoise(root.xz * 0.21 + 53.0));
+    float drift2 = smoothstep(0.54, 0.80, vnoise(root.xz * 0.17 + 91.0));
+    float drift3 = smoothstep(0.50, 0.76, vnoise(root.xz * 0.26 + 17.0));
+    float near = 1.0 - smoothstep(10.0, 19.0, z);                     // (far off a flower is a speck: fewer are grown there)
+    float stalks = uFlowers.x, umbels = uFlowers.y * drift1 * (0.25 + 0.75 * near), clocks = uFlowers.z * drift2 * near,
+          buds = uFlowers.w * drift3 * near;
+    // under the picture's bottom edge the thatch is never seen: what would be thatch there is a blade
+    float thatch = uThatch * smoothstep(7.2, 9.6, z);
+
+    float plumes = mix(uPlumes.y, uPlumes.x, 1.0 - smoothstep(8.0, 16.0, z)) * (0.4 + 1.2 * vnoise(root.xz * 0.31 + 71.0));
+    float reeds = uReeds.y * smoothstep(uReeds.x, uReeds.x + 2.5, z)
+                * smoothstep(0.55, 0.63, vnoise(vec2(root.x * 0.085 + 13.0, root.z * 0.07 + 5.0)));
+    float docks = uDocks * smoothstep(0.80, 0.87, vnoise(root.xz * 1.15 + 23.0)) * (1.0 - smoothstep(13.0, 21.0, z));
+    float pick = hc.x;
+    int kind = 1;                                                     // what is none of the others is a blade of grass
+    if (pick < reeds) kind = 7;
+    else if ((pick -= reeds) < docks) kind = 8;
+    else if ((pick -= docks) < stalks) kind = 2;
+    else if ((pick -= stalks) < plumes) kind = 6;
+    else if ((pick -= plumes) < umbels) kind = 3;
+    else if ((pick -= umbels) < clocks) kind = 4;
+    else if ((pick -= clocks) < buds) kind = 5;
+    else if ((pick -= buds) < thatch) kind = 0;
+
+    float H, w0, th0, th1, head = 0.0;
+    if (kind == 0) { H = mix(0.13, 0.36, hc.y) * lush; w0 = mix(0.0035, 0.007, hc.z); th0 = mix(0.08, 0.75, hd.x); th1 = mix(0.2, 1.3, hd.y); }
+    else if (kind == 1) { H = mix(0.30, 0.74, hc.y * hc.y * 0.4 + hc.y * 0.6) * lush; w0 = mix(0.0035, 0.0075, hc.z);
+                          th0 = mix(0.02, 0.42, hd.x * hd.x); th1 = mix(0.25, 2.3, hd.y * hd.y); }
+    else if (kind == 2) { H = mix(0.62, 1.12, hc.z) * (0.75 + 0.25 * lush); w0 = 0.0026;
+                          th0 = mix(0.01, 0.16, hd.x); th1 = mix(0.08, 0.75, hd.y * hd.y); }
+    else if (kind == 3) { H = mix(0.70, 1.25, hc.z) * (0.8 + 0.2 * lush) * mix(1.25, 1.0, smoothstep(8.0, 11.0, z));
+                          w0 = 0.0030; head = mix(0.045, 0.085, hc.y);
+                          th0 = mix(0.01, 0.12, hd.x); th1 = mix(0.03, 0.30, hd.y * hd.y); }
+    else if (kind == 4) { H = mix(0.28, 0.52, hc.z) * (0.8 + 0.2 * lush); w0 = 0.0028; head = mix(0.020, 0.027, hc.y);
+                          th0 = mix(0.01, 0.14, hd.x); th1 = mix(0.03, 0.35, hd.y * hd.y); }
+    else if (kind == 5) { H = mix(0.42, 0.78, hc.z) * (0.8 + 0.2 * lush); w0 = 0.0024; head = mix(0.011, 0.017, hc.y);
+                          th0 = mix(0.01, 0.15, hd.x); th1 = mix(0.15, 0.85, hd.y); }
+    else if (kind == 6) { H = mix(1.0, 1.55, hc.z); w0 = 0.0034; head = mix(0.034, 0.056, hc.y);
+                          th0 = mix(0.01, 0.13, hd.x); th1 = mix(0.10, 0.55, hd.y * hd.y); }
+    else if (kind == 7) { H = mix(1.55, 2.35, hc.z * (0.6 + 0.4 * hc.y)); w0 = 0.0042; head = mix(0.040, 0.058, hc.y);
+                          th0 = mix(0.01, 0.10, hd.x); th1 = mix(0.08, 0.45, hd.y * hd.y); }
+    else { H = mix(0.22, 0.44, hc.y); w0 = H * mix(0.22, 0.34, hc.z); th0 = mix(0.15, 0.80, hd.x); th1 = mix(0.3, 1.3, hd.y); }
+
+    w0 *= 1.0 + max(0.0, (z - 14.0) / 14.0);                          // far off a blade stands for a clump, as in the slabs
+
+    Plant p;
+    p.root = vec4(root, H);
+    p.form = vec4(th0, th1, az, w0);
+    p.own = vec4(hd.z, hb.z, he.x, mix(0.65, 1.45, he.y));
+    p.kind = vec4(float(kind), head, he.z, ht.z);
+    plants[id] = p;
+}

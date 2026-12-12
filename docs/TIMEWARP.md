@@ -116,12 +116,13 @@ These lights are not in Time Warp, so their light may move, and it moves with th
   picture: one step, as on the fans;
 - the theme's picture while they stand in a colour: one step back to their own look, as
   the fans step onto the picture;
-- off: they keep the colour while the fans rest (0.4 s), the RAM fades back to its
-  swapping pair over the fans' 0.6 s, and the board steps back to the theme's fades when
-  the fans are half turned. In beads the two lower sections keep the colour 0.8 s and
-  1.6 s longer: they wait their turn in the drop that passes down the board;
-- the RAM's swaps go on under the colour, unseen, so the sticks come back wherever the
-  trade has got to;
+- after Off they keep the colour while the fans rest (0.4 s). The RAM fades back to
+  the theme over the fans' 0.6 s. The board returns to the theme's fades when the fans
+  are half turned. In the kept Beads the lower sections hold the colour another 0.8 s
+  and 1.6 s. In the trial they wait 1.2 s and 2.4 s for the drop to reach them.
+- The RAM's swaps keep going under the colour. In the Beads trial the sticks return
+  to the two strings of pearls where they are in the rain. In the Ember trial
+  the sticks return to the passing glow, and all three board fades start together.
 - the brightness set for one of them through the API stays, and one set to a colour of
   its own there is left alone, as a fan is. The RAM follows the main brightness too,
   which is full while Time Warp is on (below).

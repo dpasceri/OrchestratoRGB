@@ -1701,6 +1701,16 @@ holds:
   - the whole test suite, every file in its own process, inside a sandbox
     (`tools/verify/sandbox/`).
 
+  The rules, the docs' claims, the checklist and the sweep judge what a
+  release holds. git leaves a file or a folder marked `export-ignore` out of
+  every archive it makes, so where a tree is handed on as an archive they
+  pass such a file over, and git is asked which files those are
+  (`tools/verify/released.py`). What must never be in git at all is looked
+  for in it all the same: a file named like a key's or the PIN's, a private
+  key block, a token. The mark keeps a file out of an archive and nothing
+  else: a push, a clone and a fork carry it, so a marked file belongs only in
+  a repository that is itself private.
+
   The sandbox fails a test that opens a real device, starts a program on the
   desktop, or talks to the live services or the beat line, and a test file in
   which no test runs. In a test's PC of its own the owner's home, the checkout

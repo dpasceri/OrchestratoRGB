@@ -26,7 +26,8 @@ other engine of the chip at the stop.
 
 The strip's look: a 13-bit LFSR computing from hardware entropy, bits
 crawling in the theme palette; irregular machine rhythm (run / burst / hold),
-no loop, ever.
+no loop, ever. A trial with its own case picture fades over the register
+and gives the board's three hardware fades their colours.
 
 """
 import random
@@ -183,7 +184,7 @@ def board_handed_back(settings):
     return settings['lighting'].get('board', {}).get('mode') == 'onboard'
 
 
-def board_wanted(state, settings, now, pal, held=None):
+def board_wanted(state, settings, now, pal, held=None, picture=None):
     """(programmes, delays) for the board's sections: the scene's own look,
     all three steady in `held` while the deck's Time Warp page holds the fans
     in that colour (warp_match.Tint.step), or the colours set through the
@@ -193,6 +194,19 @@ def board_wanted(state, settings, now, pal, held=None):
         k = setting.get('brightness_percent', 100) / 100
         if held is not None:
             return [board.steady(tuple(part * k for part in held))] * board.LEDS, board.TOGETHER
+        # The strip can still be fading out the previous theme. Its board
+        # colours must never start a new programme under another name.
+        if picture is not None and picture.theme in (None, settings['scene']):
+            if settings['scene'] == 'ember':
+                # All three must take a held colour together. Staggered
+                # starts would keep the queue busy through the next press.
+                return ([board.fade(tuple(part * k for part in c), up, down, hold, floor)
+                         for c, (_, _, up, down, hold, floor, _) in zip(picture.board, board.LOOKS['ember'])],
+                        board.TOGETHER)
+            # One long swell per rain slot, staggered down the board. The
+            # chip runs them itself. Only a change of dye starts them over.
+            return ([board.fade(tuple(part * k for part in c), 1600, 1600, held=400, floor=72)
+                     for c in picture.board], (0., 1.2, 2.4))
         return board.look(settings['scene'], now, k, pal)
     colors = state.colors('board', [(0, 0, 0)] * board.LEDS, settings)
     return [board.steady(color) for color in colors], board.TOGETHER
@@ -236,11 +250,13 @@ def run(stop, state, telemetry, plug=None):
             last_setting = None
             last_pal = None
             last_colors = [(0, 0, 0)] * CLOCKED_LEN
+            trial_board = False
             next_push = 0.0
             next_assert = 0.0
             next_tick = time.monotonic() + READOUT_TICK
             while not stop:
                 now = time.monotonic()
+                picture = getattr(telemetry, 'case_lights', None)
                 settings = state.view()
                 setting = settings['lighting'].get('case-strip')
                 pal = scene_palette(settings['scene'])
@@ -271,6 +287,8 @@ def run(stop, state, telemetry, plug=None):
                     if strip:
                         colors = (reg.frame(pal, flip)
                                   + readout_tail(CLOCKED_LEN - STRIP_LEN, tail_t, pal))
+                        if picture is not None:
+                            colors = picture.over(colors, picture.strip)
                         last_colors = state.colors('case-strip', colors, settings)
                         dev.strip_data(HDR_STRIP_DATA, last_colors)
                         sent = True
@@ -279,6 +297,8 @@ def run(stop, state, telemetry, plug=None):
                 if strip and now >= next_push:
                     frame = (reg.frame(pal, flip)
                              + readout_tail(PACKET_LEDS - STRIP_LEN, tail_t, pal))
+                    if picture is not None:
+                        frame = picture.over(frame, picture.strip[:PACKET_LEDS])
                     if setting and setting['mode'] != 'scene':
                         frame = state.colors('case-strip', last_colors, settings)[:PACKET_LEDS]
                     elif setting:
@@ -298,7 +318,12 @@ def run(stop, state, telemetry, plug=None):
                 # and a fade is counted from when it went
                 tint.see(telemetry.playing, now)
                 turn = time.monotonic()
-                if sections.due(turn):
+                if sections.ours and (picture is not None or trial_board):
+                    # Start the board's own long rise at the first frame,
+                    # without queuing a different drop under the fade.
+                    sections.trial(turn, *board_wanted(state, settings, now, pal, tint.step(now + BOARD_LAG), picture))
+                    trial_board = picture is not None
+                elif sections.due(turn):
                     sections.show(turn, *board_wanted(state, settings, now, pal, tint.step(now + BOARD_LAG)))
                 sent = sections.step(turn) or sent
                 if sections.ours:

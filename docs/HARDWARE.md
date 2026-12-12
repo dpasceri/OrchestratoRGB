@@ -339,10 +339,12 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
 - The app's stop and `onboard` put the towers back on their own lighting (`38 00 01`,
   `33 ff`). Where another program holds the controller or will, the app leaves it alone
   and says why.
-- Until a theme draws them, every theme gives them a plain wash in its own colours
-  (`default_towers` in `orchestratorgb/engine/engine.py`): calm and slow, so that two tall
-  towers in view are seen, not watched. A theme that draws them does it in its
-  scene, as `render_towers` (docs/ADDING.md, step 11).
+- The Ember trial draws two rising plumes against the wall, with a separate
+  glow at the foot of each tower.
+- The Beads trial draws broad falls down the posts, a pool round each foot
+  and a faint return up the wall in `render_towers` (docs/ADDING.md, step 11).
+  A scene without that hook gets a slow wash in its own colours
+  (`default_towers` in `orchestratorgb/engine/engine.py`).
 
 ## Device constraints
 
@@ -460,8 +462,9 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
   `systemctl status rgb-numpad.socket rgb-numpad.service`; a typist that
   failed to start too often needs the installer run again.
 - Case strip: IT8297 D_LED1 only, header 7 / data pipe 0x58, GRB. It needs the known
-  wake handshake and paced feature packets. The app clocks 64 positions and retains the
-  register effect. Its worker also sends for the board's own lights, which sit on the
+  wake handshake and paced feature packets. The app clocks 64 positions.
+  In the Beads trial two ripples spread through positions 0 to 14 over the
+  register effect, which keeps running underneath. The strip's worker also sends for the board's own lights, which sit on the
   same chip ("The board's light chip" below), and for fans on the chip's second plug
   ("The chip's second plug" below). What the positions are, from the eye
   and photos of four test frames on one case (`FRONT_LINE` in `case-model.js` holds
@@ -481,7 +484,7 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
     button wired in parallel at the head of the chain. It follows those three at
     once: with positions 0–5 switching between red and blue every 1.5 s it switches
     in step, and in a theme it gets brighter and dimmer with the line's right end.
-  - So the register's readout (the colour the app paints on positions 13 and up) is
+  - When the register shows, its readout (positions 13 and up) is
     only the left eighth of the line, and the button shows the register's first three
     bits, in the colours of that end of the theme's palette. In firefly the palette is
     laid the other way along the strip (`FLIPPED` in `case_strip.py`), green at the
@@ -545,15 +548,16 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
       a second kept every fade at its bottom, which would explain the try that showed
       all black; which change mended that is not known (above);
     - an apply that names one slot leaves the other slots' fades where they are.
-      Beads' drop, its sections started 0.8 s apart, rests on it;
+      Beads' drop rests on it. Its sections start 0.8 s apart in the kept
+      look and 1.2 s apart in the trial, a third of a rain beat;
     - the chip runs a fade's cycle in exactly its up, held and down, with no rest at
       the bottom. The app works out the colour it reports from that count, and once a
       minute sends each fade again at the moment the count says its cycle starts over
       (`Board.forget`), so that a fade the chip lost is back within about a minute and
       nothing shows otherwise. If one slot's apply moves the others, or the chip
       counts apart from the app, that re-send shows as a jump about once a minute;
-    - beads' 600 ms rise, and ember's rises shorter than their falls, are not fades
-      anyone has seen.
+    - nobody has checked the kept Beads' 600 ms rise, the trial's 400 ms
+      hold and floor of 72, or ember's rises shorter than their falls.
 
     The 5 V current cannot settle these: it showed no clean wave even for long fades.
     A person's eye can: in ember, whether the coals stay lit at their dimmest; in

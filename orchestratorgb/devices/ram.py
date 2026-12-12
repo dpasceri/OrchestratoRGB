@@ -455,6 +455,7 @@ class RamOutput:
         self.client, self.state, self.telemetry = client, state, telemetry
         self.tint = warp_match.Tint()       # Time Warp's colour over the sticks
         self.level = 1.0                    # the main brightness both sticks are painted at, 0 to 1 (tinted)
+        self.showed_case = False
         self.painted = None                 # what was last painted: (the tint's colour, its share, the main brightness)
 
     def pair(self):
@@ -476,13 +477,19 @@ class RamOutput:
     def due(self):
         """Whether the tint or the main brightness has moved since the last paint:
         while the tint comes or goes, or the dial turns, the worker paints every tick."""
-        return self._now()[1] != self.painted
+        # A moving scene needs the normal tick through a swap's dwell as
+        # well. Paint once more when it ends to uncover the standing pair.
+        return self.showed_case or getattr(self.telemetry, 'case_lights', None) is not None or self._now()[1] != self.painted
 
     def tinted(self, grid):
         """Both sticks' colours with Time Warp's colour over them, at one moment for
         both; that moment's main brightness is kept for both as well (update_leds)."""
         now, self.painted = self._now()
         self.level = self.painted[2]
+        picture = getattr(self.telemetry, 'case_lights', None)
+        self.showed_case = picture is not None
+        if self.showed_case:
+            grid = [picture.over(row, colours) for row, colours in zip(grid, picture.ram)]
         return [self.tint.over(row, now) for row in grid]
 
     def update_leds(self, dev, colors):
