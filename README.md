@@ -7,7 +7,7 @@ commands to.
 It is made to be set up, and changed, by an agent, with the person whose PC
 it is answering the agent's questions. We assume future agents are better than the current frontier (Fable 5.2)
 
-https://github.com/user-attachments/assets/d556fe97-ba8f-4d6a-842a-56bc6d3b6618
+https://github.com/user-attachments/assets/d297b7c7-74c8-4337-ba4a-8b15a42aba09
 
 ## How it gets onto a PC
 
