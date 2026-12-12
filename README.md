@@ -7,7 +7,9 @@ commands to.
 It is made to be set up, and changed, by an agent, with the person whose PC
 it is answering the agent's questions. We assume future agents are better than the current frontier (Fable 5.2)
 
-https://github.com/user-attachments/assets/d297b7c7-74c8-4337-ba4a-8b15a42aba09
+[![Watch the OrchestratoRGB explainer (2 minutes, 13 seconds)](docs/media/preview-OG.webp)](https://cdn.jsdelivr.net/gh/dpasceri/OrchestratoRGB@main/docs/media/OrchestratoRGB-OG.mp4)
+
+[Watch the video (2:13)](https://cdn.jsdelivr.net/gh/dpasceri/OrchestratoRGB@main/docs/media/OrchestratoRGB-OG.mp4) · [Download MP4 (9.9 MB)](https://raw.githubusercontent.com/dpasceri/OrchestratoRGB/main/docs/media/OrchestratoRGB-OG.mp4)
 
 ## How it gets onto a PC
 
