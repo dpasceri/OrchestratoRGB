@@ -1,6 +1,6 @@
 """Frame engine: runs a Scene on the iCUE LINK fans (through the keeper that holds their
 hub: stage.py), the GALLEON 100 SD keyboard, its Stream Deck, the NIGHTSWORD RGB mouse, the
-ST100 RGB headset stand and the MM700 RGB mousepad.
+ST100 RGB headset stand, the MM700 RGB mousepad and the LT100 light towers.
 
 Lifecycle: the fans' hub is the keeper's to take and to hand back (keeper.py, started
 beside this loop by app.py); while it holds the hub, each frame's 328 lights are left for
@@ -22,12 +22,13 @@ The mouse takes every Nth fan frame, the same frame the fans get, evenly
 spaced and never fewer a second than MOUSE_HZ: every second one at 95, the
 47.5 a second it takes (mouse_every, nightsword.py).
 The mousepad gets PAD_HZ on
-its own clock, the rate it takes (mm700.py). The
+its own clock, the rate it takes (mm700.py), and the light towers TOWERS_HZ on
+theirs (lt100.py: a frame of theirs takes about 22 ms to write). The
 headset stand takes a frame in 8 ms, so it gets every fan frame (st100.py).
 The deck's dial rings
 get RING_HZ: every ring pixel is a feature write the deck needs 3 ms apart
 (deck.py), so all eight take ~27 ms. The keyboard, deck (keys, screen and
-rings each), mouse, pad and stand run on latest-frame-wins output threads, so
+rings each), mouse, pad, stand and towers run on latest-frame-wins output threads, so
 a slow device never holds the fan loop back.
 """
 from collections import deque
@@ -50,6 +51,7 @@ from ..devices.deck import key_icons
 from ..devices import monitor as monitormod
 from ..devices.deck import shortcuts
 from ..devices import galleon
+from ..devices import lt100
 from ..devices import mm700
 from ..devices import nightsword
 from ..devices.deck import numpad
@@ -71,13 +73,14 @@ LCD_HZ = 18              # LCD JPEG rate, on its own clock; the keys go every fr
 RING_HZ = 30             # dial rings, on their own clock and worker: 8 paced writes take ~27 ms
 MOUSE_HZ = 40            # the fewest frames a second the mouse is sent: it takes every Nth fan frame (mouse_every)
 PAD_HZ = 40              # mousepad rate, on its own clock: what the pad takes (mm700.py)
+TOWERS_HZ = 30           # light towers' rate, on their own clock: a frame takes ~22 ms to write (lt100.py)
 LCD_LEAD_S = 0.05        # draw LCD frames this far ahead of the fans' t. On its own worker a
                          # screen is fully sent ~24 ms after it is due and stays ~56 ms (18 Hz),
                          # so 0.05 centres it on the fans (tools/synctest); 0 = no lead
 RECONNECT_S = 5.0        # re-probe interval for absent devices
 FADE_S = 1.2             # the fans crossfade this long when the scene changes,
 DESK_FADE_S = 0.8        # each desk light this long, starting this long after the theme key:
-SWITCH_DELAYS = {'deck': 0.0, 'rings': 0.06, 'kb': 0.1, 'mouse': 0.15, 'pad': 0.25, 'stand': 1.0}
+SWITCH_DELAYS = {'deck': 0.0, 'rings': 0.06, 'kb': 0.1, 'mouse': 0.15, 'pad': 0.25, 'towers': 0.5, 'stand': 1.0}
 SWITCH_MPS = 1.6         # m/s: the switch reaching each fan from the deck (anims.travel)
 SWITCH_KEYS_PER_S = 120  # deck key changes a second at most while a switch fades them
 KEY_HEAL_S = 0.1         # one unchanged deck key colour is re-sent this often
@@ -157,8 +160,8 @@ class FramePayloads(tuple):
     """The bytes one engine frame sent to each fast light (None: not sent)."""
     __slots__ = ()
 
-    def __new__(cls, hub, keyboard, deck_keys, mouse, stand=None, pad=None):
-        return super().__new__(cls, (hub, keyboard, deck_keys, mouse, stand, pad))
+    def __new__(cls, hub, keyboard, deck_keys, mouse, stand=None, pad=None, towers=None):
+        return super().__new__(cls, (hub, keyboard, deck_keys, mouse, stand, pad, towers))
 
 
 _SPANS = fanhold.SPANS          # each fan's run of the strand: (first LED, past its last)
@@ -169,11 +172,11 @@ _FAN_BYTES = {f'fan-{ch}': (3 * a, 3 * b) for ch, (a, b) in _SPANS.items()}
 def light_frame(lights, payloads, telemetry):
     """One engine frame as (availability mask, RGB bytes) for `lights`
     ((id, led_count), ... in /v1/lighting order): fans, keyboard, deck keys,
-    mouse, headset stand and mousepad as the engine last sent them (the mouse
-    and pad keep their last frame between ticks); the strip, RAM and the deck's rings
+    mouse, headset stand, mousepad and light towers as the engine last sent them (the
+    mouse, pad and towers keep their last frame between ticks); the strip, RAM and the deck's rings
     and LCD from their own workers' latest outputs. Availability follows the
     recorded outputs, as /v1/lighting does. Runs on the reader's thread."""
-    hub, keyboard, deck_keys, mouse, stand, pad = payloads
+    hub, keyboard, deck_keys, mouse, stand, pad, towers = payloads
     outputs = telemetry.light_outputs([device for device, _ in lights])
     mask, pixels = bytearray((len(lights) + 7) // 8), bytearray()
     for i, ((device, count), (ok, recorded)) in enumerate(zip(lights, outputs)):
@@ -190,6 +193,8 @@ def light_frame(lights, payloads, telemetry):
             data = stand
         elif device == 'mousepad':
             data = pad
+        elif device == 'light-towers':
+            data = towers
         elif recorded is not None and len(recorded) == count:
             data = bytes(chain.from_iterable(recorded))
         if ok and data is not None and len(data) == 3 * count:
@@ -208,7 +213,8 @@ class Frame:
     packet order), the deck's 12 keys (row*3+col), the mouse's 4 LEDs
     (nightsword.FRONT ... REAR), the headset stand's 9 (st100.BACK ...
     BACK_LEFT, the logo at st100.LOGO), the mousepad's 3 (mm700.EDGE,
-    RIGHT, LOGO) and the deck's dial rings (rings: the left knob's 4, then the
+    RIGHT, LOGO), the light towers' 54 (lt100.py: each tower's foot, then its
+    strip from the bottom up, the first tower's first) and the deck's dial rings (rings: the left knob's 4, then the
     right's, each at deck.RING_ANGLE). Reused every frame. dials is not a light:
     the two knobs (controls.Dial), stepped once a frame before the scene draws,
     so render() can answer a turn or a press too (empty when a test or tool
@@ -220,7 +226,7 @@ class Frame:
     takes its colours from so that a machine following the beat shows the same
     moment (docs/MULTI_MACHINE.md); the engine sets it before every render, and it
     is the frame's own `t` where there is no such clock (a test, a tool)."""
-    __slots__ = ("buf", "kb", "deck_keys", "mouse", "stand", "pad", "rings", "dials", "warp", "show")
+    __slots__ = ("buf", "kb", "deck_keys", "mouse", "stand", "pad", "towers", "rings", "dials", "warp", "show")
 
     def __init__(self):
         self.buf = [_ZERO] * STRAND_LEN
@@ -229,6 +235,7 @@ class Frame:
         self.mouse = [_ZERO] * nightsword.LED_COUNT
         self.stand = [_ZERO] * st100.LED_COUNT
         self.pad = [_ZERO] * mm700.LED_COUNT
+        self.towers = [_ZERO] * lt100.LED_COUNT
         self.rings = [_ZERO] * RING_LEDS
         self.dials = ()
         self.warp = {}
@@ -242,6 +249,7 @@ class Frame:
         self.mouse[:] = _ZERO_MOUSE
         self.stand[:] = _ZERO_STAND
         self.pad[:] = _ZERO_PAD
+        self.towers[:] = _ZERO_TOWERS
         self.rings[:] = _ZERO_RINGS
 
 
@@ -251,6 +259,7 @@ _ZERO_KEYS = [_ZERO] * deckmod.KEYS
 _ZERO_MOUSE = [_ZERO] * nightsword.LED_COUNT
 _ZERO_STAND = [_ZERO] * st100.LED_COUNT
 _ZERO_PAD = [_ZERO] * mm700.LED_COUNT
+_ZERO_TOWERS = [_ZERO] * lt100.LED_COUNT
 RING_LEDS = 2 * deckmod.RING_STEPS
 _ZERO_RINGS = [_ZERO] * RING_LEDS
 _KB_KEYS = [(galleon.KEY_INDEX[n], x, y) for n, (x, y) in galleon.KEY_POS.items()
@@ -304,6 +313,26 @@ def default_pad(frame, t, dt, pal=palette):
     pad = frame.pad
     for i, y in ((mm700.EDGE, 0.15), (mm700.RIGHT, 0.55), (mm700.LOGO, 0.9)):
         pad[i] = pal(y + 0.08 * math.sin(t * 0.6 + 3.0 * y))
+
+
+# Where each light of a tower is in the theme's fade: the foot's band at the fade's
+# low end, then the strip from its foot (0.1) to its top (0.9). Both towers alike.
+_TOWER_FADE = (0.1,) + tuple(0.1 + 0.8 * step / (len(lt100.STRIP) - 1) for step in range(len(lt100.STRIP)))
+FOOT_SOFT = 0.6         # the foot's band glows down onto the desk: a little softer than the strip
+
+
+def default_towers(frame, t, dt, pal=palette):
+    """Light towers' wash for scenes that don't draw on them: a filler until a theme
+    does. The theme's fade up each tower, the foot's band at its low end and a little
+    softer, and the keyboard's shimmer made half as wide and two and a half times
+    slower, the whole tower at once: two tall towers in view are seen, not watched."""
+    towers = frame.towers
+    drift = 0.04 * math.sin(t * 0.25)
+    for first in range(0, lt100.LED_COUNT, lt100.PER_TOWER):
+        for i, x in enumerate(_TOWER_FADE):
+            towers[first + i] = pal(x + drift)
+        r, g, b = towers[first + lt100.BASE]
+        towers[first + lt100.BASE] = (FOOT_SOFT * r, FOOT_SOFT * g, FOOT_SOFT * b)
 
 
 def default_rings(frame, t, dt, dials, pal=palette):
@@ -374,7 +403,7 @@ def crossfade(frame, old, t, dt, p):
 # reader while it is unplugged or on its onboard lighting. So render_kb, unlike
 # the others, is not called every frame
 DESK_LIGHTS = (('kb', 'kb', default_kb), ('mouse', 'mouse', default_mouse),
-               ('stand', 'stand', default_stand), ('pad', 'pad', default_pad),
+               ('stand', 'stand', default_stand), ('pad', 'pad', default_pad), ('towers', 'towers', default_towers),
                ('rings', 'rings', default_rings), ('deck', 'deck_keys', default_deck))
 _DESK_SLOT = {name: slot for name, slot, _ in DESK_LIGHTS}
 
@@ -389,7 +418,7 @@ def desk_hooks(scene):
 
 # each of a frame's lists as clear() leaves it, by its name in Frame
 _CLEAR = {'buf': _ZERO_BUF, 'kb': _ZERO_KB, 'deck_keys': _ZERO_KEYS, 'mouse': _ZERO_MOUSE,
-          'stand': _ZERO_STAND, 'pad': _ZERO_PAD, 'rings': _ZERO_RINGS}
+          'stand': _ZERO_STAND, 'pad': _ZERO_PAD, 'towers': _ZERO_TOWERS, 'rings': _ZERO_RINGS}
 _DESK_COUNT = {name: len(_CLEAR[slot]) for name, slot in _DESK_SLOT.items()}
 _LAST_DESK = DESK_LIGHTS[-1][0]     # the deck's: run() asks it last in every frame
 _finite = math.isfinite
@@ -1390,15 +1419,15 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
 
     Which devices are this PC's is the state's to say (state.State.lights, from the
     parts its config names): the hub for a fan, the keyboard, the deck, the mouse, the
-    headset stand and the mousepad each for its own light. Another is NotHere."""
+    headset stand, the mousepad and the light towers each for its own light. Another is NotHere."""
     from ..themes.anims import SCENES
     have = state.lights
     fans, deck = any(f'fan-{ch}' in have for ch in FAN_LEDS), 'deck-keys' in have
-    # A PC with none of the lights this loop sends (no fan of the twelve, no keyboard, deck, mouse, stand or pad) is
+    # A PC with none of the lights this loop sends (no fan of the twelve, no keyboard, deck, mouse, stand, pad or towers) is
     # sent nothing from here. The loop still says what is played (telemetry.playing: the beat to the slaves and the
     # keeper of a PC's own hubs read it, each at a beat's pace), so there it goes round IDLE_FPS times a second and
     # no faster, unless a rate was asked for. Where one such light is lit, not a frame or a rate changes.
-    lit = fans or deck or any(light in have for light in ('keyboard', 'mouse', 'headset-stand', 'mousepad'))
+    lit = fans or deck or any(light in have for light in ('keyboard', 'mouse', 'headset-stand', 'mousepad', 'light-towers'))
     fps = frame_rate(fps) if fps is not None else PACED_FPS if fans else FPS if lit else IDLE_FPS
     period = 1.0 / fps
     ctl = controlsmod.Controls(state, telemetry)
@@ -1419,12 +1448,14 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     ms = Peripheral("mouse", nightsword.Nightsword) if 'mouse' in have else NotHere()
     st = Peripheral("headset-stand", st100.Stand) if 'headset-stand' in have else NotHere()
     pd = Peripheral("mousepad", mm700.MM700) if 'mousepad' in have else NotHere()
+    towers_here = 'light-towers' in have      # the towers are drawn only on a PC that has them
+    tw = Peripheral("light-towers", lt100.LT100) if towers_here else NotHere()
     scene_name = scene = hooks = switch = scene_fresh = None
     # the themes shown in their new look, on trial beside the kept ones (rig.py)
     trial = rig.Trial(None if getattr(state, 'path', None) is None else state.path.parent / rig.TRIAL_FILE)
     frame = Frame()
     every = mouse_every(fps)     # the mouse takes every Nth fan frame
-    t0 = prev = next_t = next_lcd = next_pad = next_rings = time.monotonic()
+    t0 = prev = next_t = next_lcd = next_pad = next_towers = next_rings = time.monotonic()
     frames = late = 0
     next_report = 0
     fan_settings = fans_as_scene = None
@@ -1433,6 +1464,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     made_up = _NO_FANS                      # and those of them sent the make-up (warp_made_up)
     mouse_payload = None      # the mouse keeps the last frame sent to it (every Nth fan frame)
     pad_payload = None        # and the pad (PAD_HZ)
+    towers_payload = None     # and the towers (TOWERS_HZ)
     try:
         while not stop.is_set():
             now = time.monotonic()
@@ -1451,7 +1483,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                 scene = trial_scene(scene_name, SCENES[scene_name], trial.fail) if fresh else SCENES[scene_name]()
                 wash = getattr(scene, 'palette', palette)
                 hooks = desk_hooks(scene)
-                render_kb, render_mouse, render_stand, render_pad, render_rings, render_deck = (
+                render_kb, render_mouse, render_stand, render_pad, render_towers, render_rings, render_deck = (
                     hooks[name] for name, _, _ in DESK_LIGHTS)
             if scene_name == 'timewarp' and now >= next_report:
                 readings = telemetry.snapshot()['link_sensors'].get('channels', {})
@@ -1464,6 +1496,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
             have_ms = ms.poll(now, settings['lighting'].get('mouse', {}).get('mode') != 'onboard')
             have_st = st.poll(now, settings['lighting'].get('headset-stand', {}).get('mode') != 'onboard')
             have_pd = pd.poll(now, settings['lighting'].get('mousepad', {}).get('mode') != 'onboard')
+            have_tw = tw.poll(now, settings['lighting'].get('light-towers', {}).get('mode') != 'onboard')
 
             # the deck's Time Warp page, read once a frame (the deck's input thread
             # replaces it whole): while it holds the fans every light is at full
@@ -1548,6 +1581,17 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
             elif want_pad:
                 pad_payload = pack_colors(frame.pad, k)
                 pd.submit(pad_payload)
+            if towers_here:
+                render_towers(frame, t, dt)
+                if switch is not None:
+                    switch.light(frame, 'towers', t, dt, now)
+                frame.towers[:] = state.colors('light-towers', frame.towers, settings)
+                want_towers, next_towers = rate_tick(now, next_towers, period, TOWERS_HZ)
+                if not have_tw:
+                    towers_payload = None
+                elif want_towers:
+                    towers_payload = pack_colors(frame.towers, k)
+                    tw.submit(towers_payload)
             want_lcd, next_lcd = rate_tick(now, next_lcd, period, LCD_HZ)
             render_rings(frame, t, dt, knobs)
             if switch is not None:
@@ -1573,7 +1617,8 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                 if want_rings:      # never dimmed: the knobs stay easy to find in the dark
                     dk.submit_rings(clamp_colors(frame.rings, 1))
             # What every fast light was just sent, for the viewer's push stream.
-            telemetry.publish_frame(frames, now, FramePayloads(hub_payload, kb_payload, deck_payload, mouse_payload, stand_payload, pad_payload))
+            telemetry.publish_frame(frames, now, FramePayloads(hub_payload, kb_payload, deck_payload, mouse_payload, stand_payload, pad_payload,
+                                                               towers_payload))
             if reporting:                       # each light this PC has, and no other
                 next_report = now + 0.25
                 for ch, leds in FAN_LEDS.items() if fans else ():
@@ -1591,6 +1636,8 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                     telemetry.output('headset-stand', st.healthy(), clamp_colors(frame.stand, k), st.reason)
                 if 'mousepad' in have:
                     telemetry.output('mousepad', pd.healthy(), clamp_colors(frame.pad, k), pd.reason)
+                if towers_here:
+                    telemetry.output('light-towers', tw.healthy(), clamp_colors(frame.towers, k), tw.reason)
                 telemetry.engine(frames, late, fps, scene_name)
             frames += 1
             next_t += period
@@ -1603,7 +1650,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     finally:
         warp.close()            # no Time Warp is asked any more; the keeper takes every fan out as it lets the hub go
         # Join openers before closing: hot-plug setup must not resurrect a closed device.
-        for device in (kb, dk, ms, st, pd, hub):
+        for device in (kb, dk, ms, st, pd, tw, hub):
             opener = device.opening         # its thread clears it when done
             if opener is not None:
                 opener.join()

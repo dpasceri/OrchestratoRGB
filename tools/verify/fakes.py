@@ -592,7 +592,8 @@ SAMPLE_CONFIG = {'launchers': [{'picture': 'claude', 'run': ['gtk-launch', 'com.
                                {'picture': 'chatgpt', 'run': ['gtk-launch', 'chatgpt']}],
                  'ram': {'kind': 'trident-z-rgb-ddr4', 'board': 'the sandbox PC', 'addresses': ['0x73', '0x74']},
                  'parts': ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip',
-                           'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu', 'card-fans']}
+                           'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'lt100-starter-kit',
+                           'icue-link-psu', 'card-fans']}
 SAMPLE_BUILD = {'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
                           'monitor', 'palm-rest', 'antenna', 'light-towers']}
 # The PCs that can be made up, by name (--pc), each as its config.json: the sandbox PC with every
@@ -708,6 +709,7 @@ class Box:
         self.duty = {}                  # fan channel -> the percent the fans' hub was last sent for it
         self.integrated = {}            # 'fans' -> whether the app drives the fans' hub (FansHub says)
         self.pad = None                 # what the made-up pad counted, where the PC has one (MadeUpPad)
+        self.towers = None              # and the made-up light towers (MadeUpTowers)
         self.mouse = None               # the same of the mouse (MadeUpMouse)
         self.strip = [(0, 0, 0)] * 64
         self.plug = [(0, 0, 0)] * PLUG_LIGHTS   # the lights of the fans on the chip's second plug, where the PC has them
@@ -893,6 +895,97 @@ class MadeUpMouse:
                                         f'its first interface was written {report[:8].hex(" ")}')
 
 
+class MadeUpTowers:
+    """The LT100 light towers' controller as a PC shows it, made up in the sandbox for a tree
+    that has their driver (lt100.py), and the driver pointed at it, as MadeUpPad does for the
+    pad and in the same made-up PC. Nothing of the driver is stood in for.
+
+    What is made up: the controller's two USB ids, its plug-in and its one interface, 0,
+    which describes a maker's own page; a pipe with a name where its node would be.
+
+    Its reports are written out here and never taken from the driver: 65 bytes, the report
+    number 0, then the command. 38 00 02 puts the towers in the PC's hands, 38 00 01 hands
+    them back; 32 00, the first light, how many, the colour (00 red, 01 green, 02 blue) and
+    a value a light writes one colour of some lights, of the 108 the controller holds; 33 ff
+    shows them. Each 33 ff after colour reports, while the towers are the PC's, is recorded
+    as the light `light-towers`: red, green and blue for each of the kit's 54 lights. Taking
+    and handing back are events of `light-towers`, a take counted only when the towers were
+    not the PC's already (every frame begins with 38 00 02). A report that is none of these
+    is counted (`box.towers`), and e2e.py fails the run for one."""
+    AT = '1-6.4.3'                                  # where the made-up controller hangs: port 3 of the pad's hub
+    REPORT = 65
+    SLOTS, KIT = 108, 54
+    TAKE, BACK, SHOW = bytes((0, 0x38, 0, 2)), bytes((0, 0x38, 0, 1)), bytes((0, 0x33, 0xFF))
+
+    def __init__(self, box, lt100):
+        self.box, self.lt100 = box, lt100
+        self.pc = box.sandbox / 'pad-pc'
+        box.towers = {'taken': 0, 'frames': 0, 'lit': 0, 'strange': 0, 'first': None}
+
+    def stand(self):
+        linkhub = mod('linkhub')
+        sys_, proc, dev, units = (self.pc / name for name in ('sys', 'proc', 'dev', 'units'))
+        for each in (sys_ / 'class' / 'hidraw', proc / 'net', proc / '1' / 'fd', dev, units):
+            each.mkdir(parents=True, exist_ok=True)
+        (proc / '1' / 'comm').write_text('systemd\n')
+        (proc / '1' / 'cmdline').write_bytes(b'systemd\0')
+        usb = sys_ / 'devices' / 'usb1' / self.AT
+        usb.mkdir(parents=True, exist_ok=True)
+        (usb / 'idVendor').write_text('1b1c\n')
+        (usb / 'idProduct').write_text('0c23\n')
+        (usb / 'devnum').write_text('11\n')
+        name = 'hidraw9'
+        described = usb / f'{self.AT}:1.0' / '0003:1B1C:0C23.0009'
+        (described / 'hidraw' / name).mkdir(parents=True, exist_ok=True)
+        (described.parent / 'bInterfaceNumber').write_text('00\n')
+        (described / 'report_descriptor').write_bytes(bytes.fromhex('06c0ff0901a101'))
+        (described / 'hidraw' / name / 'dev').write_text('0:0\n')
+        for link, to in ((described / 'hidraw' / name / 'device', described), (sys_ / 'class' / 'hidraw' / name, described / 'hidraw' / name)):
+            if not link.is_symlink():
+                os.symlink(to, link)
+        if not (dev / name).exists():
+            os.mkfifo(dev / name, 0o600)
+        reader = os.open(dev / name, os.O_RDWR)                     # held open: the app's opening for writing never waits
+        threading.Thread(target=self.read, args=(reader,), name='fake-towers', daemon=True).start()
+        self.lt100.LT100.SYS, self.lt100.LT100.DEV = str(sys_), str(dev)
+        linkhub.LinuxDoor.SYS, linkhub.LinuxDoor.PROC, linkhub.LinuxDoor.UNITS = str(sys_), str(proc), (str(units),)
+
+    def read(self, reader):
+        rec, counted = self.box.rec, self.box.towers
+        lights, theirs, written = bytearray(3 * self.SLOTS), False, False
+        while True:
+            try:
+                report = os.read(reader, self.REPORT)
+            except OSError:
+                return
+            if not report:
+                return
+            whole = len(report) == self.REPORT
+            first, count, colour = (report[3], report[4], report[5]) if whole else (0, 0, 0)
+            if whole and report == self.TAKE.ljust(self.REPORT, b'\0'):
+                if not theirs:
+                    counted['taken'] += 1
+                    rec.event('light-towers', 'taken')
+                theirs = True
+            elif whole and report == self.BACK.ljust(self.REPORT, b'\0'):
+                theirs, written = False, False
+                rec.event('light-towers', 'handed back to their own lighting')
+            elif whole and report == self.SHOW.ljust(self.REPORT, b'\0'):
+                if theirs and written:
+                    counted['frames'] += 1
+                    counted['lit'] += any(lights[:3 * self.KIT])
+                    rec.frame('light-towers', bytes(lights[:3 * self.KIT]))
+                written = False
+            elif (whole and report[:3] == bytes((0, 0x32, 0)) and colour < 3 and 0 < count <= 50
+                  and first + count <= self.SLOTS and not any(report[6 + count:])):
+                lights[3 * first + colour:3 * (first + count):3] = report[6:6 + count]
+                written = True
+            else:
+                counted['strange'] += 1
+                if counted['first'] is None:
+                    counted['first'] = f'{len(report)} bytes, {report[:8].hex(" ")}'
+
+
 def patch_app(box, tree):
     """Put the fakes under the app (ledlab from `tree`, already importable)."""
     package = importlib.import_module(app_files.package(tree) or 'ledlab')
@@ -987,11 +1080,13 @@ def patch_app(box, tree):
 
     timewarp.Link.answered = answered
 
-    # -- the mouse pad and the mouse: each a made-up node on a made-up PC -------------------
+    # -- the mouse pad, the mouse and the light towers: each a made-up node on a made-up PC --
     if 'mm700-rgb' in box.parts:
         MadeUpPad(box, mm700).stand()
     if 'nightsword-rgb' in box.parts:
         MadeUpMouse(box, nightsword).stand()
+    if 'lt100-starter-kit' in box.parts:     # the PC's parts are those the tree's shelf has (main)
+        MadeUpTowers(box, mod('lt100', tree)).stand()
 
 
     # -- the deck ---------------------------------------------------------------------
@@ -1943,6 +2038,13 @@ class Control:
         events = [what for _, _, _, what in self.box.rec.events_since(mark['seq'], 'mousepad')]
         return ('handed back to its own lighting' if back else 'taken') in events, events
 
+    def check_towers(self, spec, mark):
+        """The same of the light towers: handed back to their own lighting or taken again since
+        the step before, as the made-up controller says each as it is told."""
+        back = spec['is'] == 'handed back'
+        events = [what for _, _, _, what in self.box.rec.events_since(mark['seq'], 'light-towers')]
+        return ('handed back to their own lighting' if back else 'taken') in events, events
+
     def check_mouse(self, spec, mark):
         """The same of the mouse: handed back to its own lighting or taken again since the
         step before: the app tells the mouse, and the made-up mouse says each as it is told."""
@@ -1967,7 +2069,8 @@ class Control:
         for part, its in (('galleon-100-sd', ['keyboard']), ('nightsword-rgb', ['mouse']), ('mm700-rgb', ['mousepad']),
                           ('st100-rgb', ['headset-stand']), ('galleon-100-sd-deck', ['deck-free-keys', 'deck-rings', 'deck-lcd']),
                           ('it8297-strip', ['case-strip']), ('trident-z-rgb-ddr4', ['ram-0', 'ram-1']),
-                          ('x570-aorus-xtreme', ['board']), ('icue-link-hub', ['own-hub']), ('it8297-fans', ['plug-fans'])):
+                          ('x570-aorus-xtreme', ['board']), ('lt100-starter-kit', ['light-towers']),
+                          ('icue-link-hub', ['own-hub']), ('it8297-fans', ['plug-fans'])):
             if part in parts:
                 lights += its
         return lights
@@ -1980,7 +2083,8 @@ class Control:
         if box.ctl is None or box.state is None or box.telemetry is None:
             return {'ready': False, 'missing': ['the engine']}
         for name, part in (('keyboard', 'galleon-100-sd'), ('deck', 'galleon-100-sd-deck'), ('mouse', 'nightsword-rgb'),
-                           ('headset-stand', 'st100-rgb'), ('mousepad', 'mm700-rgb')):        # each device by its part
+                           ('headset-stand', 'st100-rgb'), ('mousepad', 'mm700-rgb'),
+                           ('light-towers', 'lt100-starter-kit')):        # each device by its part
             p = box.peripherals.get(name)
             if part in parts and (p is None or p.dev is None):
                 missing.append(name)
@@ -1998,7 +2102,7 @@ class Control:
             if answer['page'] != 'main' or stills != [0, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
                 missing.append(f"the deck's stills (page {answer['page']}, stills on {stills})")
         mine = self.lights()
-        for light in ('case-strip', 'ram-0', 'ram-1', 'board', 'keyboard', 'mouse', 'mousepad', 'headset-stand'):
+        for light in ('case-strip', 'ram-0', 'ram-1', 'board', 'keyboard', 'mouse', 'mousepad', 'headset-stand', 'light-towers'):
             if light in mine and not box.rec.counts.get(light):
                 missing.append(light)
         if 'icue-link-hub' in parts:                # taken by the app, and lit by a theme: no longer the keeper's still colour
@@ -2261,7 +2365,7 @@ def final_record(box, code):
     sizes = dict(box.keyboard.sizes)        # copied at once: a keyboard thread that outlived the stop may still add
     return {'code': code, 'events': events, 'integrated': box.integrated, 'door': box.door,
             'board_mode': box.board_mode, 'keyboard_frames': {str(size): count for size, count in sizes.items()},
-            'pc': box.pc, 'parts': box.parts, 'own': box.own, 'pad': box.pad, 'mouse': box.mouse}
+            'pc': box.pc, 'parts': box.parts, 'own': box.own, 'pad': box.pad, 'mouse': box.mouse, 'towers': box.towers}
 
 
 def guard_on(args, sandbox, ports):
@@ -2295,6 +2399,8 @@ def run_app(args):
     box = Box(sandbox, ports)
     box.guarded = guarded
     box.pc, box.parts, box.plugged = args.pc, list(PCS[args.pc]['parts']), OWN_HUBS.get(args.pc, OWN_PLUGGED)
+    on_shelf = mod('parts', tree).SHELF
+    box.parts = [part for part in box.parts if part in on_shelf]   # a part from after the tree is not made up for it
     sys.stdout = Lines(box, sys.stdout)
     sys.stderr = Lines(box, sys.stderr)
     facts = patch_app(box, tree)

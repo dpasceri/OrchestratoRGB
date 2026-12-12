@@ -26,7 +26,7 @@ RAM = {**CONFIG_RAM, 'addresses': (0x73, 0x74)}
 # every part the project knows, as a PC's config.json names them (its `parts`, each by its
 # product): a made-up PC that has them all
 PARTS = ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip', 'trident-z-rgb-ddr4',
-         'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu', 'card-fans']
+         'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'lt100-starter-kit', 'icue-link-psu', 'card-fans']
 # every drawing of a thing the app lights nothing of, as a PC's build.json names them (its
 # `drawn`): a made-up PC whose 3D page draws them all
 DRAWN = ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor',

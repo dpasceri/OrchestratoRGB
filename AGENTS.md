@@ -843,7 +843,7 @@ in the chat. What holds for anyone changing the project:
   NEW/orchestratorgb` is the old command for the scenes alone.
 - One engine owns the hardware. `python3 -m orchestratorgb --no-hardware --port 27601`
   is the safe way to run a second one. `tools/synctest/harness.py` fakes the
-  hub, mouse, deck, strip and RAM, the headset stand, the mousepad and
+  hub, mouse, deck, strip and RAM, the headset stand, the mousepad, the light towers and
   `engine.run`'s `timewarp.Link` too (`tests/test_synctest.py` runs it with
   the device nodes, the live ports and the launchers refused). It fakes
   every one because a harness that opens a real device takes it from the

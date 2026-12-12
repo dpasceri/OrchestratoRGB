@@ -94,6 +94,15 @@ class Finding(unittest.TestCase):
             self.assertEqual(layout.module(root, 'engine'), 'orchestratorgb.engine.engine')
             self.assertEqual(layout.path(root, 'ledlab/engine.py'), 'orchestratorgb/engine/engine.py')
 
+    def test_a_module_written_after_the_moves_is_the_one_file_of_its_name_in_a_folder(self):
+        with tree('orchestratorgb/__init__.py', 'orchestratorgb/devices/__init__.py', 'orchestratorgb/devices/lt100.py',
+                  'orchestratorgb/map/twice.py', 'orchestratorgb/pc/twice.py') as root:
+            self.assertEqual(layout.module(root, 'lt100'), 'orchestratorgb.devices.lt100')
+            self.assertIsNone(layout.module(root, 'twice'))                 # two files of that name: neither is taken
+            self.assertIsNone(layout.module(root, 'nothing_of_the_kind'))
+        with tree('ledlab/__init__.py', 'ledlab/engine.py') as root:        # a tree before the moves has none
+            self.assertIsNone(layout.module(root, 'lt100'))
+
     def test_a_tree_of_plain_modules_has_no_app_folder(self):
         with tree('anims.py', 'engine.py') as root:
             self.assertIsNone(layout.package(root))

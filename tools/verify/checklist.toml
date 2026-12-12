@@ -29,7 +29,7 @@ seen = ["81a3e2b"]
 [[item]]
 id = "harness-opens-real-devices"
 paths = ["tools/synctest/*", "tools/**/harness*.py", "tools/verify/e2e.py", "tools/verify/fakes.py"]
-check = "A harness that runs the engine fakes every device the engine opens (hub, mouse, deck, case strip, RAM, headset stand, mouse pad, keyboard, the board's lights) and is never run beside the live app unfaked."
+check = "A harness that runs the engine fakes every device the engine opens (hub, mouse, deck, case strip, RAM, headset stand, mouse pad, light towers, keyboard, the board's lights) and is never run beside the live app unfaked."
 why = "A harness once faked five devices but not the headset stand and the mouse pad: its runs opened the real ones beside the live app and, on exit, handed the pad to another program (AGENTS.md, 'The lights and the engine')."
 
 [[item]]

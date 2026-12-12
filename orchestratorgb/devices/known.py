@@ -134,7 +134,7 @@ ROWS = (
     K('Lighting Node CORE', 'lighting hub', '1b1c:0c1a', 'lncore'),
     K('Lighting Node PRO', 'lighting hub', '1b1c:0c0b', 'lnpro'),
     # light tower
-    K('LT100 Smart Lighting Tower', 'light tower', '1b1c:0c23', 'lt100'),
+    K('LT100 Smart Lighting Tower', 'light tower', '1b1c:0c23', 'lt100', ('lt100-starter-kit',)),
     # power supply
     K('HX1000i', 'power supply', '1b1c:1c1e', 'psuhid'),
     K('HX1200i', 'power supply', '1b1c:1c23', 'psuhid'),

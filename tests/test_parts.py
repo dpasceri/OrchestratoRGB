@@ -49,11 +49,11 @@ ROOT = Path(__file__).resolve().parents[1]
 AS_EVER = [('fan-1', 34), ('fan-2', 34), ('fan-3', 18), ('fan-4', 34), ('fan-5', 18), ('fan-6', 34), ('fan-15', 34),
            ('fan-18', 34), ('fan-13', 34), ('fan-14', 18), ('fan-16', 18), ('fan-17', 18), ('keyboard', 146),
            ('deck-keys', 12), ('deck-rings', 8), ('deck-lcd', 1), ('mouse', 4), ('case-strip', 64), ('ram-0', 5),
-           ('ram-1', 5), ('headset-stand', 9), ('mousepad', 3), ('board', 3)]
+           ('ram-1', 5), ('headset-stand', 9), ('mousepad', 3), ('board', 3), ('light-towers', 54)]
 FAN_LIGHTS = [f'fan-{ch}' for ch in FANS]
 DECK_LIGHTS = ['deck-keys', 'deck-rings', 'deck-lcd']
 # the devices engine.run looks for, by the name each is made under, with every part
-ENGINE_DEVICES = ['fans', 'keyboard', 'deck', 'mouse', 'headset-stand', 'mousepad']
+ENGINE_DEVICES = ['fans', 'keyboard', 'deck', 'mouse', 'headset-stand', 'mousepad', 'light-towers']
 
 
 def sample_config(tool):
@@ -77,7 +77,7 @@ class ShelfTests(unittest.TestCase):
         """The names a config says (parts.py) are the products' own; the lights' names, which the API and the
         stream carry and other programs read, are what they always were (AS_EVER)."""
         self.assertEqual(parts.NAMES, ('twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip',
-                                       'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu',
+                                       'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'lt100-starter-kit', 'icue-link-psu',
                                        'card-fans', 'icue-link-hub', 'it8297-fans'))
         self.assertEqual(list(parts.lights().items()), AS_EVER)
         for old in ('keyboard', 'deck', 'mouse', 'case-strip', 'ram', 'headset-stand', 'mousepad', 'board', 'power-supply', 'hubs'):
@@ -397,7 +397,8 @@ class EngineTests(unittest.TestCase):
     def test_one_part_is_one_device(self):
         for name, device, lights in (('galleon-100-sd', 'keyboard', ['keyboard']), ('nightsword-rgb', 'mouse', ['mouse']),
                                      ('st100-rgb', 'headset-stand', ['headset-stand']),
-                                     ('mm700-rgb', 'mousepad', ['mousepad']), ('twelve-fans', 'fans', FAN_LIGHTS)):
+                                     ('mm700-rgb', 'mousepad', ['mousepad']), ('lt100-starter-kit', 'light-towers', ['light-towers']),
+                                     ('twelve-fans', 'fans', FAN_LIGHTS)):
             with self.subTest(part=name):
                 devices, lit, started, _ = engine_frames(State(None, [name]))
                 self.assertEqual((devices, lit, started), ([device], lights, []))

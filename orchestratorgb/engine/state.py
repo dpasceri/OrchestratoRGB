@@ -38,7 +38,7 @@ STATE_DIR = state_dir()         # as this program was started; the app takes ano
 # Every light the project knows, of every part on its shelf (parts.py), in the order they are
 # listed and streamed. Which of them a PC has is that PC's own: State.lights.
 LIGHTS = shelf.lights()
-ONBOARD = ('keyboard', 'mouse', 'headset-stand', 'mousepad', 'board')     # lights with their own lighting to hand back to
+ONBOARD = ('keyboard', 'mouse', 'headset-stand', 'mousepad', 'light-towers', 'board')     # lights with their own lighting to hand back to
 
 
 def atomic_json(path, value, mode=0o600):
@@ -118,13 +118,13 @@ def light_setting(device, value):
         result['pixels'] = [rgb(c) for c in pixels]
     elif mode in ('scene', 'off', 'onboard') and not ({'color', 'pixels'} & value.keys()):
         # onboard: the app stops driving it and leaves its own lighting (the keyboard's, the
-        # headset stand's, the mouse's and the mousepad's stored hardware mode,
-        # the board chip's own colour cycle)
+        # headset stand's, the mouse's, the mousepad's and the light towers' stored hardware
+        # mode, the board chip's own colour cycle)
         if mode == 'onboard' and device not in ONBOARD:
-            raise ValueError('Only the keyboard, mouse, headset stand, mousepad and motherboard have their own lighting to hand back to')
+            raise ValueError('Only the keyboard, mouse, headset stand, mousepad, light towers and motherboard have their own lighting to hand back to')
     else:
         raise ValueError('Use scene, off, solid + color, or pixels + a complete pixel array '
-                         '(the keyboard, mouse, headset stand, mousepad and motherboard also accept onboard)')
+                         '(the keyboard, mouse, headset stand, mousepad, light towers and motherboard also accept onboard)')
     return result
 
 

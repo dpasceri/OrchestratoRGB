@@ -106,7 +106,8 @@ NAMES = {'fans': 'the fans', 'keyboard': 'the keyboard', 'mouse': 'the mouse', '
          'deck-free-keys': "the deck's two keys with no picture (second and third of the top row)",
          'deck-rings': "the deck's knob rings", 'deck-lcd': "the deck's screen", 'case-strip': "the case's light strip",
          'ram-0': 'the near RAM stick', 'ram-1': 'the far RAM stick', 'board': "the board's three lights",
-         'own-hub': "the lights on the PC's own hub", 'plug-fans': "the fans on the board's plug"}
+         'own-hub': "the lights on the PC's own hub", 'plug-fans': "the fans on the board's plug",
+         'light-towers': 'the light towers'}
 # The made-up PCs a feature can name (`pc`; fakes.py's PCS has each one's config), in the order they are stood
 # up, each with the parts the tree's shelf must have for it. A feature that names none is `first`'s.
 PCS = {'first': (), 'hubs': ('icue-link-hub',), 'hubs-keyboard': ('icue-link-hub', 'galleon-100-sd'),
@@ -570,7 +571,7 @@ def expand(step, lists):
 
 SANDBOX_KINDS = {'state', 'solid', 'still', 'made-up', 'moving', 'frames', 'theme', 'door', 'events', 'launched',
                  'saver', 'monitor', 'duty', 'deck', 'pictures', 'journal', 'open', 'integrated', 'quiet-network',
-                 'level', 'own-hub', 'pad', 'mouse'}
+                 'level', 'own-hub', 'pad', 'mouse', 'towers'}
 
 
 def described(step):
@@ -669,6 +670,9 @@ def described(step):
     if kind == 'mouse':
         return {'handed back': 'the mouse is handed back to its own lighting',
                 'taken': 'the mouse is taken again'}.get(step.get('is'), f"the mouse is {step.get('is')}")
+    if kind == 'towers':
+        return {'handed back': 'the light towers are handed back to their own lighting',
+                'taken': 'the light towers are taken again'}.get(step.get('is'), f"the light towers are {step.get('is')}")
     if kind == 'quiet-network':
         return 'the beat calls nobody and the API lists no slave'
     if kind == 'api':
@@ -1113,7 +1117,10 @@ def handed_back(final, froze=None, since=None, parts=None):
                                    ('st100-rgb', 'headset-stand', 'handed back to its own lighting'),
                                    ('mm700-rgb', 'mousepad', 'handed back to its own lighting'),
                                    ('nightsword-rgb', 'mouse', 'handed back to its own lighting'),
-                                   ('galleon-100-sd-deck', 'deck', 'reset to its logo'), ('icue-link-hub', 'own-hub', 'handed back')):
+                                   ('galleon-100-sd-deck', 'deck', 'reset to its logo'), ('icue-link-hub', 'own-hub', 'handed back'),
+                                   ('lt100-starter-kit', 'light-towers', 'handed back to their own lighting')):
+            if part == 'lt100-starter-kit' and final.get('towers') is None:
+                continue                # a tree from before the towers' driver: the fakes stood no towers for it
             if (part != 'icue-link-hub' if parts is None else part in parts) and (source, what) not in events:
                 wrong.append(f'{source} not {what}')
     if parts is not None and 'icue-link-hub' in parts and (final.get('own') or {}).get('mode') != 'its own':
@@ -1145,6 +1152,20 @@ def pad_reports(final):
         return ["the fakes did not count the mouse pad's reports"]
     if not counted.get('taken') or not counted.get('frames'):
         return [f"the mouse pad was taken {counted.get('taken', 0)} times and sent {counted.get('frames', 0)} frames"]
+    if counted.get('strange'):
+        return [f"{counted['strange']} were not, the first: {str(counted.get('first'))[:160]}"]
+    return []
+
+
+def towers_reports(final):
+    """[what was wrong] with what the light towers' made-up node was written all run long, on
+    a tree with their driver (fakes.MadeUpTowers): every report must be one of theirs (taken,
+    a colour report, shown, handed back), and the towers must have been taken and shown
+    frames with a light that is not dark. The fake counts what it took all run long."""
+    counted = final.get('towers')
+    if not counted.get('taken') or not counted.get('lit'):
+        return [f"the light towers were taken {counted.get('taken', 0)} times and shown {counted.get('frames', 0)} frames, "
+                f"{counted.get('lit', 0)} of them with a light that was not dark"]
     if counted.get('strange'):
         return [f"{counted['strange']} were not, the first: {str(counted.get('first'))[:160]}"]
     return []
@@ -1453,6 +1474,14 @@ def one_pc(args, tree, root, out, data, features, pc, log, page_tool, notes, res
                             'ok': not odd, 'sentence': None if not odd else f'{title}: ' + '; '.join(odd), 'steps': []})
             log(f"  {'ok  ' if not odd else 'FAIL'}  {results[-1]['id']:24s}        "
                 f"{results[-1]['sentence'] or results[-1]['name']}")
+        if box.final is not None and box.final.get('towers') is not None:     # a tree with the towers' driver
+            odd = towers_reports(box.final)
+            title = 'Every report the light towers are written is one of theirs, and they were lit'
+            results.append({'id': 'towers-reports' + named, 'name': title,
+                            'how': "every report of the run, as the made-up towers' node took them",
+                            'ok': not odd, 'sentence': None if not odd else f'{title}: ' + '; '.join(odd), 'steps': []})
+            log(f"  {'ok  ' if not odd else 'FAIL'}  {results[-1]['id']:24s}        "
+                f"{results[-1]['sentence'] or results[-1]['name']}")
         left = box.leftovers()
         if left:
             problems.append('left behind: ' + '; '.join(left))
@@ -1520,6 +1549,9 @@ def run(args, tree, map_path, data, features):
     have, todo, left_out = shelf(tree), [], []
     for pc, needs in PCS.items():           # `first`, then each other one a feature names, in a sandbox of its own
         mine = [feature for feature in features if feature.get('pc', 'first') == pc]
+        for feature in [feature for feature in mine if 'part' in feature and feature['part'] not in have]:
+            left_out.append(not_run(feature, f"this tree's shelf has no part named {feature['part']}"))
+            mine.remove(feature)
         lacking = [name for name in needs if name not in have]
         if lacking:                         # a tree from before the part: its PC cannot be made up, and that is said
             left_out += [not_run(feature, f"this tree's shelf has no part named {lacking[0]}") for feature in mine]

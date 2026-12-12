@@ -31,7 +31,7 @@ DEVICES = tuple(LIGHTS)
 FAN_IDS = tuple(device for device in LIGHTS if device.startswith('fan-'))
 # docs/API.md, "Lighting": the keyboard, the mouse, the mousepad, the headset stand
 # and the board also accept {"mode":"onboard"}.
-ONBOARD_DOC = ('keyboard', 'mouse', 'mousepad', 'headset-stand', 'board')
+ONBOARD_DOC = ('keyboard', 'mouse', 'mousepad', 'headset-stand', 'light-towers', 'board')
 NOT_LIGHTS = ('fan-7', 'fan-25', 'fan-01', 'FAN-1', 'fan-1 ', 'ram-2', 'psu', 'deck', 'lcd', 'keyboard/', '', 'fan-',
               'case_strip', 'gpu-0000:2a:00.0', 'ключ')
 WORDS = ('scene', 'off', 'onboard', 'solid', 'pixels', 'mode', 'color', 'colour', 'brightness_percent',
@@ -258,7 +258,7 @@ def documented(device, body):
     """docs/API.md, "Lighting": "Every light accepts one of these complete settings"
     (scene, off, solid with a colour, pixels), brightness an integer 0-100, a pixel
     array of exactly the device's count of [r, g, b] integers 0-255, onboard for the
-    keyboard, mouse, mousepad, headset stand and board, and no pixel mode for the
+    keyboard, mouse, mousepad, headset stand, light towers and board, and no pixel mode for the
     deck's LCD ("no pixel-array mode")."""
     if not isinstance(body, dict) or not isinstance(body.get('mode'), str):
         return False

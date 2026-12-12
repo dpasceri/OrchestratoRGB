@@ -16,7 +16,8 @@ What counts as found:
 
     galleon-100-sd, galleon-100-sd-deck, st100-rgb
                                     the device's USB ids
-    nightsword-rgb, mm700-rgb       their USB ids; each one's line also says what stands in the
+    nightsword-rgb, mm700-rgb,      their USB ids; each one's line also says what stands in the
+    lt100-starter-kit
                                     app's way to it, where something does: another program that
                                     holds it or will (the hub service: linkhub.LinuxDoor.held,
                                     as for `icue-link-hub` below), or a lighting interface this
@@ -137,7 +138,8 @@ BOARD_NAME = Path('/sys/class/dmi/id/board_name')
 BOARDS = ('X570 AORUS XTREME',)
 FLOORS = '/sys/bus/pci/devices'         # where a graphics card that offers a fan floor shows it (deploy/install-cardfans.sh)
 USB = {'galleon-100-sd': (galleon.VID, galleon.PID), 'galleon-100-sd-deck': (deck.VID, deck.PID), 'st100-rgb': (st100.VID, st100.PID),
-       'nightsword-rgb': (nightsword.VID, nightsword.PID), 'mm700-rgb': (mm700.VID, mm700.PID)}
+       'nightsword-rgb': (nightsword.VID, nightsword.PID), 'mm700-rgb': (mm700.VID, mm700.PID),
+       'lt100-starter-kit': (lt100.VID, lt100.PID)}
 RECORD = 'found.json'                   # what the keeper writes each time it takes what it lights (keeper.Keeper.say_found)
 HIDRAW_ROOT, DEV_ROOT = Path('/sys/class/hidraw'), Path('/dev')     # where the chip's node is looked for, as it8297.IT8297.find_node looks
 # What stands in the app's way to the chip where this user may not open its node: the one admin line of SETUP.md's step 4.
@@ -394,6 +396,18 @@ def pad_node(system=None):
     return [THIS_APP if _this_app(why) else why for why in seen['held']] + [MAY_NOT_OPEN] * (not seen['may_open'])
 
 
+def towers_node(system=None):
+    """The same of the LT100 controller's lighting interface, as its own file finds it
+    (lt100.look), opening nothing."""
+    system = sys.platform if system is None else system
+    if not system.startswith('linux'):
+        return None
+    seen = lt100.look()
+    if seen is None:
+        return None
+    return [THIS_APP if _this_app(why) else why for why in seen['held']] + [MAY_NOT_OPEN] * (not seen['may_open'])
+
+
 def mouse_node(system=None):
     """The same of the NIGHTSWORD's lighting interface, as its own file finds it
     (nightsword.look), opening nothing."""
@@ -407,8 +421,8 @@ def mouse_node(system=None):
 
 
 def own_light(ids, node):
-    """The rest of the line for a mouse or a mousepad that is plugged in. `node`: mouse_node
-    or pad_node, or what stands in for it."""
+    """The rest of the line for a mouse, a mousepad or the light towers' controller that is
+    plugged in. `node`: mouse_node, pad_node or towers_node, or what stands in for it."""
     try:
         said = node()
     except Exception as error:              # a look that would not say: the device is here all the same
@@ -483,12 +497,12 @@ def _floors(root):
 
 
 def look(folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, door=cardfans.SOCKET, floors=FLOORS, link=link_hubs, pad=pad_node,
-         mouse=mouse_node, record=None, chip_open=chip_node):
+         mouse=mouse_node, record=None, chip_open=chip_node, towers=towers_node):
     """([(part, FOUND | NOT_FOUND | YOUR_WORD, why in a line)] for every part of the shelf, in
     its order, [what else is here, a line each: known_here]). `folder`: the folder the
     app's record is read from (None: this PC's own, record_file); `link`: link_hubs, or
-    what stands in for it; `pad`: pad_node, and `mouse`: mouse_node, or what stands in for
-    each; `record`: what gives hub_record's three in place of a reading of `folder` (main
+    what stands in for it; `pad`: pad_node, `mouse`: mouse_node and `towers`: towers_node, or
+    what stands in for each; `record`: what gives hub_record's three in place of a reading of `folder` (main
     reads the record once for both tables); `chip_open`: chip_node, or what stands in for it."""
     usb = usb_devices(usb_root)
     link = Once(link)                       # the hubs are looked for once, for `twelve-fans` and for `icue-link-hub`
@@ -504,7 +518,7 @@ def look(folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, door=cardfans.SO
     for part in ('galleon-100-sd', 'galleon-100-sd-deck', 'st100-rgb'):
         there, ids = plugged(part)
         said[part] = (FOUND, ids) if there else (NOT_FOUND, ids if usb is None else f'nothing plugged in is {ids}')
-    for part, node in (('nightsword-rgb', mouse), ('mm700-rgb', pad)):
+    for part, node in (('nightsword-rgb', mouse), ('mm700-rgb', pad), ('lt100-starter-kit', towers)):
         there, ids = plugged(part)
         said[part] = (FOUND, own_light(ids, node)) if there else (NOT_FOUND, ids if usb is None else f'nothing plugged in is {ids}')
 

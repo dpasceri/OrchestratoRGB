@@ -115,7 +115,7 @@ def makers():
 
 
 SCENES = makers()
-SLOTS = ('buf', 'kb', 'deck_keys', 'mouse', 'stand', 'pad', 'rings')
+SLOTS = ('buf', 'kb', 'deck_keys', 'mouse', 'stand', 'pad', 'towers', 'rings')
 SIZES = {slot: len(getattr(Frame(), slot)) for slot in SLOTS}
 
 
@@ -717,6 +717,9 @@ class Still:
     def render_pad(self, frame, t, dt):
         self._desk('pad', frame)
 
+    def render_towers(self, frame, t, dt):
+        self._desk('towers', frame)
+
     def render_rings(self, frame, t, dt, dials):
         self._desk('rings', frame)
 
@@ -756,7 +759,7 @@ def switching(scenes, presses, dts, start):
 
 
 FADES = {'buf': engine.FADE_S, 'kb': engine.DESK_FADE_S, 'mouse': engine.DESK_FADE_S, 'stand': engine.DESK_FADE_S,
-         'pad': engine.DESK_FADE_S, 'rings': engine.DESK_FADE_S}
+         'pad': engine.DESK_FADE_S, 'towers': engine.DESK_FADE_S, 'rings': engine.DESK_FADE_S}
 
 
 def press_runs(step=steps()):

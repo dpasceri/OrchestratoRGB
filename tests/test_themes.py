@@ -58,6 +58,9 @@ class Flat:
     def render_pad(self, frame, t, dt):
         frame.pad[:] = [self.color] * len(frame.pad)
 
+    def render_towers(self, frame, t, dt):
+        frame.towers[:] = [self.color] * len(frame.towers)
+
     def render_rings(self, frame, t, dt, dials):
         frame.rings[:] = [self.color] * len(frame.rings)
 
@@ -97,6 +100,9 @@ class Noted:
 
     def render_pad(self, frame, t, dt):
         self._note('pad', frame, t, dt)
+
+    def render_towers(self, frame, t, dt):
+        self._note('towers', frame, t, dt)
 
     def render_rings(self, frame, t, dt, dials):
         self._note('rings', frame, t, dt, dials)

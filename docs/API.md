@@ -130,7 +130,7 @@ The left dial controls the same `brightness_percent` as `/v1/controls` and reset
 to 100%, except while Time Warp is on (the deck's page, below): then it turns the
 held fans' blades and the main brightness is full, while `brightness_percent` keeps
 what was set and applies again once Time Warp is off. The main brightness dims the fans, the RAM, keyboard,
-mouse, mousepad, headset stand, deck keys and LCD background: at 0 each of them is dark. Dial rings and gauge
+mouse, mousepad, headset stand, light towers, deck keys and LCD background: at 0 each of them is dark. Dial rings and gauge
 text stay legible, and the case strip and the board do not follow it. Use per-device
 `brightness_percent` for those two lights or to dim one main output further.
 
@@ -204,7 +204,7 @@ keys are the meadow, the bar its night sky with the moon at the logo, and the
 swarm's flashes show in the grass. Other scenes lay their palette over it from
 the bar down. On a theme change the keyboard crossfades over 0.8 s, as the
 mouse, the mousepad, the headset stand and the deck's rings do, starting 0.1 s
-after the key, just after the rings.
+after the key, just after the rings; the light towers follow at 0.5 s.
 In `firefly` the case strip's colours run the other way,
 green at its right end, so the power button, which shows the strip's first three
 lights, is green. Each theme also has its own mouse look: in `ember` the
@@ -286,6 +286,7 @@ never dimmed by the main brightness, so the knobs stay easy to find.
 | `case-strip` | 64 clocked positions. The first 13 are the strip, position 0 at its right end facing the front; positions 13 and 14 show at the left end of the same light line and nothing after them is seen; the power button's three lights repeat positions 0–2 |
 | `ram-0`, `ram-1` | 5 LEDs each: the Trident Z RGB stick near the CPU and the far one |
 | `board` | 3 lights, the motherboard's own, seen through the glass: top left (the cover by the rear ports), bottom left, bottom right; one colour each |
+| `light-towers` | 54 lights, the LT100 kit's two towers, the first tower's 27 first: on each, the band round its foot as one light, then 26 up the strip, from its bottom to its top |
 
 Every light accepts one of these complete settings:
 
@@ -299,8 +300,9 @@ Every light accepts one of these complete settings:
 The keyboard also accepts `{"mode":"onboard"}`: the app stops driving it and
 leaves the lighting stored in the keyboard itself (Corsair's hardware mode, set
 with iCUE or Web Hub), so the main brightness no longer dims it. Send
-`{"mode":"scene"}` to take it back. The mouse, the headset stand and the mousepad
-accept `onboard` too: the app puts each back on the lighting stored in it. For the
+`{"mode":"scene"}` to take it back. The mouse, the headset stand, the mousepad and
+the light towers (`light-towers`) accept `onboard` too: the app puts each back on the
+lighting stored in it. For the
 mouse that also gives its DPI and sniper buttons back to the mouse: they rest while
 the app lights it ([HARDWARE.md](HARDWARE.md), "The mouse, lit by the app itself").
 And so does `board`: its three sections go back to the chip's own colour cycle.
@@ -328,7 +330,7 @@ a slow reader gets the newest. It opens with `event: lights` (the `[id,
 led_count]` list of `/v1/lighting`, in its order), then `event: frame` with
 `data: <frame number> <engine monotonic ms> <base64>`: one availability bit per
 light (bit `i % 8` of byte `i // 8`), then each light's RGB bytes in that order.
-Fans, keyboard, deck keys, mouse, mousepad and headset stand are exactly what the engine last sent them; the
+Fans, keyboard, deck keys, mouse, mousepad, headset stand and light towers are exactly what the engine last sent them; the
 strip, RAM and deck rings come from their own workers' latest output. It also
 carries `event: deck` with `data: <revision>`, the revision of the stills
 `/v1/deck` holds, at its start and the moment they change, so the viewer

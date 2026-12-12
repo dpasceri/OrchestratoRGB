@@ -116,13 +116,20 @@ def path(root, old):
 def module(root, name):
     """The dotted name of the app's module `name` (as it was named before the moves: 'engine',
     'rig_ember', 'pad_keys.ember', 'screensaver.scenes.firefly') in the tree at `root`, or None
-    when the tree has no such module. A module is a file, or a folder with __init__.py."""
+    when the tree has no such module. A module is a file, or a folder with __init__.py. A
+    module written after the moves has no name from before them: it is the one file of its
+    name in a folder of the app's folder (`lt100` is orchestratorgb/devices/lt100.py)."""
     base = PACKAGES[0] + '/' + name.replace('.', '/')
     for file in (base + '.py', base + '/__init__.py'):
         found = path(root, file)
         if found is not None and found.endswith('.py'):
             dotted = found[:-len('.py')].replace('/', '.')
             return dotted[:-len('.__init__')] if dotted.endswith('.__init__') else dotted
+    folder = package(root)
+    if folder is not None and '.' not in name:
+        found = sorted(Path(root, folder).glob(f'*/{name}.py'))
+        if len(found) == 1:
+            return f'{folder}.{found[0].parent.name}.{name}'
     return None
 
 

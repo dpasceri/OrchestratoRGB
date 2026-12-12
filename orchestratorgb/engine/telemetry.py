@@ -212,6 +212,9 @@ class Telemetry:
             if device_id == 'mousepad':
                 item.update(name='MM700 RGB mousepad', led_names=list(mm700.LED_NAMES),
                             notes='The long edge run, the right end, the hub logo')
+            if device_id == 'light-towers':
+                item.update(name='LT100 Smart Lighting Towers',
+                            notes="Each tower's foot band, then its strip from the bottom up; the first tower's 27 first")
             if device_id == 'deck-lcd':
                 item.update(name='Stream Deck LCD background', width=720, height=384,
                             notes='Solid/background control; gauges remain visible except in off mode')

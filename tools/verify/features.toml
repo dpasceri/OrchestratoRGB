@@ -17,7 +17,9 @@
 # one before was stopped; its known state is the same as far as it has the devices. A
 # feature that reads a path the app's API did not always serve says which (`needs`), and one
 # that reads a field that path's answer did not always have says that too (`needs_field`):
-# it is skipped, in words, on a tree that does not serve the one or has not the other.
+# it is skipped, in words, on a tree that does not serve the one or has not the other. A
+# feature of one part (`part`, a name on the shelf) is skipped the same way on a tree whose
+# shelf has no such part; the made-up PC has only the parts its tree's shelf has.
 #
 # A step is one `do` or one `expect`, on one line.
 #   do = "press"     key (times): a press of the real deck's key, as the deck reports it
@@ -667,6 +669,24 @@ steps = [
   { expect = "open", open = ["mousepad"], within_s = 8 },
   { expect = "frames", light = "mousepad", count = 20, within_s = 4, fail = "the mouse pad was not lit again: {saw}" },
   { expect = "theme", theme = "beads", from = "ember", light = "mousepad", within_s = 3 },
+]
+
+[[feature]]
+id = "api-onboard-towers"
+name = "The light towers handed to their own lighting, and taken back"
+how = "PUT onboard for the light towers, then scene"
+part = "lt100-starter-kit"
+steps = [
+  { expect = "frames", light = "light-towers", count = 20, within_s = 4, fail = "the light towers were not being lit to begin with: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/lighting/light-towers", body = { mode = "onboard" }, status = 202 },
+  { expect = "towers", is = "handed back", within_s = 2, fail = "the light towers were not handed back to their own lighting: {saw}" },
+  { expect = "open", closed = ["light-towers"], within_s = 2 },
+  { expect = "api", path = "/v1/lighting/light-towers", field = "observed.reason", equals = "onboard lighting selected; the app leaves it alone" },
+  { do = "api", method = "PUT", path = "/v1/lighting/light-towers", body = { mode = "scene" }, status = 202 },
+  { expect = "towers", is = "taken", within_s = 8, fail = "the light towers were not taken again: {saw}" },
+  { expect = "open", open = ["light-towers"], within_s = 8 },
+  { expect = "frames", light = "light-towers", count = 20, within_s = 4, fail = "the light towers were not lit again: {saw}" },
+  { expect = "theme", theme = "beads", from = "ember", light = "light-towers", within_s = 3 },
 ]
 
 # -- what the drawn deck and the page show -------------------------------------------------

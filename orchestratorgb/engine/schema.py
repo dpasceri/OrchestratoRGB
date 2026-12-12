@@ -23,8 +23,8 @@ def document(lights=None):
          'properties': {'mode': {'const': 'pixels'}, 'pixels': {'type': 'array', 'items': color, 'maxItems': 146},
                         'brightness_percent': brightness}}],
         'description': 'pixels must have exactly the device led_count entries; deck-lcd supports scene, off and solid only; '
-                       'onboard (keyboard, mouse, headset-stand, mousepad and board) leaves the device on its own lighting: '
-                       'the keyboard\'s, the stand\'s, the mouse\'s and the mousepad\'s own stored lighting, '
+                       'onboard (keyboard, mouse, headset-stand, mousepad, light-towers and board) leaves the device on its own '
+                       'lighting: the keyboard\'s, the stand\'s, the mouse\'s, the mousepad\'s and the light towers\' own stored lighting, '
                        'the board chip\'s own colour cycle.'}
     fans = {'type': 'object', 'additionalProperties': False, 'required': ['percent'], 'properties': {'percent': percent},
             'description': 'A fan is never set under 20 percent: a lower number is kept and sent as 20.'}

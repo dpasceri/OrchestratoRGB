@@ -395,8 +395,7 @@ class ItselfTests(unittest.TestCase):
 
     def test_towers_can_be_painted_only_on_the_drawing(self):
         from orchestratorgb.map.lighting_layout import describe
-        self.assertNotIn('light-towers', LIGHTS)
-        self.assertNotIn('light-towers', twin.lights_of(twin.pc_of(self.folder)))
+        self.assertNotIn('light-towers', twin.lights_of(twin.pc_of(self.folder)))      # a PC whose config does not name the kit
         (self.folder / 'build.json').write_text(json.dumps({'drawn': ['light-towers']}))
         self.assertEqual(twin.lights_of(twin.pc_of(self.folder))['light-towers'], 54)
         self.assertEqual([(z['start'], z['count']) for z in describe('light-towers', 54)['zones']],
@@ -459,14 +458,14 @@ class ItselfTests(unittest.TestCase):
 
     def test_the_pc_that_has_every_part_and_every_drawing_only_when_asked_for(self):
         whole = twin.whole_map(self.folder, self.layout, every=True)
-        self.assertEqual(whole['this']['lights'], {**LIGHTS, 'light-towers': 54})
+        self.assertEqual(whole['this']['lights'], LIGHTS)                        # the towers' light among them, once
         self.assertIn(FANS_LAID, whole['this'])
         self.assertIsNone(whole['own'])                                     # nobody's: no map of its own
         got = self.look({'this': {'fan-1': [0, 255, 0]}}, every=True, run=self.run_shooter())
         self.assertEqual(got, [self.out / 'f000-pc.png', self.out / 'f000-desk.png', self.out / 'f000-second.png'])
         (shooter,) = self.made
         self.assertEqual(shooter.desk, {'parts': list(parts.NAMES), 'draws': list(drawings.PAGE)})
-        self.assertEqual(list(shooter.colours), [*LIGHTS, 'light-towers'])
+        self.assertEqual(list(shooter.colours), [*LIGHTS])
         self.assertEqual(fan_map.desk_of(None), shooter.desk)
         with self.assertRaises(twin.Unpainted) as refused:
             self.look({'own': {'EF56-1': [1, 2, 3]}}, every=True, run=lambda command, **given: self.fail('a shooter was started'))

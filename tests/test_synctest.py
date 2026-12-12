@@ -74,7 +74,7 @@ def popen(self, args, *more, **kwargs):
 
 subprocess.Popen.__init__ = popen
 
-from orchestratorgb.devices import mm700, nightsword, st100
+from orchestratorgb.devices import lt100, mm700, nightsword, st100
 
 
 def stand():
@@ -89,7 +89,12 @@ def mouse(cls):
     refuse("the mouse's own driver (nightsword.Nightsword.find)")
 
 
+def towers(cls):
+    refuse("the light towers' own driver (lt100.LT100.find)")
+
+
 st100.find_node, mm700.MM700.find, nightsword.Nightsword.find = stand, classmethod(pad), classmethod(mouse)
+lt100.LT100.find = classmethod(towers)
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name='__main__')
 '''
@@ -113,7 +118,7 @@ class OpensNothingTests(unittest.TestCase):
         self.assertNotIn('Exception in thread', done.stderr)        # no thread of it died on the way
         # the engine had all three, faked: none of them missing or dropped
         for missing in ('headset-stand: absent', 'headset-stand dropped', 'mousepad: absent', 'mousepad dropped',
-                        'time warp: not sent'):
+                        'light-towers: absent', 'light-towers dropped', 'time warp: not sent'):
             self.assertNotIn(missing, done.stdout)
         self.assertIn('fan_fps', done.stdout)       # and it said what it measured
 

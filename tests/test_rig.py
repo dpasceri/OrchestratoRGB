@@ -345,7 +345,7 @@ class TrialTests(unittest.TestCase):
 # -- every way a new look can fail (engine.Guarded, engine.trial_scene, rig.scene_class) --------
 
 LIT = (1.0, 2.0, 3.0)           # what the made-up new looks paint, on every light: no kept theme does
-SLOTS = ('buf', 'kb', 'deck_keys', 'mouse', 'stand', 'pad', 'rings')
+SLOTS = ('buf', 'kb', 'deck_keys', 'mouse', 'stand', 'pad', 'towers', 'rings')
 
 
 class Lit:
@@ -370,6 +370,9 @@ class Lit:
 
     def render_pad(self, frame, t, dt):
         self._paint('pad', frame)
+
+    def render_towers(self, frame, t, dt):
+        self._paint('towers', frame)
 
     def render_rings(self, frame, t, dt, dials):
         self._paint('rings', frame)

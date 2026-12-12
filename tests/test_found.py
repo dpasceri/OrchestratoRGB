@@ -25,7 +25,7 @@ from orchestratorgb.map.linkmap import FANS, STRAND_ORDER
 
 ROOT = Path(__file__).resolve().parents[1]
 OWNERS = {'keyboard': ('1b1c', '2b0c'), 'deck': ('1b1c', '2b18'), 'mouse': ('1b1c', '1b5c'), 'headset-stand': ('1b1c', '0a34'),
-          'mousepad': ('1b1c', '1bc9'), 'chip': ('048d', '8297'), 'hub': ('1b1c', '0c3f')}
+          'mousepad': ('1b1c', '1bc9'), 'chip': ('048d', '8297'), 'hub': ('1b1c', '0c3f'), 'light-towers': ('1b1c', '0c23')}
 SERIAL = '7A00MADEUPSERIALOFHUBA0000000041'         # no real hub's
 SHORT = SERIAL[:4]                                  # a hub's name in the record, and the start of each of its devices' names
 WHEN = '2026-12-06 09:13:49'                        # a record's own time, as the keeper writes one
@@ -125,6 +125,7 @@ class Pc:
         # node is not found); and the mouse's, as found.mouse_node gives it
         self.pad = list(holders) if holders is not None and sys else None
         self.mouse = list(holders) if holders is not None and sys else None
+        self.towers = list(holders) if holders is not None and sys else None       # and the light towers' controller's
         # and whether this user may open the board's light chip's node, as found.chip_node gives it (None: not found)
         self.chip = True if sys else None
         self.usb = self.folder / 'usb'
@@ -160,7 +161,8 @@ class Pc:
         self.state = self.folder / 'state'
         record.write(self.state)
         return {'folder': self.state, 'usb_root': self.usb, 'board_name': self.board, 'door': str(self.door), 'floors': str(self.floors),
-                'link': lambda: list(self.hubs), 'pad': lambda: self.pad, 'mouse': lambda: self.mouse, 'chip_open': lambda: self.chip}
+                'link': lambda: list(self.hubs), 'pad': lambda: self.pad, 'mouse': lambda: self.mouse, 'chip_open': lambda: self.chip,
+                'towers': lambda: self.towers}
 
     def drawn_where(self):
         """Where the drawings' look reads besides (found.main's `drawn`): nothing of this made-up

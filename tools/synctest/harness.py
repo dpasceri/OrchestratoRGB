@@ -10,6 +10,7 @@ and the case-strip and RAM workers with fake transports that only timestamp:
             engine's own Output thread
   pad    -> through its own Output thread to the same devnum read as the mouse; the
             sink takes only the fans and the mouse, so the pad's frames end there
+  towers -> the same as the pad (FakeTowers): nothing reaches the light towers' node
   deck   -> Deck.send runs for real; USB feature reports and 1024-byte JPEG pages
             become sleeps of the descriptor-derived wire time (--page-ms, --ctrl-ms)
   stand  -> Stand.send runs for real; each hidraw write is a sleep of its 8 ms
@@ -59,7 +60,7 @@ HEADER, FRAME = struct.Struct('<4sIII'), 1050
 REC = {'render': [], 'wake': [], 'hub': [], 'mouse_submit': [], 'mouse_send': [],
        'deck_submit': [], 'deck_send': [], 'lcd': [], 'keys': [], 'pages': [],
        'deck_lcd': [], 'deck_lcd_submit': [],
-       'headset-stand_submit': [], 'mousepad_submit': []}     # every device's submit is timed; not analysed
+       'headset-stand_submit': [], 'mousepad_submit': [], 'light-towers_submit': []}     # every device's submit is timed; not analysed
 
 
 def usb_sleep(ms):
@@ -150,6 +151,12 @@ class FakePad:
 
     def close(self, restore):
         pass
+
+
+class FakeTowers(FakePad):
+    """lt100.LT100 writes the light towers' own USB node, as the pad's file writes the pad's: a
+    real one would take the towers from the live app's hands, or be refused by its lock, and on
+    exit would put them on their own lighting under the live app. Nothing is written."""
 
 
 SPLIT_DECK = hasattr(deckmod.Deck, '_write')     # the prototype: locks + LCD worker
@@ -529,6 +536,8 @@ def main():
     engine.Keyboard = None                       # the keyboard is in onboard mode live
     engine.nightsword.Nightsword = FakeMouse
     engine.mm700.MM700 = FakePad
+    if hasattr(engine, 'lt100'):            # a tree with the light towers' driver
+        engine.lt100.LT100 = FakeTowers
     engine.st100.Stand = FakeStand
     deckmod.Deck = FakeDeckHW
     if args.no_deck:

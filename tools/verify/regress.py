@@ -180,7 +180,8 @@ SAMPLE_CONFIG = {'launchers': [{'picture': 'claude', 'run': ['gtk-launch', 'com.
                                {'picture': 'terminal', 'run': ['ptyxis', '--new-window']},
                                {'picture': 'chatgpt', 'run': ['gtk-launch', 'chatgpt']}],
                  'parts': ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip',
-                           'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu', 'card-fans']}
+                           'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'lt100-starter-kit',
+                           'icue-link-psu', 'card-fans']}
 SAMPLE_BUILD = {'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
                           'monitor', 'palm-rest', 'antenna', 'light-towers']}
 # Each part's name in a tree from before the parts were named by their products, by its name now
@@ -2138,6 +2139,7 @@ def draw_desk_bytes(out, shard, frames):
 # node would be, which keeps every report it is written, in order, across openings. A pipe is
 # no device, so its device number is 0:0, and the made-up /sys says 0:0 of the node.
 PAD_AT = '1-6.4.1'              # where the made-up pad hangs: port 1 of its own hub
+TOWERS_AT = '1-6.4.3'           # where the made-up light towers' controller hangs: port 3 of the pad's hub
 
 
 def made_up_pad(mm700, linkhub, folder):
@@ -2220,6 +2222,90 @@ def draw_pad_bytes(out, shard, frames):
     (pc / 'proc' / '4242').mkdir()
     (pc / 'proc' / '4242' / 'comm').write_text('OpenLinkHub\n')
     out.value(said(mm700.MM700), 'taking it where a hub service runs')
+    out.parts(written(), 'what was written then')
+
+
+def made_up_towers(lt100, linkhub, folder):
+    """Stand a made-up PC with the light towers' controller in `folder`, as made_up_pad does
+    for the pad: its two USB ids, its one interface (0, a maker's own page), its plug-in and a
+    pipe for its node, and the towers' file and the hub file's account of what runs on a PC
+    pointed at it. What comes back gives every report the node was written since it was last
+    asked, each whole."""
+    folder = Path(folder)
+    sys_, proc, dev, units = (folder / name for name in ('sys', 'proc', 'dev', 'units'))
+    for each in (sys_ / 'class' / 'hidraw', proc / 'net', proc / '1' / 'fd', dev, units):
+        each.mkdir(parents=True)
+    (proc / '1' / 'comm').write_text('systemd\n')
+    (proc / '1' / 'cmdline').write_bytes(b'systemd\0')
+    usb = sys_ / 'devices' / 'usb1' / TOWERS_AT
+    usb.mkdir(parents=True)
+    (usb / 'idVendor').write_text(f'{lt100.VID:04x}\n')
+    (usb / 'idProduct').write_text(f'{lt100.PID:04x}\n')
+    (usb / 'devnum').write_text('11\n')
+    name = 'hidraw9'
+    described = usb / f'{TOWERS_AT}:1.0' / '0003:1B1C:0C23.0009'
+    (described / 'hidraw' / name).mkdir(parents=True)
+    (described.parent / 'bInterfaceNumber').write_text('00\n')
+    (described / 'report_descriptor').write_bytes(bytes.fromhex('06c0ff0901a101'))      # a maker's own page
+    (described / 'hidraw' / name / 'dev').write_text('0:0\n')
+    os.symlink(described, described / 'hidraw' / name / 'device')
+    os.symlink(described / 'hidraw' / name, sys_ / 'class' / 'hidraw' / name)
+    os.mkfifo(dev / name, 0o600)
+    install(lt100.LT100, 'SYS', str(sys_))
+    install(lt100.LT100, 'DEV', str(dev))
+    for key, value in (('SYS', str(sys_)), ('PROC', str(proc)), ('UNITS', (str(units),))):
+        install(linkhub.LinuxDoor, key, value)
+    reader = os.open(dev / name, os.O_RDWR | os.O_NONBLOCK)
+
+    def written():
+        reports = []
+        while True:
+            try:
+                reports.append(('write', os.read(reader, lt100.REPORT)))
+            except BlockingIOError:
+                return reports
+    return written
+
+
+@surface('towers-bytes', ('lt100', 'linkhub', 'engine'),
+         "every byte the light towers' own driver writes (lt100.py), to a made-up node on a made-up PC: taking "
+         "the towers, frames at full and at part brightness, a frame of another size, the hand-back; and what "
+         "it writes when the controller was pulled, and where a hub service runs", weight=0.5)
+def draw_towers_bytes(out, shard, frames):
+    import random
+    lt100, linkhub, engine = app('lt100', 'linkhub', 'engine')
+    pc = Path(os.getcwd()) / 'towers-pc'
+    written = made_up_towers(lt100, linkhub, pc)
+
+    def said(call, *args):
+        """What a call says when it will not, or nothing when it does: a part of the output."""
+        try:
+            call(*args)
+        except (OSError, ValueError) as error:
+            return f'refused ({type(error).__name__}): {error}'
+
+    out.channel('towers')
+    rng = random.Random(SEED)
+    Clock.now = 1000.0
+    towers = lt100.LT100()
+    out.parts(written(), 'taken')
+    out.value(round(Clock.now - 1000.0, 9), 'seconds it took')
+    for step in range(6):
+        Clock.now += (1 / 30, 2.0)[step % 2]
+        towers.send(engine.pack_colors(made_up_colours(rng, lt100.LED_COUNT), (1.0, 0.6)[step % 2]))
+        out.parts(written(), f'a frame, {Clock.now - 1000.0:.2f} s on')
+    out.value(said(towers.send, bytes(3 * lt100.LED_COUNT + 1)), 'a frame of another size')
+    towers.close(restore=True)
+    out.parts(written(), 'handed back and closed')
+    towers = lt100.LT100()
+    out.parts(written(), 'taken again')
+    (pc / 'sys' / 'devices' / 'usb1' / TOWERS_AT / 'devnum').write_text('12\n')
+    out.value(said(towers.send, bytes(3 * lt100.LED_COUNT)), 'a frame once the controller was plugged again')
+    out.value(said(towers.close, True), 'and its hand-back')
+    out.parts(written(), 'what the stale handle wrote')
+    (pc / 'proc' / '4242').mkdir()
+    (pc / 'proc' / '4242' / 'comm').write_text('OpenLinkHub\n')
+    out.value(said(lt100.LT100), 'taking them where a hub service runs')
     out.parts(written(), 'what was written then')
 
 
@@ -3053,12 +3139,12 @@ ENGINE_SCRIPT = (
     (0.52, 'trial', ('beads',)), (0.53, 'key', 10),
     (0.55, 'reconnect', None),
     (0.60, 'key', 0), (0.63, 'key', 4), (0.66, 'key', 9),
-    (0.70, 'lights', {'mouse': {'mode': 'off'}, 'mousepad': {'mode': 'onboard'},
+    (0.70, 'lights', {'mouse': {'mode': 'off'}, 'mousepad': {'mode': 'onboard'}, 'light-towers': {'mode': 'onboard'},
                       'headset-stand': {'mode': 'solid', 'color': [255, 0, 0], 'brightness_percent': 50}}),
     (0.74, 'key', 7), (0.76, 'key', 3),
     (0.80, 'press', 0), (0.84, 'press', 1),
     (0.88, 'key', 9),
-    (0.92, 'lights', {'mousepad': {'mode': 'scene'}}),
+    (0.92, 'lights', {'mousepad': {'mode': 'scene'}, 'light-towers': {'mode': 'scene'}}),
 )
 
 
@@ -3071,8 +3157,9 @@ ENGINE_SCRIPT = (
          "pictures, the screen's pages, the dial rings) and the headset stand are sent through their own "
          "drivers; the frames it publishes and what it plays; while ENGINE_SCRIPT turns the knobs, presses "
          "keys, sets lights through the state and puts a theme on trial. At a fixed 95 a second, and at the "
-         "rate it takes by itself on a PC with the fans, whose hub takes every frame",
-         shards=('fixed', 'its own rate'), weight=24.0, there=all_own_there, since=OWN_MOUSE)
+         "rate it takes by itself on a PC with the fans, whose hub takes every frame. On a tree with the light "
+         "towers' driver (lt100.py), what it gives each of their lights too",
+         shards=('fixed', 'its own rate'), weight=24.0, optional=('lt100',), there=all_own_there, since=OWN_MOUSE)
 def draw_engine(out, shard, frames):
     (engine, controls, state, telemetry, deck, galleon, st100, nightsword, mm700, deck_icons, key_icons,
      backdrops, monitor, timewarp, rig) = app('engine', 'controls', 'state', 'telemetry', 'deck', 'galleon', 'st100',
@@ -3087,6 +3174,12 @@ def draw_engine(out, shard, frames):
     install(deck, 'fcntl', wire_fcntl(wires['deck'], deck_firmware(deck)))
     install(galleon, 'select', wire_select(wires['keyboard']))
     sent = {'hub': [], 'mouse': [], 'pad': [], 'time warp': []}
+    try:
+        lt100, = app('lt100')
+    except ImportError:                         # a tree from before the light towers' driver
+        lt100 = None
+    if lt100 is not None:
+        sent['towers'] = []
     held = {}
 
     class Hub:
@@ -3126,7 +3219,7 @@ def draw_engine(out, shard, frames):
             sent['time warp'].append(b'closed')
 
     class Target:
-        """The mouse or the pad: what each is handed."""
+        """The mouse, the pad or the light towers: what each is handed."""
 
         def __init__(self, name):
             self.name = name
@@ -3179,6 +3272,8 @@ def draw_engine(out, shard, frames):
     install(timewarp, 'Link', Link)
     install(nightsword, 'Nightsword', lambda: Target('mouse'))
     install(mm700, 'MM700', lambda: Target('pad'))
+    if lt100 is not None:                       # never the real controller: the towers are a Target like the pad
+        install(lt100, 'LT100', lambda: Target('towers'))
     install(deck_icons, 'IconBank', lambda *args, **kwargs: bank)
     install(backdrops, 'Bank', Screens)
     install(monitor, 'ScreenRest', Resting)
@@ -3202,8 +3297,8 @@ def draw_engine(out, shard, frames):
         elif what == 'key':
             ctl.on_event(('key', arg, True))
             ctl.on_event(('key', arg, False))
-        elif what == 'lights':
-            lights.lighting(arg)
+        elif what == 'lights':          # a light a side's shelf does not have (the towers, on an older tree) is left out
+            lights.lighting({light: setting for light, setting in arg.items() if light in state.LIGHTS})
         elif what == 'trial':
             rig.write_trial(lights.path.parent / rig.TRIAL_FILE, list(arg))
         elif what == 'reconnect':
@@ -3216,7 +3311,7 @@ def draw_engine(out, shard, frames):
         def publish_frame(self, number, t, payloads):
             super().publish_frame(number, t, payloads)
             parts = [('time', canon(round(t - 1000.0, 9)).encode())]
-            for name, payload in zip(('hub', 'keyboard', 'deck keys', 'mouse', 'stand', 'pad'), payloads):
+            for name, payload in zip(('hub', 'keyboard', 'deck keys', 'mouse', 'stand', 'pad', 'towers'), payloads):
                 parts.append((name, None if payload is None else bytes(payload) if isinstance(payload, (bytes, bytearray))
                               else canon(payload).encode()))
             for name, wire in sorted(wires.items()):

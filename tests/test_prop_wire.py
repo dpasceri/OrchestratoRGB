@@ -14,7 +14,7 @@ import struct
 import unittest
 
 from orchestratorgb.engine import engine
-from orchestratorgb.devices import galleon, linkhub, mm700, nightsword, st100
+from orchestratorgb.devices import galleon, linkhub, lt100, mm700, nightsword, st100
 from orchestratorgb.map.linkmap import FAN_LEDS, STRAND_LEN, STRAND_ORDER
 from orchestratorgb.engine.state import LIGHTS, State
 from tests.props import Gen, booleans, bytes_, dicts, floats, forall, ints, lists, one_of, sampled, tuples
@@ -103,8 +103,8 @@ def plain_light_frame(lights, payloads, outputs):
     """A frame of /v1/lighting/frames as docs/API.md has it: one bit a light (bit i % 8 of
     byte i // 8), set when the light is up and its colours are whole, then each light's
     RGB in that order, zeros for a light that is not; the fans, keyboard, deck keys,
-    mouse, stand and pad as the engine sent them, the rest as their workers recorded."""
-    hub_payload, keyboard, deck_keys, mouse, stand, pad = payloads
+    mouse, stand, pad and light towers as the engine sent them, the rest as their workers recorded."""
+    hub_payload, keyboard, deck_keys, mouse, stand, pad, towers = payloads
     mask, pixels = bytearray((len(lights) + 7) // 8), bytearray()
     for i, ((device, count), (up, recorded)) in enumerate(zip(lights, outputs)):
         if device.startswith('fan-'):       # the fans' frame is three bytes a light, as their hub takes it
@@ -119,6 +119,8 @@ def plain_light_frame(lights, payloads, outputs):
             data = stand
         elif device == 'mousepad':
             data = pad
+        elif device == 'light-towers':
+            data = towers
         else:
             data = bytes(c for colour in recorded for c in colour) if recorded is not None and len(recorded) == count else None
         if up and data is not None and len(data) == 3 * count:
@@ -140,7 +142,7 @@ def frames():
             sent(3 * STRAND_LEN), sent(3 * galleon.LED_COUNT),
             [tuple(rnd.randbytes(3)) for _ in range(12)] if rnd.random() < 0.8 else None,
             sent(3 * nightsword.LED_COUNT), sent(3 * st100.LED_COUNT),
-            sent(3 * mm700.LED_COUNT))
+            sent(3 * mm700.LED_COUNT), sent(3 * lt100.LED_COUNT))
         outputs = {}
         for device, count in LIGHTS.items():
             n = rnd.choice((count, count, count, 0, count + 1))

@@ -4,7 +4,8 @@ The application's supported lighting outputs are the fans and coolers on the PC'
 own iCUE LINK hubs (twelve fans on one hub as the kept themes' stage), fans chained
 on the second plug of the board's light chip, the GALLEON keyboard and Stream Deck,
 the NIGHTSWORD RGB mouse, the MM700 RGB mousepad, the ST100 RGB headset stand, the
-case ARGB strip, the motherboard's own three light sections and two ENE RAM sticks.
+LT100 light towers, the case ARGB strip, the motherboard's own three light sections and
+two ENE RAM sticks.
 Kernel telemetry also covers the CPU, GPUs, RAM, storage and other hwmon devices.
 
 ## Ownership and timing
@@ -94,7 +95,7 @@ more gains nothing. Not known: whether 2 of those 10 ms were the hub service's o
 wait.
 The once-a-second readings (the speeds, the temperatures, the power supply's volts and
 amps: sixteen questions) go one question behind a frame, so no frame waits for more
-than one. Keyboard, deck, mouse, mousepad and headset stand have separate
+than one. Keyboard, deck, mouse, mousepad, headset stand and light towers have separate
 latest-frame workers; LCD updates at 18 Hz. The deck's two dial rings have a worker of
 their own at 30 Hz (`RING_HZ`): each ring pixel is a feature write the deck drops when
 they come back-to-back, so they go 3 ms apart and all eight take about 27 ms, and one
@@ -321,6 +322,27 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
 - What the hub service did besides: at every start it wrote the three DPI steps, the
   sniper step and the DPI lamp's colour into the mouse and told it which buttons to
   report. The steps stored in the mouse are the ones it uses in its own mode.
+
+### The light towers, lit by the app itself
+
+The iCUE LT100 Smart Lighting Towers starter kit (1b1c:0c23) is one controller and two
+towers, 27 lights a tower: the band round its foot as one light, then 26 up the post,
+one LED each, from the bottom up; the first tower's 27 first. The app has a driver of its
+own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
+
+- It opens the controller's one interface, 0, for writing alone, and sets nothing but the
+  lights: no effect, no brightness, nothing saved into the kit.
+- A frame is eleven reports of 65 bytes: `38 00 02` (lit from the PC), nine colour
+  reports for the 108 lights the controller holds (the kit's 54, the rest dark), and
+  `33 ff` (shown). Writing one takes about 22 ms (measured on one PC), so the engine
+  sends the towers 30 frames a second on their own clock (`TOWERS_HZ`).
+- The app's stop and `onboard` put the towers back on their own lighting (`38 00 01`,
+  `33 ff`). Where another program holds the controller or will, the app leaves it alone
+  and says why.
+- Until a theme draws them, every theme gives them a plain wash in its own colours
+  (`default_towers` in `orchestratorgb/engine/engine.py`): calm and slow, so that two tall
+  towers in view are seen, not watched. A theme that draws them does it in its
+  scene, as `render_towers` (docs/ADDING.md, step 11).
 
 ## Device constraints
 

@@ -28,6 +28,9 @@ the board chip's worker go by the lights the state holds, state.State.lights):
     mm700-rgb            the mousepad's lights, written by the app itself (mm700.py); left
                          alone while a hub service runs on the PC or is set to start with it
     x570-aorus-xtreme    the board's own sections, the other share of case_strip.run
+    lt100-starter-kit    the two light towers of the LT100 starter kit (engine.run, lt100.py):
+                         every theme lights them with a plain wash in its own colours until
+                         a theme draws them itself
     icue-link-psu        the power supply's volts and amps among what that keeper asks the
                          fans' hub once a second, the file kept of them, and `psu` among the
                          API's devices. Asked only where the PC has twelve-fans too: on any
@@ -106,6 +109,8 @@ SHELF = {
     'st100-rgb': Part({'headset-stand': 9}, 'the ST100 RGB headset stand'),
     'mm700-rgb': Part({'mousepad': 3}, "the MM700 RGB mousepad's lights"),
     'x570-aorus-xtreme': Part({'board': 3}, "the X570 AORUS XTREME's own three light sections, on its light chip (board.py)"),
+    'lt100-starter-kit': Part({'light-towers': 54}, "the two towers of the iCUE LT100 Smart Lighting Towers starter kit, on its "
+                                                    "controller (lt100.py)"),
     'icue-link-psu': Part({}, "a power supply on the twelve fans' hub: its watts, asked of the hub by the app"),
     'card-fans': Part({}, "the graphics cards' fans in Tornado Mode, through the helper deploy/install-cardfans.sh installs"),
     'icue-link-hub': Part({}, "this PC's iCUE LINK hubs, driven by the app itself, directly: their lights by this PC's own map, "

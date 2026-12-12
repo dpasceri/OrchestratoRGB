@@ -117,7 +117,7 @@ USUAL = tuple(re.compile(p) for p in (
     r'deck: theme -> ',                     # a theme key, or a press on the drawn deck: "(remote)"
     r'theme change — retinting',
     r'deck: Galleon Stream Deck on ', r'keyboard: GALLEON ', r'headset stand: ', r'mouse: NIGHTSWORD ',
-    r'mousepad: MM700 ', r'streaming to controller \d+: ',       # a device opened
+    r'mousepad: MM700 ', r'light towers: LT100 ', r'streaming to controller \d+: ',       # a device opened
     r'strip claimed — ', r'stopped — ', r'standing colors on — ', r'remapped parked ENE ',
     r'pacing: the hub acknowledged ', r'hub: waiting \(', r'lighting stopped after ',
     r'deck: (starting|stopping) the screen saver$', r'deck: monitor ', r'deck: time warp',

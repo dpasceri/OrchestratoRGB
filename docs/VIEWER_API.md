@@ -464,9 +464,10 @@ in plain ASCII (the example is cut short: every part has more names).
     `front` faces the sails and `rear` the sockets. With zero turn the sails
     face +Z. Here, in `poses` and in `names` the two towers are `tower-1`
     and `tower-2` in wire order. The controller appears in the USB reading.
-    Only the picture tool `tools/twin.py` supplies the 54 colours of
-    `light-towers` (a band and 26 lights up each post). The live stream
-    reports no colours for the kit.
+    The stream carries the 54 colours of `light-towers` (a band and 26
+    lights up each post) where the PC's config names the part
+    `lt100-starter-kit`; `tools/twin.py` can paint them wherever the kit is
+    drawn.
   - `distances`: lengths in millimetres the page works other places out
     from: how far in from the pad's front edge the keyboard lies, how far
     in front of the monitor's glass the eyes are, how far out from the pad's
@@ -741,8 +742,8 @@ made-up slave beside it.
 ## Lighting stream (`rgb8-lights-v1`)
 
 Everything the engine lights travels here, exactly as rendered: the twelve
-fans, the case strip (all 64 clocked positions), the mouse, the mousepad, the headset stand, the keyboard, the
-Stream Deck keys and dial rings, the LCD background and both RAM sticks.
+fans, the case strip (all 64 clocked positions), the mouse, the mousepad, the headset stand, the light
+towers, the keyboard, the Stream Deck keys and dial rings, the LCD background and both RAM sticks.
 Lights, LED counts and order come from the engine's `/v1/lighting`, so
 hardware the engine gains later appears without changes here or in readers.
 On a PC whose config names fewer parts (`orchestratorgb/devices/parts.py`) the layout holds
@@ -767,7 +768,8 @@ reports `{}`, which the viewer has always read as no report.)
 
 Every device has `id`, `kind`, `name`, `led_count` and `first_led` (its first
 LED's index across the frame). Kinds today: `fan`, `strip`, `mouse`,
-`mousepad`, `headset-stand`, `keyboard`, `keypad`, `dial-rings`, `lcd`, `ram`; a light this service does not
+`mousepad`, `headset-stand`, `light-towers` (with `zones`: each tower's foot band, then its strip from the
+bottom up), `keyboard`, `keypad`, `dial-rings`, `lcd`, `ram`; a light this service does not
 know yet is `unknown` with no further map. Optional maps say where each LED
 sits and are present only when they cover the device's count exactly:
 `zones` (named runs of `start`/`count`, in protocol order), `keys` (key name per
