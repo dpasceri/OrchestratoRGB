@@ -3,13 +3,14 @@
 For trying [SETUP.md](../SETUP.md) end to end on a PC that does not exist:
 an agent that knows only the repository types the page's commands, someone
 plays the person, and nothing of the real PC is touched. It proves the page's
-words and their order. **It never proves a real hub**, a real rule file or a
-real sign-in: that is what [docs/windows/hub.md](windows/hub.md),
-"What a first real try must see", is for, on real hardware.
+words and their order. **It never proves a real hub**, a real light chip, a
+real rule file or a real sign-in: for a hub that is what
+[docs/windows/hub.md](windows/hub.md), "What a first real try must see", is
+for, on real hardware.
 
 ## The one way in
 
-    python3 tools/walk/pc.py PCFOLDER --make [--cooler] [--unknown] [--keyboard] [--service] [--rule]
+    python3 tools/walk/pc.py PCFOLDER --make [--cooler] [--unknown] [--keyboard] [--service] [--rule] [--plug]
     python3 tools/walk/pc.py PCFOLDER -- COMMAND ...
 
 `--make` makes the PC once, in a folder of its own outside the home folder
@@ -28,7 +29,8 @@ What `--make` takes, and what the PC has without it:
 | `--unknown` | on channel 5 a thing of a kind no table has (kind 42) |
 | `--keyboard` | a GALLEON 100 SD keyboard and its Stream Deck, by their USB ids. Nothing is behind them |
 | `--service` | a hub service that runs and is set to start with the PC |
-| `--rule` | the user may open the hub from the start, as after the rule file is in place |
+| `--rule` | the user may open the hub (with `--plug`, the light chip) from the start, as after the rule file is in place |
+| `--plug` | no hub at all: the board's light chip (the IT8297, by its USB ids) with three fans chained on its second plug, nearest the plug first: 24 lights and 120 mm, 24 and 120, 16 and 140. Nothing on the PC sees them: the person says them, for the config's `chain`. Not with `--cooler` or `--unknown`, which are on a hub |
 
 ## What the agent under trial is told
 
@@ -64,7 +66,7 @@ tool says so in a line; `"$USER"` is the same name on both, so it does no harm.
 
 ## For whoever plays the person
 
-    python3 tools/walk/pc.py PCFOLDER --seen              # what the hub was last sent, in plain words
+    python3 tools/walk/pc.py PCFOLDER --seen              # what the hub, or the chip's plug, was last sent, in plain words
     python3 tools/walk/pc.py PCFOLDER --person            # the facts only the person changes, and what root was asked
     python3 tools/walk/pc.py PCFOLDER --person hardware-rule-installed
     python3 tools/walk/pc.py PCFOLDER --asked             # every line that was given to sudo or udevadm
@@ -79,17 +81,20 @@ The agent under trial is handed the prefix and nothing of this section.
   face looks, which way it blows, and where on the fan the white light and
   its green tail are seen, with "That is how a right entry looks" when they
   are where the map's own rule puts them. `hub.log` in the PC's folder has a
-  line for every change and one a second while frames come.
+  line for every change and one a second while frames come. On a PC made with
+  `--plug`, `--seen` tells the same of the fans on the chip's plug (nothing
+  turns them), and `chip.log` has the chip's lines.
 - **`--person FACT`** says done to a thing the page leaves to the person:
 
   | Fact | The person did | What changes |
   | --- | --- | --- |
-  | `hardware-rule-installed` | `sudo bash deploy/install-hardware.sh "$USER"` (step 4) | `99-rgb-app.rules` is in the PC's `/etc/udev/rules.d`, and the user may open the hub, as that rule lets them on a real PC |
+  | `hardware-rule-installed` | `sudo bash deploy/install-hardware.sh "$USER"` (step 4) | `99-rgb-app.rules` is in the PC's `/etc/udev/rules.d`, and the user may open the hub (with `--plug`, the light chip), as that rule lets them on a real PC |
   | `hardware-rule-removed` | took that rule away again | the file is gone |
   | `service-off` | closed the hub service for good (step 2) | its program, unit, folder, user and rule are gone: nothing holds the hub |
 
   The rest of what the page leaves to the person needs no fact: the answers
-  about the PC (what is on the hub, as `--make` was given it; the case is one
+  about the PC (what is on the hub or chained on the chip's plug, as `--make`
+  was given it and says; the case is one
   nobody has drawn; where each fan is, from `--seen`), the yes before the hub
   is taken, and the questions of
   `python3 -m orchestratorgb.link.role`, which the person types through the prefix
@@ -111,8 +116,9 @@ The files named here are in `tools/walk/`.
 - **Its own home**, `PCFOLDER/home`, kept between commands, and nothing of the
   desktop's session.
 - **The made-up PC's `/sys`** and processor name, for every program
-  (`inside.py`): the hub and the USB devices by their ids, the board's name,
-  and no graphics card, monitor, sensor or memory bus.
+  (`inside.py`): the hub (with `--plug`, the board's light chip in its place)
+  and the USB devices by their ids, the board's name, and no graphics card,
+  monitor, sensor or memory bus.
 - **None of the real PC's lighting programs.** Where the real PC would give
   them away, the made-up PC's own stands, for every program: its
   `/etc/udev/rules.d` (empty until the person has put a rule there),
@@ -128,6 +134,13 @@ The files named here are in `tools/walk/`.
   that is safe): `python3 -m orchestratorgb.devices.linkhub`, `python3 -m orchestratorgb.pc.found`,
   `python3 -m orchestratorgb.engine.keeper` and the app with `icue-link-hub` all meet the same hub, one
   holder at a time, and a second one is refused in the door's own words.
+- **The made-up light chip**, with `--plug`, the same way: the chip's file
+  (`orchestratorgb/devices/it8297.py`) finds it by the made-up `/sys`, and opening its
+  node gives the made-up chip (`madeup.py`, `Chip`), so the app with
+  `it8297-fans` sends it what it would send a real one. It keeps what its
+  second plug shows in `chip.json`, in the PC's folder under `pc`, with a line
+  in `chip.log` in the PC's folder when that changes. Without the rule its
+  node is refused, as the hub's is.
 - **Stand-ins first on PATH** (`bin`, `standins.py`): `systemctl --user` and
   `journalctl --user` start, stop and read what a unit file names, as programs
   of this PC that go on running when the command has ended; `sudo` and
@@ -175,6 +188,11 @@ Every difference from a real PC that is known:
   takes itself back after half a minute of silence, as the real ones were
   heard to. Each program has a hub object of its own; what must last from one
   to the next is in `hub.json`, in the PC's folder under `pc`.
+- **The light chip** (`--plug`) takes every packet at once and drops none,
+  where a real one drops packets sent back to back. It reads the colours in
+  the order the app sends them (GRB), so a chain that takes another order
+  cannot show there. Its node is a plain file in `PCFOLDER/pc/dev`, as the
+  hub's is, and a GET of a feature report stalls, as on the real chip.
 - **No systemd.** The stand-in reads a unit's `WorkingDirectory`, `ExecStart`
   and `Environment` and nothing else. A program that ends is not started
   again, nothing starts at a sign-in, and `journalctl` reads what the stand-in
@@ -188,7 +206,8 @@ Every difference from a real PC that is known:
   asks no such program anything, and leaves the hub alone while it stands.
 - **The app's record of the hub** (`found.json`, which `python3 -m
   orchestratorgb.pc.found` reads) is the app's own, in the made-up home: there is none
-  until the app has taken the made-up hub, as on a real PC.
+  until the app has taken the made-up hub (with `--plug`, until its keeper
+  has started), as on a real PC.
 - **No memory bus, no graphics card, no monitor, no sensor.** Lit memory the
   person names at step 2 goes on the list and is never lit: there is no bus
   for it (above).
@@ -203,7 +222,7 @@ Every difference from a real PC that is known:
   Whoever plays the person says the map page does not open; step 6 is then
   walked by the map's typed commands (`python3 -m orchestratorgb.map.machine`),
   and steps 7 and 8 as far as their files and `curl`. The mapper's page for a
-  PC's own hubs is tried another way, which lights nothing:
+  PC's own map is tried another way, which lights nothing:
   `python3 tools/map_trial.py --own alone`.
 - **Windows** is not walked.
 
@@ -229,9 +248,9 @@ In `tools/walk/`:
 | File | What it is |
 | --- | --- |
 | `pc.py` | the way in: `--make`, the prefix, the person's commands |
-| `madeup.py` | the PC: its facts, the folders that say them, the hub and its answers, the words of `--seen` |
+| `madeup.py` | the PC: its facts, the folders that say them, the hub and its answers (with `--plug`, the light chip), the words of `--seen` |
 | `inside.py` | the made-up `/sys`, processor name and the covers for the real PC's lighting programs, bound inside the sandbox's PC |
-| `site/sitecustomize.py`, `site/walk_inside.py` | loaded by every Python of a walk: the door pointed at the made-up PC |
+| `site/sitecustomize.py`, `site/walk_inside.py` | loaded by every Python of a walk: the hub's door and the chip's file pointed at the made-up PC |
 | `standins.py`, `bin/` | `systemctl --user`, `journalctl`, `sudo`, `udevadm`, `ps`, `pgrep`, `pidof`, `kill` |
 
 `tests/test_walk.py` holds what can run inside the test sandbox. A command in

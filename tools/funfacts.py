@@ -312,6 +312,21 @@ LANGUAGES = [  # (name, file endings, what it does here)
 ]
 FAN_KINDS = ('qx', 'rx', 'lx')
 WARP_KINDS = ('qx', 'lx')      # an RX's hub refuses Time Warp (docs/TIMEWARP.md, "On a slave")
+
+
+def from_the_shelf(parts):
+    """(whether a PC with these parts has devices on its own map, the map's kinds of a plain fan), as
+    the project's own code says them (parts.mapped, kinds.PLAIN), loaded from the repository; (False,
+    ()) where it cannot be."""
+    sys.path.insert(0, str(ROOT))
+    try:
+        from orchestratorgb.devices import parts as shelf
+        from orchestratorgb.map import kinds
+        return shelf.mapped(parts), tuple(kinds.PLAIN)
+    except Exception:
+        return False, ()
+    finally:
+        sys.path.remove(str(ROOT))
 PARTS_THERE = {'titan': 'cooler and its cap', 'cap': 'cooler and its cap', 'aorus': 'graphics card', 'board': 'board'}
 
 
@@ -377,10 +392,10 @@ def resident(group):
     return total or None
 
 
-def lights_here(devices, code, own=None):
+def lights_here(devices, code, own=None, plain=()):
     """This PC's and the desk's lights as the app lists them, and what is on this PC's
-    own hubs as its own map lists it (`own`, where the app drives them): two lists of
-    (name, lights)."""
+    own map as that lists it (`own`, where it has one; `plain`: the map's kinds of a plain
+    fan, counted with the fans): two lists of (name, lights)."""
     pc = {'fans': 0, 'case strip': 0, 'RAM': 0, 'board': 0}
     desk = {'keyboard': 0, 'deck': 0, 'headset stand': 0, 'mouse': 0, 'mousepad': 0}
     fans = 0
@@ -404,7 +419,7 @@ def lights_here(devices, code, own=None):
         elif i in ('mouse', 'mousepad'):
             desk[i] += n
     for d in (own or {}).get('devices') or []:
-        if d.get('kind') in FAN_KINDS:
+        if d.get('kind') in FAN_KINDS or d.get('kind') in plain:
             pc['fans'] += d.get('lights') or 0
             fans += 1
         elif d.get('lights'):
@@ -474,18 +489,19 @@ def measure():
 
     # What this PC is made of, as the 3D page's server says it: its parts and the drawings
     # on its page; every PC it leads and holds a map of (none when this PC is alone), each
-    # fan with its size, and this PC's own hubs' map where the app drives them; and this
-    # PC's build. Where the page speaks of one other PC, it is the first of them: the one
+    # fan with its size, and this PC's own map where it has one (its hubs', a plug's); and
+    # this PC's build. Where the page speaks of one other PC, it is the first of them: the one
     # the 3D page draws beside this one, and the one the build says what stands in.
     desk = (get('/api/topology') or {}).get('desk') or {}
     parts = desk.get('parts') or (state1 or {}).get('parts') or []
     draws = desk.get('draws') or []
     machines = get('/api/machines') or get('/v1/machines') or {}
     others = [one for one in machines.get('machines') or [] if one.get('map')]
-    own = (machines.get('own') or {}).get('map') if 'icue-link-hub' in parts else None
-    # This PC's own hubs, where the app drives them: whether it holds them now, and what their
-    # fans go by (GET /v1/own: this PC's number, a master's dial or a cooler's coolant).
-    held = ((get('/v1/own') or {}).get('own') or {}) if 'icue-link-hub' in parts else {}
+    mine, plain = from_the_shelf(parts)
+    own = (machines.get('own') or {}).get('map') if mine else None
+    # This PC's own mapped devices, where it has them: whether the app lights them now, and what
+    # the fans of its hubs go by (GET /v1/own: this PC's number, a master's dial or a cooler's coolant).
+    held = ((get('/v1/own') or {}).get('own') or {}) if mine else {}
     if not rpms and 'icue-link-hub' in parts:
         rpms = own_rpms()
     mapped = [d for d in (own or {}).get('devices') or []]
@@ -508,7 +524,7 @@ def measure():
     pcs += [(pc_name(n, len(others)), one['map'].get('case'), fan_models(one['map'])) for n, one in enumerate(others)]
     places = []                # (place, [(name, lights)]), this PC first
     if devices:
-        pc, on_desk = lights_here(devices, code, own)
+        pc, on_desk = lights_here(devices, code, own, plain)
         places = [('this PC', pc), ('the desk', on_desk)]
     for n, one in enumerate(others):
         places.append((pc_name(n, len(others)), lights_there(one, beside if n == 0 else None)))
@@ -524,7 +540,8 @@ def measure():
     return SimpleNamespace(
         code=code, live=state1 is not None, fps=fps, rpms=rpms, tctl=tctl,
         own_live=held.get('live'), own_fans=held.get('fans'),
-        own_placed=(sum(bool(d.get('place')) for d in mapped), len(mapped)) if mapped else None,
+        own_placed=(sum(bool(d.get('place')) for d in mapped), len(mapped)) if mapped else None, mapped=mine,
+        own_plain=sum(d.get('kind') in plain for d in mapped),
         frames=frames[1] if type(frames[1]) is int else None, late=engine.get('hub_latency_ms') or {},
         scene=((state1 or {}).get('desired') or {}).get('scene'), new_looks=new_looks(),
         hub_fps=(seen.get('hub_frames') or {}).get('per_s'),
@@ -767,9 +784,11 @@ def reach(m):
         panel.row('the deck', '', 'a JPEG for every key and for its screen')
     if has(m, 'trident-z-rgb-ddr4'):
         panel.row('the RAM', '', 'over the motherboard\'s SMBus, one byte at a time')
-    chip = [what for part, what in (('it8297-strip', 'strip'), ('x570-aorus-xtreme', 'board')) if has(m, part)]
+    chip = [what for part, what in (('it8297-strip', 'strip'), ('x570-aorus-xtreme', 'board'), ('it8297-fans', 'fans on its plug'))
+            if has(m, part)]
     if chip:
-        panel.row(' and '.join(chip) if len(chip) > 1 else f'the {chip[0]}', '', 'through the motherboard\'s own light chip')
+        panel.row(f'{", ".join(chip[:-1])} and {chip[-1]}' if len(chip) > 1 else f'the {chip[0]}', '',
+                  'through the motherboard\'s own light chip')
     if has(m, 'st100-rgb'):
         panel.row('headset stand', '', 'written straight to its USB node')
     if m.paired and m.other.get('screen'):
@@ -962,9 +981,9 @@ def twin(m):
     cards = sum(name.startswith('card-') for name in m.draws)
     drawn_here += [f'{cards} graphics card{"s" if cards > 1 else ""}'] if cards else []
     drawn_here += ['RAM'] if 'memory' in m.draws else []
-    fans_here = sum(m.machines[0][2].values()) if has(m, 'twelve-fans', 'icue-link-hub') else 0
+    fans_here = sum(m.machines[0][2].values()) + m.own_plain if has(m, 'twelve-fans') or m.mapped else 0
     drawn_here += [f'{fans_here} fans'] if fans_here else []
-    placed = (m.own_placed or (0, 0)) if has(m, 'icue-link-hub') else (0, 0)
+    placed = (m.own_placed or (0, 0)) if m.mapped else (0, 0)
     on_desk = [what for name, what in ON_THE_DESK if name in m.draws]
     who = every_pc(m) if m.paired else 'the whole PC'
     panel = Panel('THE DIGITAL TWIN', f'{who[0].upper()}{who[1:]}' + (' and the desk' if on_desk else '')

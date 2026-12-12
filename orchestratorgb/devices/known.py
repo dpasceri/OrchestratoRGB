@@ -163,8 +163,9 @@ ROWS = (
     K('DOMINATOR PLATINUM RGB (DDR5)', 'memory', None, 'memory', where=MEMORY_BUS),
     K('DOMINATOR TITANIUM RGB (DDR5)', 'memory', None, 'memory', where=MEMORY_BUS),
     # board
-    K("IT8297, a board's light chip", 'board', '048d:8297', None, ('it8297-strip', 'x570-aorus-xtreme'),
-      note="a strip on its first D_LED header by the person's word (`it8297-strip`); the board's own light sections on the "
+    K("IT8297, a board's light chip", 'board', '048d:8297', None, ('it8297-strip', 'it8297-fans', 'x570-aorus-xtreme'),
+      note="a strip on its first D_LED header by the person's word (`it8297-strip`); fans chained on its second D_LED plug "
+           "by the person's word, with the config's `chain` (`it8297-fans`); the board's own light sections on the "
            'X570 AORUS XTREME alone (`x570-aorus-xtreme`)'),
     K("A board's own fan headers", 'board', None, 'motherboard', where=BOARD_FILES),
     # keyboard

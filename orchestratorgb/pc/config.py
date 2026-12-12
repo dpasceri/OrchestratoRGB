@@ -15,6 +15,7 @@ all runs on the usual values):
     {"launchers": [{"picture": "claude", "run": ["gtk-launch", "com.anthropic.Claude"]}, null,
                    {"picture": "terminal", "run": ["ptyxis", "--new-window"]}],
      "ram": {"kind": "trident-z-rgb-ddr4", "board": "the board's own name", "addresses": ["0x73", "0x74"]},
+     "chain": [{"lights": 24, "size": 120}, {"lights": 24, "size": 120}, {"lights": 12, "size": 140}],
      "parts": ["galleon-100-sd", "galleon-100-sd-deck"]}
 
     launchers  what the three keys of the deck's second row open, left to right; null, or
@@ -37,6 +38,15 @@ all runs on the usual values):
                one every such stick wakes at, to move them there after a cold start. A part
                that is wrong is no word. Read when the app starts. Taken only from a file
                that is this user's own, as the launchers are. Not on Windows.
+    chain      the fans chained on the second D_LED plug of the board's light chip (the
+               part it8297-fans), in the order the chain runs from the plug: for each,
+               how many lights it has (one ring of them; plug_fans.py) and how big it is,
+               120, 140 or 200 mm. A plug cannot say what is on it, so this is the
+               person's word, as what is on a hub is the hub's. Each fan goes on this
+               PC's own map by the plug's letters and its number along the chain
+               (8297-1 is the one nearest the plug). A chain that is wrong anywhere is no
+               word, and the part is then left out: nothing is sent to that plug.
+               Read when the app starts.
     parts      which parts of the project's shelf this PC has, by name: each part by its
                product (parts.py; `python3 -m orchestratorgb.pc.found` prints the line for what it
                can see here). The app starts, opens, lights and lists those and nothing
@@ -69,11 +79,11 @@ import threading
 import time
 
 from ..devices.deck import key_icons
-from ..devices import parts
+from ..devices import parts, plug_fans
 from ..link import pair
 from ..map import kinds
 
-USUAL = {'launchers': [], 'ram': None, 'parts': []}
+USUAL = {'launchers': [], 'ram': None, 'chain': None, 'parts': []}
 LAUNCHERS = 3               # the deck's second row has three keys (shortcuts.KEYS)
 WORDS, WORD = 16, 256       # the most words a launcher's program is started with, and the longest word
 LOOK_EVERY = 1.0            # seconds between two looks at the file's time and size
@@ -155,12 +165,38 @@ def _ram(value, faults):
     return {'kind': kind, 'board': board, 'addresses': tuple(int(place, 16) for place in places)}
 
 
+def _chain(value, faults):
+    """The fans chained on the second D_LED plug of the board's light chip, as (how many
+    lights, its size in mm) for each, in the chain's order from the plug: check()'s 'chain'.
+    None for no chain and for a wrong one: no word, and nothing is sent to that plug."""
+    if value is None:
+        return None
+    nothing = '; nothing is sent to that plug'
+    if not isinstance(value, list) or not 1 <= len(value) <= plug_fans.FANS_MOST:
+        faults.append(f'chain: a list of the fans chained on the plug, nearest first, 1 to {plug_fans.FANS_MOST} of them, each '
+                      '{"lights": how many, "size": 120, 140 or 200}' + nothing)
+        return None
+    fans = []
+    for at, fan in enumerate(value):
+        if not (isinstance(fan, dict) and set(fan) == {'lights', 'size'} and type(fan['lights']) is int
+                and 1 <= fan['lights'] <= plug_fans.LIGHTS_MOST and type(fan['size']) is int and fan['size'] in plug_fans.SIZES):
+            faults.append(f'chain: fan {at + 1} is {{"lights": 1 to {plug_fans.LIGHTS_MOST}, "size": '
+                          f'{", ".join(map(str, plug_fans.SIZES[:-1]))} or {plug_fans.SIZES[-1]}}}' + nothing)
+            return None
+        fans.append((fan['lights'], fan['size']))
+    if sum(lights for lights, _ in fans) > plug_fans.CHAIN_MOST:
+        faults.append(f'chain: {sum(lights for lights, _ in fans)} lights in all, and the plug takes {plug_fans.CHAIN_MOST} at most' + nothing)
+        return None
+    return tuple(fans)
+
+
 def _parts(value, faults):
     """The names of the shelf's parts this PC has, each once, in the shelf's order: check()'s
-    'parts'. `icue-link-hub` and `twelve-fans` are two ways to light one hub, by this PC's
-    own map and on the stage the kept themes were written for: named together, the twelve
-    fans stay and `icue-link-hub` is left out, so that no config can take a PC's fans away
-    from the way it has."""
+    'parts'. `twelve-fans` and the parts that bring devices onto this PC's own map
+    (parts.MAPPED) are two ways to light a PC: on the stage the kept themes were written for,
+    and by this PC's own map. Named together, the twelve fans stay and the others are left
+    out, so that no config can take a PC's fans away from the way it has. (`icue-link-hub`
+    and `twelve-fans` are, besides, two ways to drive one hub.)"""
     if not isinstance(value, list):
         faults.append('parts: a list of names, as python3 -m orchestratorgb.pc.found prints it; none is taken')
         return ()
@@ -175,14 +211,23 @@ def _parts(value, faults):
                       "PC's own map (icue-link-hub) and in the layout the kept themes were written for (twelve-fans). "
                       'icue-link-hub is left out; name only the one this PC has')
         named = tuple(name for name in named if name != 'icue-link-hub')
+    mapped = [name for name in named if name in parts.MAPPED]
+    if mapped and 'twelve-fans' in named:
+        said = ' and '.join(mapped)
+        faults.append(f'parts: {said} and twelve-fans are both named, and a PC is lit by its own map ({said}) or in the '
+                      f'layout the kept themes were written for (twelve-fans), not both. {said} {"is" if len(mapped) == 1 else "are"} '
+                      'left out; name only the one this PC has')
+        named = tuple(name for name in named if name not in parts.MAPPED)
     return named
 
 
 def check(value):
     """What a config says, part by part: ({'launchers': one for each key of the deck's second
     row, (picture, program and words) or None, 'ram': the word for the memory sticks
-    (_ram) or None, 'parts': the names of the shelf's parts this PC has}, [what is wrong, in
-    words]). A part that is wrong, or missing, has its usual value."""
+    (_ram) or None, 'chain': the fans on the board light chip's second plug (_chain) or
+    None, 'parts': the names of the shelf's parts this PC has}, [what is wrong, in words]).
+    A part that is wrong, or missing, has its usual value; `it8297-fans` without a chain
+    that is right is left out of the parts."""
     faults = []
     if not isinstance(value, dict):
         faults.append('the file holds one object: { ... }')
@@ -191,7 +236,12 @@ def check(value):
         faults.append(f'{name}: no such part (the parts: {", ".join(sorted(USUAL))})')
     said = {'launchers': _launchers(value.get('launchers', USUAL['launchers']), faults),
             'ram': _ram(value.get('ram', USUAL['ram']), faults),
+            'chain': _chain(value.get('chain', USUAL['chain']), faults),
             'parts': _parts(value.get('parts', USUAL['parts']), faults)}
+    if 'it8297-fans' in said['parts'] and said['chain'] is None:
+        faults.append('parts: it8297-fans is named, and the config has no chain that says which fans are on that plug; '
+                      'it8297-fans is left out')
+        said['parts'] = tuple(name for name in said['parts'] if name != 'it8297-fans')
     return said, faults
 
 
@@ -312,6 +362,9 @@ def main(argv=None, say=print):
     say('ram: ' + ('no word: nothing is written to the memory bus' if ram is None else
                    f"{kinds.STICKS[ram['kind']].name}, in the board {ram['board']}, at "
                    + ' and '.join(f'{place:#04x}' for place in ram['addresses'])))
+    chain = config['chain']
+    say('chain: ' + ('no word: nothing is sent to the second plug of the board\'s light chip' if chain is None else
+                     ', '.join(f'{name} {lights} lights, {size} mm' for name, (lights, size) in zip(plug_fans.names(len(chain)), chain))))
     say('parts: ' + (', '.join(config['parts']) or 'none (python3 -m orchestratorgb.pc.found says which are on this PC)'))
     for fault in faults:
         say(f'wrong: {fault}')

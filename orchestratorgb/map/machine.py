@@ -19,9 +19,18 @@ never in git, and a lost map can be made again in a sitting.
     python3 -m orchestratorgb.map.machine test split AB12-3         ... this one only, the rest dark
     python3 -m orchestratorgb.map.machine test off                  back to what it showed
 
-A device's name is the first four letters of its hub's serial number, a dash, and its
-channel on that hub: AB12-3. (Four letters tell this machine's hubs apart and say nothing
-of use to anyone else; a whole serial number is never written here.)
+A device's name is four letters for what it is plugged into, a dash, and its number there:
+AB12-3. However it is plugged in, it is a device of the map like any other:
+
+    on a hub        the first four letters of the hub's serial number and its channel on
+                    that hub (name()). Four letters tell this machine's hubs apart and say
+                    nothing of use to anyone else; a whole serial number is never written
+                    here
+    on a plug       a fan chained on a plug of the board's light chip: the plug's four
+                    letters and its number along the chain, 1 the one nearest the plug
+                    (8297-1; plug_fans.py)
+    a card          a graphics card's lights, which are on no hub: the four letters of the
+                    card's own device id and 1 (7550-1; cardlights.MAP_ROW)
 
 An entry says where the device sits, and nothing about what kind it is (kinds.py):
 
@@ -59,7 +68,7 @@ a person turns the entry, and so the real lights, until that is what they see. T
 is what says which way round the device is: a single light looks the same in a mirror,
 and with the entry's facing wrong the tail is on the other side of the white light. So
 the facing's button leaves the white light where it is and moves the tail across.
-A test is an order kept in a small file beside the map, which whatever holds the hubs
+A test is an order kept in a small file beside the map, which whatever lights the devices
 looks at (order): it ends by itself when its time is up.
 
 A master maps a slave over the beat's line (docs/MULTI_MACHINE.md, "The map over the
@@ -100,7 +109,7 @@ class Wrong(ValueError):
 
 
 # On Windows a file cannot be replaced or taken away at the instant another program has it
-# open, and whatever holds the hubs reads the order once a second. So both are tried again
+# open, and whatever lights the devices reads the order once a second. So both are tried again
 # for up to a second before the refusal is passed on. Elsewhere the first try is never
 # refused.
 BUSY_TRIES, BUSY_WAIT = 20, 0.05
@@ -117,7 +126,8 @@ def _when_free(act, sleep=time.sleep):
 
 
 def name(serial, channel):
-    """A device's name here: the first four letters of its hub's serial, and its channel."""
+    """The name here of a device on a hub: the first four letters of its hub's serial, and its
+    channel (the top of this file has every source's)."""
     return f'{str(serial)[:4].upper()}-{int(channel)}'
 
 
@@ -131,7 +141,7 @@ def order_file(folder=None):
 
 def _entry(case, device, entry):
     if type(device) is not str or not NAME.fullmatch(device):
-        raise Wrong(f'{device!r} is not a device (four letters of its hub, a dash, its channel: AB12-3)')
+        raise Wrong(f'{device!r} is not a device (four letters for what it is plugged into, a dash, its number there: AB12-3)')
     if type(entry) is not dict or set(entry) - {'air'} != {'place', 'facing', 'turn', 'layer'}:
         raise Wrong(f'{device}: an entry is a place, a facing, a turn and a layer')
     if 'air' in entry and entry['air'] not in AIRS:
@@ -255,7 +265,7 @@ def runs(out, facing):
 def lights(found, held):
     """Where every light of a row of devices is, in the case's millimeters: for each light
     (device, ring, the light's number in its ring, (x, y, z) or None). `found`: the row,
-    as (device, kind, how many lights) in the hub's order; `held`: this machine's map
+    as (device, kind, how many lights) in the order they are lit in; `held`: this machine's map
     (read). A device with no entry, or of a kind whose rings are not known here, has its
     lights in the row and None for where they are."""
     row = []
@@ -333,16 +343,42 @@ def split_rings(kind, count, turn, way):
 
 def step(kind, count):
     """How far a device is turned to move its "split" picture by one light: the degrees
-    between two lights of its first ring."""
+    between two lights of its first ring, exactly. A whole number where its lights divide
+    360 (every kind with rings of its own: 30, 45, 18, 15); not where they do not (a plain
+    fan of sixteen lights: 22.5), and a turn is then rounded only as it is written
+    (turned), so that a whole round comes back to where it began."""
     shape = kinds.rings(kind, count)
-    return max(1, round(360 / shape[0].count)) if shape else 30
+    if not shape:
+        return 30
+    exact = 360 / shape[0].count
+    return int(exact) if exact.is_integer() else exact
+
+
+def turned(turn, upright, step, grows, way=1):
+    """The turn one light on from `turn` (`grows`: 1 or -1), counted in steps of `step`
+    (step()) from the kind's upright turn `upright`, so that a whole round of presses
+    comes back to where it began whatever the count of lights. A light's place is rounded
+    to whole degrees only as the turn is written, and toward the side that keeps the
+    "split" picture moving by one light a press: down where the lit face looks the
+    place's way for someone with its side on their right (`way` 1, runs), up where it
+    looks the other (-1). A turn off that row of lights (set by hand, or by an older
+    page) comes onto it at the first press. The mapper's page turns a device by the same
+    rule (machine-map.js, turned)."""
+    lights = (turn - upright) / step
+    near = round(lights)
+    if abs(upright + near * step - turn) < 1:
+        on = near + grows
+    else:
+        on = math.floor(lights) + 1 if grows > 0 else math.ceil(lights) - 1
+    exact = upright + on * step
+    return (math.floor(exact + 1e-9) if way >= 0 else math.ceil(exact - 1e-9)) % 360
 
 
 def picture(order, row, everyone):
-    """One hub's lights for a test, as bytes, three a light. `order`: the test (see
-    order()). `row`: that hub's devices as (device, how many lights) or (device, how many
-    lights, kind), in its order. `everyone`: the names of all the machine's lit devices,
-    so "all" gives each a colour no other has.
+    """One row of lights for a test, as bytes, three a light: a hub's, the chain on a plug's,
+    a card's. `order`: the test (see order()). `row`: that row's devices as (device, how many
+    lights) or (device, how many lights, kind), in its order. `everyone`: the names of all
+    the machine's lit devices, so "all" gives each a colour no other has.
 
     "split" lights a device's outer ring (split_rings), by where the order says the
     device sits (`sits`, from the map: its turn and which way its lit face looks); a
@@ -381,7 +417,7 @@ def start_test(what, device=None, colour=(255, 255, 255), minutes=TEST_MINUTES, 
     if what == 'all':
         device = None
     if (what == 'one' or device is not None) and (type(device) is not str or not NAME.fullmatch(device)):
-        raise Wrong('light which one? (four letters of its hub, a dash, its channel: AB12-3)')
+        raise Wrong('light which one? (four letters for what it is plugged into, a dash, its number there: AB12-3)')
     if type(minutes) not in (int, float) or not 0 < minutes <= TEST_MOST:
         raise Wrong(f'a test stands for up to {TEST_MOST} minutes')
     colour = tuple(colour)
@@ -463,7 +499,7 @@ class Mapper:
     place, and the other then sits nowhere (the mapper on the master shows that at
     once; by hand it is refused so that nothing is lost unseen).
 
-    found() is told by whatever holds the hubs, each time it has looked: the devices
+    found() is told by whatever lights the devices, each time it has looked: the devices
     that are plugged in. Until it has been told, a report has no devices. A device with
     an entry that is not plugged in keeps its entry and is not reported.
 
@@ -478,7 +514,7 @@ class Mapper:
 
     def found(self, rows):
         """What is plugged in: (name, kind, how many lights) for each device, in the
-        hubs' order. Devices this file could not name or count are left out."""
+        order they are lit in. Devices this file could not name or count are left out."""
         kept = []
         for name, kind, count in rows:
             if (type(name) is str and NAME.fullmatch(name) and type(kind) is str and re.fullmatch(r'[a-z][a-z0-9]{0,7}', kind, re.ASCII)

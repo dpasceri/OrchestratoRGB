@@ -39,6 +39,16 @@ What is known and what is not:
   lit, placed and turned by itself. Which ring is the outer one, where each
   one's first light is and which way it runs has been seen by nobody; both are drawn as
   rings round the head until someone has.
+- A plain fan (PLAIN: `fan120`, `fan140`, `fan200`, one kind for each size): any fan whose
+  lights are a chain of their own, as the fans on a plug of a board's light chip are
+  (plug_fans.py). Nothing on a plug says what is chained there, so how many lights each
+  has is its owner's word, and its kind is its size: one ring of as many lights as it has,
+  as far from the middle as an LX's outer ring is on a 120 and as far again for a bigger
+  one, its first light where the entry's turn says and the rest clockwise from there seen
+  from the lit face. Where on a real fan the lights are (round its frame, or in its hub
+  lighting the blades) and which way they run is not known here: the person turns the
+  entry until the real lights match the "split" picture (machine.py), so a ring that runs
+  the other way is put right by the facing, as on any fan.
 
 A kind of case is its places for a fan: where the middle of a 120 mm fan is, in the case's
 own millimeters (+X front, +Y up, +Z the glass side, the floor's middle under the case at
@@ -74,12 +84,19 @@ Ring = namedtuple('Ring', 'count radius face')
 BOTTOM, SIDE = 180, 90
 Kind = namedtuple('Kind', 'name rings sure datum mark meet', defaults=(None, BOTTOM, False))
 
+# A plain fan's kind by its size in millimetres (the top of this file), and how far from its middle its one ring of
+# lights is, for each millimetre of its size: an LX's outer ring on a 120.
+PLAIN = {'fan120': 120, 'fan140': 140, 'fan200': 200}
+PLAIN_RING = 55.4 / 120
+
 KINDS = {
     'qx': Kind('iCUE LINK QX RGB', (Ring(12, 54.0, 1), Ring(12, 54.0, -1), Ring(6, 18.3, 1), Ring(4, 18.3, -1)), True, 135),
     'lx': Kind('iCUE LINK LX RGB', (Ring(12, 55.4, 1), Ring(6, 18.3, 1)), True),
     'rx': Kind('iCUE LINK RX RGB', (Ring(8, 21.5, 1),), False),
     'titan': Kind('iCUE LINK TITAN', (Ring(20, 36.0, 1),), False, None, SIDE, True),
     'cap': Kind("iCUE LINK TITAN's screen cap", (Ring(24, 29.2, 1),), False),
+    # A plain fan's ring has as many lights as the fan has (rings()): 0 here stands for that.
+    **{key: Kind(f'a plain fan of {size} mm', (Ring(0, round(PLAIN_RING * size, 1), 1),), False) for key, size in PLAIN.items()},
 }
 
 # The hub's own number for a kind of device (linkhub.KINDS) to the kind here.
@@ -122,7 +139,9 @@ def kind_of(hub_kind, lights):
 def rings(kind, lights):
     """A kind's rings; for a kind not known here, its lights as one ring with no size.
     A cooler that still has its cap's lights counted in (apart() has not been asked) has
-    the cap's ring after its own."""
+    the cap's ring after its own. A plain fan's one ring has all its lights."""
+    if kind in PLAIN:
+        return (KINDS[kind].rings[0]._replace(count=lights),) if lights else ()
     if kind in KINDS:
         if kind in CARRIES and lights == _own(kind) + _own(CARRIES[kind]):
             return KINDS[kind].rings + KINDS[CARRIES[kind]].rings
@@ -157,7 +176,7 @@ def by_count(lights):
     when exactly one has that many (34 a QX, 18 an LX, 8 an RX, 20 the TITAN or 44 with
     its cap's counted in, 24 the cap: no two alike), else 'other'. Enough to cut a test picture into rings; a device's kind is
     what its hub says (kind_of), and this is never taken for that."""
-    alike = [key for key in KINDS if lights == _own(key) or (key in CARRIES and lights == _own(key) + _own(CARRIES[key]))]
+    alike = [key for key in KINDS if key not in PLAIN and (lights == _own(key) or (key in CARRIES and lights == _own(key) + _own(CARRIES[key])))]
     return alike[0] if len(alike) == 1 else 'other'
 
 

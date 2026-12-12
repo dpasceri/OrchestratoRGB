@@ -53,8 +53,9 @@ const OWN_PC = Object.freeze({min: MAPPED_PC_BOX.min, max: MAPPED_PC_BOX.max, po
  *   (its power supply), `board`, `memory` (the sticks the PC's memory table lists),
  *   `processor` and `cards` (those of case-gpus.js's GPUS that stand, top to bottom);
  * - `own`: in the FRAME 5000D's place, where that does not stand, this PC in the case
- *   its own map names, with what is on its own hubs (the stream's `machines` event says
- *   which case and what stands in it; until it has, the place is empty);
+ *   its own map names, with the devices of that map, however each is plugged in (the
+ *   stream's `machines` event says which case and what stands in it; until it has, the
+ *   place is empty);
  * - on the desk `keyboard` with its deck, its `palmRest`, `mouse`, `pad`, `stand`,
  *   `monitor` and `antenna`, and beside it `second`, the other PC on the desk;
  * - `psuReading`: the PC has the power supply's readings (the part `icue-link-psu`), so
@@ -112,7 +113,7 @@ export function deskWords(plan) {
   const inside = [plan.board && 'motherboard', plan.processor && 'processor', plan.memory && 'RAM',
     plan.cards.length && (plan.cards.length === 1 ? 'graphics card' : `${plan.cards.length} graphics cards`), plan.psu && 'power supply'].filter(Boolean);
   const stood = [plan.pc && `the Corsair FRAME 5000D with its twelve RGB fans${inside.length ? ` and its ${list(inside)}` : ''}`,
-    plan.own && 'this PC as its own map has it, with what is on its own fan hubs where the map puts it',
+    plan.own && 'this PC as its own map has it, with each device of that map where the map puts it',
     plan.antenna && 'the Z-Wave antenna', plan.stand && 'the headset stand', plan.pad && 'the mouse pad', plan.mouse && 'the mouse',
     plan.keyboard && 'the keyboard', plan.monitor && 'the monitor', plan.second && 'the other PC'].filter(Boolean);
   const hint = `${plan.pc ? 'Tap a fan · ' : stood.length ? 'Tap a device · ' : ''}drag to turn · pinch to zoom`;

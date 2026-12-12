@@ -82,10 +82,10 @@
  * was told last after that (the viewer tells no map while the lighting app
  * restarts, and the box must not turn into a 7000D for those seconds).
  *
- * This PC itself, drawn the same way. A PC whose own hubs the
- * app drives (the part `icue-link-hub`) is a mapped PC too: it has a map of its own,
- * and the viewer tells it as it tells a slave's (the `machines` event's
- * `own`). So one function draws a mapped PC, createMappedPC, wherever it
+ * This PC itself, drawn the same way. A PC with devices on a map of its own
+ * (its own hubs, fans on a plug of its board's light chip: a part of
+ * parts.MAPPED) is a mapped PC too, however each device is plugged in, and the
+ * viewer tells its map as it tells a slave's (the `machines` event's `own`). So one function draws a mapped PC, createMappedPC, wherever it
  * stands: the other PC beside the desk with its parts in its 7000D as the
  * build names them (createSecondPC), and this PC in the main place of the page with nothing
  * but what its map names (createOwnPC): its case by the map's kind, its fans
@@ -425,26 +425,27 @@ export function createSecondPC(T, {anisotropy = 4} = {}) {
   return createMappedPC(T, {anisotropy, pose: SECOND_PC_POSE, name: 'The other PC', device: 'second-pc', furnish: furnishSecond, words: SECOND_PC_WORDS});
 }
 
-// ---- this PC itself, where the app drives its own hubs ---------------------------------
+// ---- this PC itself, where it has devices on a map of its own ---------------------------
 // The card of this PC in the main place, by the case that stands: the 7000D
 // when its own map names that case, the plain box for any other, and before
 // any stands. The words name no maker the map does not, and never call the
 // plain box the person's case.
 export const OWN_PC_INFO = Object.freeze({
   '7000d': Object.freeze({model: 'Corsair 7000D AIRFLOW', kind: 'PC case · Corsair',
-    about: 'This PC, in the case its own map names. What is on its own fan hubs stands in it where the map puts each; nothing else of it is drawn.'}),
+    about: 'This PC, in the case its own map names. Each device of its map stands in it where the map puts it, however it is plugged in; nothing else of it is drawn.'}),
   plain: Object.freeze({model: 'A plain case', kind: 'PC case · not drawn from a real one',
     about: 'This PC. Nobody has drawn its case, so it stands in a plain box: each fan is on the side its map says and in its turn along that side, '
       + 'not at the real millimetres of that case.'}),
   none: Object.freeze({model: 'This PC', kind: 'PC case', about: 'This PC, as its own map has it. Nothing of it stands here yet.'}),
 });
 // A map's kinds of device in words (kinds.py), as the mapper's page has them, for the page's list of lights.
-export const MAPPED_DEVICE_WORDS = Object.freeze({qx: 'QX fan', lx: 'LX fan', rx: 'RX fan', titan: 'TITAN cooler', cap: 'the cooler\'s screen cap', other: 'device'});
+export const MAPPED_DEVICE_WORDS = Object.freeze({qx: 'QX fan', lx: 'LX fan', rx: 'RX fan', titan: 'TITAN cooler', cap: 'the cooler\'s screen cap',
+  fan120: 'plain fan', fan140: 'plain fan', fan200: 'plain fan', other: 'device'});
 const KEEPER_LOG = 'keeper.log in this PC\'s own folder says';
 // How a device is given its place (SETUP.md, step 6): on the mapper's page, which works in a browser on that PC alone.
 const OWN_PC_HOW = 'A place is given on the mapper\'s page: /map, in a browser on this PC.';
 // What stands of this PC and why, in plain words, from what the app says of
-// its own hubs: `own` of the stream's `machines` event (fan_map.py, own_entry),
+// its own map: `own` of the stream's `machines` event (fan_map.py, own_entry),
 // null when the app does not say, undefined before the stream has. {state,
 // text, where: for its card; line: why the main place is empty or unlit, or
 // what of its devices is not drawn, '' when it stands lit and whole; bare:
@@ -455,35 +456,37 @@ export function ownPcStatus(own) {
   const devices = Array.isArray(own?.devices) ? own.devices.filter(d => Number.isInteger(d?.lights) && d.lights > 0) : [];
   const placed = devices.filter(d => typeof d.place === 'string' && d.place), counts = {devices: devices.length, placed: placed.length};
   const none = (line, text = 'No word from the lighting app') => ({state: 'unknown', text, where: line, line, bare: true, lit: false, ...counts});
-  if (own === undefined) return none('Asking the lighting app what is on this PC\'s fan hubs…', 'Asking the lighting app');
-  if (!own) return none('The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named icue-link-hub?');
-  if (!own.mapped) return none(`The lighting app holds no fan hub of this PC: none is plugged in, or another program has it. ${KEEPER_LOG} which.`, 'No fan hub is held');
+  if (own === undefined) return none('Asking the lighting app what this PC\'s map has…', 'Asking the lighting app');
+  if (!own) return none('The lighting app does not say what this PC\'s map has. Is it running, and was it started after this PC\'s config named '
+    + 'what brings devices onto it (icue-link-hub for its own hubs, it8297-fans for fans on its board\'s plug)?');
+  if (!own.mapped) return none(`The lighting app has not said what is plugged into this PC yet: a hub it would take is not plugged in, or another program has it. ${KEEPER_LOG} which.`,
+    'Nothing is held yet');
   if (!own.case) return none('This PC\'s map does not say which case it is in, so nothing can stand here yet. Say it on this PC: python3 -m orchestratorgb.map.machine case NAME '
     + '(python3 -m orchestratorgb.map.machine cases lists them).', 'Its case is not said yet');
   // What of its devices is not drawn, each lit all the same and listed with the page's lights: one with no place yet,
   // and one that has a place and no drawing (the viewer tells no pose of a kind the map does not know).
   const rest = devices.length - placed.length, undrawn = placed.filter(d => !three(d.at)).length;
   const many = devices.length === 1 ? 'the one lit device' : `the ${devices.length} lit devices`;
-  const notes = [!devices.length ? 'Nothing with lights is on this PC\'s fan hubs.'
-    : !placed.length ? `Its map gives ${devices.length === 1 ? `${many} on its fan hubs no place yet, so it is not drawn` : `none of ${many} on its fan hubs a place yet, so none is drawn`}. ${OWN_PC_HOW}`
-      : rest ? `${rest} of ${many} on its fan hubs ${rest === 1 ? 'has' : 'have'} no place in its map yet and ${rest === 1 ? 'is' : 'are'} not drawn. ${OWN_PC_HOW}` : '',
+  const notes = [!devices.length ? 'Nothing with lights is plugged into this PC where its map has it.'
+    : !placed.length ? `Its map gives ${devices.length === 1 ? `${many} no place yet, so it is not drawn` : `none of ${many} a place yet, so none is drawn`}. ${OWN_PC_HOW}`
+      : rest ? `${rest} of ${many} ${rest === 1 ? 'has' : 'have'} no place in its map yet and ${rest === 1 ? 'is' : 'are'} not drawn. ${OWN_PC_HOW}` : '',
   undrawn ? `${undrawn} of ${many} ${undrawn === 1 ? 'has' : 'have'} a place and no drawing here: lit all the same, and listed at the top right.` : ''];
-  const stood = `${placed.length} of ${many} on its fan hubs ${placed.length === 1 ? 'has' : 'have'} a place in its map`;
+  const stood = `${placed.length} of ${many} ${placed.length === 1 ? 'has' : 'have'} a place in its map`;
   const say = (state, text, why, lit = false) => {
     const line = [why, ...notes].filter(Boolean).join(' ');
     return {state, text, where: devices.length ? `${stood}. ${why}`.trim() : line, line, bare: false, lit, ...counts};
   };
-  if (!own.live) return say('unknown', 'Not held right now', `The lighting app does not hold this PC's fan hub right now, so what is drawn is unlit. ${KEEPER_LOG} why.`);
-  if (own.test) return say('ok', 'Shows a test picture', 'A test picture for the map stands on this PC\'s fan hubs. The theme is back when it ends.');
+  if (!own.live) return say('unknown', 'Not lit right now', `The lighting app does not light this PC's mapped devices right now, so what is drawn is unlit. ${KEEPER_LOG} why.`);
+  if (own.test) return say('ok', 'Shows a test picture', 'A test picture for the map stands on this PC\'s mapped devices. The theme is back when it ends.');
   if (!own.follows) return say('unknown', 'Shows its still colour',
-    `This PC's fan hubs show their one still colour, not a theme, so what is drawn is unlit. ${KEEPER_LOG} why.`);
-  return say('ok', own.follows === 'master' ? 'Lit as its master plays' : 'Lit as its hubs are', '', true);
+    `This PC's mapped devices show their one still colour, not a theme, so what is drawn is unlit. ${KEEPER_LOG} why.`);
+  return say('ok', own.follows === 'master' ? 'Lit as its master plays' : 'Lit as this PC plays', '', true);
 }
 const OWN_PC_WORDS = Object.freeze({info: OWN_PC_INFO, tabs: Object.freeze({'7000d': 'PC', plain: 'PC'}),
   status: (drawing, machine) => ownPcStatus(machine)});
 
-// This PC itself in the main place of the page, where the app drives its own
-// hubs: createMappedPC with nothing in it but what its own map names.
+// This PC itself in the main place of the page, where it has devices on a map
+// of its own: createMappedPC with nothing in it but what its own map names.
 export function createOwnPC(T, {anisotropy = 4} = {}) {
   return createMappedPC(T, {anisotropy, pose: MAIN_PLACE, name: 'This PC', device: 'own-pc', words: OWN_PC_WORDS});
 }

@@ -6,9 +6,10 @@ page of a PC that has the thing. Which things a PC has is that PC's own, said in
 
     BROUGHT   a part the app drives brings its own drawing: a PC whose config's `parts` names
               the keyboard has the keyboard drawn. Nothing more is to be said for these. A PC
-              whose own hubs the app drives (`icue-link-hub`) has itself drawn, `own-pc`: its
-              case and what is on those hubs, as its own map has them (machine.py; the viewer
-              tells the page that map on its stream, fan_map.Server.own_entry).
+              with devices on its own map (a part of parts.MAPPED: its own hubs, fans on a plug
+              of its board's light chip) has itself drawn, `own-pc`: its case and those
+              devices, as its own map has them (machine.py; the viewer tells the page that map
+              on its stream, fan_map.Server.own_entry).
     SHELF     a thing the app lights nothing of (the board itself, a graphics card, the
               monitor) is drawn where the build's `drawn` names it, a list of the names
               below (build.DRAWINGS has the same).
@@ -87,9 +88,10 @@ BROUGHT = {
     'frame-5000d': Brought('the Corsair FRAME 5000D case with the twelve fans in it, its front light line and its power button',
                            ('twelve-fans',)),
     # The same place on the page as the FRAME 5000D, for a PC whose fans are those of its own map: the two are never
-    # one PC's (a config never has `icue-link-hub` with `twelve-fans`), and the page stands this one only where that one is not.
+    # one PC's (a config never has a part of parts.MAPPED with `twelve-fans`), and the page stands this one only where that
+    # one is not.
     'own-pc': Brought("this PC in the case its own map names (the one drawn for that kind of case, or a plain box), with the fans "
-                      'and the cooler on its own iCUE LINK hubs where the map puts each', ('icue-link-hub',)),
+                      'and the cooler of its own map where the map puts each, however each is plugged in', shelf.MAPPED),
     # A drawing's name is the page's own (case-desk.js, DRAWS), and a part's is its product's (parts.py): the keyboard's
     # drawing is `keyboard`, brought by the part `galleon-100-sd` or by its deck's.
     'keyboard': Brought('the Corsair GALLEON 100 SD keyboard with its Stream Deck', ('galleon-100-sd', 'galleon-100-sd-deck')),

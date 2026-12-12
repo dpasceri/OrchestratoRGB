@@ -15,8 +15,9 @@ the drawn deck is handled (deck_press.py). An order is exactly one of
 
 `machine` is the slave's number on this master, "1" to "8" (leading.Slaves: its paired
 slaves in the order of their addresses; an address is never in an order or an answer).
-Or it is "own" (THIS_PC): this PC itself, where the app drives its own
-hubs (the part `icue-link-hub`). Such an order is one of the same four, checked here word for
+Or it is "own" (THIS_PC): this PC itself, where the app lights devices of its own map
+(a part of parts.MAPPED: its own hubs, fans on a plug of its board's light chip). Such an
+order is one of the same four, checked here word for
 word as any other. The app then does it on this PC's own map, by the keeper's own
 machine.Mapper (ownshow.Shown.order): the code a typed command and a master's order on a
 slave go through. It goes on no line: no caller is handed it, and no message of the
@@ -53,7 +54,7 @@ from . import beat
 
 MAX_BODY = 256                                      # bytes; the longest order is about 120
 MACHINES = tuple(str(number) for number in range(1, 9))
-# This PC itself, where the app drives its own hubs: the one value of `machine` that is no slave's number.
+# This PC itself, where the app lights devices of its own map: the one value of `machine` that is no slave's number.
 THIS_PC = 'own'
 # An order's fields, in the order the beat's builder takes them.
 ORDERS = {name: tuple(field for field, _ in beat.FIELDS[name]) for name in beat.MAP_ORDERS}
@@ -70,7 +71,7 @@ def _size(field, value):
 OWN = {'size': (('device', beat.DEVICE), ('size', _size))}
 RATE, BURST = 10.0, 10                              # orders a second, after a burst
 # A failed order's code and its HTTP status. refused: not an order. busy: too many at
-# once. unavailable: no such slave, or no line to it; for this PC itself, no hub held.
+# once. unavailable: no such slave, or no line to it; for this PC itself, none of its mapped devices lit now.
 CODES = {'refused': 422, 'busy': 429, 'unavailable': 503}
 
 

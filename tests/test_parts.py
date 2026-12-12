@@ -29,7 +29,7 @@ from unittest.mock import Mock, patch
 from orchestratorgb.engine import app, engine, keeper, schema
 from orchestratorgb.page import fan_map
 from orchestratorgb.themes import rig
-from orchestratorgb.devices import board, case_strip, cardfans, it8297, linkhub, parts
+from orchestratorgb.devices import board, case_strip, cardfans, it8297, linkhub, parts, plug_fans
 from orchestratorgb.pc import config
 from orchestratorgb.link import follow
 from orchestratorgb.map import machine
@@ -71,25 +71,25 @@ class ShelfTests(unittest.TestCase):
         self.assertEqual(list(parts.lights(['galleon-100-sd-deck'])), DECK_LIGHTS)
         self.assertEqual(list(parts.lights(['x570-aorus-xtreme', 'galleon-100-sd', 'galleon-100-sd-deck'])),
                          ['keyboard', *DECK_LIGHTS, 'board'])
-        self.assertEqual(parts.lights(['icue-link-psu', 'card-fans', 'icue-link-hub']), {})       # they bring no light of the shelf's
+        self.assertEqual(parts.lights(['icue-link-psu', 'card-fans', 'icue-link-hub', 'it8297-fans']), {})       # they bring no light of the shelf's
 
     def test_a_part_is_named_by_its_product_and_its_lights_keep_their_own_names(self):
         """The names a config says (parts.py) are the products' own; the lights' names, which the API and the
         stream carry and other programs read, are what they always were (AS_EVER)."""
         self.assertEqual(parts.NAMES, ('twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip',
                                        'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu',
-                                       'card-fans', 'icue-link-hub'))
+                                       'card-fans', 'icue-link-hub', 'it8297-fans'))
         self.assertEqual(list(parts.lights().items()), AS_EVER)
         for old in ('keyboard', 'deck', 'mouse', 'case-strip', 'ram', 'headset-stand', 'mousepad', 'board', 'power-supply', 'hubs'):
             with self.subTest(old=old):
                 said, faults = config.check({'parts': [old]})
                 self.assertEqual((said['parts'], len(faults)), ((), 1))     # an old name is no part: said, and left out
 
-    def test_the_made_up_pcs_of_the_tests_and_the_checks_name_every_part_but_icue_link_hub(self):
-        """Every part but `icue-link-hub`: twelve fans are lit by `twelve-fans`, and
-        one hub is never driven two ways. The PCs that have `icue-link-hub` are made up apart
-        (tools/verify/fakes.py, PCS)."""
-        first = [name for name in parts.NAMES if name != 'icue-link-hub']
+    def test_the_made_up_pcs_of_the_tests_and_the_checks_name_every_part_but_those_of_a_map(self):
+        """Every part but those that bring devices onto a PC's own map (parts.MAPPED): twelve
+        fans are lit by `twelve-fans`, and a PC is lit by the one or the other. The PCs that have
+        a part of parts.MAPPED are made up apart (tools/verify/fakes.py, PCS)."""
+        first = [name for name in parts.NAMES if name not in parts.MAPPED]
         self.assertEqual(sample.PARTS, first)
         for tool in ('regress.py', 'fakes.py'):
             self.assertEqual(sample_config(tool)['parts'], first, tool)
@@ -108,8 +108,8 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual((said['parts'], faults), (tuple(sample.PARTS), []))
         said, faults = config.check({'parts': ['galleon-100-sd-deck', 'galleon-100-sd']})
         self.assertEqual((said['parts'], faults), (('galleon-100-sd', 'galleon-100-sd-deck'), []))
-        every_other = [name for name in parts.NAMES if name != 'twelve-fans']     # with icue-link-hub in the fans' place
-        said, faults = config.check({'parts': list(reversed(every_other))})
+        every_other = [name for name in parts.NAMES if name != 'twelve-fans']     # with a map's parts in the fans' place
+        said, faults = config.check({'parts': list(reversed(every_other)), 'chain': [{'lights': 24, 'size': 120}]})
         self.assertEqual((said['parts'], faults), (tuple(every_other), []))
 
     def test_icue_link_hub_beside_twelve_fans_is_said_in_words_and_left_out(self):
@@ -117,8 +117,8 @@ class ConfigTests(unittest.TestCase):
         to this: whatever else is named, and in whatever order, `twelve-fans` stands."""
         for names in (['icue-link-hub', 'twelve-fans'], ['twelve-fans', 'icue-link-hub'], list(parts.NAMES), list(reversed(parts.NAMES)),
                       ['icue-link-hub', 'galleon-100-sd', 'twelve-fans', 'icue-link-hub']):
-            said, faults = config.check({'parts': names})
-            self.assertEqual(said['parts'], tuple(name for name in parts.NAMES if name in names and name != 'icue-link-hub'), names)
+            said, faults = config.check({'parts': names, 'chain': [{'lights': 24, 'size': 120}]})
+            self.assertEqual(said['parts'], tuple(name for name in parts.NAMES if name in names and name not in parts.MAPPED), names)
             self.assertIn('twelve-fans', said['parts'])
             mine = [fault for fault in faults if 'two ways' in fault]
             self.assertEqual(len(mine), 1, faults)
@@ -714,6 +714,25 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(handed['lighting'][0].parts, parts.named(names))
                 self.assertTrue(any(line == "this PC's parts: " + ', '.join(parts.named(names)) for line in log), log)
                 self.assertIsNone(self.api.own)                                 # no hubs of its own for the API to tell of
+
+    def test_a_pc_with_devices_on_its_own_map_starts_its_keeper_however_they_are_plugged_in(self):
+        """The keeper runs wherever this PC has devices on its own map (parts.MAPPED). With fans on the
+        board's plug it is handed the chain, and the chip's one worker the same chain; it looks for a
+        hub only where the config names icue-link-hub."""
+        (self.folder / 'config.json').write_text(json.dumps({'parts': ['it8297-fans'], 'chain': [{'lights': 24, 'size': 120}]}))
+        handed, log = self.workers(None)
+        self.assertEqual(sorted(handed), ['beat', 'case-strip', 'hubs', 'hwmon', 'lighting'])
+        chain = handed['case-strip'][-1]
+        self.assertIsInstance(chain, plug_fans.Chain)
+        self.assertEqual(chain.rows, (('8297-1', 'fan120', 24),))
+        self.assertIs(self.by_name['hubs']['plug'], chain)                 # one chain, for the keeper and the chip's worker
+        self.assertEqual(self.by_name['hubs']['find'](), ())                # no hub looked for, none opened
+        self.assertIsNotNone(self.api.own)
+        self.assertEqual(len([line for line in log if "this PC's own mapped devices are the app's own to light" in line]), 1, log)
+        handed, log = self.workers(['icue-link-hub'])
+        self.assertEqual(sorted(handed), ['beat', 'hubs', 'hwmon', 'lighting'])
+        self.assertEqual((self.by_name['hubs']['plug'], 'find' in self.by_name['hubs']), (None, False))     # the hub file's own way to hubs
+        self.assertIsNotNone(self.api.own)
 
     def whole_app(self, during, **replaced):
         """The whole app, its engine too: only the beat's worker and the kernel's sensors are

@@ -55,10 +55,18 @@ export const LIGHT_TEXELS = 64;
 export const LED_GAIN = 5.5;
 // [first protocol index, count, light row]. The QX's two physical faces keep
 // their own rows; no LED is duplicated or synthesized.
+// FAN is a plain fan (the map's kinds.PLAIN: one on a plug of a board's light
+// chip): nobody has drawn one from a real fan, so it is a fan of its size with
+// seven blades and one loop of light on its lit face F, where the map puts its
+// one ring. Its lights are as many as it has (createFan's ledCount), all on
+// that loop: its segments are made for each fan (plainSegments).
 export const FAN_MODELS = Object.freeze({
   QX: {blades: 7, hub: .165, span: [.56, .86], pitch: [15, 10], segments: [[0, 12, 0], [12, 12, 1], [24, 6, 2], [30, 4, 3]]},
   LX: {blades: 9, hub: .158, span: [.4, .62], pitch: [13, 8.5], segments: [[0, 12, 0], [12, 6, 2]]},
+  FAN: {blades: 7, hub: .16, span: [.5, .8], pitch: [14, 9.5], segments: null},
 });
+// A plain fan's lights: one loop on F (light row 0), as many as it has.
+export const plainSegments = count => [[0, count, 0]];
 // The sizes a fan of FAN_MODELS is drawn at, in mm (createFan): the three a fan's owner
 // can say it is. Where no kind of that size is traced (FAN_KINDS), it is drawn from
 // FAN_MODELS' proportions at that size, as the twelve fans' QX140s are.
@@ -78,10 +86,11 @@ const wrap = a => ((a % TAU) + TAU) % TAU;
 // A standard fan takes air in through the face with the hub cap and pushes
 // it out past the struts. LX fans are lit on F: drawn standard when air
 // leaves away from F and as the reverse-blade LX-R when it leaves through F.
-// QX fans are lit on both faces and are always standard.
+// QX fans are lit on both faces and are always standard. A plain fan is lit
+// on F and drawn as an LX is.
 export function fanVariant(model, airflow) {
   const exit = airflow === 1 ? 1 : -1;
-  if (model === 'LX') return {exit, hubFace: 1, spin: 1};
+  if (model === 'LX' || model === 'FAN') return {exit, hubFace: 1, spin: 1};
   return {exit, hubFace: -exit, spin: -exit};
 }
 
@@ -262,6 +271,7 @@ function lightGeometry(T, size, model, coverFace = 0) {
     const outer = f > 0 ? 0 : 1, inner = f > 0 ? 2 : 3, z = f * (FAN_DEPTH / 2 + .06);
     parts.push({geometry: loop(T, {r0: r.bore - 1.4, r1: r.ring, z0: z, z1: z, row: outer, normal: f})});
     parts.push({geometry: loop(T, {r0: r.bore - .15, r1: r.bore - .15, z0: f * FAN_DEPTH / 2, z1: f * (FAN_DEPTH / 2 - 6.5), row: outer, normal: 'in'})});
+    if (model === 'FAN') continue;      // a plain fan: its one loop, and no hub ring or light bar
     const ri = size * FAN_MODELS[model].hub, hub = f === coverFace
       ? {r0: size * COVER.cap, r1: size * COVER.ring, z: f * (FAN_DEPTH / 2 + .9)} : {r0: ri - .6, r1: ri + 4.2, z: f * (FAN_DEPTH / 2 - .35)};
     parts.push({geometry: loop(T, {r0: hub.r0, r1: hub.r1, z0: hub.z, z1: hub.z, row: inner, normal: f, segments: 48})});
@@ -270,7 +280,7 @@ function lightGeometry(T, size, model, coverFace = 0) {
     logo.setAttribute('uv', new T.Float32BufferAttribute(Array.from({length: logo.attributes.position.count}, () => [0, v]).flat(), 2));
     parts.push({geometry: logo.translate(0, 0, f * (FAN_DEPTH / 2 + 1))});
   }
-  for (const z of model === 'QX' ? [-3.6, 3.6] : [0]) {
+  for (const z of model === 'QX' ? [-3.6, 3.6] : model === 'FAN' ? [] : [0]) {
     const pos = [], uv = [], nor = [], x = -size / 2 - .06, y0 = -size * .31, y1 = size * .31, w = 1.15, v = .5 / LIGHT_ROWS;
     const u = y => wrap(Math.atan2(x, y)) / TAU;
     for (const [py, pz] of [[y0, z - w], [y1, z + w], [y1, z - w], [y0, z - w], [y0, z + w], [y1, z + w]]) {pos.push(x, py, pz); uv.push(u(py), v); nor.push(-1, 0, 0);}
@@ -366,7 +376,8 @@ function drawnFan(T, fan, mount, pose, rings) {
   const pick = new T.Mesh(cached(T, `pick:${size}`, () => new T.BoxGeometry(size, size, FAN_DEPTH)), k.pick);
   root.add(frame, lights, rotor, pick);
   const view = {root, frame, lights, rotor, blades, hub, pick, fan, mount, size, pose: null, exit: 0, spin: 1,
-    segments: spec.segments, ledCount: fan.led_count, light: {data, texture, uniforms}, average: [0, 0, 0], live: false, power: 1};
+    segments: spec.segments ?? plainSegments(fan.led_count), ledCount: fan.led_count, light: {data, texture, uniforms}, average: [0, 0, 0],
+    live: false, power: 1};
   if (rings) view.rings = rings;
   setCaseFanPose(T, view, pose);
   return view;
@@ -1410,9 +1421,10 @@ function setTracedVariant(T, view, variant) {
 }
 
 // A fan from its kind alone, without the case's mount table (CASE_MOUNTS):
-// spec = {kind: 'QX' | 'RX' | 'LX' | 'LXR', size: 120 (or 140 or 200 for the QX
-// and LX, FAN_SIZES: the LX140 its own trace, the others drawn from FAN_MODELS'
-// proportions as the twelve fans' QX140s are), ledCount (checked against the kind's), id,
+// spec = {kind: 'QX' | 'RX' | 'LX' | 'LXR' | 'FAN', size: 120 (or 140 or 200 for the QX,
+// the LX and a plain fan, FAN_SIZES: the LX140 its own trace, the others drawn from FAN_MODELS'
+// proportions as the twelve fans' QX140s are), ledCount (checked against the kind's; a
+// plain fan's, 1 or more, is its own: it has as many as it has), id,
 // name, channel, rings}, pose as createCaseFan takes it (layout units for the
 // position, degrees, airflow -1, 0 or 1). `rings`, one {start, turn} for each
 // of the kind's rings in its segments' order, says where each ring's first LED
@@ -1423,7 +1435,10 @@ function setTracedVariant(T, view, variant) {
 export function createFan(T, spec, pose) {
   const size = spec.size ?? 120, kind = FAN_KINDS[`${spec.kind}${size}`];
   if (!kind && !(FAN_MODELS[spec.kind] && FAN_SIZES.includes(size))) throw new Error(`No model of a ${spec.kind}${size}`);
-  const segments = kind ? kind.segments : FAN_MODELS[spec.kind].segments, ledCount = segments.reduce((n, [, count]) => n + count, 0);
+  if (!kind && !FAN_MODELS[spec.kind].segments && !(Number.isInteger(spec.ledCount) && spec.ledCount > 0))
+    throw new Error(`A ${spec.kind}${size} has as many lights as it has: say how many (ledCount)`);
+  const segments = kind ? kind.segments : FAN_MODELS[spec.kind].segments ?? plainSegments(spec.ledCount);
+  const ledCount = segments.reduce((n, [, count]) => n + count, 0);
   if (spec.ledCount !== undefined && spec.ledCount !== ledCount) throw new Error(`A ${spec.kind}${size} has ${ledCount} lights, not ${spec.ledCount}`);
   const rings = segments.map((_, i) => {
     const r = spec.rings?.[i] ?? {start: 0, turn: 1};

@@ -44,8 +44,10 @@ import zlib
 from ..looks import (EMBER_PALETTE, FAN_MM, PLACES, WHITE_HOT, flash, hashf, smoothstep, spark_color,
                      toward, travel)
 from ..rig import Light
+from ...map.kinds import PLAIN
 
 TWO_PI = 2.0 * math.pi
+FAN_KINDS = ('qx', 'lx', 'rx', *PLAIN)     # the map's kinds of fan: a hub's three, and a plain fan of any size (one on a board's plug)
 ROAR_CAP = 0.92         # no roar or stoke lifts a flame or a coal past this: the tops stay red-orange, never gold
 
 # One table for every colour: heat 0 (a dull coal) to 1 (gold), on to white-hot at 1.3.
@@ -326,7 +328,7 @@ class Look:
     def _roles(self, placed):
         height = max(1.0, self.high - self.low)
         length = max(1.0, self.front - self.back)
-        upright = [d for d in placed if d.kind in ('qx', 'lx', 'rx') and not d.flat]
+        upright = [d for d in placed if d.kind in FAN_KINDS and not d.flat]
         stacks = []                                         # fans over one another: columns of flame
         for d in sorted(upright, key=lambda d: -d.centre[1]):
             for stack in stacks:
@@ -349,7 +351,7 @@ class Look:
             else:
                 self.columns.append(stack)                  # a fan alone in the middle: a short flame
         for d in placed:
-            if d.kind in ('qx', 'lx', 'rx') and d.flat:
+            if d.kind in FAN_KINDS and d.flat:
                 d.role = 'chimney' if d.centre[1] > self.low + 0.5 * height else 'bed'
             elif d.kind == 'titan':
                 d.role = 'heart'
@@ -360,7 +362,7 @@ class Look:
                 d.role, d.column = 'column', k
         for d in self.devices:
             if d.role is None:
-                d.role = ('card' if d.kind == 'aorus' else 'loose' if d.kind in ('qx', 'lx', 'rx', 'titan', 'cap')
+                d.role = ('card' if d.kind == 'aorus' else 'loose' if d.kind in (*FAN_KINDS, 'titan', 'cap')
                           else 'glow')
 
     # -- every light's numbers that do not change ------------------------------------------

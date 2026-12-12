@@ -873,3 +873,59 @@ steps = [
   { expect = "theme", theme = "ember", from = "beads", light = "own-hub", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
   { expect = "own-hub", mode = "the app", taken = 1, fans = 20, never = 70, fail = "a change of theme moved the fans, or the hub was let go: {saw}" },
 ]
+
+# -- a PC with no hub, whose fans are chained on the board's plug (the part `it8297-fans`) -----
+# Another made-up PC: its config names `it8297-fans` and nothing else, with three fans chained on
+# the second plug of the board's light chip (fakes.PLUG_CHAIN: 24, 24 and 16 lights), and its
+# map places all three in the plain case (fakes.PLUG_MAP). No hub is plugged in, and none is
+# looked for. Everything on that plug is one light here, `plug-fans`: the plug's whole frame as
+# the chip took it from its one worker. The plug carries lights alone: nothing turns these fans.
+
+[[feature]]
+id = "plug-fans-lit"
+pc = "plug"
+needs = "/v1/own"
+name = "A PC with fans on its board's plug and no hub: the app lights them through the chip, as devices of its own map"
+how = "the whole app, started on a PC whose config names it8297-fans and its chain, and nothing else"
+steps = [
+  { expect = "moving", light = "plug-fans", frames = 20, within_s = 6, fail = "the plug's fans stand still: {saw}" },
+  { expect = "api", path = "/v1/state", field = "parts", equals = ["it8297-fans"] },
+  { expect = "api", path = "/v1/lighting", equals = {}, fail = "the API lists a light on a PC that has none of the shelf's: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.live", equals = true, within_s = 3, fail = "the API does not say the app lights this PC's mapped devices: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.follows", equals = "own", fail = "the API does not say they are lit by this PC's own settings: {saw}" },
+  { expect = "api", path = "/v1/own", field = "own.map.case", equals = "plain" },
+  { expect = "api", path = "/v1/own", field = "own.map.devices.0.name", equals = "8297-1" },
+  { expect = "api", path = "/v1/own", field = "own.map.devices.1.kind", equals = "fan140" },
+  { expect = "api", path = "/v1/own", field = "own.map.devices.2.lights", equals = 16 },
+  { expect = "api", path = "/v1/own", field = "own.map.devices.2.place", equals = "rear-1" },
+  { expect = "api", path = "/v1/own", field = "own.standing.settings.theme", equals = "beads" },
+  { expect = "quiet-network", fail = "the beat has a caller: {saw}" },
+]
+
+[[feature]]
+id = "plug-fans-theme"
+pc = "plug"
+name = "A PC with fans on its board's plug: a theme set through the API shows on them"
+how = "PUT scene ember, then firefly, then ember"
+steps = [
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
+  { expect = "state", path = "scene", equals = "ember", within_s = 2 },
+  { expect = "theme", theme = "ember", from = "beads", light = "plug-fans", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "firefly" }, status = 202 },
+  { expect = "theme", theme = "firefly", from = "ember", light = "plug-fans", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from ember to firefly ({saw})" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
+  { expect = "theme", theme = "ember", from = "firefly", light = "plug-fans", after_s = 3.0, within_s = 4, window_s = 1.2, fail = "{light} did not turn from firefly to ember ({saw})" },
+]
+
+[[feature]]
+id = "plug-fans-brightness"
+pc = "plug"
+name = "A PC with fans on its board's plug: the brightness set through the API dims them"
+how = "PUT brightness_percent 30, then 100"
+steps = [
+  { expect = "level", light = "plug-fans", least = 60, frames = 10, within_s = 4, fail = "{light} are dim at full brightness: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { brightness_percent = 30 }, status = 202 },
+  { expect = "level", light = "plug-fans", most = 30, least = 10, frames = 10, after_s = 1.5, within_s = 4, fail = "{light} did not dim to 30 %: {saw}" },
+  { do = "api", method = "PUT", path = "/v1/controls", body = { brightness_percent = 100 }, status = 202 },
+  { expect = "level", light = "plug-fans", least = 60, frames = 10, after_s = 1.5, within_s = 4, fail = "{light} did not come back to full: {saw}" },
+]

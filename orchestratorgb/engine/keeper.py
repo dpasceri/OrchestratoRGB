@@ -20,6 +20,23 @@ hub is handed back and runs itself; the keeper then tries again every few second
 hands back whenever it stops. Killed outright it cannot, and the hub takes itself back
 half a minute later.
 
+It listens to every hub before it takes any: if one of them answers another program, or
+the PC says it is another program's (linkhub.Busy), none is touched. The hubs are kept
+together: one that cannot be opened, listened to or taken, or that stops answering
+later, has every hub handed back, as above.
+
+A keeper needs no hub, and what it lights on no hub never waits for one: the fans on the
+board's plug, and the graphics card's lights, the board's own light and the cooler's
+screen while settings stand (`beside`). Where it has any of those, its session goes on
+whatever the hubs do (none plugged in, one another program holds, one that fails): the
+hubs are left out, all of them, the log says why and what it lights, and every RETRY
+seconds they are asked for again as a session asks, on a thread of its own so that
+nothing lit waits for the listening (`knock`). Once every one can be had they are taken
+as the session runs, and a hub's fault later leaves them out again the same way: what
+is on no hub is lit throughout. Where there is nothing on no hub to light, a session
+ends instead, saying why ("no hub is plugged in", "left alone" with the held hub's own
+words, or the hub's fault), and the keeper tries again every RETRY seconds, as ever.
+
 Following the master (docs/windows/keeper.md, "Following the master")
 ---------------------------------------------------------------------
 On a PC that is set up as a slave and holds a pairing (`role.py`, `pair.py`) the keeper
@@ -184,6 +201,31 @@ would be). As with the card: never touched while the master is not followed, lef
 colour it last had, nothing ever saved into the board, a fault said once and looked at
 again every LOOK seconds, and no fault of it reaches the fans.
 
+Fans on a plug of the board's light chip (docs/MULTI_MACHINE.md "For anyone's PC")
+-----------------------------------------------------------------------------------
+However a device is plugged in, it is a device of this PC's map like any other. A keeper
+may be handed the fans chained on the second plug of the board's light chip (`plug`: a
+plug_fans.Chain, made from the config's `chain`; the app hands one on a PC with the part
+`it8297-fans`). They are one row of lights in the chain's order, as a hub's devices are,
+and the keeper lights that row as it lights a hub's: the still colour or a test picture
+once a second (tick), and while settings stand, about thirty frames a second on a thread
+of its own (`plug_feed`), from the same `following.frame` through the same looks on the
+same map (see_map), the same fade and brightness, and a test picture in place of the
+theme while one stands. A picture that cannot be drawn gives way to the still colour, as
+a hub's does. What the keeper found lists them, in a row of their own after the hubs'
+devices and before the card's (found.json, `say_found`), and the master's mapper is told
+them with the rest. The keeper never opens the chip: it leaves each frame on the Chain,
+and the chip's one worker sends it (case_strip.run). The plug carries their lights alone,
+so no fan rule here reaches them.
+
+A keeper with a plug needs no hub (the top of this file): where none is plugged in, and
+always where the app hands it nothing to find (on a PC whose config names no
+`icue-link-hub`), its session lights the plug alone. While the chip's worker cannot reach
+the chip (plug_fans.Chain.fault) the fans are not lit, and that is seen: the log says it,
+`live` is false where they are all the keeper lights, and what was found says it
+(`look_at_plug`). Where hubs are found, all the rest of this file is as it is without a
+plug.
+
 This PC's own settings (docs/MULTI_MACHINE.md "For anyone's PC")
 ---------------------------------------------------------------
 A PC that follows no master (it is on its own, it is a master, or it is a slave that
@@ -278,17 +320,18 @@ On Linux
 --------
 The keeper keeps a Linux PC's hubs the same way: the hub file picks the Linux way to a
 hub by itself (`linkhub.LinuxDoor`), and that way refuses a hub another program holds, so
-on a PC where the hub service runs the keeper's log says "left alone" and nothing is
-opened. The graphics card's lights and fans, the board's own light and the cooler's
-screen each have a way written for Windows only, so there `main` hands the keeper none of
-them (`ways`) and its log says so once. Ctrl-C, a kill that can be caught and a closed
-terminal all leave through the hand-back. Not tried on a real hub
-(docs/windows/hub.md, "The Linux way to a hub").
+on a PC where the hub service runs the keeper's log says "left alone" and nothing of a
+hub is opened; the fans on the board's plug are kept all the same. The graphics card's
+lights and fans, the board's own light and the cooler's screen each have a way written
+for Windows only, so there `main` hands the keeper none of them (`ways`) and its log says
+so once. Ctrl-C, a kill that can be caught and a closed terminal all leave through the
+hand-back. Not tried on a real hub (docs/windows/hub.md, "The Linux way to a hub").
 """
 import contextlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import statistics
 import sys
@@ -335,12 +378,38 @@ SCREEN_EVERY = 0.25         # ... and at what the cooler's screen should show; i
 # the trial of docs/windows/screen.md, "Our pictures, tried", a picture stood for the six seconds until the next one
 # came. So it is sent again well inside those six.
 SCREEN_AGAIN = 2.0
+PLUG_EVERY = 1 / 30         # while following: seconds between two frames of the fans on a plug of the board's light chip
 OWN = 'its own settings'    # in a pairing's place (Keeper.line) while this PC's own settings stand in the listener's
 BURST = 0.15                # the engine's picture: seconds a fan's own number must have stood before it is sent
 SUPPLY_AGAIN = 30.0         # ... seconds before a power supply that did not answer is asked again,
 SUPPLY_LONGEST = 600.0      # ... twice as long after each time it stays quiet, and never longer than this
 RELOOK = 10.0               # ... seconds between two looks at what is plugged in, while what was found is not the stage
 WAIT = 0.05                 # ... and the longest it waits for a frame of the engine's before it looks at the fans again
+
+
+# What a hub's trouble raises, as run() takes it: another program holds it (linkhub.Busy), its node is refused, it
+# does not answer (linkhub.Silent), or a value it will not take. As the hubs are taken, also that one went between
+# being found and being opened (linkhub.pick).
+HUB_FAULTS = (OSError, ValueError)
+TAKE_FAULTS = HUB_FAULTS + (LookupError,)
+
+
+def gist(error):
+    """What an error says but for its numbers (how many replies were heard, a program's
+    process): one that says the same again is not said again."""
+    return re.sub(r'\d+', '#', f'{type(error).__name__}: {error}')
+
+
+class Waking(threading.Event):
+    """An event that sets `wake` too as it is set: one thread can wait for either of two."""
+
+    def __init__(self, wake):
+        super().__init__()
+        self.wake = wake
+
+    def set(self):
+        super().set()
+        self.wake.set()
 
 
 def whose(listener, master, own):
@@ -532,8 +601,13 @@ class Keeper:
     def __init__(self, find=linkhub.hubs, open_door=linkhub.door, where=None, clock=time.monotonic, sleep=time.sleep,
                  listen=2.0, log_every=10.0, pairing=None, hear=hear, port=None, look_every=LOOK, wall=time.time,
                  open_card=None, open_screen=None, open_board=None, open_card_fans=None, own=None, stop=None, own_fans=None,
-                 stage=None, own_each=None):
+                 stage=None, own_each=None, plug=None):
         self.find, self.open_door = find, open_door
+        # The fans chained on a plug of the board's light chip, where this PC has them (plug_fans.Chain): devices of its map on
+        # no hub, one more row, lit through the chip's own worker. None, as `main` leaves it: a keeper with no hub keeps nothing.
+        self.plug = plug
+        self.plug_key = self.plug_picture = None    # the test picture last made for the plug, and for which order
+        self.plug_row_of, self.plug_changes = None, 0   # what gives the plug's row its colours (see_map); its frames since the log's last line
         # How it is told to stop. None, as `main` leaves it: by the stop file in its folder (`--stop`). A keeper that
         # another program runs is handed that program's own stop (an event: is_set()) and goes by it alone: it reads
         # no stop file, none stops it, and it takes none away as it leaves.
@@ -602,8 +676,15 @@ class Keeper:
         self.order_missed = False
         self.everyone = []
         self.holds = 0                              # how many hubs it holds now: for whoever asks from another thread (ownshow.Shown)
+        self.live = False                           # ... and whether it lights anything now: hubs it holds, or the plug
         self.cooled = False                         # ... and whether one of them has a cooler, at whose pump the coolant is read
         self.unsure = ()                            # ... and what on them is of a kind the hub file has never heard of: (serial, channel, kind)
+        # While a session lights what is on no hub and has left the hubs out: what they last said (its gist, so
+        # that it is said once), the hubs the asking found that can be had, with the stack their doors are in,
+        # when they were last asked for and the thread that asks (knock). And what the log last said of the plug.
+        self.left = self.waiting = None
+        self.knocked_at = self.knocking = None
+        self.plug_said = None
         self.where.mkdir(parents=True, exist_ok=True)
 
     # The folder: a log, a setting, and the file that says stop.
@@ -670,33 +751,26 @@ class Keeper:
 
     def session(self, end=None):
         with contextlib.ExitStack() as held:
-            # Listen to every hub before taking any: if one of them answers another program,
-            # none is touched.
-            quiet = [(serial, held.enter_context(linkhub.Hub(self.open_door(serial), pump=linkhub.PUMP_USUAL,
-                                                             listen=self.listen, sleep=self.sleep)))
-                     for serial in sorted(self.find())]
-            if not quiet:
-                raise OSError('no hub is plugged in')
-            hubs = [Kept(serial, hub, hub.start()) for serial, hub in quiet]
+            held.callback(self.knocked)             # last of all, once every hub is handed back
+            group = held.enter_context(contextlib.ExitStack())     # the hubs it holds, handed back together
+            hubs = []
             held.callback(setattr, self, 'holds', 0)
-            self.cooled = any(kept.pumps for kept in hubs)
-            self.unsure = tuple((kept.serial, device.channel, device.kind) for kept in hubs for device in kept.found
-                                if device.kind not in linkhub.KINDS)
-            self.holds = len(hubs)
-            self.log('taken: ' + '; '.join(f'{linkhub.short(kept.serial)} with {len(kept.fans)} fans'
-                                           + (f' and the pump on channel {kept.pumps[0]} at {linkhub.PUMP_USUAL} %' if kept.pumps else '')
-                                           for kept in hubs))
-            if self.unsure and not self.cooled:
-                # Something the hub file has never heard of is given no speed and may be a cooler: "no hub has a
-                # cooler" is then not known, and this PC's own fan number is not taken for what the fans turn at.
-                self.log('; '.join(f'{linkhub.short(serial)}: channel {channel} has a kind this program has never heard of ({kind})'
-                                   for serial, channel, kind in self.unsure)
-                         + f": it may be a liquid cooler, so this PC's own fan number is not used and the fans are held at {LOUD} %")
-            self.coolant = self.coolant_at = None
-            self.recent = []
-            for kept in hubs:
-                kept.read_at = self.clock()
-                kept.warp_out = self.set_warp(kept, None, 'off at the take-over', quiet=True)   # a program that died may have left a fan in it
+            held.callback(setattr, self, 'live', False)
+            self.knocked_at = self.clock()
+            try:
+                hubs += self.take(sorted(self.find()), group)
+            except TAKE_FAULTS as error:
+                if not self.beside():
+                    raise                           # nothing on no hub to light: the session ends here, and run() says why
+                self.hubs_out(group, hubs, error)
+            if not hubs and self.left is None and not self.beside():
+                raise OSError('no hub is plugged in')       # and nothing else to light
+            self.live = True
+            if self.plug is not None:
+                self.log(f"the fans on the second plug of the board's light chip: {len(self.plug.rows)}, {self.plug.lights} lights "
+                         'in all, lit through the chip\'s own worker')
+            if not hubs and self.left is None:
+                self.log('no hub is held: it lights what is on no hub, ' + '; '.join(self.beside()))
             self.look_for_card(self.clock(), again=True)        # asked whether it is there, so that what was found can tell of it
             self.say_found(hubs)
             staged = self.on_stage(hubs, held)                  # the hub the engine paints, where this keeper was handed a stage
@@ -711,14 +785,57 @@ class Keeper:
                     self.play(staged, hubs, end)    # the engine's picture, until the keeper stops
                     continue
                 self.look(began)
+                if not hubs and self.knock(began):
+                    self.take_in(group, hubs)       # every hub can be had now: taken as the session runs
                 if self.ready() and (ticked or self.line != OWN):
-                    self.follow(hubs, end)          # until it stops, or there is no longer a master to follow
+                    self.follow(hubs, end, group)   # until it stops, or there is no longer a master to follow
                     ticked = False
                     continue
-                self.tick(hubs)
+                try:
+                    self.tick(hubs)
+                except HUB_FAULTS as error:
+                    if not hubs or not self.beside():
+                        raise                       # every hub handed back as the session ends, as ever
+                    self.hubs_out(group, hubs, error)
                 ticked = True
                 self.relook(hubs, began)
+                self.look_at_plug(hubs)
                 self.sleep(max(0.0, 1.0 - (self.clock() - began)))
+
+    def take(self, serials, group):
+        """The hubs of `serials`, taken: each is listened to before any is taken, so that if
+        one of them answers another program (linkhub.Busy) none is touched. [Kept], their
+        doors in `group`, which hands every one back. Raises what a hub raised."""
+        quiet = [(serial, group.enter_context(linkhub.Hub(self.open_door(serial), pump=linkhub.PUMP_USUAL,
+                                                          listen=self.listen, sleep=self.sleep)))
+                 for serial in serials]
+        return self.taken([Kept(serial, hub, hub.start()) for serial, hub in quiet])
+
+    def taken(self, hubs):
+        """What the keeper holds of the hubs it has just taken, said in the log: the fans'
+        rule (whether one of them has a cooler, or something of a kind the hub file has
+        never heard of), the coolant read anew, and every fan out of Time Warp. `hubs`
+        itself. Raises what a hub raised."""
+        self.cooled = any(kept.pumps for kept in hubs)
+        self.unsure = tuple((kept.serial, device.channel, device.kind) for kept in hubs for device in kept.found
+                            if device.kind not in linkhub.KINDS)
+        self.holds, self.left = len(hubs), None
+        if hubs:
+            self.log('taken: ' + '; '.join(f'{linkhub.short(kept.serial)} with {len(kept.fans)} fans'
+                                           + (f' and the pump on channel {kept.pumps[0]} at {linkhub.PUMP_USUAL} %' if kept.pumps else '')
+                                           for kept in hubs))
+        if self.unsure and not self.cooled:
+            # Something the hub file has never heard of is given no speed and may be a cooler: "no hub has a
+            # cooler" is then not known, and this PC's own fan number is not taken for what the fans turn at.
+            self.log('; '.join(f'{linkhub.short(serial)}: channel {channel} has a kind this program has never heard of ({kind})'
+                               for serial, channel, kind in self.unsure)
+                     + f": it may be a liquid cooler, so this PC's own fan number is not used and the fans are held at {LOUD} %")
+        self.coolant = self.coolant_at = None
+        self.recent = []
+        for kept in hubs:
+            kept.read_at = self.clock()
+            kept.warp_out = self.set_warp(kept, None, 'off at the take-over', quiet=True)   # a program that died may have left a fan in it
+        return hubs
 
     # The engine's picture (the top of this file).
 
@@ -755,13 +872,102 @@ class Keeper:
         """Where this keeper was handed a stage and what it found is not that stage:
         every RELOOK seconds each hub is asked again what is plugged in. A list that
         is no longer the one found ends the session (OSError: every hub is handed
-        back), and the keeper takes them anew with what is there now."""
+        back), and the keeper takes them anew with what is there now. (A session that
+        holds no hub asks for the hubs by itself: knock.)"""
         if self.stage is None or (self.plugged_at is not None and now - self.plugged_at < RELOOK):
             return
         self.plugged_at = now
         for kept in hubs:
             if sorted(kept.hub.plugged(), key=lambda device: device.channel) != kept.found:
                 raise OSError(f'what is plugged into hub {linkhub.short(kept.serial)} has changed: it is taken anew')
+
+    # What is on no hub, and the hubs that are left out meanwhile (the top of this file).
+
+    def beside(self):
+        """What this keeper lights that is on no hub, in words for its log: the fans on
+        the board's plug, and the graphics card's lights, the board's own light and the
+        cooler's screen where it is handed a way to them. Empty where it has none: then
+        a session that holds no hub has nothing to light."""
+        ways = [words for way, words in ((self.open_card, "the graphics card's lights"), (self.open_board, "the board's own light"),
+                                         (self.open_screen, "the cooler's screen")) if way is not None]
+        said = [] if self.plug is None else ["the fans on the board's plug"]
+        if ways:
+            said.append(' and '.join([', '.join(ways[:-1]), ways[-1]] if len(ways) > 1 else ways) + ', while settings stand')
+        return said
+
+    def hubs_out(self, group, hubs, error):
+        """Every hub handed back, as far as each answers, and left out, while the session
+        lights what is on no hub on (`beside`): said as run() says it where nothing else is
+        lit, and once; written down without them (found.json); asked for again every
+        RETRY seconds (knock). `hubs`: the session's own list, emptied."""
+        with contextlib.suppress(Exception):        # a hub that does not answer its hand-back has its door closed all the same
+            group.close()
+        hubs.clear()
+        self.holds, self.cooled, self.unsure = 0, False, ()
+        self.left, self.knocked_at = gist(error), self.clock()
+        self.log((f'left alone: {error}' if isinstance(error, linkhub.Busy) else f'the hubs were handed back: {error!r}')
+                 + f'; it lights what is on no hub, {"; ".join(self.beside())}, and asks for the hubs again every {RETRY:g} s')
+        self.say_found(hubs)
+
+    def knock(self, now):
+        """While the session holds no hub and lights what is on no hub: every RETRY seconds
+        the hubs are asked for again (ask_again), on a thread of its own, so that nothing
+        lit waits for the listening. Whether hubs that can be had wait to be taken
+        (take_in)."""
+        if self.waiting is not None:
+            return True
+        if (self.knocking is None or not self.knocking.is_alive()) and now - self.knocked_at >= RETRY:
+            self.knocked_at = now
+            self.knocking = threading.Thread(target=self.ask_again, name='keeper-knock', daemon=True)
+            self.knocking.start()
+        return False
+
+    def ask_again(self):
+        """The hubs asked for as a session asks for them (take): every one plugged in now
+        listened to before any is taken. Where every one is quiet they wait, listened to
+        and not taken, for the session's own thread to take them (`waiting`); otherwise
+        none is touched, every door is closed with nothing sent, and why is said where it
+        is not what was said last (`left`). Never raises."""
+        stack = contextlib.ExitStack()
+        try:
+            quiet = [(serial, stack.enter_context(linkhub.Hub(self.open_door(serial), pump=linkhub.PUMP_USUAL,
+                                                              listen=self.listen, sleep=self.sleep)))
+                     for serial in sorted(self.find())]
+        except Exception as error:                  # still held, refused, gone: asked for again all the same
+            with contextlib.suppress(Exception):
+                stack.close()
+            if gist(error) != self.left:
+                self.left = gist(error)
+                self.log(f'left alone: {error}' if isinstance(error, linkhub.Busy) else f'the hubs cannot be kept: {error!r}')
+            return
+        if quiet:
+            self.waiting = (quiet, stack)
+        else:
+            stack.close()
+
+    def take_in(self, group, hubs):
+        """The hubs the asking found can be had (ask_again), taken as the session runs,
+        and written down with the rest (found.json). A hub's fault on the way leaves them
+        all out again (hubs_out). `hubs`: the session's own list, filled."""
+        quiet, stack = self.waiting
+        self.waiting = None
+        group.enter_context(stack)
+        try:
+            hubs += self.taken([Kept(serial, hub, hub.start()) for serial, hub in quiet])
+        except HUB_FAULTS as error:
+            self.hubs_out(group, hubs, error)
+            return
+        self.say_found(hubs)
+
+    def knocked(self):
+        """As a session ends, once every hub is handed back: the asking for the hubs is
+        waited for, and hubs it found waiting are let go with nothing sent."""
+        if self.knocking is not None:
+            self.knocking.join()
+        if self.waiting is not None:
+            with contextlib.suppress(Exception):
+                self.waiting[1].close()
+        self.left = self.waiting = self.knocking = None
 
     def each(self, kept):
         """{channel: percent} for the fans of `kept` that each turn at a number of their
@@ -939,6 +1145,9 @@ class Keeper:
                     kept.hub.show(test)             # a test picture for the map stands: that, and not the colour
                 else:
                     kept.hub.paint(self.colour())
+        if self.plug is not None:                   # the plug's row, as a hub's: a test picture, or the still colour
+            test = self.plug_test(order)
+            self.plug.put(test if test is not None else bytes(self.colour()) * self.plug.lights)
         self.say_readings(hubs, now)
 
     # What is plugged in, and the test pictures a person tells the devices apart by (machine.py).
@@ -968,6 +1177,13 @@ class Keeper:
                 kept.held = held_runs(kept.row, kept.warps, kept.lights)
                 everyone += [name for name, _, _ in kept.row]
                 listed.append({'hub': str(kept.serial)[:4].upper(), 'devices': devices})
+            if self.plug is not None:               # the fans on a plug of the board's light chip, on no hub: their own row
+                from ..devices import plug_fans
+                everyone += [name for name, _, _ in self.plug.rows]
+                listed.append({'hub': plug_fans.PLUG, 'devices': [{
+                    'name': name, 'channel': int(name[5:]), 'the hub says': plug_fans.SAYS, "the hub's number for it": None,
+                    'model': None, 'kind': kind, 'lights': lights} for name, kind, lights in self.plug.rows],
+                    **({'not lit': self.plug.fault} if self.plug.fault else {})})     # why the chip cannot be reached, while it cannot
             if self.card is not None:               # the graphics card, on no hub: one more row, after the hubs' devices
                 from ..devices import cardlights
                 name, kind, lights = cardlights.MAP_ROW
@@ -1053,6 +1269,42 @@ class Keeper:
             except Exception as error:
                 self.log(f'{linkhub.short(kept.serial)}: the test picture could not be made: {error!r}')
         return kept.test_picture
+
+    def look_at_plug(self, hubs):
+        """The fans on the board's plug as the chip's worker last found the chip
+        (plug_fans.Chain.fault): while it cannot be reached they are not lit, and what
+        this keeper lights is said by `live`, which is false where they are all it lights
+        (no hub held, and no way to anything else on no hub). A change is said in the log
+        and written down with what was found (found.json, for orchestratorgb.pc.found).
+        Asked at every look of the thread that runs the session; nothing where there is
+        no plug."""
+        if self.plug is None:
+            return
+        fault = self.plug.fault
+        self.live = bool(hubs) or fault is None or any(way is not None for way in (self.open_card, self.open_board, self.open_screen))
+        if fault != self.plug_said:
+            self.plug_said = fault
+            self.log(f"the fans on the board's plug are not lit: the board's light chip cannot be reached ({fault}); its worker "
+                     'tries again every 5 s' if fault else "the fans on the board's plug are lit again: the chip is reached")
+            self.say_found(hubs)
+
+    def plug_test(self, order):
+        """The plug's row for the test that stands (machine.picture, as a hub's row gets its
+        own), the same bytes for as long as it stands and the map says the same of the
+        devices it shows; None when none does."""
+        if order is None:
+            return None
+        key = (order['picture'], order['device'], order['colour'], order.get('sits'))
+        if self.plug_key != key:
+            self.plug_key, self.plug_picture = key, None
+            try:
+                from ..map import machine
+                picture = machine.picture(order, [(name, lights, kind) for name, kind, lights in self.plug.rows], self.everyone)
+                if len(picture) == 3 * self.plug.lights:
+                    self.plug_picture = picture
+            except Exception as error:
+                self.log(f'the plug: the test picture could not be made: {error!r}')
+        return self.plug_picture
 
     def dialled(self, listener=False):
         """The percent the master's dial says for this PC's fans, or None: no master
@@ -1189,7 +1441,10 @@ class Keeper:
                                       f'{LOUD} % or more' if wrong else None)
 
     def say_readings(self, hubs, now):
-        """Every `log_every` seconds: the coolant, the fans' percent and their speeds."""
+        """Every `log_every` seconds: the coolant, the fans' percent and their speeds.
+        Nothing where no hub is held: there is nothing to read."""
+        if not hubs:
+            return
         if self.logged_at is None or now - self.logged_at >= self.log_every:
             self.logged_at = now
             self.log('coolant ' + ('not read' if self.coolant is None else f'{self.coolant:.1f} C') + '; ' + '; '.join(
@@ -1284,22 +1539,35 @@ class Keeper:
             return False
         return self.listener.clock.now() is not None and self.following.settings is not None
 
-    def follow(self, hubs, end):
+    def follow(self, hubs, end, group=None):
         """Light every hub from the master's beat, each on a thread of its own, until the
-        keeper stops or there is no longer this master to follow. A hub that stopped
-        answering ends it with that error, and the session hands every hub back."""
-        listener, following, stop = self.listener, self.following, threading.Event()
-        for kept in hubs:
-            kept.lates, kept.error, kept.late_frames = [], None, 0
+        keeper stops or there is no longer this master to follow; and what is on no hub,
+        each on a thread of its own too. A hub that stopped answering ends it with that
+        error, and the session hands every hub back. Where something on no hub is lit
+        (`beside`; `group`: the session's hubs, handed back together), it is not ended for
+        that: the hubs' threads stop, every hub is handed back and left out (hubs_out)
+        while what is on no hub goes on, and hubs that can be had again are taken in and
+        given threads of their own (take_in), all as it runs."""
+        apart = group is not None and bool(self.beside())
+        # What stops every thread, and what stops the hubs' threads: one and the same where nothing on no hub is lit.
+        # Where something is, either wakes the thread that looks (`wake`), so that it sees at once which it was.
+        wake = threading.Event()
+        stop = Waking(wake) if apart else wake
+        rows = Waking(wake) if apart else stop
+        listener, following = self.listener, self.following
         now = self.clock()
         self.minute_at, self.spent, self.counted = now, time.process_time(), listener.numbers()
         self.told, self.read, self.asks = None, dict.fromkeys(self.read, 0), [0, 0.0]
         self.log(whose(listener, 'following the master: ', "playing this PC's own settings: ")
-                 + '; '.join(f'{linkhub.short(kept.serial)} a row of {kept.lights} lights' for kept in hubs))
+                 + ('; '.join([f'{linkhub.short(kept.serial)} a row of {kept.lights} lights' for kept in hubs]
+                              + ([] if self.plug is None else [f"the plug's fans a row of {self.plug.lights} lights"]))
+                    or 'no hub is held, only what is on no hub'))
         self.looks_from = None
         self.see_map(hubs)
-        threads = [threading.Thread(target=self.feed, args=(kept, hubs, listener, following, stop, end),
-                                    name=f'keeper-{linkhub.short(kept.serial)}', daemon=True) for kept in hubs]
+        feeding = self.feeding(hubs, listener, following, rows, end)
+        threads = list(feeding)
+        if self.plug is not None:                   # the fans on the board's plug: a row of their own, on a thread of its own
+            threads.append(threading.Thread(target=self.plug_feed, args=(listener, following, stop), name='keeper-plug', daemon=True))
         # The graphics card and the cooler's screen, when this keeper was given them: a thread each, which no hub waits for.
         if self.open_card is not None:
             threads.append(threading.Thread(target=self.card_feed, args=(listener, following, stop), name='keeper-card', daemon=True))
@@ -1307,12 +1575,23 @@ class Keeper:
             threads.append(threading.Thread(target=self.screen_feed, args=(following, stop, listener), name='keeper-screen', daemon=True))
         if self.open_board is not None:
             threads.append(threading.Thread(target=self.board_feed, args=(listener, following, stop), name='keeper-board', daemon=True))
-        self.card_changes = self.screen_sent = self.board_changes = 0
+        self.card_changes = self.screen_sent = self.board_changes = self.plug_changes = 0
         for thread in threads:
             thread.start()
         try:
             while not stop.is_set() and not self.stopping() and (end is None or self.clock() < end) and self.listener is listener:
-                self.pause(stop, self.poll)
+                if apart and rows.is_set():         # the hubs' threads have stopped: a hub's fault leaves the hubs out, and the rest goes on
+                    for thread in feeding:
+                        thread.join()
+                    error = next((kept.error for kept in hubs if kept.error is not None), None)
+                    if error is None or not isinstance(error, HUB_FAULTS) or self.gave_way is not None:
+                        break
+                    self.hubs_out(group, hubs, error)
+                    rows, feeding = Waking(wake), []
+                    wake.clear()
+                    if stop.is_set():               # set as this cleared it: seen at the next look
+                        wake.set()
+                self.pause(wake, self.poll)
                 now = self.clock()
                 self.look(now)
                 self.blow_card(now)                 # the master's Tornado Mode: the graphics card's own fans too
@@ -1325,15 +1604,29 @@ class Keeper:
                 self.see_map(hubs)
                 self.say_following(hubs, listener, following, now)
                 self.say_readings(hubs, now)
+                self.look_at_plug(hubs)
+                if apart and not hubs and self.knock(now):
+                    self.take_in(group, hubs)       # every hub can be had now: taken, each with a thread of its own
+                    feeding = self.feeding(hubs, listener, following, rows, end)
+                    for thread in feeding:
+                        thread.start()
         finally:
             stop.set()
-            for thread in threads:
+            rows.set()
+            for thread in threads + feeding:
                 thread.join()
         if self.gave_way is not None:
             self.log(f'the lights give way and show the still colour again: the picture could not be drawn ({self.gave_way})')
         for kept in hubs:
             if kept.error is not None:
                 raise kept.error
+
+    def feeding(self, hubs, listener, following, stop, end):
+        """A thread for each hub of `hubs` (feed), not started; `stop` ends them."""
+        for kept in hubs:
+            kept.lates, kept.error, kept.late_frames = [], None, 0
+        return [threading.Thread(target=self.feed, args=(kept, hubs, listener, following, stop, end),
+                                 name=f'keeper-{linkhub.short(kept.serial)}', daemon=True) for kept in hubs]
 
     def see_map(self, hubs):
         """This machine's looks for the themes (rig.py), made on its map as it stands:
@@ -1353,17 +1646,19 @@ class Keeper:
             except OSError:
                 stamp = None
             rows = [[(name, kind, lights) for name, lights, kind in getattr(kept, 'row', None) or ()] for kept in hubs]
+            plug = list(self.plug.rows) if self.plug is not None else []
             card = [cardlights.MAP_ROW] if self.card is not None else []
-            seen = (stamp, tuple(map(tuple, rows)), bool(card))
+            seen = (stamp, tuple(map(tuple, rows)), bool(card)) if not plug else (stamp, tuple(map(tuple, rows)), bool(card), tuple(plug))
             if seen != self.looks_from:
                 self.looks_from = seen
                 try:
                     held = machine.read(self.pairing)
                 except machine.Wrong:
                     held = {'case': None, 'devices': {}}
-                looks = rig.Machine(rig.lights_of([device for row in rows for device in row] + card, held))
+                looks = rig.Machine(rig.lights_of([device for row in rows for device in row] + plug + card, held))
                 for kept, row in zip(hubs, rows):
                     kept.row_of = rig.row_of(looks, [name for name, _, _ in row])
+                self.plug_row_of = rig.row_of(looks, [name for name, _, _ in plug]) if plug else None
                 self.card_row_of = rig.row_of(looks, [name for name, _, _ in card]) if card else None
                 self.looks, self.faults_said = looks, {}
             # a copy: the hubs' threads add a theme's first fault while this reads it
@@ -1379,7 +1674,7 @@ class Keeper:
                 self.log(f"this machine's looks could not be made, the plain picture instead: {error!r}")
             for kept in hubs:
                 kept.row_of = None
-            self.looks = self.card_row_of = None
+            self.looks = self.card_row_of = self.plug_row_of = None
 
     def feed(self, kept, hubs, listener, following, stop, end):
         """One hub while the master is followed, on a thread of its own: its fans first,
@@ -1477,6 +1772,33 @@ class Keeper:
                 kept.warp = None
                 self.log(f'{linkhub.short(kept.serial)}: Time Warp off as it stops following: '
                          + ('the hub took it' if out else 'THE HUB DID NOT TAKE IT; it is tried once more at the hand-back'))
+            stop.set()
+
+    def plug_feed(self, listener, following, stop):
+        """The fans on the board's plug while settings stand, on a thread of their own: about
+        thirty times a second the row's colours for the show time, by the call a hub's row
+        is lit from (a test picture in its place while one stands), left on the Chain for
+        the chip's worker when they changed. A picture that cannot be drawn gives way to
+        the still colour, as a hub's does: it ends following. Whatever else goes wrong is
+        the chip worker's, and nothing here waits for the chip."""
+        from ..link import follow
+        sent = None
+        try:
+            while not stop.is_set():
+                now = self.clock()
+                colours = self.plug_test(self.order)
+                if colours is None:
+                    try:
+                        colours = following.frame(listener.clock.now(now), self.plug.lights, self.plug_row_of or follow.plain)
+                    except Exception as error:      # the picture's fault: the lights give way
+                        self.gave_way = repr(error)
+                        break
+                if colours is not None and colours != sent:
+                    self.plug.put(colours)
+                    sent = colours
+                    self.plug_changes += 1
+                self.rest(stop, PLUG_EVERY)
+        finally:
             stop.set()
 
     # The graphics card and the cooler's screen, which are on no hub (cardlights.py, coolerscreen.py).
@@ -1732,6 +2054,9 @@ class Keeper:
             parts.append(f'{linkhub.short(kept.serial)} {len(lates) / lasted:.1f} frames a second'
                          + (f', a frame {1000 * statistics.median(lates):.1f} ms late as usual and {1000 * max(lates):.1f} at the most'
                             if lates else ''))
+        if self.plug is not None:                   # the plug's fans: the frames they were given
+            plug, self.plug_changes = self.plug_changes, 0
+            parts.append(f"the plug's fans {plug / lasted:.1f} frames a second")
         held = memory()
         with self.lock:
             read, self.read = self.read, dict.fromkeys(self.read, 0)

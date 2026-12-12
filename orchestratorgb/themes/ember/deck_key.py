@@ -1,26 +1,13 @@
-"""The ember key: live coals in their flame.
+"""The Ember key. A fire in a clearing at dusk.
 
-Two chunks of char lean together with a red-hot chip between their feet; the
-fire's heart glows in the gap and a flame stands up out of it. The coals are
-faceted and nearly black: the faces turned up to the flame catch its light,
-the edges facing it carry a thin bright rim, the sides facing the heart glow
-through from red to orange, and fine cracks run gold. The flame is three
-tongues in three clean layers (red, orange, a tinted gold core that pales
-into the heart), each layer shaded by how deep in the flame it is.
-
-Motion (6 s loop, every part in whole cycles):
-  the tongues sway on waves that travel up them, bulges climb their edges and
-      the two side tongues lick up and down against each other;
-  the coals breathe: heat drifts over them, each one on its own slow clock;
-  once a loop the bellows: a deep breath (in fast, out slow) lifts the flame,
-      brightens the heart and the coals, and throws three sparks that dart
-      up, slow and hang, cooling from gold to red. Now and then a lone spark.
-POSTER_S is the top of that breath, before its sparks: the tallest flame and
-the brightest heart, so the sleeping still keeps its shape.
+The distant ridges and pines are still. Three flames curl up between two
+glowing coals. A gust lifts the fire and stirs up sparks once a loop.
+The flames move in whole cycles over six seconds. The sleeping key shows
+the fire near the top of its rise.
 
 Everything hot is drawn as heat (0-255) and coloured through one ramp, the
 theme's palette continued to its tinted white-hot, so nothing goes pure white.
-Drawn with PIL at 2x; the coals' unchanging parts are made once.
+Drawn with PIL at 2x. The coals and the clearing are built once.
 """
 import math
 
@@ -51,20 +38,26 @@ CRACKS = (                             # as (x, y, width) runs
     ((90, 120, 2.2), (100, 126, 1.9), (109, 124, 1.5), (118, 130, 1.1), (126, 135, 0.6)),
     ((109, 124, 1.3), (107, 133, 1.1), (110, 141, 0.6)),
     ((74, 122, 1.9), (64, 127, 1.6), (58, 137, 1.1), (50, 141, 0.6)),
+    ((58, 137, 1.0), (55, 130, 1.5), (48, 127, 0.5)),
+    ((109, 124, 1.6), (114, 116, 1.5), (112, 110, 0.7)),
     ((51, 107, 0.7), (56, 114, 1.2), (54, 120, 0.8)),
 )
 HEART = (81, 122)                      # the fire's heart, in the gap between the coals
 LIGHT = (81, 80)                       # where the flame's light falls on the coals from
 
-# the flame's tongues: (x, base y, half width, height, lean, bend, phase, sway,
-# how far it licks up and down); angles in radians from upright
-TONGUES = ((81, 130, 28, 110, -0.03, 0.26, 0.0, 0.22, 0.0),
-           (59, 124, 17, 66, -0.15, 0.14, 4.0, 0.26, 0.08),
-           (105, 124, 16, 50, 0.17, -0.14, 2.1, 0.26, 0.10))
+# Flame shapes in key pixels. Lean and bend are fractions of height.
+# x, base y, half width, height, lean, bend, phase in radians, sway, vertical motion
+TONGUES = ((81, 132, 25, 107, 0.04, 0.0, 0.0, 12, 0.0),
+           (62, 122, 14, 67, -0.13, -0.33, 4.0, 9, 0.08),
+           (99, 122, 14, 58, 0.22, 0.24, 2.1, 10, 0.12))
 BREATH_AT = 4.1                        # s: the top of the bellows' breath
 # sparks: (birth s, x, y, drift px/s, launch px/s, life s); the last three fly on the breath
-SPARKS = ((0.30, 68, 84, -7, 44, 1.5), (1.55, 96, 80, 9, 38, 1.4), (2.40, 80, 62, 4, 46, 1.4),
-          (4.30, 86, 76, 5, 60, 1.7), (4.48, 72, 82, -13, 54, 1.5), (4.70, 95, 78, 15, 50, 1.6))
+SPARKS = ((0.14, 45, 95, -10, 103, 1.4), (0.68, 110, 86, 14, 94, 1.7),
+          (1.40, 66, 63, -13, 72, 1.35), (2.11, 121, 94, 9, 108, 1.5),
+          (2.75, 46, 88, -9, 96, 1.5), (3.26, 103, 65, 10, 74, 1.6),
+          (5.48, 61, 74, -13, 94, 1.6),
+          (4.18, 94, 71, 11, 92, 1.7), (4.37, 52, 93, -15, 109, 1.5),
+          (4.64, 104, 79, 17, 82, 1.5))
 
 _PARTS = None                          # everything that never changes, made on the first frame
 
@@ -130,6 +123,34 @@ def _spot(cx, cy, rx, ry):
     return Image.frombytes("L", (n, n), patch).resize((S, S), Image.BICUBIC)
 
 
+def _clearing():
+    """Distant layers catch the last light. The nearest pines frame the fire."""
+    sky = _fade(0, 96, (7, 6, 20), (94, 32, 58))
+    sky = ImageChops.add(sky, _tint((68, 17, 2), _spot(80, 80, 69, 29)))
+    pen = ImageDraw.Draw(sky)
+
+    def ridge(points, colour):
+        pen.polygon([(x * SS, y * SS) for x, y in points + [(160, 160), (0, 160)]], fill=colour)
+
+    def pine(x, y, height, colour):
+        for f in (0, 0.18, 0.37, 0.56):
+            w = height * (0.088 + 0.18 * f)
+            top, bottom = y + height * f, y + height * (f + 0.34 + 0.2 * f)
+            pen.polygon([(x * SS, top * SS), ((x - w) * SS, bottom * SS),
+                         (x * SS, (bottom - 0.045 * height) * SS), ((x + w) * SS, bottom * SS)], fill=colour)
+
+    ridge([(0, 69), (34, 51), (66, 78), (100, 71), (120, 49), (132, 58), (160, 42)], (63, 26, 50))
+    ridge([(0, 58), (31, 71), (75, 90), (111, 82), (160, 57)], (39, 18, 39))
+    for x, y, h in ((1, 33, 68), (17, 52, 46), (29, 61, 42), (43, 79, 28),
+                    (123, 68, 35), (135, 60, 49), (150, 38, 66), (160, 53, 45)):
+        pine(x, y, h, (18, 11, 27))
+    ridge([(0, 78), (33, 91), (83, 101), (117, 94), (160, 82)], (18, 11, 27))
+    for x, y, h in ((13, 33, 86), (30, 70, 48), (128, 72, 49), (146, 45, 79)):
+        pine(x, y, h, (6, 5, 14))
+    ridge([(0, 96), (35, 107), (98, 119), (160, 96)], (6, 5, 14))
+    return sky.filter(ImageFilter.GaussianBlur(0.83 * SS))
+
+
 def _build():
     parts = {}
     coal = Image.new("RGB", (S, S))                # the coals as they are with no light on them…
@@ -169,7 +190,7 @@ def _build():
                 f = i / 24
                 x, y, r = (x0 + (x1 - x0) * f) * SS, (y0 + (y1 - y0) * f) * SS, (w0 + (w1 - w0) * f) * SS / 2
                 d.ellipse((x - r, y - r, x + r, y + r), fill=255)
-    lines = _scale(lines.filter(ImageFilter.GaussianBlur(0.7 * SS)), 0.80)
+    lines = _scale(lines.filter(ImageFilter.GaussianBlur(0.9 * SS)), 0.74)
     side = _scale(ImageChops.multiply(_spot(*HEART, 24, 27), ImageChops.invert(faces)), 0.85)
     front = Image.new("L", (S, S))
     d = ImageDraw.Draw(front)
@@ -181,11 +202,11 @@ def _build():
     parts['outlines'] = [[(x * SS, y * SS) for x, y in outline] for outline, _, _ in COALS]
 
     parts['heart'] = _spot(*HEART, 16, 27)
-    parts['night'] = _fade(0, 160, (6, 2, 2), (15, 4, 2))
+    parts['night'] = _clearing()
     floor = Image.new("L", (S, S))
     ImageDraw.Draw(floor).ellipse((24 * SS, 133 * SS, 136 * SS, 154 * SS), fill=255)
     parts['floor'] = _tint((120, 26, 0), floor.filter(ImageFilter.GaussianBlur(7 * SS)))
-    parts['cool'] = _fade(14, 74, 190, 255, "L")   # the flame cools toward its tips
+    parts['cool'] = _fade(14, 74, 220, 255, "L")   # the flame cools toward its tips
     n = 40                                         # the grid the drifting heat is worked out on
     parts['grid'] = [((i + 0.5) * KEY / n, (j + 0.5) * KEY / n) for j in range(n) for i in range(n)]
     parts['near'] = [math.exp(-(((x - HEART[0]) / 42) ** 2 + ((y - HEART[1]) / 30) ** 2)) for x, y in parts['grid']]
@@ -219,21 +240,17 @@ def _tongue(x0, y0, length, width, lean, bend, t, phase, sway):
     """A flame tongue's outline: a centreline that bends as waves travel up it,
     a belly low down and a long point, bulges climbing its two edges."""
     p = TWO_PI * t / LOOP_S
-    n = 30
     left, right = [], []
-    x, y, step = x0, y0, length / n
-    for j in range(n + 1):
-        s = j / n
-        angle = (lean + bend * s * s + sway * s ** 1.3 * math.sin(3 * p - 4.4 * s + phase)
-                 + 0.45 * sway * s * s * math.sin(5 * p - 7.5 * s + 2.3 * phase))
-        w = width * (1 - s) ** 1.3 * (0.55 + 2.2 * s) / 0.765
-        bulge = 0.07 * math.sin(math.pi * s) ** 0.5
-        wl = w * (1 + bulge * math.sin(4 * p - 9.0 * s + phase))
-        wr = w * (1 + bulge * math.sin(4 * p - 9.0 * s + phase + 2.2))
-        left.append(((x - wl * math.cos(angle)) * SS, (y - wl * math.sin(angle)) * SS))
-        right.append(((x + wr * math.cos(angle)) * SS, (y + wr * math.sin(angle)) * SS))
-        x += math.sin(angle) * step
-        y -= math.cos(angle) * step
+    for j in range(45):
+        s = j / 44
+        wave = 3 * p - 7.6 * s + phase
+        curl = sway * (math.sin(wave) + 0.32 * math.sin(5 * p - 13 * s + phase))
+        x = x0 + length * (lean * s + bend * s * (1 - s)) + s ** 1.35 * curl
+        y = y0 - length * s
+        w = width * (1 - s) ** 1.20 * (0.62 + 2.65 * s)
+        billow = 0.21 * math.sin(math.pi * s)
+        left.append(((x - w * (1 + billow * math.sin(wave - 2.5 * s))) * SS, y * SS))
+        right.append(((x + w * (1 + billow * math.sin(wave - 3 * s + 2.1))) * SS, y * SS))
     return left + right[::-1]
 
 
@@ -243,19 +260,21 @@ def _flame(parts, t, breath):
     out, mid, core = (Image.new("L", (S, S)) for _ in range(3))
     do, dm, dc = ImageDraw.Draw(out), ImageDraw.Draw(mid), ImageDraw.Draw(core)
     for i, (x, base, w, h, lean, bend, ph, sway, lick) in enumerate(TONGUES):
-        h *= (1 + 0.05 * math.sin(5 * p + ph) + 0.03 * math.sin(7 * p + 2 * ph) + lick * math.sin(2 * p + ph)
+        h *= (1 + 0.048 * math.sin(5 * p + ph) + 0.024 * math.sin(7 * p + 2 * ph) + lick * math.sin(2 * p + ph)
               + 0.16 * (breath - 0.4))
         do.polygon(_tongue(x, base, h, w, lean, bend, t, ph, sway), fill=255)
-        dm.polygon(_tongue(x, base - 4, h * 0.70, w * 0.66, lean, bend, t, ph + 0.5, sway * 0.85), fill=255)
-        if i == 0:
-            dc.polygon(_tongue(x, base - 4, h * 0.50, w * 0.44, lean, bend, t, ph + 0.9, sway * 0.7), fill=255)
+        dm.polygon(_tongue(x, base - 4, h * 0.72, w * 0.64, lean, bend, t, ph + 1.6, sway * 0.84), fill=255)
+        if i:
+            dc.polygon(_tongue(x, base, h * 0.43, w * 0.28, lean, bend, t, ph, sway), fill=165)
+        else:
+            dc.polygon(_tongue(x, base - 4, h * 0.51, w * 0.39, lean, bend, t, ph + 2.9, sway * 0.65), fill=255)
     deep = out.filter(ImageFilter.GaussianBlur(6 * SS)).point(lambda v: max(0, min(255, (v - 120) * 2)))
     inner = mid.filter(ImageFilter.GaussianBlur(4 * SS)).point(lambda v: max(0, min(255, (v - 120) * 2)))
     out = out.filter(ImageFilter.GaussianBlur(0.6 * SS))
     mid = mid.filter(ImageFilter.GaussianBlur(0.9 * SS))
     core = core.filter(ImageFilter.GaussianBlur(1.5 * SS))
-    heat = ImageChops.add(_scale(deep, 0.13), _scale(mid, 0.15), 1, 134)
-    heat = ImageChops.add(heat, ImageChops.add(_scale(inner, 0.04), _scale(core, 0.16)))
+    heat = ImageChops.add(_scale(deep, 0.17), _scale(mid, 0.20), 1, 122)
+    heat = ImageChops.add(heat, ImageChops.add(_scale(inner, 0.055), _scale(core, 0.22)))
     return ImageChops.multiply(heat, parts['cool']), out
 
 
@@ -265,14 +284,14 @@ def render(t):
     t %= LOOP_S
     p = TWO_PI * t / LOOP_S
     breath = _breath(t)
-    img = ImageChops.add(parts['night'], _scale(parts['floor'], 0.6 + 0.5 * breath))
+    img = ImageChops.add(parts['night'], _scale(parts['floor'], 0.9 + 0.7 * breath))
 
     # the fire behind the coals: the flame, and the heart showing between them
     heat, outline = _flame(parts, t, breath)
     fire = Image.new("RGB", (S, S))
     fire.paste(_glow(heat), (0, 0), outline)
     fire = ImageChops.lighter(fire, _glow(_scale(parts['heart'], 0.80 + 0.20 * breath)))
-    img = ImageChops.add(img, fire)
+    img = ImageChops.lighter(img, fire)
 
     # the coals: their rims flicker with the flame, and each glows through on its own clock
     flicker = 0.80 + 0.10 * math.sin(5 * p) + 0.30 * (breath - 0.4)
@@ -290,7 +309,7 @@ def render(t):
     small = ImageChops.add(ember, fire).resize((S // 4, S // 4), Image.BILINEAR)
     tight = small.filter(ImageFilter.GaussianBlur(5)).resize((S, S), Image.BILINEAR)
     wide = small.resize((S // 8, S // 8), Image.BILINEAR).filter(ImageFilter.GaussianBlur(6)).resize((S, S), Image.BILINEAR)
-    bloom = ImageChops.add(_scale(tight, 0.36), _scale(wide, 0.34))
+    bloom = ImageChops.add(_scale(tight, 0.22), _scale(wide, 0.24))
     img = ImageChops.screen(img, ImageChops.multiply(bloom, parts['haze']))
 
     # sparks: each darts up, slows and hangs, cooling from gold to red
@@ -305,7 +324,7 @@ def render(t):
         def at(age):
             return (x0 + drift * age + 2.5 * math.sin(5.0 * age + born),
                     y0 - launch * 0.55 * (1 - math.exp(-age / 0.55)) - 7 * age)
-        (x, y), (xb, yb) = at(age), at(max(0.0, age - 0.05))
+        (x, y), (xb, yb) = at(age), at(max(0.0, age - 0.10))
         level = min(1.0, q / 0.08) * (1 - q) ** 0.7
         warmth = max(0, min(255, int(262 - 175 * q)))
         color = tuple(int(table[warmth] * level) for table in RAMP)
@@ -313,5 +332,5 @@ def render(t):
         d.line((xb * SS, yb * SS, x * SS, y * SS), fill=color, width=max(1, round(2 * r)))
         d.ellipse((x * SS - r, y * SS - r, x * SS + r, y * SS + r), fill=color)
     img = ImageChops.add(img, sparks.filter(ImageFilter.GaussianBlur(1.8 * SS)))
-    img = ImageChops.add(img, sparks.filter(ImageFilter.GaussianBlur(0.35 * SS)))
-    return img.resize((KEY, KEY), Image.LANCZOS)
+    img = ImageChops.add(img, sparks.filter(ImageFilter.GaussianBlur(0.45 * SS)))
+    return img.filter(ImageFilter.GaussianBlur(0.93 * SS)).resize((KEY, KEY), Image.LANCZOS)

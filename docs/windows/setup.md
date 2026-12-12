@@ -324,9 +324,9 @@ The case is said first (`python -m orchestratorgb.map.machine case <its kind>`;
 
 **The list** comes from `tools\windows\devices.py --markdown`. It touches no
 hub: it reads what the keeper wrote down when it last took the hubs
-(`found.json` in the same folder) and the map. A device's name is four
-letters of its hub's serial and its channel. The hubs do not say a fan's
-size.
+(`found.json` in the same folder) and the map. A device on a hub is named
+by four letters of its hub's serial and its channel. The hubs do not say a
+fan's size.
 
 - **A cooler comes out as `titan`**: the hub's number for a TITAN 360 is 17
   (model 2, "iCUE LINK TITAN 360"), and the hub counts its 20 lights with

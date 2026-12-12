@@ -763,7 +763,7 @@ class PageTests(unittest.TestCase):
         # They are for a fan only. The row is hidden for anything else, and its own `display: flex` must not
         # show it anyway: what is hidden must stay hidden, and nothing is sent for a device that is no fan.
         self.assertIn("$('air-row').hidden = !fan;", self.code)
-        self.assertIn("const FANS = new Set(['qx', 'lx', 'rx']);", self.code)
+        self.assertIn("const FANS = new Set(['qx', 'lx', 'rx', 'fan120', 'fan140', 'fan200']);", self.code)    # a plain fan is a fan too
         self.assertIn("if (!d || !placeOf(d) || !FANS.has(d.kind)) return;", self.code)
         self.assertIn('[hidden] { display: none !important; }', self.page)
         for word in ('blows', 'airflow'):
@@ -804,8 +804,9 @@ class PageTests(unittest.TestCase):
         self.assertIn('<div class="row" id="size-row" hidden>', self.page)
         self.assertLess(self.page.index('id="air-row"'), self.page.index('id="size-row"'))
         self.assertLess(self.page.index('id="size-row"'), self.page.index('id="match"'))
-        self.assertIn("$('size-row').hidden = !fan;", self.code)
-        self.assertIn("if (!d || !placeOf(d) || !FANS.has(d.kind) || d.size === size) return;", self.code)
+        self.assertIn("const SIZED = new Set(['qx', 'lx', 'rx']);", self.code)       # a plain fan's size is its kind's, said in the config
+        self.assertIn("$('size-row').hidden = !sized;", self.code)
+        self.assertIn("if (!d || !placeOf(d) || !SIZED.has(d.kind) || d.size === size) return;", self.code)
         self.assertIn("order({order: 'size', device: d.name, size});", self.code)
         # Nothing is worked out for it: the page names no size of its own and shows what the viewer tells back.
         self.assertEqual(re.findall(r'\b1[24]0\b', self.code), [])

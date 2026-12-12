@@ -1,10 +1,11 @@
 # Hardware adapter boundaries
 
-The application's supported lighting outputs are 12 iCUE LINK fans, the GALLEON
-keyboard and Stream Deck, the NIGHTSWORD RGB mouse, the MM700 RGB mousepad, the
-ST100 RGB headset stand, the case ARGB strip, the motherboard's own three light
-sections and two ENE RAM sticks. Kernel telemetry also covers the CPU, GPUs, RAM,
-storage and other hwmon devices.
+The application's supported lighting outputs are the fans and coolers on the PC's
+own iCUE LINK hubs (twelve fans on one hub as the kept themes' stage), fans chained
+on the second plug of the board's light chip, the GALLEON keyboard and Stream Deck,
+the NIGHTSWORD RGB mouse, the MM700 RGB mousepad, the ST100 RGB headset stand, the
+case ARGB strip, the motherboard's own three light sections and two ENE RAM sticks.
+Kernel telemetry also covers the CPU, GPUs, RAM, storage and other hwmon devices.
 
 ## Ownership and timing
 
@@ -439,7 +440,8 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
 - Case strip: IT8297 D_LED1 only, header 7 / data pipe 0x58, GRB. It needs the known
   wake handshake and paced feature packets. The app clocks 64 positions and retains the
   register effect. Its worker also sends for the board's own lights, which sit on the
-  same chip ("The board's light chip" below). What the positions are, from the eye
+  same chip ("The board's light chip" below), and for fans on the chip's second plug
+  ("The chip's second plug" below). What the positions are, from the eye
   and photos of four test frames on one case (`FRONT_LINE` in `case-model.js` holds
   the numbers):
   - The front of the case shows one light line, a single diffusing bar. Facing the
@@ -542,6 +544,33 @@ cooling, never keys"). What is known, for whoever sets it up on their own PC:
     chip's own colour cycle. Whether the cycle then runs or stands on its first
     colour has not been looked at (after one hand-back from a test script, while an
     apply-everything was still being sent, the top left stood solid red).
+- The chip's second plug: D_LED2, for fans chained there (the part `it8297-fans`,
+  `orchestratorgb/devices/plug_fans.py`). What the app sends it is the chip's published
+  command layout (`it8297.py`), in the strip's form: each light's colour on data pipe
+  0x59, 19 lights a packet from the light its offset names, with no apply after; the
+  plug's own engine stopped by bit 0x02 of the engine mask (beside the strip's 0x01
+  where the PC has the strip too); and how many lights the chip clocks there, by a
+  class set in the one command that sets every plug's (`set_led_counts`: the smallest
+  of 32, 64 and 256 that holds the chain; beside the app's strip the first plug kept at
+  the strip's 64, and without it every plug that is not the app's at the largest, 1024,
+  so that nothing the chip runs there itself is cut). The plug is claimed three times as the chip is opened and again once a minute,
+  and at the stop every engine of the chip is on again (mask 0x00). One worker sends
+  everything the chip is sent (`case_strip.run`): the plug's packets go one a pass,
+  only in a pass where neither the strip nor the board sent one, so a chain of 64
+  lights (four packets) takes about eight frames a second where nothing else is on the
+  chip, fewer beside a strip; a frame that has not changed goes again every second,
+  since the chip drops a packet now and then and cannot be read back.
+
+  No chain on this plug has been lit: all of the above is tried on made-up chips
+  alone. Not known:
+  - whether the pipe, the bit and the class reach a chain on the plug at all;
+  - its colour order. The app sends the strip's, GRB (`STRIP_BO`), the order such
+    lights usually take; the byte order the chip keeps for its second line is plain
+    RGB (its info report, above). A chain that takes RGB shows red and green
+    swapped, and the split picture's green tail comes out red;
+  - on the X570 AORUS XTREME, data on 0x59 reached the top-left cover's lights as
+    short flashes (above): whether that cover flashes while a chain on the plug is
+    lit has not been looked at.
 - RAM: PIIX4 SMBus port 0, ENE controllers at the two addresses the PC's config
   names (0x73/0x74 are the only ones tried). The app opens
   that bus and writes to it only where the PC's own config says its sticks are the

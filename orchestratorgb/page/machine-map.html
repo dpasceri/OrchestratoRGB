@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Map the other PC's lights</title>
-<meta name="description" content="The mapper: put each of a PC's fans and lit devices into the place it sits in, and turn its lights until its white light is at the bottom, as on the drawn one. It maps a master's slave PC, and the fan hubs of the PC it runs on where the lighting app drives them. It works only in a browser on that PC itself.">
+<meta name="description" content="The mapper: put each of a PC's fans and lit devices into the place it sits in, and turn its lights until its white light is at the bottom, as on the drawn one. It maps a master's slave PC, and the lit devices of the PC it runs on, however each is plugged in, where the lighting app lights them. It works only in a browser on that PC itself.">
 <link rel="icon" href="data:,">
 <script type="importmap">{"imports":{"three":"./assets/three/three.module.min.js"}}</script>
 <style>
@@ -64,7 +64,7 @@ h2 { font-size: 14px; font-weight: 500; margin: 18px 0 8px; color: #dedede; }
 </header>
 <p class="steps">1. Click a fan in the list: it lights up on <span id="steps-pc">the other PC</span>, the rest go dark. &nbsp;2. Click the ring where you see it, and say Intake or Exhaust (and 140 mm or 200 mm for a 140 or a 200). &nbsp;3. Press Turn until its white light is at the bottom, with the short green tail on the glass side, as on the drawn one.</p>
 <div class="toolbar">
-  <span id="machines" class="group" hidden title="Which PC is mapped: this one's own fan hubs, or the other PC"></span>
+  <span id="machines" class="group" hidden title="Which PC is mapped: this one, or the other PC"></span>
   <span>Look from</span>
   <button type="button" data-view="corner" aria-pressed="true">Corner</button>
   <button type="button" data-view="front">Front</button>

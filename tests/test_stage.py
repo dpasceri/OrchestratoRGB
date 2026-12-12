@@ -258,6 +258,25 @@ class PlayTests(unittest.TestCase):
         self.assertEqual(set(self.door.frames), {bytes(keeper.SOFT_WHITE) * 328})
         self.assertEqual((self.door.mode, other.mode), ('hardware', 'hardware'))
 
+    @staticmethod
+    def holding(doors, serial):
+        """A way to the hubs on which another program holds the hub `serial`, as the Linux door refuses one."""
+        def door(asked, write=True):
+            if asked == serial:
+                raise linkhub.Held(f"hub {linkhub.short(serial)} is another program's on this PC, and nothing of it was opened: "
+                                   'a made-up program holds it')
+            return doors[asked]
+        return door
+
+    def test_a_hub_another_program_holds_beside_the_twelve_fans_keeps_both_untouched_and_the_stage_is_told(self):
+        other = made_up_plain_b()
+        self.doors = {SERIAL: self.door, 'B400MADEUPSERIALOFHUBB00000000D6': other}
+        self.keeper(open_door=self.holding(self.doors, 'B400MADEUPSERIALOFHUBB00000000D6')).run(seconds=3)
+        self.assertEqual((self.door.log, other.log, self.stage.left), ([], [], []))    # if one answers another program, none is touched
+        self.assertTrue(self.door.closed)
+        self.assertIn("hub B400...00D6 is another program's on this PC", self.stage.reason)
+        self.assertIn("left alone: hub B400...00D6 is another program's on this PC", self.log())
+
     def test_a_hub_that_stops_answering_is_handed_back_taken_again_and_played_on(self):
         self.keeper(then=[(3.0, lambda: self.door.deaf.__setitem__('colours', 1))]).run(seconds=12)
         self.assertIn('the hubs were handed back', self.log())

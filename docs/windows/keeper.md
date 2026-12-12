@@ -62,9 +62,21 @@ from the card's own heat would.
 - If that cannot be sent, or a hub stops answering: every hub is handed
   back and runs itself (seen on one PC: the pump at about 2,030 rpm, the
   fans of the hub without the cooler at 1,800 to 2,140), and the keeper
-  tries again every five seconds.
-- It listens to every hub before it takes any. If one of them is answering
-  another program, it touches none and tries again later.
+  tries again five seconds later.
+- It listens to every hub before it takes any. If one of them is
+  answering another program, it touches none, and the log says "left
+  alone" and why.
+- It needs no hub, and what it lights on no hub never waits for one: the
+  graphics card's lights, the board's own light and the cooler's screen,
+  which it lights while it follows the master. Where it has any of those
+  (on Windows it does), it goes on whatever the hubs do (none plugged in,
+  another program answering one, a hub that fails): the hubs are left out
+  together, the log says why once, and every five seconds they are asked
+  for again and taken as it runs once every one can be had. Only where it
+  has nothing at all to light (on Linux the keeper run by itself is handed
+  none of those three) does it stop there, say why ("no hub is plugged
+  in", "left alone" with the held hub's words, or the hub's fault), and
+  try again every five seconds.
 - It hands back whenever it stops. Killed outright, or at shutdown, it
   cannot; the hub then takes itself back half a minute later
   ([hub.md](hub.md), "The real hubs, with iCUE quit").
@@ -711,9 +723,13 @@ The way to the card fails safe in these ways, each held by a test:
 - **The five seconds between two tries are counted from when a try ended**
   (`keeper.blow_card`), so one that lasts long still leaves the keeper's
   own thread time between them.
-- **Tornado Mode ending while no hub can be kept** (a hub unplugged, the
-  keeper trying again every five seconds): the card is looked at in that
-  wait too, so it does not go on blowing until a hub answers.
+- **Tornado Mode ending while no hub can be kept** (a hub unplugged, or
+  another program holding one): where the keeper waits five seconds
+  before it tries the hubs again, the card is looked at in that wait too,
+  so it does not go on blowing until a hub answers. A keeper that goes on
+  without a hub, with the card's lights, the board's light or the cooler's
+  screen to light, looks at the card as it does with one (read in the
+  code; no test of its own).
 - **A keeper told to leave by Ctrl-C in the middle of telling the card to
   blow**: the card counts as one that may blow from before it is told, so
   it is given back.

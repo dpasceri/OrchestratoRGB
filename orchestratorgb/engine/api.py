@@ -38,7 +38,7 @@ class AppAPI:
         """presses: where a press on the case viewer's drawn deck goes, on its way
         to the deck's input thread (deck_press.Presses), or None. slaves: this
         master's paired slaves, for the mapper (leading.Slaves), or None. own: this
-        PC's own hubs where the app drives them itself (ownshow.Shown), or None."""
+        PC's own mapped devices where the app lights them itself (ownshow.Shown), or None."""
         self.state, self.telemetry, self.hardware = state, telemetry, hardware
         self.presses, self.slaves, self.own = presses, slaves, own
         self.started = time.monotonic()
@@ -104,9 +104,9 @@ class AppAPI:
             # line is up, and this PC's own copy of its map (a slave tells nothing). Never an address or a key.
             if path == '/v1/machines':
                 return 200, {'machines': self.slaves.report() if self.slaves is not None else []}
-            # This PC's own hubs where the app drives them itself (the part `icue-link-hub`): where its map puts what
-            # is on them and what their lights stand on, in the shapes a slave is told of in; null on a PC
-            # that has none. Never a serial.
+            # This PC's own mapped devices where the app lights them itself (a part of parts.MAPPED: on its hubs, on a
+            # plug of the board's light chip): where its map puts each and what their lights stand on, in the shapes a
+            # slave is told of in; null on a PC that has none. Never a serial.
             if path == '/v1/own':
                 return 200, {'own': self.own.report() if self.own is not None else None}
         elif method == 'PUT':
@@ -161,8 +161,8 @@ class AppAPI:
         unavailable (503: no such slave, no line to it, or it needs an update)}.
         An order for this PC itself (`machine` map_order.THIS_PC) is handed to no line:
         it is done on this PC's own map (ownshow.Shown.order; unavailable while the app
-        holds no hub of its own). On a PC whose app drives no hubs of its own it is no
-        order: refused."""
+        lights none of its own mapped devices). On a PC that has none it is no order:
+        refused."""
         try:
             order = map_order.check(body)
         except ValueError:
@@ -328,8 +328,8 @@ class Handler(BaseHTTPRequestHandler):
         On a PC that may lead slaves, also `event: beat` at the start and whenever it
         changes: what a slave makes of the beat as it stands (leading.Slaves.standing),
         or `null`, so the viewer can draw a slave's lights with the code the slave runs.
-        On a PC whose own hubs the app drives (the part `icue-link-hub`), also `event: own` at
-        the start and whenever it changes: what those hubs' lights stand on
+        On a PC whose own mapped devices the app lights (a part of parts.MAPPED), also `event: own`
+        at the start and whenever it changes: what their lights stand on
         (ownshow.Shown.standing), or `null`; a PC without them is never sent it.
         Read-only; for the viewer."""
         from .engine import light_frame

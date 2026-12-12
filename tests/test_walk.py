@@ -195,6 +195,83 @@ class DoorTests(OnAMadeUpPC):
                 self.linkhub.LinuxDoor._open(path, os.O_RDWR)
 
 
+class ChipTests(OnAMadeUpPC):
+    """A PC made with `plug`: no hub, and the board's light chip with three fans on its second plug.
+    The chip's file is pointed at the made-up chip in this very program, as a program of the walk
+    is; this test hands it the made-up chip's node by name, since /sys here is not the PC's."""
+
+    has = {'plug': True}
+
+    def setUp(self):
+        super().setUp()
+        _forget('devices.it8297')
+        self.addCleanup(_forget, 'devices.it8297')
+        self.it8297 = importlib.import_module('orchestratorgb.devices.it8297')
+
+    def test_it_has_the_chip_by_its_ids_and_no_hub(self):
+        usb = self.folder / 'pc' / 'sys' / 'bus' / 'usb' / 'devices'
+        self.assertEqual([((device / 'idVendor').read_text().strip(), (device / 'idProduct').read_text().strip()) for device in usb.iterdir()],
+                         [madeup.CHIP_IDS])
+        self.assertEqual((madeup.chip_node(self.folder).exists(), madeup.node_of(self.folder).exists()), (True, False))
+        pc = madeup.read(self.folder)
+        self.assertEqual((pc['hub'], [tuple(fan) for fan in pc['chain']]), ({}, list(madeup.CHAIN)))
+        self.assertEqual(sorted(pc['truth']), ['8297-1', '8297-2', '8297-3'])
+        with self.assertRaises(madeup.Wrong):
+            madeup.make(self.folder.with_name('both'), plug=True, cooler=True)
+
+    def test_the_chips_file_opens_the_made_up_chip_alone_and_what_it_is_sent_shows_on_the_plug(self):
+        node = '/dev/' + madeup.chip_node(self.folder).name
+        with self.assertRaises(PermissionError):                    # until the person has put the rule in place
+            self.it8297.IT8297(node)
+        madeup.person(self.folder, 'hardware-rule-installed')
+        for other in ('/dev/hidraw0', '/dev/hidraw8', '/dev/i2c-0'):
+            with self.assertRaises(FileNotFoundError):
+                self.it8297.IT8297(other)
+        self.assertIn("chip's own colour cycle", self.seen())
+        chip = self.it8297.IT8297(node)
+        self.addCleanup(chip.close)
+        chip.builtin_mask(self.it8297.PLUG_MASK)
+        chip.set_led_counts(d1=1, d2=1)
+        rows = [(madeup.plug_name(number), lights, next(key for key, mm in kinds.PLAIN.items() if mm == size))
+                for number, (lights, size) in enumerate(madeup.CHAIN, 1)]
+        order = {'picture': 'split', 'device': '8297-2', 'colour': (255, 255, 255), 'until': 0.0,
+                 'sits': (('8297-2', 210, machine.runs(kinds.CASES['plain']['front-2'].out, 'out')),)}
+        frame = machine.picture(order, rows, [name for name, _, _ in rows])
+        lights = len(frame) // 3
+        for first in range(0, lights, self.it8297.PACKET_LEDS):
+            chip.data_packet(self.it8297.PLUG_DATA, first, frame[3 * first:3 * min(lights, first + self.it8297.PACKET_LEDS)])
+        said = self.seen()
+        self.assertIn('the split picture. On 8297-2 one light is white', said)
+        self.assertIn('8297-2 really sits at front-2', said)
+        self.assertIn('That is how a right entry looks.', said)      # the entry the order says is the one the PC really has
+        log = (self.folder / 'chip.log').read_text(encoding='utf-8')
+        self.assertIn('the split picture on 8297-2', log)
+
+    def test_what_the_plug_shows_stands_still_once_nothing_is_sent_as_a_hubs_does(self):
+        """Moving colours while frames come; and once none has come for a while (the app stopped, or
+        lost the chip), the chip keeps the last frame and the plug's words say so, by the clock."""
+        madeup.person(self.folder, 'hardware-rule-installed')
+        clock = [1000.0]
+        chip = madeup.Chip(self.folder, clock=lambda: clock[0])
+        chip.feature(bytes((0xCC, madeup.CHIP_MASK, self.it8297.PLUG_MASK, 0, 0)))
+        lights = sum(lights for lights, _ in madeup.CHAIN)
+        for n in range(40):                                         # ten frames a second for four seconds, each its own colour
+            clock[0] = 1000.0 + n / 10
+            frame = bytes((n * 5 % 256, 40, 200 - n)) * lights
+            for first in range(0, lights, self.it8297.PACKET_LEDS):
+                count = min(lights, first + self.it8297.PACKET_LEDS) - first
+                rgb = frame[3 * first:3 * (first + count)]
+                grb = bytes(part for at in range(count) for part in (rgb[3 * at + 1], rgb[3 * at], rgb[3 * at + 2]))
+                chip.feature(bytes((0xCC, madeup.CHIP_PLUG_DATA)) + (3 * first).to_bytes(2, 'little') + bytes((3 * count,)) + grb)
+        seen = lambda now: '\n'.join(madeup.seen(self.folder, now=now, link=self.linkhub, kinds=kinds, machine=machine))
+        self.assertIn('moving colours (64 lights; frames in the last second: 10)', seen(1003.95))
+        self.assertNotIn('Nothing has been sent', seen(1003.95))
+        later = seen(1003.9 + madeup.STANDS + 10.0)
+        self.assertIn('Nothing has been sent to the plug for 12 s: the chip keeps the last frame it was sent, standing still.', later)
+        self.assertIn('a still picture of several colours (64 lights; frames in the last second: 0)', later)
+        self.assertNotIn('moving', later)
+
+
 class StandInTests(OnAMadeUpPC):
     def setUp(self):
         super().setUp()

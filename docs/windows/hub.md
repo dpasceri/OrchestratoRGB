@@ -153,7 +153,7 @@ Channels 13 and up are the hub's second port (`PortId` in the source).
 
 A row of devices moved to the hub's other port, or plugged in by its other
 end, may be given other channels: how the hub numbers a row after such a move
-has not been tried. A machine's map names a device by its hub and its
+has not been tried. A machine's map names a hub's device by its hub and its
 channel (`orchestratorgb/map/machine.py`: `AB12-3`), so the themes would then light the
 wrong fans. A row put back into the same port by the same end asks nothing
 of the hub, and nothing takes an entry out of the map by itself
@@ -847,9 +847,13 @@ has held to its end. In this order, each only when the one before held:
    was handed back" in the log. The app killed outright: the hub's own
    light after half a minute.
 8. The hub unplugged while it plays: the log says the hubs were handed
-   back and then, every five seconds, that no hub is plugged in; the API
-   goes on answering, with `live` false. Plugged in again: taken again
-   within ten seconds, the still colour for a second, then the theme.
+   back. Where the hub is all the keeper lights, it then says every five
+   seconds that no hub is plugged in, and the API goes on answering, with
+   `live` false; plugged in again, the hub is taken again within ten
+   seconds, the still colour for a second, then the theme. Where the
+   config names `it8297-fans` as well, the fans on the board's plug stay
+   lit throughout (`live` true), and the hub is asked for every five
+   seconds and taken as they go on, so within ten.
 
 Never beside a hub service: the Linux door asks who holds the hub once, as
 it opens, and a hub service started later is not noticed. Two programs on

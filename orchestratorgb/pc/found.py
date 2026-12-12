@@ -7,7 +7,7 @@ AGENTS.md, "Anyone's PC": the app reads what it can know for sure and the person
 rest. This only looks. No byte goes to any device and none is opened: USB
 ids, the board's name and the graphics cards' own files are read from /sys, the helper's
 door is looked at, and the app's own record of what its hub holds is read (found.json in
-this PC's folder, which the keeper writes each time it takes the hubs:
+this PC's folder, which the keeper writes each time it takes what it lights:
 keeper.Keeper.say_found). No program is asked anything. It changes nothing and writes
 nothing. It ends with the `parts` line for this PC's config.json (config.py), as JSON, and
 then the names that line leaves to the person. Each part is named by its product (parts.py).
@@ -22,8 +22,9 @@ What counts as found:
                                     as for `icue-link-hub` below), or a lighting interface this
                                     user may not open yet, with what lets them
     twelve-fans                     an iCUE LINK hub is plugged in (its USB ids, as for
-                                    `icue-link-hub` below), and the app's record lists one hub (the graphics
-                                    card's own row in that file is no hub) whose list is
+                                    `icue-link-hub` below), and the app's record lists one hub (the rows
+                                    on no hub in that file, a graphics card's and the board
+                                    plug's fans', are left out: on_no_hub) whose list is
                                     linkmap.py's twelve fans, channel by channel and kind by
                                     kind, with nothing else on it but a power supply. The line
                                     says it is as the app wrote it down when it last took the
@@ -41,6 +42,14 @@ What counts as found:
     it8297-strip                    never. The chip is looked for, but a strip on its header has
                                     no id of its own and nothing can see one: with the chip here
                                     it is the person's word, without it there is none
+    it8297-fans                     never, for the same reason: fans chained on the chip's second
+                                    plug have no id of their own. With the chip here it is the
+                                    person's word, with the config's `chain` that says which fans
+                                    are on that plug; without it there is none. Where the app's
+                                    record says it could not light them when it last wrote it
+                                    (the chip could not be reached), the line says why. The
+                                    chip's three lines also say where this user may not open
+                                    the chip's node yet (chip_node), with what lets them
     card-fans                       the door of the helper deploy/install-cardfans.sh installs
     trident-z-rgb-ddr4              never. The sticks are written over the board's memory bus at
                                     fixed addresses (ram.py), and nothing read here says what
@@ -107,7 +116,7 @@ import stat
 import sys
 
 from . import build, config
-from ..devices import cardfans, cardlights, galleon, known, mm700, nightsword, parts, st100
+from ..devices import cardfans, cardlights, galleon, known, mm700, nightsword, parts, plug_fans, st100
 from ..devices.deck import deck
 from ..map import kinds
 from ..map.linkmap import FANS, STRAND_ORDER
@@ -128,7 +137,11 @@ BOARDS = ('X570 AORUS XTREME',)
 FLOORS = '/sys/bus/pci/devices'         # where a graphics card that offers a fan floor shows it (deploy/install-cardfans.sh)
 USB = {'galleon-100-sd': (galleon.VID, galleon.PID), 'galleon-100-sd-deck': (deck.VID, deck.PID), 'st100-rgb': (st100.VID, st100.PID),
        'nightsword-rgb': (nightsword.VID, nightsword.PID), 'mm700-rgb': (mm700.VID, mm700.PID)}
-RECORD = 'found.json'                   # what the keeper writes each time it takes the hubs (keeper.Keeper.say_found)
+RECORD = 'found.json'                   # what the keeper writes each time it takes what it lights (keeper.Keeper.say_found)
+HIDRAW_ROOT, DEV_ROOT = Path('/sys/class/hidraw'), Path('/dev')     # where the chip's node is looked for, as it8297.IT8297.find_node looks
+# What stands in the app's way to the chip where this user may not open its node: the one admin line of SETUP.md's step 4.
+CHIP_RULE = ('. First, though: this user may not open the chip\'s node yet, and until they may the app lights nothing of it. The one '
+             'admin line `sudo bash deploy/install-hardware.sh "$USER"` lets them (SETUP.md, step 4)')
 # How a record comes to be, said where a hub is plugged in and there is none to read.
 HOW_WRITTEN = ('What is on a hub is written down when the app first takes it, which "icue-link-hub" in the list brings about: that is '
                "the person's word, asked at SETUP.md, step 4")
@@ -182,10 +195,17 @@ def record_file(folder=None):
     return config.config_file(folder).parent / RECORD
 
 
+def on_no_hub(entries):
+    """Whether a row of the app's record is on no hub: the graphics card's, or the fans on a
+    plug of the board's light chip (each written down with the rest: keeper.Keeper.say_found)."""
+    return any(entry.get('name') == cardlights.MAP_ROW[0] or str(entry.get('name', '')).startswith(f'{plug_fans.PLUG}-')
+               for entry in entries)
+
+
 def hub_record(path):
     """The app's record of what its hubs hold, as the keeper wrote it when it last took
     them: (when, hubs, why not). hubs: each hub's own list, [its entries, in the file's
-    order], the graphics card's own row left out (it is on no hub); None where there is no
+    order], the rows on no hub left out (on_no_hub); None where there is no
     record or it cannot be read, and `why not` then says which, in words. when: the
     record's own time, as it is written there. The file is read and nothing else is done:
     nothing is written, and the hub's short name in it is never handed on (no line of this
@@ -202,7 +222,7 @@ def hub_record(path):
         when, hubs = said.get('found at'), []
         for row in said['hubs']:
             entries = [entry for entry in row['devices'] if isinstance(entry, dict)]
-            if not any(entry.get('name') == cardlights.MAP_ROW[0] for entry in entries):
+            if not on_no_hub(entries):
                 hubs.append(entries)
     except (ValueError, KeyError, TypeError, AttributeError):
         return None, None, "the app's record of what is on it cannot be read (it is not as the app writes it)"
@@ -301,6 +321,42 @@ def _this_app(why):
         return False
     words = (linkhub.LinuxDoor._text(linkhub.LinuxDoor.PROC, holder[1], 'cmdline') or '').split('\0')
     return any(pair in (('-m', 'orchestratorgb'), ('-m', 'orchestratorgb.engine.app')) for pair in zip(words, words[1:]))
+
+
+def chip_node(system=None, root=HIDRAW_ROOT, dev=DEV_ROOT):
+    """Whether this user may open the board's light chip's node, found as it8297.IT8297.find_node
+    finds it (the hidraw whose device says the chip's ids), opening nothing: True or False;
+    None where no such node is found, or on a system the chip's file does not open it on."""
+    system = sys.platform if system is None else system
+    if not system.startswith('linux'):
+        return None
+    ids = f'{CHIP[0]}:0000{CHIP[1]}'.upper()
+    try:
+        nodes = sorted(Path(root).iterdir())
+    except OSError:
+        return None
+    for node in nodes:
+        try:
+            if ids in read_text(node / 'device' / 'uevent').upper():
+                path = Path(dev) / node.name
+                return os.access(path, os.R_OK | os.W_OK) if path.exists() else None
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def plug_trouble(path):
+    """Why the app could not light the fans on the board's plug when it last wrote its record
+    (the plug's row in found.json: `not lit`, keeper.Keeper.say_found), in words; None where
+    it could, or the record does not say. The file is read and nothing else is done."""
+    try:
+        said = json.loads(Path(path).read_text(encoding='utf-8'))
+        for row in said['hubs']:
+            if row.get('hub') == plug_fans.PLUG and isinstance(row.get('not lit'), str):
+                return _plain(row['not lit'], 120)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return None
 
 
 def link_hubs(system=None):
@@ -402,7 +458,7 @@ def own_hubs(link, twelve=False):
     if any(held is None for held in hubs):
         return YOUR_WORD, (f'{here}. Whether another program drives {it} (iCUE does, while it runs) cannot be told from here '
                            f'without listening to {it}, which this does not do: the app listens before it takes a hub, and '
-                           f'leaves every hub alone while one answers another program. ' + THE_YES.format(it=it, its=its))
+                           f'leaves a hub alone while it answers another program. ' + THE_YES.format(it=it, its=its))
     rule = '' if MAY_NOT_OPEN not in said else (
         f'. First, though: this user may not open {"their nodes" if many else "its node"} yet, and until they may the app can '
         f'take no hub. The one admin line `sudo bash deploy/install-hardware.sh "$USER"` lets them (SETUP.md says when)')
@@ -426,13 +482,13 @@ def _floors(root):
 
 
 def look(folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, door=cardfans.SOCKET, floors=FLOORS, link=link_hubs, pad=pad_node,
-         mouse=mouse_node, record=None):
+         mouse=mouse_node, record=None, chip_open=chip_node):
     """([(part, FOUND | NOT_FOUND | YOUR_WORD, why in a line)] for every part of the shelf, in
     its order, [what else is here, a line each: known_here]). `folder`: the folder the
     app's record is read from (None: this PC's own, record_file); `link`: link_hubs, or
     what stands in for it; `pad`: pad_node, and `mouse`: mouse_node, or what stands in for
     each; `record`: what gives hub_record's three in place of a reading of `folder` (main
-    reads the record once for both tables)."""
+    reads the record once for both tables); `chip_open`: chip_node, or what stands in for it."""
     usb = usb_devices(usb_root)
     link = Once(link)                       # the hubs are looked for once, for `twelve-fans` and for `icue-link-hub`
     when, entries, trouble = the_hub(link, record or (lambda: hub_record(record_file(folder))))
@@ -478,14 +534,26 @@ def look(folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, door=cardfans.SO
         board = None
     if not chip:
         why = f'no /sys on this system to read USB ids from ({ids})' if chip is None else f"the board's light chip is not here (nothing is {ids})"
-        said['it8297-strip'] = said['x570-aorus-xtreme'] = (NOT_FOUND, why)
+        said['it8297-strip'] = said['x570-aorus-xtreme'] = said['it8297-fans'] = (NOT_FOUND, why)
     else:
         said['it8297-strip'] = (YOUR_WORD, f"the board's light chip is here ({ids}), but a strip on its first D_LED header has no id "
                                            'of its own and nothing can see one. Whether one is plugged in there is the person\'s word '
                                            '(SETUP.md, step 2): with their yes, "it8297-strip" goes into the list')
+        trouble = plug_trouble(record_file(folder))
+        said['it8297-fans'] = (YOUR_WORD, f"the board's light chip is here ({ids}), but fans chained on its second D_LED plug have no "
+                                          'id of their own and nothing can see them. Whether fans are chained there, which ones and in '
+                                          'what order, is the person\'s word (SETUP.md, step 2): with it the config\'s "chain" says '
+                                          'them, nearest the plug first (orchestratorgb/pc/config.py says its form), and "it8297-fans" '
+                                          'goes into the list. Not with "twelve-fans"'
+                                          + (f'. The app could not light them when it last wrote down what it lights: {trouble}'
+                                             if trouble else ''))
         said['x570-aorus-xtreme'] = ((FOUND, f"the light chip, on a board whose three sections are known ({board})") if board in BOARDS
                                      else (NOT_FOUND, f"the light chip is here, but which of its slots are this board's own lights is "
                                                       f"known only for {', '.join(BOARDS)}" + (f', and this is {_plain(board)}' if board else '')))
+        if chip_open() is False:                    # the chip's node is there and this user may not open it yet
+            for part in ('it8297-strip', 'it8297-fans', 'x570-aorus-xtreme'):
+                if said[part][0] != NOT_FOUND:
+                    said[part] = (said[part][0], said[part][1] + CHIP_RULE)
 
     cards = _floors(floors)
     said['card-fans'] = ((FOUND, f"the helper's door is there ({door})") if _door(door)

@@ -23,7 +23,7 @@ const near = (a, b, what) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < 
 const madeUp = more => device({name: 'F00D-1', place: 'glass-2', at: [20, 300, 110], lit: [0, 0, 1], out: [0, 0, 1], rings: [[90, 1], [180, -1], [90, 1], [180, -1]], ...more});
 
 test('a fan of the map is one of the traced 120 mm fans, and nothing else is drawn', () => {
-  assert.deepEqual({...SECOND_FAN_KINDS}, {qx: 'QX', lx: 'LX', rx: 'RX'});
+  assert.deepEqual({...SECOND_FAN_KINDS}, {qx: 'QX', lx: 'LX', rx: 'RX', fan120: 'FAN', fan140: 'FAN', fan200: 'FAN'});
   assert.equal(SECOND_FAN_SIZE, 120);
   const plan = secondFanPlan(madeUp());
   assert.deepEqual([plan.id, plan.name, plan.kind, plan.size, plan.lights], ['second:F00D-1', 'F00D-1', 'QX', 120, 34]);
@@ -53,4 +53,26 @@ test('a fan stands at the size its owner said where its kind is drawn at that si
   assert.deepEqual(big.rings, madeUp().rings.map(([start, turn]) => ({start, turn})));
   fans.set({devices: [madeUp({size: 120})]});
   assert.equal(fans.views.get('F00D-1').size, 120);
+});
+
+test('a plain fan of the map (one on a plug of a board\'s light chip) stands as a plain fan of its size, its one ring lit as told', () => {
+  // As fan_map.py sends one: its kind is its size (kinds.PLAIN), and so is its `size`; one ring of as many lights as it has.
+  const plain = madeUp({name: '8297-2', kind: 'fan140', lights: 16, size: 140, rings: [[90, 1]]});
+  const plan = secondFanPlan(plain);
+  assert.deepEqual([plan.kind, plan.size, plan.lights, plan.rings], ['FAN', 140, 16, [{start: 90, turn: 1}]]);
+  assert.equal(secondFanSize('FAN', 200), 200);
+  const fans = createSecondFans(T, new T.Group());
+  assert.equal(fans.set({devices: [plain, madeUp()], key: 'k'}), true);
+  const view = fans.views.get('8297-2');
+  assert.deepEqual([view.size, view.ledCount, view.segments], [140, 16, [[0, 16, 0]]]);
+  near(view.root.position.toArray(), plain.at, 'it stands where the map puts it');
+  // lit by a frame of the machine's own, its lights after the QX's in the machine's order
+  const rgb = new Uint8Array(3 * (16 + 34));
+  for (let i = 0; i < 16; i++) rgb.set([200, 10 * i, 5], 3 * i);
+  assert.equal(fans.light('k', rgb), true);
+  assert.equal(view.live, true);
+  // a plain fan says how many lights it has; without that there is none to draw
+  assert.throws(() => createFan(T, {kind: 'FAN', size: 120}, {position: [0, 0, 0], rotation: [0, 0, 0], airflow: -1}), /as many lights as it has/);
+  const alone = createFan(T, {kind: 'FAN', size: 200, ledCount: 9}, {position: [0, 0, 0], rotation: [0, 0, 0], airflow: 1});
+  assert.deepEqual([alone.size, alone.ledCount, alone.segments], [200, 9, [[0, 9, 0]]]);
 });

@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from orchestratorgb.devices import cardlights, linkhub, parts
+from orchestratorgb.devices import cardlights, linkhub, parts, plug_fans
 from orchestratorgb.pc import found
 from orchestratorgb.map import kinds
 from orchestratorgb.map.linkmap import FANS, STRAND_ORDER
@@ -29,7 +29,7 @@ OWNERS = {'keyboard': ('1b1c', '2b0c'), 'deck': ('1b1c', '2b18'), 'mouse': ('1b1
 SERIAL = '7A00MADEUPSERIALOFHUBA0000000041'         # no real hub's
 SHORT = SERIAL[:4]                                  # a hub's name in the record, and the start of each of its devices' names
 WHEN = '2026-12-06 09:13:49'                        # a record's own time, as the keeper writes one
-YOUR_WORD = ('it8297-strip', 'trident-z-rgb-ddr4')     # what nothing can see: never found, whatever is there
+YOUR_WORD = ('it8297-strip', 'trident-z-rgb-ddr4', 'it8297-fans')     # what nothing can see: never found, whatever is there
 # `icue-link-hub` is never found either: where it can be had it is offered, for the person to say
 EVERY_FOUND = [name for name in parts.NAMES if name not in YOUR_WORD + ('icue-link-hub',)]
 THE_HUB_SERVICE_RUNS = 'the hub service runs here (OpenLinkHub, process 4242)'      # as linkhub.LinuxDoor.held says it
@@ -125,6 +125,8 @@ class Pc:
         # node is not found); and the mouse's, as found.mouse_node gives it
         self.pad = list(holders) if holders is not None and sys else None
         self.mouse = list(holders) if holders is not None and sys else None
+        # and whether this user may open the board's light chip's node, as found.chip_node gives it (None: not found)
+        self.chip = True if sys else None
         self.usb = self.folder / 'usb'
         if sys:
             self.usb.mkdir()
@@ -158,7 +160,7 @@ class Pc:
         self.state = self.folder / 'state'
         record.write(self.state)
         return {'folder': self.state, 'usb_root': self.usb, 'board_name': self.board, 'door': str(self.door), 'floors': str(self.floors),
-                'link': lambda: list(self.hubs), 'pad': lambda: self.pad, 'mouse': lambda: self.mouse}
+                'link': lambda: list(self.hubs), 'pad': lambda: self.pad, 'mouse': lambda: self.mouse, 'chip_open': lambda: self.chip}
 
     def drawn_where(self):
         """Where the drawings' look reads besides (found.main's `drawn`): nothing of this made-up
@@ -206,6 +208,48 @@ class FoundTests(unittest.TestCase):
             if verdict == found.YOUR_WORD:
                 self.assertIn('nothing can see one', why)
                 self.assertIn('"it8297-strip"', why)
+
+    def test_the_plugs_fans_are_the_persons_word_at_step_two_and_a_record_that_could_not_light_them_says_why(self):
+        pc = self.pc()
+        said, why = self.look(pc, NO_RECORD)[0]['it8297-fans']
+        self.assertEqual(said, found.YOUR_WORD)
+        self.assertIn("is the person's word (SETUP.md, step 2)", why)          # as the strip's line names it
+        self.assertNotIn('could not light them', why)
+        refused = "[Errno 13] Permission denied: '/dev/hidraw7'"
+        record = Record(twelve())
+        written = record.said()
+        written['hubs'].append({'hub': plug_fans.PLUG, 'devices': [], 'not lit': refused})   # as the keeper writes it while the chip cannot be reached
+        record.text = json.dumps(written)
+        said, why = self.look(pc, record)[0]['it8297-fans']
+        self.assertEqual(said, found.YOUR_WORD)
+        self.assertTrue(why.endswith(f'The app could not light them when it last wrote down what it lights: {refused}'), why)
+
+    def test_a_chip_whose_node_this_user_may_not_open_says_so_on_its_three_lines(self):
+        pc = self.pc()
+        pc.chip = False
+        seen = self.look(pc, NO_RECORD)[0]
+        for part in ('it8297-strip', 'it8297-fans', 'x570-aorus-xtreme'):
+            verdict, why = seen[part]
+            self.assertEqual(verdict, found.FOUND if part == 'x570-aorus-xtreme' else found.YOUR_WORD, part)
+            self.assertIn("this user may not open the chip's node yet", why)
+            self.assertTrue(why.endswith('`sudo bash deploy/install-hardware.sh "$USER"` lets them (SETUP.md, step 4)'), part)
+        for chip in (True, None):                   # may open it, or its node is not found: nothing more is said
+            pc.chip = chip
+            self.assertFalse(any('may not open' in self.look(pc, NO_RECORD)[0][part][1]
+                                 for part in ('it8297-strip', 'it8297-fans', 'x570-aorus-xtreme')))
+
+    def test_the_chips_node_is_found_as_its_own_file_finds_it_and_never_opened(self):
+        root, dev = Path(self.enterContext(tempfile.TemporaryDirectory())), Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, ids in (('hidraw2', '0003:00001B1C:00000C3F'), ('hidraw5', '0003:0000048D:00008297')):
+            (root / name / 'device').mkdir(parents=True)
+            (root / name / 'device' / 'uevent').write_text(f'DRIVER=hid-generic\nHID_ID={ids}\n')
+        self.assertIsNone(found.chip_node('linux', root, dev))                  # its node is not there
+        (dev / 'hidraw5').write_bytes(b'')
+        with patch.object(found.os, 'access', return_value=False) as asked:
+            self.assertIs(found.chip_node('linux', root, dev), False)
+        asked.assert_called_once_with(dev / 'hidraw5', os.R_OK | os.W_OK)     # only asked whether it may: nothing opened
+        self.assertIs(found.chip_node('linux', root, dev), True)
+        self.assertIsNone(found.chip_node('win32', root, dev))
 
     @unittest.skipUnless(sys.platform.startswith('linux'), 'what a Linux PC says of itself, in a made-up /sys and /proc')
     def test_the_look_for_the_mouse_reads_what_the_pc_says_of_itself_and_opens_no_node(self):

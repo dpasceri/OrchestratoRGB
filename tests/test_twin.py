@@ -1,10 +1,13 @@
 """The designer's canvas (tools/twin.py): a painting shown on the viewer with nothing behind it,
 and its pictures taken; and the map, with where the 3D page draws each light read off the page
 itself. The canvas answers from the painting and reads nothing; nothing is drawn but on the
-display card, and drawing stops when the screen saver comes. No browser, app, hub or slave: the
-pictures' taker and the page it asks, and where it would find the programs it draws with, are
-made up here (orchestratorgb/pc/pictures.py's folder for them)."""
+display card, and drawing stops when the screen saver comes. Any PC is described as itself, from
+its own config and build, whatever it has; the PC that has every part and every drawing only when
+it is asked for by name. No browser, app, hub or slave: the pictures' taker and the page it asks,
+and where it would find the programs it draws with, are made up here
+(orchestratorgb/pc/pictures.py's folder for them)."""
 import base64
+import http.client
 import io
 import json
 from pathlib import Path
@@ -13,12 +16,15 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import twin      # noqa: E402
 
 from orchestratorgb.link import beatlink, leading, pair
+from orchestratorgb.page import drawings, fan_map      # noqa: E402
 from orchestratorgb.pc import pictures      # noqa: E402
+from orchestratorgb.devices import parts      # noqa: E402
 from orchestratorgb.engine.state import LIGHTS      # noqa: E402
 
 # A slave's map as this PC keeps it (leading.keep_map), made up: three fans placed in the plain box, and a power
@@ -26,6 +32,23 @@ from orchestratorgb.engine.state import LIGHTS      # noqa: E402
 TOLD = {'case': 'plain', 'devices': [('AB12-3', 'qx', 34, 'top-2', 'out', 180, 'outer', 'exhaust'), ('AB12-2', 'lx', 18, 'front-4', 'in', 0, 'outer', 'intake'),
                                      ('34CD-13', 'qx', 34, 'rear-1', 'out', 270, 'outer', 'exhaust'), ('34CD-25', 'other', 0, None, None, None, None, None)]}
 CARD = 'pci-0000_0a_00_0'       # a made-up display card, as DRI_PRIME names one (twin.display_card)
+FANS_LAID = 'fans as the themes paint on them (linkmap.py: x from the front 0 to the rear 1, y from the top 0 to the bottom 1)'
+
+
+def told_the_page(origin):
+    """What the canvas at `origin` tells a page, asked as the page asks it: (the `desk` of GET
+    /api/topology, what the page builds; {light: its colours} of GET /api/lighting, the lights
+    it lists, in their order)."""
+    address = urlsplit(origin)
+    connection = http.client.HTTPConnection(address.hostname, address.port, timeout=5)
+    try:
+        connection.request('GET', '/api/topology')
+        desk = json.loads(connection.getresponse().read())['desk']
+        connection.request('GET', '/api/lighting')
+        lighting = json.loads(connection.getresponse().read())
+    finally:
+        connection.close()
+    return desk, {device['id']: lighting['devices'][device['id']]['colors'] for device in lighting['layout']['devices']}
 
 
 def programs(playwright='/made/up/node_modules/playwright-core', chromium='/made/up/chrome'):
@@ -60,6 +83,15 @@ class Shooter:
         return 0
 
 
+class Reads(Shooter):
+    """A Shooter that, as it starts, also asks the canvas what the page would be told
+    (told_the_page): `desk`, what the page builds, and `colours`, the lights it lists."""
+
+    def __init__(self, command, **more):
+        super().__init__(command, **more)
+        self.desk, self.colours = told_the_page(command[2])
+
+
 class TwinTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -80,6 +112,7 @@ class TwinTests(unittest.TestCase):
         told = twin.slave_maps(self.folder.name)[0]['map']
         frames = twin.frames_of({'frames': [{'this': {'fan-1': [0, 255, 0]}, 'second': {'AB12-2': [0, 0, 255]}}, {'second': {'AB12-3': [255, 0, 0]}}]}, self.second)
         with mock.patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('the canvas must not read')):
+            # told of no PC: the canvas of the PC that has every part and every drawing, with every light
             canvas = twin.Canvas(('127.0.0.1', 0), frames, told, Path(self.folder.name) / 'layout.json')
             self.addCleanup(canvas.server_close)
             lighting = canvas.read_engine('/v1/lighting')
@@ -189,6 +222,14 @@ class Asked(Shooter):
         self.killed = True
 
 
+class AskedToo(Asked):
+    """An Asked that, as it starts, also asks the canvas what the page would be told (told_the_page)."""
+
+    def __init__(self, command, **more):
+        super().__init__(command, **more)
+        self.desk, self.colours = told_the_page(command[2])
+
+
 # The page's word, made up (case-view.js, window.__case): the mouse's four lights, the strip's first two (the first seen twice,
 # the second nowhere), a fan of the twelve where the page stands it, and the slave's case turned a quarter round to the left
 # and moved: a point [x, y, z] of the case's own is then at [100 + z, y, 200 - x].
@@ -196,13 +237,17 @@ QUARTER = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 100, 0, 200, 1]
 WORD = {'layout': True, 'lights': {'mouse': [[[1, 2, 3], [4, 5, 6]], [[7, 8, 9]], [[10, 11, 12]], [[13, 14, 15]]],
                                    'case-strip': [[[277.2, 63.6, -92.9], [278.8, 53.6, 67.6]], []]},
         'fans': {'fan-1': [-261, 392, 45]}, 'cases': {'second': QUARTER}}
+# The made-up PC whose page that word is, by its config's parts: the twelve fans, the mouse and the strip, and the board's
+# own three lights, which the page lists and does not draw.
+WORD_PC = ['twelve-fans', 'nightsword-rgb', 'it8297-strip', 'x570-aorus-xtreme']
 
 
 class MapPageTests(unittest.TestCase):
     """`map` with where the 3D page draws each light beside the rest: read off the page as it runs,
     the canvas stood up as `look` stands it with nothing lit, and the page asked once it holds
     still (made up here: tools/twin_shot.mjs and the page are `Asked`). Where it cannot be read,
-    the rest stands and one line says why, and nothing is started that need not be."""
+    the rest stands and one line says why, and nothing is started that need not be. The PC is
+    WORD_PC, as its config says it, and leads a slave."""
 
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -212,20 +257,27 @@ class MapPageTests(unittest.TestCase):
         self.enterContext(mock.patch.object(twin, 'programs', return_value=programs()))
         self.saver = self.enterContext(mock.patch('subprocess.run', return_value=mock.Mock(returncode=3)))    # the screen saver is not showing
         self.enterContext(mock.patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('the canvas must not read')))
+        (Path(self.folder.name) / 'config.json').write_text(json.dumps({'parts': WORD_PC}))
         pair.keep(pair.player_key_file('127.0.0.1', self.folder.name), beatlink.new_key(), '127.0.0.1')
         leading.keep_map('127.0.0.1', TOLD, self.folder.name, wall=lambda: 1000.0)
         self.layout = Path(self.folder.name) / 'no-layout.json'
         self.made = []
 
-    def mapped(self, said=None, **more):
+    def mapped(self, said=None, kind=Asked, **more):
         def run(command, **given):
-            self.made.append(Asked(command, said='places ' + json.dumps(WORD) if said is None else said, **more, **given))
+            self.made.append(kind(command, said='places ' + json.dumps(WORD) if said is None else said, **more, **given))
             return self.made[-1]
         return twin.whole_map(self.folder.name, self.layout, page=True, run=run)
 
     def test_the_map_has_where_the_page_draws_each_light_in_the_page_s_own_frame(self):
-        whole = self.mapped()
+        whole = self.mapped(kind=AskedToo)
         (shooter,) = self.made
+        lights = parts.lights(WORD_PC)
+        self.assertEqual(whole['this']['lights'], lights)                   # this PC's lights, as its config names its parts
+        self.assertIn(FANS_LAID, whole['this'])                             # and, as it has them, the twelve fans as the themes paint on them
+        # the page stood as this PC: what its parts bring (no build here: the sample's, which names nothing) and the other PC
+        self.assertEqual(shooter.desk, {'parts': WORD_PC, 'draws': ['frame-5000d', 'mouse', 'second-pc']})
+        self.assertEqual({name: len(colours) for name, colours in shooter.colours.items()}, lights)
         self.assertEqual(shooter.asked, ['places'])                         # asked once it stood, and for nothing else
         self.assertEqual((shooter.command[0], Path(shooter.command[1]).name, shooter.command[4], shooter.env['DRI_PRIME']),
                          ('node', 'twin_shot.mjs', '', CARD))               # no view: no picture is taken
@@ -240,7 +292,7 @@ class MapPageTests(unittest.TestCase):
         # every other light of this PC is listed with why, but a fan of the twelve: where the page stands its middle is
         # under FANS, and where its lights sit round it is the engine's answer, linkmap.py's (beside `this`)
         self.assertEqual(page["this PC's lights it does not draw"],
-                         {name: twin.NOT_DRAWN for name in LIGHTS if name not in WORD['lights'] and name not in WORD['fans']})
+                         {name: twin.NOT_DRAWN for name in lights if name not in WORD['lights'] and name not in WORD['fans']})
         self.assertIn('board', page["this PC's lights it does not draw"])
         self.assertEqual(page[twin.FANS], {'fan-1': [-261, 392, 45]})
         self.assertIn('linkmap.py', twin.FANS)
@@ -297,8 +349,123 @@ class MapPageTests(unittest.TestCase):
         out = io.StringIO()
         with mock.patch.object(twin, 'whole_map', return_value={'this': {}, twin.PAGE: 'not read: made up'}) as asked:
             self.assertEqual(twin.main(['map', '--port', '27699'], say=out.write), 0)
-        asked.assert_called_once_with(page=True, port=27699)
+            self.assertEqual(twin.main(['map', '--every-part'], say=io.StringIO().write), 0)
+        self.assertEqual(asked.call_args_list, [mock.call(page=True, port=27699, every=False),         # this PC, as itself
+                                                mock.call(page=True, port=0, every=True)])           # the other only by name
         self.assertEqual(json.loads(out.getvalue()), {'this': {}, twin.PAGE: 'not read: made up'})
+
+
+# A PC on which nothing is mapped, by its config's parts: a light strip on the board's header and a keyboard, so that its
+# page draws the keyboard and has no FRAME 5000D for the strip to show on; its build names the monitor.
+ITSELF = ['it8297-strip', 'galleon-100-sd']
+ITS_WORD = {'layout': True, 'lights': {'keyboard': [[[-400.0, 760.0, 300.0]], []]}, 'fans': {}, 'cases': {}}
+
+
+class ItselfTests(unittest.TestCase):
+    """Any PC is described as itself, from its own config and build, whatever it has and however
+    its devices are plugged in: its own lights, a page that stands what its parts bring and its
+    build names, the views that page has, and where nothing of it is mapped yet, words that say
+    so. The PC that has every part and every drawing is there only when asked for by name."""
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.folder = Path(scratch.name)
+        self.enterContext(mock.patch('orchestratorgb.page.fan_map.STATE_DIR', self.folder))
+        self.enterContext(mock.patch.object(twin, 'display_card', return_value=CARD))
+        self.enterContext(mock.patch.object(twin, 'programs', return_value=programs()))
+        self.enterContext(mock.patch('subprocess.run', return_value=mock.Mock(returncode=3)))       # the screen saver is not showing
+        self.enterContext(mock.patch('orchestratorgb.page.fan_map.urlopen', side_effect=AssertionError('the canvas must not read')))
+        (self.folder / 'config.json').write_text(json.dumps({'parts': ITSELF}))
+        (self.folder / 'build.json').write_text(json.dumps({'drawn': ['monitor']}))
+        self.layout, self.out, self.made = self.folder / 'no-layout.json', self.folder / 'pictures', []
+
+    def run_shooter(self, kind=Reads, **more):
+        def run(command, **given):
+            self.made.append(kind(command, **more, **given))
+            return self.made[-1]
+        return run
+
+    def look(self, painting, **more):
+        return twin.look(painting, self.out, folder=self.folder, layout=self.layout, wait=lambda seconds: None, **more)
+
+    def lead_a_slave(self):
+        pair.keep(pair.player_key_file('127.0.0.1', self.folder), beatlink.new_key(), '127.0.0.1')
+        leading.keep_map('127.0.0.1', TOLD, self.folder, wall=lambda: 1000.0)
+
+    def test_the_map_is_this_pc_s_own(self):
+        own = {'machine': 'own', 'found at': None, 'map': None, 'drawn': None, 'why': twin.UNMAPPED}
+        whole = twin.whole_map(self.folder, self.layout)
+        self.assertEqual(whole['this'], {'lights': {'keyboard': LIGHTS['keyboard'], 'case-strip': LIGHTS['case-strip']}})   # no twelve fans
+        self.assertEqual(whole['own'], own)                                 # nothing mapped yet, and it says so
+        self.assertTrue(twin.UNMAPPED.startswith('nothing of this PC is on a map of its own'))
+        for part in ('icue-link-hub', 'it8297-fans'):                      # whatever brings devices onto one, by name
+            self.assertIn(f'`{part}`', twin.UNMAPPED)
+        self.assertEqual(whole['slaves'], [])
+        # where the page draws its lights, read off the page stood as this PC
+        whole = twin.whole_map(self.folder, self.layout, page=True, run=self.run_shooter(AskedToo, said='places ' + json.dumps(ITS_WORD)))
+        (shooter,) = self.made
+        self.assertEqual(shooter.desk, {'parts': ['galleon-100-sd', 'it8297-strip'], 'draws': ['keyboard', 'monitor']})
+        self.assertEqual(list(shooter.colours), ['keyboard', 'case-strip'])
+        page = whole.pop(twin.PAGE)
+        self.assertEqual(whole['own'], own)
+        self.assertEqual(page['this'], ITS_WORD['lights'])
+        self.assertEqual(page["this PC's lights it does not draw"], {'case-strip': twin.NOT_DRAWN})    # no FRAME 5000D to show it on
+        self.assertNotIn(twin.FANS, page)
+        self.assertIsNone(page['own'])
+
+    def test_look_shows_this_pc_itself(self):
+        run = self.run_shooter(ready='ready desk,screen,keyboard')
+        got = self.look({'this': {'keyboard': [0, 0, 255], 'case-strip': [[255, 0, 0]] * LIGHTS['case-strip']}}, run=run)
+        (shooter,) = self.made
+        self.assertEqual(got, [self.out / 'f000-desk.png'])                 # of pc, desk and second, the one it has a tab for
+        self.assertEqual(shooter.command[4], 'desk')
+        self.assertEqual(shooter.desk, {'parts': ['galleon-100-sd', 'it8297-strip'], 'draws': ['keyboard', 'monitor']})
+        self.assertEqual(shooter.colours, {'keyboard': [[0, 0, 255]] * LIGHTS['keyboard'], 'case-strip': [[255, 0, 0]] * LIGHTS['case-strip']})
+        # what it has not is refused, in words: a light of a part its config does not name, and a map nothing is in yet
+        for painting, why in (({'this': {'fan-1': [1, 2, 3]}}, "frame 0: this PC has no light called 'fan-1' (it has: keyboard, case-strip)"),
+                              ({'own': {'EF56-1': [1, 2, 3]}}, 'frame 0: this PC has no map of its own to paint on: ' + twin.UNMAPPED)):
+            with self.subTest(why=why), self.assertRaises(twin.Unpainted) as refused:
+                self.look(painting, run=lambda command, **given: self.fail('a shooter was started'))
+            self.assertEqual(str(refused.exception), why)
+        self.lead_a_slave()                                                 # and where it leads a slave, its view too
+        self.made.clear()
+        self.look({'second': {'AB12-3': [0, 255, 0]}}, run=self.run_shooter())
+        self.assertEqual(self.made[0].command[4], 'desk,second')
+        self.assertEqual(self.made[0].desk['draws'], ['keyboard', 'monitor', 'second-pc'])
+
+    def test_a_pc_whose_page_draws_nothing_says_so(self):
+        (self.folder / 'config.json').write_text(json.dumps({'parts': ['it8297-strip']}))
+        (self.folder / 'build.json').unlink()
+        self.assertEqual(twin.whole_map(self.folder, self.layout)['this'], {'lights': {'case-strip': LIGHTS['case-strip']}})
+        for views in (None, ('desk',)):
+            with self.subTest(views=views), self.assertRaises(twin.Unpainted) as refused:
+                self.look({'this': {'case-strip': [9, 9, 9]}}, views=views, run=lambda command, **given: self.fail('a shooter was started'))
+            self.assertEqual(str(refused.exception), twin.NOTHING_DRAWN)
+        self.assertFalse(self.out.exists())
+        (self.folder / 'config.json').unlink()                              # no config at all: no light
+        self.assertEqual(twin.whole_map(self.folder, self.layout)['this'], {'lights': {}})
+
+    def test_the_pc_that_has_every_part_and_every_drawing_only_when_asked_for(self):
+        whole = twin.whole_map(self.folder, self.layout, every=True)
+        self.assertEqual(whole['this']['lights'], LIGHTS)
+        self.assertIn(FANS_LAID, whole['this'])
+        self.assertIsNone(whole['own'])                                     # nobody's: no map of its own
+        got = self.look({'this': {'fan-1': [0, 255, 0]}}, every=True, run=self.run_shooter())
+        self.assertEqual(got, [self.out / 'f000-pc.png', self.out / 'f000-desk.png', self.out / 'f000-second.png'])
+        (shooter,) = self.made
+        self.assertEqual(shooter.desk, {'parts': list(parts.NAMES), 'draws': list(drawings.PAGE)})
+        self.assertEqual(list(shooter.colours), list(LIGHTS))
+        self.assertEqual(fan_map.desk_of(None), shooter.desk)
+        with self.assertRaises(twin.Unpainted) as refused:
+            self.look({'own': {'EF56-1': [1, 2, 3]}}, every=True, run=lambda command, **given: self.fail('a shooter was started'))
+        self.assertEqual(str(refused.exception), 'frame 0: this PC has no map of its own to paint on: ' + twin.NO_OWN_EVERY)
+        painting = self.folder / 'paint.json'
+        painting.write_text('{}')
+        with mock.patch.object(twin, 'look', return_value=[]) as looked:
+            for more, every in (((), False), (('--every-part',), True)):
+                self.assertEqual(twin.main(['look', str(painting), '--out', str(self.out), *more], say=lambda line: None), 0)
+                self.assertEqual(looked.call_args.kwargs['every'], every)
 
 
 # A PC whose own iCUE LINK hub the app drives (the part `icue-link-hub`), with a keyboard: what the

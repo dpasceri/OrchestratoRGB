@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
 """The 3D copy as a canvas: light what you like on the drawn machines, and get pictures back.
 
-    python3 tools/twin.py map
-    python3 tools/twin.py look PAINT.json --out DIR [--views desk,second,pc]
+    python3 tools/twin.py map [--every-part]
+    python3 tools/twin.py look PAINT.json --out DIR [--views desk,second,pc] [--every-part]
 
 For whoever designs a theme (AGENTS.md, "The lights and the engine", its first rule: the
 designer is handed the map itself and the 3D copy to paint on, never a description).
 
-`map` prints, as JSON, what the code holds right now: this PC's lights (each light's name
-and count: on a PC whose config names the part `icue-link-hub`, the lights of the parts it
-names; on any other, every light the project knows, with its twelve fans as the themes paint
-on them, linkmap.py, and as the 3D view stands them, the saved layout); on a PC whose config
-names `icue-link-hub`, the map of what is on its own hubs (`own`), as the app makes it from what it
-last found plugged in (found.json) and where the mapper's page put each (devices.json);
+Both describe this PC as its own config and its own build have it, whatever it has and
+however its devices are plugged in (pc_of): the lights of the parts its config names, on a
+page that draws what those parts bring and what its build names, placed where its build
+puts them. With --every-part they describe the PC that has every part and every drawing
+instead: every light the project knows, with the twelve fans, on a page with every drawing
+and the other PC, and no map of its own. That PC is nobody's; it is there for work on the
+project's own themes, and only when it is asked for by name.
+
+`map` prints, as JSON, what the code holds right now: this PC's lights (`this`: each
+light's name and count; where it has the part `twelve-fans`, its twelve fans as the themes
+paint on them, linkmap.py, and as the 3D view stands them, the saved layout); what of this
+PC is mapped (`own`; own_map is the one place that says what is): on a PC whose config names
+a part that brings devices onto its own map (parts.MAPPED: its own iCUE LINK hubs, fans on a
+plug of its board's light chip), the map of those devices, however each is plugged in, as
+the app makes it from what it last found plugged in (found.json) and where the mapper's page
+put each (devices.json), and where nothing of it is mapped yet, no map and a line of words
+that says so and why;
 for every slave this PC is paired with, the map that slave last told (written down by
 leading.py); each map drawn by the code the 3D view draws it with (fan_map.drawn_map):
 every place of its case, every device, and where each of its lights is in the case's
@@ -30,8 +41,8 @@ light of this PC the page draws (the keyboard's keys by the layout's names and i
 blocks, the deck's keys and dial rings, the mouse, the mouse pad, the headset stand, the
 strip on the case's front and the power button's ring, the lit sticks' bars), each of its
 single lights in its own order as the spots of the drawing where it shows; this PC's lights
-the page does not draw, and why; the middle of each of the twelve fans where the page stands
-it; and each mapped PC the page stands (this PC's own hubs' in the main place, the first
+the page does not draw, and why; where the page stands the twelve fans, the middle of each;
+and each mapped PC the page stands (this PC's own map's in the main place, the first
 slave's on the desk), where its case stands and its map's lights (`drawn`) moved into the
 same frame. Where the twelve fans' lights sit round each fan for a theme is linkmap.py's,
 the engine's answer, not the page's drawing (AGENTS.md, "The lights and the engine"), so
@@ -50,20 +61,21 @@ no hub, no slave is asked or told anything, and the live page is not touched. PA
                  "own":    {"EF56-1": [[255, 90, 0], ...], "EF56-13": [255, 255, 255]}}]}
 
 `this` names this PC's lights (the names `map` prints), `second` the first slave's
-devices (by the names of its map), `own` the devices on this PC's own hubs (by the names
-of its own map), painted as a slave's are. A light's colours are one [r, g, b] for each of
+devices (by the names of its map), `own` the devices of this PC's own map (by its names:
+on its hubs, on a plug of its board's light chip), painted as a slave's are; where nothing
+of this PC is mapped yet, `own` is refused with the words `map` prints. A light's colours are one [r, g, b] for each of
 its lights in its own order, or one [r, g, b] for all of them. Whatever is not named is
 dark, and a name the map does not have is refused. One file may hold many frames (a theme
 at second 0, 0.5, 1, ...); each gets its pictures, named f000-<view>.png, f001-<view>.png,
 ... in DIR. A file without "frames" is one frame.
 
-Views are the page's own tabs: pc, front and back (this PC; on a PC whose own hubs the
-app drives, the case its own map names, with what is on those hubs where the map puts
-it), second and second-front (the slave: through its glass as seen from the chair, and
-its front and board side), desk, screen, keyboard and mouse. On a PC whose config names
-`icue-link-hub`, the page is that PC as its config and its build have it, and has the tabs
-of what that brings: a view it has no tab for is refused. Without --views: desk and second;
-on such a PC, pc and desk, and second where it leads a slave.
+Views are the page's own tabs: pc, front and back (this PC in the page's main place: the
+FRAME 5000D with its twelve fans, or, where this PC has devices on its own map, the case its
+own map names, with those devices where the map puts each), second and second-front
+(the slave: through its glass as seen from the chair, and its front and board side), desk,
+screen, keyboard and mouse. The page has the tabs of what it draws: a view it has no tab
+for is refused. Without --views: pc, desk and second, each where the page has that tab
+(views_of). A page that draws nothing has no tab, and `look` says so and draws nothing.
 
 The pictures are drawn by headless Chromium, driven by playwright-core under node, both
 taken from the project's own folder for them (orchestratorgb/pc/pictures.py: `python3 -m
@@ -95,7 +107,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))        # the repository
 from orchestratorgb.link import beat, leading, pair
 from orchestratorgb.pc import build, config, pictures
-from orchestratorgb.page import fan_map
+from orchestratorgb.page import drawings, fan_map
 from orchestratorgb.map import linkmap, machine      # noqa: E402
 from orchestratorgb.devices import parts as shelf      # noqa: E402
 from orchestratorgb.pc.found import record_file      # noqa: E402
@@ -110,6 +122,15 @@ LOOK = 1.0              # seconds between two looks at the screen saver while th
 FIELDS = ('name', 'kind', 'lights', 'place', 'facing', 'turn', 'layer', 'air')      # a device of a map (beat.device)
 PAGE = 'lights as the 3D page draws them'       # what `map` reads off the page itself (on_page)
 READ_FOR = 150          # seconds the page has, from the shooter's start, to stand and say where its lights are
+# `look`'s views where none are asked, each where the page has that tab (views_of), and what stands in the page's
+# main place, where its pc tab looks: the FRAME 5000D, or this PC as its own map has it (case-desk.js, deskPlan).
+DEFAULT_VIEWS = ('pc', 'desk', 'second')
+MAIN_PLACE = ('frame-5000d', 'own-pc')
+EVERY_PART = ('the PC that has every part and every drawing, in place of this PC as its config and its build have it: '
+              "it is nobody's, and is for work on the project's own themes")       # --every-part, in --help
+NO_OWN_EVERY = 'the PC that has every part and every drawing is nobody\'s, and has no map of its own'
+NOTHING_DRAWN = ("this PC's page draws nothing (no part its config names brings a drawing, and its build's `drawn` names none that "
+                 'stands), so it has no tab to take a picture from: nothing was drawn. `map` names its lights')
 
 
 class Unpainted(ValueError):
@@ -185,41 +206,60 @@ def slave_maps(folder=None):
     return out
 
 
-def pc_of(folder=None, maps=None):
-    """This PC as its config and its build have it, where the config names the part
-    `icue-link-hub` (the app drives its own hubs): {'parts': the config's, 'drawn': the
-    build's, 'second'}, as the viewer is told of a PC (fan_map.has_now), so that the page
-    draws that PC, the case its own map names in the main place, with what is on its hubs.
-    `maps` is slave_maps(folder), where already read. None for any other PC, which the
-    canvas stands as the PC that has every part and every drawing."""
-    held, _ = config.read(folder)
-    if 'icue-link-hub' not in held['parts']:
+def pc_of(folder=None, maps=None, every=False):
+    """This PC as its config and its build have it, whatever it has and however its devices
+    are plugged in: {'parts': the config's, 'drawn': the build's, 'second': whether it leads
+    a slave whose map it holds}, as the viewer is told of a PC (fan_map.has_now), so that the
+    page draws that PC: what its parts bring and its build names, where its build puts
+    them, and in the main place the FRAME 5000D where it has the twelve fans, or the case
+    its own map names where it has devices on a map of its own. `maps` is slave_maps(folder),
+    where already read. None only where `every` asks for the PC that has every part and
+    every drawing, which the canvas then stands (fan_map.desk_of): never in place of a PC."""
+    if every:
         return None
+    held, _ = config.read(folder)
     return {'parts': list(held['parts']), 'drawn': list(build.read(folder).build['drawn']),
             'second': bool(slave_maps(folder) if maps is None else maps)}
 
 
+def lights_of(pc):
+    """This PC's lights, {name: count} in the shelf's order: those of the parts its config
+    names (pc_of); for the PC that has every part (None), every light the project knows."""
+    return dict(LIGHTS if pc is None else shelf.lights(pc['parts']))
+
+
+# What `map` and `look` say where nothing of this PC is mapped yet: own_map, the one place that says what is
+# mapped, then gives None. Where the PC has the twelve fans, they are placed all the same, by their own layout.
+UNMAPPED = ('nothing of this PC is on a map of its own: its config names no part that brings devices onto one ('
+            + ', '.join(f'`{name}`' for name in shelf.MAPPED) + ')')
+TWELVE_PLACED = '; its twelve fans are placed by their own layout, listed under `this`'
+
+
 def own_map(folder=None):
-    """What is on this PC's own hubs and where each sits, where its config names the part
-    `icue-link-hub`, as the app tells it (GET /v1/own, ownshow.Own.report): the devices the keeper
-    last found plugged in (found.json, in the hubs' order) with the place the map gives each
-    (devices.json, as the mapper's page left it), read from this PC's own folder by the
-    app's own code (machine.Mapper). {'found at': the keeper's time, 'map': {'case',
-    'test', 'test_device', 'age', 'devices': [{...}]}}; the map is None, and `why` says why,
-    while the keeper has not written down what is on the hubs. No test picture stands on it
-    ('test' is ''), as on a slave's. None where the config names no `icue-link-hub`. Nothing
-    is asked of the app or of a hub, and nothing is written."""
-    if 'icue-link-hub' not in config.read(folder)[0]['parts']:
+    """What of this PC is mapped: its devices on a map of its own and where each sits,
+    however each is plugged in (on its hubs, on a plug of its board's light chip), where its
+    config names a part that brings them (parts.mapped), as the app tells it (GET /v1/own,
+    ownshow.Own.report): the devices the keeper last found plugged in (found.json, in the
+    order it lights them) with the place the map gives each (devices.json, as the mapper's
+    page left it), read from this PC's own folder by the app's own code (machine.Mapper).
+    {'found at': the keeper's time, 'map': {'case', 'test', 'test_device', 'age',
+    'devices': [{...}]}}; the map is None, and `why` says why, while the keeper has not
+    written down what is plugged in. No test picture stands on it ('test' is ''), as on a
+    slave's. None where nothing of this PC can be mapped: where the config names no such
+    part (what_is_mapped() then says so, in UNMAPPED's words). This is the one place in
+    this file that says what is mapped. Nothing is asked of the app or of a hub, and
+    nothing is written."""
+    if not shelf.mapped(config.read(folder)[0]['parts']):
         return None
     text, why = build._text(record_file(folder))
     if text is None:
-        return {'found at': None, 'map': None, 'why': why or 'the app has not written down what is on its hubs yet (found.json): '
-                                                             'it does each time it takes them'}
+        return {'found at': None, 'map': None, 'why': why or 'the app has not written down what is plugged in yet (found.json): '
+                                                             'it does each time its keeper starts'}
     try:
         said = json.loads(text)
         rows = [(device['name'], device['kind'], device['lights']) for hub in said['hubs'] for device in hub['devices']]
     except (ValueError, KeyError, TypeError, RecursionError) as error:
-        return {'found at': None, 'map': None, 'why': f"the app's record of what is on its hubs cannot be read ({type(error).__name__})"}
+        return {'found at': None, 'map': None, 'why': f"the app's record of what is plugged in cannot be read ({type(error).__name__})"}
     mapper = machine.Mapper(folder)
     mapper.found(rows)
     told = mapper.report()
@@ -234,20 +274,44 @@ def own_map(folder=None):
             'map': {'case': told['case'], 'test': '', 'test_device': '', 'age': 0.0, 'devices': devices}}
 
 
+def what_is_mapped(folder=None):
+    """What of this PC is mapped, as `map` prints it and `look` paints on it: own_map's word,
+    and where that is None, no map and UNMAPPED for why (with TWELVE_PLACED on a PC whose
+    twelve fans are placed by their own layout). {'found at', 'map', and 'why' where the
+    map is None}."""
+    mine = own_map(folder)
+    if mine is not None:
+        return mine
+    twelve = 'twelve-fans' in config.read(folder)[0]['parts']
+    return {'found at': None, 'map': None, 'why': UNMAPPED + (TWELVE_PLACED if twelve else '')}
+
+
+def views_of(draws):
+    """`look`'s views where none are asked, for a page that stands `draws` (fan_map.desk_of):
+    of DEFAULT_VIEWS, each where the page has that tab (case-views.js, VIEWS; case-desk.js,
+    deskPlan): pc where a PC stands in its main place (MAIN_PLACE), desk where anything
+    stands, second where the other PC does; none for a page that stands nothing, which has
+    no tab."""
+    stands = {'pc': any(name in draws for name in MAIN_PLACE), 'desk': bool(draws), 'second': drawings.SECOND_PC in draws}
+    return tuple(view for view in DEFAULT_VIEWS if stands[view])
+
+
 def counts(told):
     """A map's devices as {name: count of lights}, or None for no map."""
     return None if told is None else {device['name']: device['lights'] for device in told['devices']}
 
 
-def whole_map(folder=None, layout=None, page=False, port=0, run=subprocess.Popen):
-    """What `map` prints. Without `page`, what the code holds, read with no browser; with it,
-    as `map` asks, also PAGE beside the rest: where the 3D page draws each light (on_page),
-    read off the page stood up from the very maps printed beside it. `port` and `run` are
-    the page's (on_page)."""
+def whole_map(folder=None, layout=None, page=False, port=0, run=subprocess.Popen, every=False):
+    """What `map` prints, of this PC as its config and its build have it (pc_of), or with
+    `every` of the PC that has every part and every drawing, whose `own` is None. Without
+    `page`, what the code holds, read with no browser; with it, as `map` asks, also PAGE
+    beside the rest: where the 3D page draws each light (on_page), read off the page stood
+    up from the very maps printed beside it. `port` and `run` are the page's (on_page)."""
     layout = STATE_DIR / 'fan-layout.json' if layout is None else Path(layout)
     maps = slave_maps(folder)
-    pc = pc_of(folder, maps)
-    if pc is None:
+    pc = pc_of(folder, maps, every)
+    this = {'lights': lights_of(pc)}
+    if 'twelve-fans' in (shelf.NAMES if pc is None else pc['parts']):
         try:
             stood = json.loads(layout.read_text())
         except (OSError, ValueError):
@@ -255,12 +319,9 @@ def whole_map(folder=None, layout=None, page=False, port=0, run=subprocess.Popen
         fans = [{'light': f'fan-{ch}', 'label': label, 'kind': kind, 'x': x, 'y': y,
                  'lights': [{'n': led.idx, 'x': round(led.x, 4), 'y': round(led.y, 4), 'outer': led.outer} for led in linkmap.FAN_LEDS[ch]]}
                 for ch, (label, kind, x, y) in linkmap.FANS.items()]
-        this = {'lights': dict(LIGHTS),
-                'fans as the themes paint on them (linkmap.py: x from the front 0 to the rear 1, y from the top 0 to the bottom 1)': fans,
-                'fans as the 3D view stands them (the saved layout)': stood}
-    else:
-        this = {'lights': dict(shelf.lights(pc['parts']))}
-    mine = own_map(folder) if pc is not None else None
+        this['fans as the themes paint on them (linkmap.py: x from the front 0 to the rear 1, y from the top 0 to the bottom 1)'] = fans
+        this['fans as the 3D view stands them (the saved layout)'] = stood
+    mine = None if pc is None else what_is_mapped(folder)
     own = None if mine is None else {'machine': fan_map.OWN_MACHINE, 'found at': mine['found at'], 'map': mine['map'],
                                      'drawn': None if mine['map'] is None else fan_map.drawn_map(mine['map']),
                                      **({'why': mine['why']} if 'why' in mine else {})}
@@ -299,8 +360,9 @@ FANS = ("the twelve fans' middles, where the page stands them (the saved layout)
 def on_page(whole, maps, pc, mine, layout, port=0, run=subprocess.Popen, limit=READ_FOR):
     """`map`'s PAGE: where each light the 3D page draws shows, read off the page as it runs, in
     the page's own frame (the top of this file), or one line saying why it could not be read.
-    The page stands on a canvas as `look` stands it, of the maps `whole` holds (whole_map:
-    `maps`, the slaves'; `pc` and `mine`, this PC's and its own hubs'), with nothing lit,
+    The page stands on a canvas as `look` stands it, of what `whole` holds (whole_map:
+    `maps`, the slaves'; `pc`, this PC as pc_of has it; `mine`, what of it is mapped, as
+    what_is_mapped() has it; both None for the PC that has every part), with nothing lit,
     and tools/twin_shot.mjs asks it (case-view.js, window.__case) once its lights' layout
     has come and its answer holds still. It is drawn on the display card and never beside
     the screen saver; `limit` is how many seconds the page has before it is let go."""
@@ -321,7 +383,7 @@ def on_page(whole, maps, pc, mine, layout, port=0, run=subprocess.Popen, limit=R
         try:
             # (the monitor's last socket is kept in the scratch folder: reading the map writes nothing in the PC's own)
             canvas = Canvas((LOOP, port), [{'this': {}, 'second': {}, 'own': {}}], maps[0]['map'] if maps else None, stood,
-                            own=None if mine is None else mine['map'], pc=pc, lights=None if pc is None else whole['this']['lights'],
+                            own=None if mine is None else mine['map'], pc=pc, lights=whole['this']['lights'],
                             display_path=Path(scratch) / 'displays.json')
         except OSError as error:
             return f'not read: the canvas the page stands on could not be stood up on port {port} ({error.strerror or error})'
@@ -448,12 +510,13 @@ def colours(painted, count, what):
     raise Unpainted(f'{what}: its colours are one [r, g, b], or {count} of them, each part a whole number from 0 to 255')
 
 
-def frames_of(painting, second, own=None, lights=None, no_own='its config names no part `icue-link-hub`'):
+def frames_of(painting, second, own=None, lights=None, no_own=UNMAPPED):
     """A painting (see the top of this file) as frames ready to show: [{'this': {light:
     colours}, 'second': {device: colours}, 'own': {device: colours}}], every colour list
-    whole. `second` is the slave's map and `own` this PC's own hubs' map ({name: count of
+    whole. `second` is the slave's map and `own` this PC's own map ({name: count of
     lights}), each None when there is none, and `no_own` says why there is none; `lights`
-    this PC's lights ({name: count}, LIGHTS when not given)."""
+    this PC's lights ({name: count}, lights_of's; every light the project knows, LIGHTS,
+    when not given)."""
     lights = LIGHTS if lights is None else lights
     if type(painting) is not dict:
         raise Unpainted('a painting is {"frames": [...]}, or one frame')
@@ -476,10 +539,10 @@ def frames_of(painting, second, own=None, lights=None, no_own='its config names 
             if name not in second:
                 raise Unpainted(f'frame {number}: the other PC has no device called {name!r} (it has: {", ".join(second)})')
         if mine and own is None:
-            raise Unpainted(f'frame {number}: this PC has no map of its own hubs to paint on: {no_own}')
+            raise Unpainted(f'frame {number}: this PC has no map of its own to paint on: {no_own}')
         for name in mine:
             if name not in own:
-                raise Unpainted(f"frame {number}: this PC's own hubs have no device called {name!r} (they have: {', '.join(own)})")
+                raise Unpainted(f"frame {number}: this PC's own map has no device called {name!r} (it has: {', '.join(own)})")
         out.append({'this': {name: colours(painted, lights[name], f'frame {number}, {name}') for name, painted in this.items()},
                     'second': {name: colours(painted, second[name], f'frame {number}, {name}') for name, painted in other.items()},
                     'own': {name: colours(painted, own[name], f'frame {number}, {name}') for name, painted in mine.items()}})
@@ -489,16 +552,17 @@ def frames_of(painting, second, own=None, lights=None, no_own='its config names 
 class Canvas(fan_map.Server):
     """The viewer with nothing behind it but a painting: what the app would answer is
     made up here from the frame that stands (`at`), and nothing is read from anywhere.
-    `told` is the slave's map and `own` this PC's own hubs' map (each None for none); `pc`
-    is this PC as its config has it (pc_of) where its own hubs are the app's, with its
-    `lights`, and None for the PC that has every part and every drawing. `display_path` is
-    where the viewer keeps the monitor's last socket (None: the PC's own folder, as the
-    live viewer keeps it)."""
+    `told` is the slave's map and `own` this PC's own map (each None for none); `pc`
+    is this PC as its config and its build have it (pc_of), with its `lights` (lights_of),
+    so that the page draws that PC and lists its lights, and None for the PC that has
+    every part and every drawing, with every light, where that is asked for by name.
+    `display_path` is where the viewer keeps the monitor's last socket (None: the PC's own
+    folder, as the live viewer keeps it)."""
 
     def __init__(self, address, frames, told, layout_path, own=None, pc=None, lights=None, display_path=None):
         self.frames, self.told, self.own, self.at = frames, told, own, 0
         self.lit = dict(LIGHTS if lights is None else lights)
-        super().__init__(address, f'http://{LOOP}:9', layout_path=layout_path, lights=None if pc is None else tuple(self.lit.items()), has=pc,
+        super().__init__(address, f'http://{LOOP}:9', layout_path=layout_path, lights=tuple(self.lit.items()), has=pc,
                          display_path=display_path)
 
     def read_engine(self, path):
@@ -509,7 +573,7 @@ class Canvas(fan_map.Server):
                     for name, count in self.lit.items()}
         if path == '/v1/machines':
             return {'machines': [] if self.told is None else [{'machine': '1', 'live': True, 'behind': False, 'map': self.told}]}
-        if path == '/v1/own':          # asked only where the PC's config names `icue-link-hub` (Server.owns): its hubs held and lit by its own settings
+        if path == '/v1/own':          # asked only where the PC's config names a part of parts.MAPPED (Server.owns): lit by its own settings
             return {'own': None if self.own is None else {'live': True, 'follows': 'own', 'map': self.own, 'standing': None, 'fans': None}}
         raise OSError('the canvas has no app behind it')
 
@@ -517,7 +581,7 @@ class Canvas(fan_map.Server):
         raise OSError('the canvas has no frames but the painted one')
 
     def machine_lighting(self, engine_ms=0.0):
-        """The painted colours of the slave's devices and of those on this PC's own hubs, as
+        """The painted colours of the slave's devices and of those of this PC's own map, as
         the event carries them."""
         frame = self.frames[self.at]
 
@@ -531,30 +595,32 @@ class Canvas(fan_map.Server):
         return {'machines': machines}
 
     def paint(self, stop):
-        """Until `stop`: the painted colours of the slave and of this PC's own hubs go to
+        """Until `stop`: the painted colours of the slave and of this PC's own map go to
         whoever looks, ten times a second."""
         while not stop.wait(0.1):
             self.feed.publish_now('machine-lighting', self.machine_lighting())
 
 
-def look(painting, out, views=None, folder=None, layout=None, port=0, say=print, wait=time.sleep, run=subprocess.Popen):
-    """Show a painting and take its pictures into `out`. Returns the pictures' paths.
-    `views` None: desk and second; on a PC whose own hubs the app drives, pc and desk, and
-    second where it leads a slave."""
+def look(painting, out, views=None, folder=None, layout=None, port=0, say=print, wait=time.sleep, run=subprocess.Popen,
+         every=False):
+    """Show a painting and take its pictures into `out`. Returns the pictures' paths. The
+    page is this PC as its config and its build have it (pc_of), or with `every` the PC
+    that has every part and every drawing. `views` None: pc, desk and second, each where
+    the page has that tab (views_of)."""
     for view in views or ():
         if view not in VIEWS:
             raise Unpainted(f'no view called {view!r} (there are: {", ".join(VIEWS)})')
     maps = slave_maps(folder)
     told = maps[0]['map'] if maps else None
-    pc = pc_of(folder, maps)
-    mine = own_map(folder) if pc is not None else None
+    pc = pc_of(folder, maps, every)
+    mine = None if pc is None else what_is_mapped(folder)
     own = None if mine is None else mine['map']
-    lights = LIGHTS if pc is None else dict(shelf.lights(pc['parts']))
-    if views is None:
-        views = ('desk', 'second') if pc is None else ('pc', 'desk', *(('second',) if told else ()))
-    no_own = ('its config names no part `icue-link-hub`, so no hubs of its own are the app\'s to drive' if pc is None
-              else mine.get('why') or 'its map names no device')
-    frames = frames_of(painting, counts(told), counts(own), lights, no_own)
+    lights = lights_of(pc)
+    frames = frames_of(painting, counts(told), counts(own), lights, NO_OWN_EVERY if mine is None else mine.get('why'))
+    draws = fan_map.desk_of(pc)['draws']           # what the canvas tells the page to stand
+    if not draws:
+        raise Unpainted(NOTHING_DRAWN)
+    views = views_of(draws) if views is None else views
     drawn_with = programs()
     if not drawn_with.whole:
         raise Unpainted('the programs the pictures are drawn with are not all there, so nothing was drawn:\n' + drawn_with.words())
@@ -577,8 +643,7 @@ def look(painting, out, views=None, folder=None, layout=None, port=0, say=print,
         kept = (STATE_DIR if folder is None else Path(folder)) / 'displays.json'
         if kept.exists():
             shutil.copyfile(kept, shown)
-        canvas = Canvas((LOOP, port), frames, told, stood, own=own, pc=pc, lights=None if pc is None else lights,
-                        display_path=shown)
+        canvas = Canvas((LOOP, port), frames, told, stood, own=own, pc=pc, lights=lights, display_path=shown)
         stop = threading.Event()
         threads = [threading.Thread(target=canvas.serve_forever, args=(0.05,), daemon=True),
                    threading.Thread(target=canvas.paint, args=(stop,), daemon=True)]
@@ -634,19 +699,21 @@ def main(argv=None, say=print):
     commands = parser.add_subparsers(dest='command', required=True)
     mapping = commands.add_parser('map', help='every light and where it is, as the code holds it now, and where the 3D page draws each (JSON)')
     mapping.add_argument('--port', type=int, default=0, help="the port of the canvas the page is read from (one is picked when not given)")
+    mapping.add_argument('--every-part', action='store_true', help=EVERY_PART)
     looking = commands.add_parser('look', help='show a painting on the 3D page and take pictures of it')
     looking.add_argument('painting', help='PAINT.json')
     looking.add_argument('--out', required=True, help='the folder the pictures go into')
-    looking.add_argument('--views', help='which views, with commas between them: ' + ', '.join(VIEWS) + ' (when not given: desk and '
-                         'second; on a PC whose own hubs the app drives, pc and desk, and second where it leads a slave)')
+    looking.add_argument('--views', help='which views, with commas between them: ' + ', '.join(VIEWS) + ' (when not given: '
+                         + ', '.join(DEFAULT_VIEWS) + ', each where the page has that tab)')
     looking.add_argument('--port', type=int, default=0, help="the canvas's port (one is picked when not given)")
+    looking.add_argument('--every-part', action='store_true', help=EVERY_PART)
     args = parser.parse_args(argv)
     if args.command == 'map':
-        say(json.dumps(whole_map(page=True, port=args.port), indent=1))
+        say(json.dumps(whole_map(page=True, port=args.port, every=args.every_part), indent=1))
         return 0
     try:
         views = None if args.views is None else tuple(view for view in args.views.split(',') if view)
-        made = look(json.loads(Path(args.painting).read_text()), args.out, views, port=args.port, say=say)
+        made = look(json.loads(Path(args.painting).read_text()), args.out, views, port=args.port, say=say, every=args.every_part)
     except (Unpainted, OSError, ValueError) as error:
         say(f'not painted: {error}')
         return 1

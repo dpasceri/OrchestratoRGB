@@ -17,8 +17,10 @@ The map's features are the made-up PC `first`'s unless a feature names another m
 (`pc`: one of fakes.py's PCS). Each PC named is stood up in a sandbox of its own,
 one after another on the same ports, `first` first, and stopped before the
 next: a PC whose own iCUE LINK hub the app drives itself (`hubs`, whose config names
-the part `icue-link-hub`), that one with a keyboard too (`hubs-keyboard`), and that
-one with a hub of fans alone, no liquid cooler (`hubs-fans`). A PC that needs a part
+the part `icue-link-hub`), that one with a keyboard too (`hubs-keyboard`), that
+one with a hub of fans alone, no liquid cooler (`hubs-fans`), and a PC with no hub
+whose fans are chained on the second plug of the board's light chip (`plug`, whose
+config names the part `it8297-fans`). A PC that needs a part
 the tree's shelf has not (ledlab/parts.py) is not stood up, and a feature that needs a
 path the tree's API does not serve (`needs`), or a field that path's answer has not
 (`needs_field`), is not run: each is said as skipped, so that a tree from
@@ -104,11 +106,11 @@ NAMES = {'fans': 'the fans', 'keyboard': 'the keyboard', 'mouse': 'the mouse', '
          'deck-free-keys': "the deck's two keys with no picture (second and third of the top row)",
          'deck-rings': "the deck's knob rings", 'deck-lcd': "the deck's screen", 'case-strip': "the case's light strip",
          'ram-0': 'the near RAM stick', 'ram-1': 'the far RAM stick', 'board': "the board's three lights",
-         'own-hub': "the lights on the PC's own hub"}
+         'own-hub': "the lights on the PC's own hub", 'plug-fans': "the fans on the board's plug"}
 # The made-up PCs a feature can name (`pc`; fakes.py's PCS has each one's config), in the order they are stood
 # up, each with the parts the tree's shelf must have for it. A feature that names none is `first`'s.
 PCS = {'first': (), 'hubs': ('icue-link-hub',), 'hubs-keyboard': ('icue-link-hub', 'galleon-100-sd'),
-       'hubs-fans': ('icue-link-hub',)}
+       'hubs-fans': ('icue-link-hub',), 'plug': ('it8297-fans',)}
 FAN_NAMES = {1: 'rear exhaust', 2: 'cold intake front', 3: 'floor intake by the PSU', 4: 'cold intake middle',
              5: 'floor intake front', 6: 'cold intake rear', 13: 'side bottom', 14: 'front top', 15: 'side top',
              16: 'front middle', 17: 'front bottom', 18: 'side middle'}
@@ -1035,6 +1037,7 @@ BEADS_FIREFLY = {
     'case-strip': None,     # 0.17 to 0.99: not a light that tells the two apart
     'board': 0.8,           # 0.96
     'own-hub': 0.3,         # 0.54: a made-up hub the app drives itself, the themes' looks on its PC's map
+    'plug-fans': 0.3,       # 0.52: fans on the board's plug, the themes' looks on its PC's map
 }
 
 
@@ -1114,6 +1117,9 @@ def handed_back(final, froze=None, since=None, parts=None):
                 wrong.append(f'{source} not {what}')
     if parts is not None and 'icue-link-hub' in parts and (final.get('own') or {}).get('mode') != 'its own':
         wrong.append("the PC's own hub was left taken: it does not drive itself again")
+    if parts is not None and 'it8297-fans' in parts and since is not None and \
+            ('board-chip', "the plug's own engine on again") not in [(source, what) for seq, source, what in final['events'] if seq > since]:
+        wrong.append("the fans on the board's plug were not handed back to the chip's own engine")
     for name, held in (final.get('integrated') or {}).items():
         if held:
             wrong.append(f'the hub of the {name} was left taken: the app still drives it')

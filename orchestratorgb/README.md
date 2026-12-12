@@ -3,7 +3,8 @@
 The Python package of the app: `python3 -m orchestratorgb` runs it, and `python3 -m orchestratorgb.modules`
 lists every module the project comes with. Its code has a folder for each kind of thing:
 
-- `engine/`: the app itself, with its API, the frame engine and the keeper of the fans' hubs.
+- `engine/`: the app itself, with its API, the frame engine and the keeper, which lights the
+  devices on this PC's own map and holds the fans' hubs.
 - `devices/`: a file for each device the app lights, sets or reads, and the shelf of parts;
   `devices/deck/` is the Stream Deck.
 - `themes/`: the engine's scenes and the themes' looks, with a folder for each theme.

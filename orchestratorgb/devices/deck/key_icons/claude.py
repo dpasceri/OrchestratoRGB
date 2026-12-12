@@ -1,4 +1,4 @@
-"""The Claude key: Claude's little orange guy, flat, the way the app draws him.
+"""The Claude key: Claude's little orange guy, on a little sunset stage.
 
 His shape is the Claude Code welcome art, read as pixels (each terminal
 quadrant is a pixel twice as tall as it is wide):
@@ -7,22 +7,22 @@ quadrant is a pixel twice as tall as it is wide):
     ▝▜█████▛▘       an arm sticking out on each side,
       ▘▘ ▝▝         four little legs.
 
-Flat terracotta, tall black eyes, no shading: solid blocks on whole pixels
-stay perfectly crisp, so only the round bits (the floor shadow and the
-sparkle) are supersampled. Over the loop he bobs, blinks, crouches and hops
+Keep the edges on whole pixels, even the lit edges and the cast shadows. Over the loop he bobs, blinks, crouches and hops
 with his arms up, waves, and blinks twice.
 """
 import math
+from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
 LOOP_S = 6.0
 KEY = 160
 U = 8                              # one art column = 8 px; a row = 2U tall
-ORANGE = (217, 119, 87)            # Claude's terracotta
+ORANGE = (234, 126, 87)            # Claude's terracotta
 EYE = (22, 20, 19)
-BG = (25, 24, 22)
-SHADOW = (14, 13, 12)
+SHADOW = (35, 15, 30)
+LIGHT = (255, 185, 123)
+SHADE = (183, 69, 55)
 GROUND = 128                       # where his feet stand
 OX = (KEY - 16 * U) // 2 - U       # x of art column 0 (arms span columns 1-17)
 
@@ -83,10 +83,39 @@ def _soft(img, draw, color):
     img.paste(color, (0, 0), m.resize((KEY, KEY), Image.LANCZOS))
 
 
+@lru_cache(maxsize=1)
+def _sunset():
+    sky = Image.new("RGB", (KEY, KEY))
+    for y in range(KEY):
+        for x in range(KEY):
+            a = math.exp(-((x - 80) / 72)**2 - ((y - 104) / 58)**2)
+            sky.putpixel((x, y), (int(24 + 157*a), int(17 + 50*a), int(38 + 18*a)))
+    d = ImageDraw.Draw(sky)
+    for x, h in enumerate((34, 23, 29, 15, 7, 17, 11, 24, 8, 19, 28, 37)):
+        d.rectangle((x*14, 121-h, x*14+13, 121), fill=(54, 26, 49))
+    d.line((0, 121, 159, 121), fill=(168, 74, 69))
+    for x, y, w in ((11, 128, 14), (33, 137, 19), (79, 143, 25), (102, 135, 30), (138, 129, 12)):
+        d.line((x, y, x+w, y), fill=(158, 70, 63), width=2)
+    return sky
+
+
+def _block(d, left, top, right, bottom, edge):
+    _rect(d, left, top, right, bottom, ORANGE)
+    _rect(d, left, top, right, top + edge, LIGHT)
+    _rect(d, left, top + edge, left + edge, bottom, (255, 151, 97))
+    _rect(d, left, bottom - edge, right, bottom, SHADE)
+    _rect(d, right - edge, top + edge, right, bottom, (204, 88, 64))
+
+
 def render(t):
     t %= LOOP_S
     lift, squash, legs, arms, eyes, shadow, spark = _pose(t)
-    img = Image.new("RGB", (KEY, KEY), BG)
+    img = _sunset().copy()
+    d = ImageDraw.Draw(img)
+    for i, (sx, sy) in enumerate(((18, 39), (52, 24), (98, 32), (139, 54), (123, 18))):
+        r = 1 + round(1.6 * (1 + math.sin(math.tau*t / LOOP_S + i*4)))
+        d.rectangle((sx-r, sy-1, sx+r, sy+1), fill=LIGHT)
+        d.rectangle((sx-1, sy-r, sx+1, sy+r), fill=LIGHT)
 
     def ground_shadow(d, k):
         w = 60 * shadow
@@ -105,15 +134,18 @@ def render(t):
     def y(row):                                              # body rows, squashed
         return top + (bottom - top) * row / 8
 
-    _rect(d, x(BODY[0]) - widen, top, x(BODY[2]) + widen, bottom, ORANGE)
+    _block(d, x(BODY[0]) - widen, top, x(BODY[2]) + widen, bottom, 5)
     for leg in LEGS:
-        _rect(d, x(leg), bottom, x(leg + 1), feet + squash * 0.3, ORANGE)
+        _block(d, x(leg), bottom, x(leg + 1), feet + squash * 0.3, 2)
     for (c0, r0, c1, r1), raise_, side in zip(ARMS, arms, (-1, 1)):
         shift = widen * side
-        _rect(d, x(c0) + shift, y(r0) - raise_, x(c1) + shift, y(r1) - raise_, ORANGE)
+        _block(d, x(c0) + shift, y(r0) - raise_, x(c1) + shift, y(r1) - raise_, 3)
     for c0, r0, c1, r1 in EYES:
         mid, half = (y(r0) + y(r1)) / 2, (y(r1) - y(r0)) / 2 * eyes
         _rect(d, x(c0), mid - max(1.5, half), x(c1), mid + max(1.5, half), EYE)
+
+        if half > 4:
+            _rect(d, x(c0)+1, mid-half+1, x(c0)+4, mid-half+4, (255, 237, 194))
 
     if spark is not None and 0.15 < spark < 0.95:            # a sparkle at the top of the hop
         q = (spark - 0.15) / 0.8

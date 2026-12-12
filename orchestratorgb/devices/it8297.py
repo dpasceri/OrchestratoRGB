@@ -1,8 +1,9 @@
 """Direct HID driver for the IT8297 RGB controller (X570 AORUS XTREME).
 
 Talks straight to /dev/hidraw* with feature reports; no other RGB program
-is involved. The chip carries the case's front strip and the board's own
-three light sections (docs/HARDWARE.md, "The board's light chip").
+is involved. The chip carries the case's front strip, the board's own
+three light sections (docs/HARDWARE.md, "The board's light chip") and, on
+its second D_LED plug, fans chained there (plug_fans.py).
 
 The verified map is below. Stdlib only."""
 import glob
@@ -35,6 +36,14 @@ HDR_STRIP = 7
 HDR_STRIP_DATA = 0x58
 STRIP_MASK = 0x01
 STRIP_BO = (1, 0, 2)         # GRB chain: write R into byte 1, G into byte 0
+# The second D_LED plug (D_LED2): its data pipe and its bit of the builtin-engine
+# mask, as the chip's own command layout names them (builtin_mask, strip_data).
+# Nothing has been seen on it: its chain is taken to be in the strip's wire order,
+# GRB, the order such lights usually take (plug_fans.py).
+PLUG_DATA = 0x59
+PLUG_MASK = 0x02
+PACKET_LEDS = 19             # lights in one data packet
+CLASS_MOST = 4               # the largest class of lights the chip clocks on a plug (set_led_counts): 1024
 SLOT_COVER, SLOT_LEFT, SLOT_RIGHT = 6, 2, 3
 BOARD_SLOTS = (SLOT_COVER, SLOT_LEFT, SLOT_RIGHT)
 
@@ -167,6 +176,21 @@ class IT8297:
             sent += len(chunk) * 3
             k += 19
             time.sleep(0.025)            # EC drops back-to-back data packets
+
+    def data_packet(self, data_id, first, rgb):
+        """One packet of per-light colours on an ARGB data pipe, in the GRB wire
+        order strip_data sends: up to PACKET_LEDS lights from light `first` on,
+        `rgb` three bytes a light (red, green, blue). Nothing waits here: the
+        chip drops packets sent back to back, so whoever sends paces them
+        (case_strip.run sends one a pass, in a pass that sent nothing else)."""
+        count = len(rgb) // 3
+        if not 0 < count <= PACKET_LEDS or len(rgb) != 3 * count:
+            raise ValueError(f'a packet is 1 to {PACKET_LEDS} lights, three bytes each')
+        bo_r, bo_g, bo_b = STRIP_BO
+        data = bytearray(PACKET_LEDS * 3)
+        for i in range(count):
+            data[i * 3 + bo_r], data[i * 3 + bo_g], data[i * 3 + bo_b] = rgb[3 * i:3 * i + 3]
+        self._feature(struct.pack("<BBHB", REPORT_ID, data_id, 3 * first, 3 * count) + bytes(data))
 
     def close(self):
         try:

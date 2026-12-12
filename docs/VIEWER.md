@@ -10,8 +10,8 @@ saver is a program of its own and is last on this page.
 
 This map is the part `twelve-fans`'s: the stage of twelve fans that the kept
 themes were written for ([PARTS.md](PARTS.md)). A PC
-whose hubs the app drives itself has a map of its own
-instead ("The mapper" below).
+whose devices the app lights by a map of its own, however each is plugged in,
+has that map instead ("The mapper" below).
 
 Run `python3 -m orchestratorgb.page.fan_map`, then open `http://127.0.0.1:27602`.
 The black 3D map displays all 328 LEDs on the twelve RGB fans. An existing
@@ -78,9 +78,11 @@ no drawing for is in its list all the same.
 What it draws: the PC and the desk, from the modules that PC has. Each drawing
 is a module of its own, traced from its maker's pictures and drawings, and each
 lit part is lit from the stream as the real one is. The page stands what the
-PC's config and build name; a PC whose own hubs the app drives stands in the case its own
-map names, and a slave whose map this PC holds stands beside the desk, in its
-case or, for a case nobody has drawn, in a plain box with places for fans. Tap
+PC's config and build name; a PC with devices on a map of its own stands in
+the case that map names, however each device is plugged in (a fan hub, a plug
+of the board's light chip), and a slave whose map this PC holds stands beside
+the desk, in its case or, for a case nobody has drawn, in a plain box with
+places for fans. Tap
 the "fans live" pill for every fan, and every other light the stream reports
 with its LED count, a live swatch and its state in words. That includes the
 lights drawn in the view (their rows say so), the Stream Deck's screen, which
@@ -130,19 +132,27 @@ layout writer.
 
 ## The mapper
 
-The mapper, `http://127.0.0.1:27602/map`, says where each device on a PC's own hubs
-sits: each fan, and a cooler's head and its screen cap. It maps a PC whose hubs the
-app drives (the part `icue-link-hub`). What the page asks and sends is in the
+The mapper, `http://127.0.0.1:27602/map`, says where each device of a PC's own map
+sits, however it is plugged in: each fan, and a cooler's head and its screen cap. It
+maps a PC whose config names a part that brings devices onto that map: `icue-link-hub`
+for what is on its own fan hubs, `it8297-fans` for the fans chained on the second
+D_LED plug of the board's light chip. What the page asks and sends is in the
 [Viewer API](VIEWER_API.md#the-mapper). The map is `devices.json` in the PC's own
 folder; the themes and the 3D page read it. Every click is written at once, and the
 page shows the map as the app reads it.
+
+The page lists each device by its name in the map: on a hub, four letters of the
+hub's serial and its channel (`C0DE-1`); on the board's plug, the plug's `8297` and
+the fan's number along the chain, 1 the one nearest the plug (`8297-1`, `8297-2`,
+...). The fans on the plug are mapped on the same page by the same steps as a hub's.
 
 - A device in the list: a click lights it on the real PC, one white light with a
   short green tail, every other light dark.
 - A ring in the drawing: a click puts the chosen device there.
 - `Intake` or `Exhaust`, before the lights are turned: the page takes a fan's lit
   face to be the one its air goes in at, and turns the picture round by that word.
-- `120 mm`, `140 mm` or `200 mm`: the fan's size.
+- `120 mm`, `140 mm` or `200 mm`: the size of a fan on a hub. A fan on the board's
+  plug has no such buttons: its size is the one the config's `chain` gives it.
 - `Turn the lights`, either way: the real fan's lights move round by one light.
 - `Tail is on the wrong side`: the tail moves across, and the white light stays.
 - `Other layer`: a fan behind a radiator. `Take out`: the device has no place again.
@@ -167,7 +177,8 @@ person what they see. Both write the same file and light the same pictures.
     python3 -m orchestratorgb.map.machine show                        # the map as it stands, and a test that stands
 
 The case is said first (`case`: [SETUP.md](../SETUP.md), step 2). `GET /v1/own`
-names each device and its kind ([API.md](API.md#this-pcs-own-hubs)). A test
+names each device and its kind
+([API.md](API.md#this-pcs-own-mapped-devices)). A test
 picture stands for ten minutes (`--minutes`, 60 at most), through every `set` and
 `air`; only `test off`, another `test` or its time ends it. Leave it up until the
 person has answered.
@@ -217,6 +228,7 @@ first one before it on the three side, and the tail running on toward three
 | RX | eight round its middle | 6 | 4:30 and 3 |
 | a cooler's head | twenty, run together behind its side wall | just under three | three to two: the side at three is green in its upper half and white in its lower |
 | its screen cap | twenty-four | 6 | 5:30 down to 4 |
+| a fan on the board's plug | its one ring, as many lights as the config's `chain` says | 6, or the first before it on the three side | the next ones toward three: a sixth of the ring, two at least |
 
 Only the QX's first light is measured (`orchestratorgb/map/kinds.py`); for the other
 kinds the table is the rule's word.
@@ -235,6 +247,10 @@ kinds the table is the rule's word.
   hours past), and ask again. On a QX first ask the person to look again: the right
   fan, the capped face, the clock not mirrored. If the reading stands, correct it
   once. What the person sees stands.
+- A fan on the board's plug can be any number of hours off: its first light sits
+  wherever its maker put it, so no reading is wrong on its face. Correct it the same
+  way, 30 degrees an hour, once, and ask again. On the page, `Turn the lights` moves it
+  one light a press.
 
 At the end, `test off`, and read the map as after the page ([SETUP.md](../SETUP.md),
 step 6).
@@ -242,7 +258,8 @@ step 6).
 - A place holds a second fan behind a radiator as `inner`, the last word of `set`.
   A place that is taken refuses a second device: `forget` the first.
 - A cooler's head and its screen cap are two devices, at `cpu` and `cpu-cap`.
-- A fan's size is said on the page only. A fan nobody gave a size is drawn as a 120.
+- A hub's fan's size is said on the page only, and one nobody gave a size is drawn as
+  a 120. A fan on the board's plug is drawn at the size the config's `chain` gives it.
 - A device with no entry is still lit, in the theme's plain picture.
 
 ## Screen saver

@@ -4,9 +4,10 @@ built here: a press on the drawn Stream Deck (POST /api/press, deck_press.py),
 and an order from the mapper to one of this master's slaves or to this PC's own
 map (POST /api/map, map_order.py), which only a page this viewer itself served to a
 browser on this machine may send. One order of the mapper's is kept here and goes nowhere: a
-fan's size, for drawing (Sizes). On a PC whose own iCUE LINK hubs the app drives (the
-part `icue-link-hub`) it also tells the page what stands on them and what they show, as it does
-of a slave (Server.read_own). Run with python3 -m orchestratorgb.page.fan_map."""
+fan's size, for drawing (Sizes). On a PC with devices on its own map (a part of
+parts.MAPPED: its own iCUE LINK hubs, fans on a plug of its board's light chip) it also tells
+the page where those stand and what they show, as it does of a slave (Server.read_own). Run
+with python3 -m orchestratorgb.page.fan_map."""
 import argparse
 import base64
 from functools import partial
@@ -140,13 +141,17 @@ def drawn_map(told):
     for each ring the "split" picture
     lights: kinds.lit_rings], 'colours': [[[r, g, b], ...], ...] (the "split" picture's
     colour for each light, as the slave sends it for this entry), 'way' (1 or -1:
-    machine.runs)}} for every device whose place this project knows, 'kinds': {kind:
+    machine.runs), and for a plain fan (kinds.PLAIN), whose lights are as many as it has,
+    'step' (the degrees that move its picture by one light: its kind's is not)}} for every
+    device whose place this project knows, 'kinds': {kind:
     {'turn' (the turn of one screwed on upright: kinds.first_turn; a device that has no
     place is lit so, and a turn is stepped from here), 'step' (the degrees that move the
     picture by one light), 'mark' and 'meet' (where the picture is read, degrees
     clockwise from the place's up toward its side, and whether the white light and
     its tail meet there or the white light itself is there: kinds.mark)}} for every
-    kind of device known here}.
+    kind of device known here whose lights are as many as its kind says (a plain fan,
+    kinds.PLAIN, is turned and read as one with no entry here is: its first light at
+    0, the white light at the bottom, and its step its own)}.
     Where a light is comes from machine.lights and its colour from machine.split_colour,
     and from nowhere else: the page draws what a look will be drawn from and what the
     slave shows. An entry the slave tells that is not one here (a place this project's
@@ -156,7 +161,7 @@ def drawn_map(told):
         return None
     found, held = [], {'case': told['case'], 'devices': {}}
     for device in told['devices']:
-        if device['place'] is None or device['kind'] not in kinds.KINDS:
+        if device['place'] is None or device['kind'] not in kinds.KINDS or not kinds.rings(device['kind'], device['lights']):
             continue
         try:
             held['devices'][device['name']] = machine._entry(told['case'], device['name'], {
@@ -166,7 +171,7 @@ def drawn_map(told):
         found.append((device['name'], device['kind'], device['lights']))
     devices = {}
     for name, kind, count in found:
-        entry, shape = held['devices'][name], kinds.KINDS[kind].rings
+        entry, shape = held['devices'][name], kinds.rings(kind, count)
         way = machine.runs(places[entry['place']].out, entry['facing'])
         spot = places[entry['place']]
         middle = [spot.at[k] - (kinds.STACK * spot.out[k] if entry['layer'] == 'inner' else 0.0) for k in range(3)]
@@ -178,7 +183,8 @@ def drawn_map(told):
                          'pose': {'at': middle, 'up': list(machine.frame(spot.out)[0]), 'lit': looks, 'out': [float(n) for n in spot.out],
                                   'rings': [list(turn) for turn in kinds.ring_turns(kind, count, entry['turn'])]},
                          'lit': kinds.lit_rings(kind, count),
-                         'colours': [[list(colour) for colour in ring] for ring in machine.split_rings(kind, count, entry['turn'], way)]}
+                         'colours': [[list(colour) for colour in ring] for ring in machine.split_rings(kind, count, entry['turn'], way)],
+                         **({'step': machine.step(kind, count)} if kind in kinds.PLAIN else {})}
     for name, ring, _, where in machine.lights(found, held):
         rings = devices[name]['rings']
         while len(rings) <= ring:
@@ -190,7 +196,7 @@ def drawn_map(told):
         return {'at': list(spot.at), 'out': list(spot.out), 'up': list(up), 'side': list(side),
                 'clockwise': 'out' if machine.runs(spot.out, 'out') == 1 else 'in'}
     sorts = {key: {'turn': kinds.first_turn(key), 'step': machine.step(key, sum(ring.count for ring in kind.rings)), 'mark': kind.mark, 'meet': kind.meet}
-             for key, kind in kinds.KINDS.items()}
+             for key, kind in kinds.KINDS.items() if key not in kinds.PLAIN}
     return {'places': {name: place(spot) for name, spot in places.items()}, 'stack': kinds.STACK, 'devices': devices, 'kinds': sorts}
 
 
@@ -430,10 +436,12 @@ def standing_of(value):
 
 
 def lights_plan(devices, drawn):
-    """Where the lights of a slave's drawn devices are in its hubs' rows. A slave lights
-    each hub as one row, its devices' lights one after another in the hub's order
-    (keeper.py), and a device's name begins with its hub's four letters; `devices` is
-    the map as told, in that order, `drawn` the names the `machines` event carries.
+    """Where the lights of a mapped machine's drawn devices are in its rows. A machine
+    lights each hub as one row, its devices' lights one after another in the hub's order
+    (keeper.py), and the fans chained on a plug of its board's light chip as one row too,
+    in the chain's order (plug_fans.py); a device's name begins with the four letters of
+    its row (its hub's, its plug's); `devices` is the map as told, in that order, `drawn`
+    the names the `machines` event carries.
     {'key': eight letters that name those devices and their counts (a frame of colours
     carries it, so a page never paints one map's colours on another's fans), 'hubs':
     {a hub's letters: its row's count}, 'devices': [(its hub, its first light in the
@@ -459,17 +467,18 @@ def lights_plan(devices, drawn):
 # for drawing and for the deck's fans gauge (the app reads the file: fan_speeds.Second), as
 # which way it blows is a fact. The fan hub says no size (a QX120 and a QX140 are
 # one kind with the same 34 lights), and nothing here works one out: a fan is a 120 until its
-# owner says otherwise.
-MAP_FANS = ('qx', 'lx', 'rx')       # the map's kinds that are fans (kinds.py), as the mapper's page has them
+# owner says otherwise. A plain fan (kinds.PLAIN) is said with its size where it is said at all
+# (the config's `chain` for fans on a plug of the board's light chip): its size is its kind's.
+MAP_FANS = ('qx', 'lx', 'rx')       # the map's kinds of fan whose size is said on the mapper's page (kinds.py)
 # The map's kinds the 3D view stands by its own drawing, not by a place of the map: a graphics card's lights
 # (cardlights.MAP_ROW) are on the card wherever the page has drawn it. Such a device is in the `machines`
 # event without a pose, so that its lights travel in `machine-lighting` like any other's.
 STOOD_BY_THE_PAGE = ('aorus',)
 SCREEN_CAP = 'cap'                  # the map's kind for a cooler's screen cap (kinds.py): a machine that has one has the round screen
-# This PC itself among the machines the page is told of, where the app drives its own hubs: what its entry and its
-# frames of colours go by. No slave's number is this (map_order.MACHINES).
+# This PC itself among the machines the page is told of, where the app lights devices of its own map: what its entry and
+# its frames of colours go by. No slave's number is this (map_order.MACHINES).
 OWN_MACHINE = map_order.THIS_PC
-OWNS_EVERY = 5.0                    # seconds between two looks at whether this PC's config names `icue-link-hub` (Server.owns)
+OWNS_EVERY = 5.0                    # seconds between two looks at whether this PC's config names a part of parts.MAPPED (Server.owns)
 FAN_SIZE = 120                      # millimetres, until the owner says another (map_order.SIZES)
 SIZES_FILE = 'fan-sizes.json'       # in the state folder, beside fan-layout.json
 SIZES_MOST = len(map_order.MACHINES) * beat.DEVICES_MOST      # every device of every slave a master can have
@@ -477,8 +486,9 @@ SIZES_MOST = len(map_order.MACHINES) * beat.DEVICES_MOST      # every device of 
 
 def fan_size(name, kind, said):
     """How big a device is drawn, in millimetres: a fan's size as its owner said it (`said`,
-    Sizes.read), 120 unless said; None for a device that is not a fan."""
-    return said.get(name, FAN_SIZE) if kind in MAP_FANS else None
+    Sizes.read), 120 unless said; a plain fan's, its kind's (kinds.PLAIN); None for a device
+    that is not a fan."""
+    return said.get(name, FAN_SIZE) if kind in MAP_FANS else kinds.PLAIN.get(kind)
 
 
 def _no_twice(pairs):
@@ -565,7 +575,7 @@ class Server(ThreadingHTTPServer):
         self.lighting_hz, self.layouts = lighting_hz, {}
         # The monitor's card socket, remembered while it sleeps off the socket.
         self.displays = Displays(Path(display_path) if display_path is not None else STATE_DIR / 'displays.json')
-        # The fans' sizes (the slaves', and those on this PC's own hubs), the owner's word from the mapper, kept here (Sizes), at the mapper's rate.
+        # The fans' sizes (the slaves', and those of this PC's own map), the owner's word from the mapper, kept here (Sizes), at the mapper's rate.
         self.sizes = Sizes(Path(sizes_path) if sizes_path is not None else STATE_DIR / SIZES_FILE)
         self.own_rate = map_order.Rate()
         # The screen saver's scene for the lights' scene, from the motion sampler's /v1/state read.
@@ -578,9 +588,9 @@ class Server(ThreadingHTTPServer):
         self.standing, self.machine_plans = None, ()
         self.machine_looks = {}             # {a slave's number: (its map as told, its looks: rig.Machine)}
         self.machine_stills = {}            # the pictures Time Warp holds a slave's fans on, as made (follow.picture's `kept`)
-        # This PC's own hubs, where the app drives them (the part `icue-link-hub`), drawn as a slave's are: what their
-        # lights stand on (the frame stream's `own`), where its drawn devices are in its hubs' rows (None while they show
-        # no theme), the pictures Time Warp holds its fans on, and whether its config names `icue-link-hub`, as last
+        # This PC's own mapped devices, where the app lights them (a part of parts.MAPPED), drawn as a slave's are: what
+        # their lights stand on (the frame stream's `own`), where its drawn devices are in its rows (None while they show
+        # no theme), the pictures Time Warp holds its fans on, and whether its config names a part of parts.MAPPED, as last
         # looked at.
         self.own_standing, self.own_plan, self.own_stills = None, None, {}
         self.owned = (None, False)
@@ -634,8 +644,8 @@ class Server(ThreadingHTTPServer):
             lights = layout = event = None
             self.standing = self.own_standing = None    # this stream says them anew
             # The mapped machines' lights are worked out for the moment of each frame relayed. On a PC with none of
-            # the engine's own lights its frames come four a second (engine.IDLE_FPS), and that PC's own hubs are lit
-            # far oftener: there, and only on a PC with such hubs, they are worked out between the frames instead
+            # the engine's own lights its frames come four a second (engine.IDLE_FPS), and that PC's own mapped devices are lit
+            # far oftener: there, and only on a PC with such devices, they are worked out between the frames instead
             # (light_between), from this stream's own word and never an earlier one's. A pace the engine did not say
             # is taken for a slow one there.
             if self.owns() and (not known or fps / every < self.lighting_hz / 2):
@@ -659,7 +669,7 @@ class Server(ThreadingHTTPServer):
                     except ValueError:
                         self.standing = None
                 elif line.startswith(b'data: ') and event == b'own':
-                    try:                        # what this PC's own hubs' lights stand on, in the `beat` event's shape
+                    try:                        # what this PC's own mapped devices' lights stand on, in the `beat` event's shape
                         self.own_standing = standing_of(json.loads(line[6:]))
                     except ValueError:
                         self.own_standing = None
@@ -711,9 +721,9 @@ class Server(ThreadingHTTPServer):
         devices in the `machines` event, in its order, each device's as its hub has
         them; `key` is that event's `key` for the machine. A slave that is not on the
         line, or shows a test picture, is not in it; neither is any while this PC leads
-        nobody. After the slaves, where the app drives this PC's own hubs and they show
-        a theme: this PC itself, as the machine OWN_MACHINE, worked out the same way
-        from what the app says those hubs' lights stand on (the keeper's own memory: the
+        nobody. After the slaves, where the app lights this PC's own mapped devices and they
+        show a theme: this PC itself, as the machine OWN_MACHINE, worked out the same way
+        from what the app says those devices' lights stand on (the keeper's own memory: the
         frame stream's `own`), with the `key` of the `machines` event's `own`. Sent on
         only when it changed (LiveFeed.publish_now)."""
         def lit(number, plan, standing, stills):
@@ -819,8 +829,8 @@ class Server(ThreadingHTTPServer):
         app's own 200 {ok: true}, 422 refused, 429 busy or 503 unavailable; anything
         else, or no answer in time, is 503 unavailable. Never sent again. The
         viewer's own orders (map_order.OWN) are kept here and never sent (say_size).
-        On a PC whose config names no `icue-link-hub`, an order for this PC itself is no
-        order, as it was before there was one: 422 refused, and nothing is sent."""
+        On a PC whose config names no part of parts.MAPPED, an order for this PC itself is
+        no order, as it was before there was one: 422 refused, and nothing is sent."""
         if order['machine'] == OWN_MACHINE and not self.owns():
             return 422, map_order.answer('refused')
         if order['order'] in map_order.OWN:
@@ -846,13 +856,13 @@ class Server(ThreadingHTTPServer):
         and for the deck's fans gauge, which the app reads from the same file (Sizes,
         fan_speeds.Second), and sent to no one. Checked again here as a slave checks what it is told:
         it is kept only for a fan (MAP_FANS) that the slave named told this master it has,
-        or, for this PC itself, that the app says is on its own hubs;
+        or, for this PC itself, that the app says is on its own map;
         anything else is refused and keeps nothing. (status, answer) as for any order:
         busy past the mapper's rate, unavailable while the app cannot say what that
         slave, or this PC, has or the file cannot be written."""
         if not self.own_rate.take():
             return map_order.CODES['busy'], map_order.answer('busy')
-        if order['machine'] == OWN_MACHINE:          # a fan on this PC's own hubs, as the app tells its map
+        if order['machine'] == OWN_MACHINE:          # a fan of this PC's own map, as the app tells it
             own = self.read_own()
             told = None if own is None else own['map']
         else:
@@ -884,35 +894,35 @@ class Server(ThreadingHTTPServer):
                                  'map': told, 'drawn': None if told is None else drawn_map(told)})
         except (OSError, ValueError, KeyError, TypeError):
             machines = []
-        # On a PC whose config names `icue-link-hub`, and on no other, the answer also has `own`: this PC's own hubs in
-        # the same shape (read_own), for the mapper's page to map them as it maps a slave's; None while the app
-        # does not say.
+        # On a PC whose config names a part of parts.MAPPED, and on no other, the answer also has `own`: this PC's own
+        # mapped devices in the same shape (read_own), for the mapper's page to map them as it maps a slave's; None while
+        # the app does not say.
         return {'machines': machines, 'own': self.read_own()} if self.owns() else {'machines': machines}
 
     def owns(self):
-        """Whether this PC's config names the part `icue-link-hub` (parts.py) as it stands: its
-        own hubs are then the app's to drive, and the page draws what stands on them.
+        """Whether this PC's config names a part that brings devices onto its own map
+        (parts.mapped) as it stands: the app then lights them, and the page draws them.
         Looked at again every OWNS_EVERY seconds. False for a viewer told of no PC, and
         while what the PC has cannot be said."""
         at, owned = self.owned
         if at is None or not 0 <= time.monotonic() - at < OWNS_EVERY:
             try:
                 has = self.has() if callable(self.has) else self.has
-                owned = has is not None and 'icue-link-hub' in shelf.named(has['parts'])
+                owned = has is not None and shelf.mapped(has['parts'])
             except Exception:
                 owned = False
             self.owned = (time.monotonic(), owned)
         return owned
 
     def read_own(self):
-        """This PC's own hubs as the app tells of them (its GET /v1/own), rebuilt here
-        field by field as a slave is in read_machines: {'machine': OWN_MACHINE, 'live':
-        the app holds the hubs now, 'follows': whose settings light them ('own',
-        'master', or None for the still colour or nothing), 'map': None until the app
-        has looked at a hub, else this PC's own map as a slave's is told, each device
-        with its `size`, 'drawn': drawn_map of it}. None on a PC whose config names no
-        `icue-link-hub` (the app is then not asked), and while the app cannot be read or says it
-        drives none."""
+        """This PC's own mapped devices as the app tells of them (its GET /v1/own), rebuilt
+        here field by field as a slave is in read_machines: {'machine': OWN_MACHINE, 'live':
+        the app lights them now, 'follows': whose settings light them ('own', 'master', or
+        None for the still colour or nothing), 'map': None until the app has looked at what
+        is plugged in, else this PC's own map as a slave's is told, each device with its
+        `size`, 'drawn': drawn_map of it}. None on a PC whose config names no part of
+        parts.MAPPED (the app is then not asked), and while the app cannot be read or says
+        it lights none."""
         if not self.owns():
             return None
         try:
@@ -1026,9 +1036,9 @@ class Server(ThreadingHTTPServer):
         event, frame by frame. Nothing that changes by itself is in this one, so it is
         sent again only when a map or a size does. Empty while the app cannot be read.
 
-        On a PC whose config names the part `icue-link-hub` the event also has `own`: this PC's
-        own hubs, drawn in the main place of the page as a slave is beside it (own_entry),
-        or None while the app does not say. Any other PC's event has no such name."""
+        On a PC whose config names a part of parts.MAPPED the event also has `own`: this PC's
+        own mapped devices, drawn in the main place of the page as a slave is beside it
+        (own_entry), or None while the app does not say. Any other PC's event has no such name."""
         try:
             said = self.read_machines()
             listed = said['machines']
@@ -1058,15 +1068,15 @@ class Server(ThreadingHTTPServer):
         return {'machines': machines, 'own': own}
 
     def own_entry(self, one):
-        """(`own` of the `machines` event, where its devices are in its hubs' rows): this
-        PC's own hubs as the 3D view draws them, in a slave's shape: {'machine':
-        OWN_MACHINE, 'live', 'follows' (read_own), 'mapped': the app has looked at a hub
-        and tells a map, 'case', 'test': the test picture that stands on the hubs, or '',
+        """(`own` of the `machines` event, where its devices are in its rows): this PC's
+        own mapped devices as the 3D view draws them, in a slave's shape: {'machine':
+        OWN_MACHINE, 'live', 'follows' (read_own), 'mapped': the app has looked at what is
+        plugged in and tells a map, 'case', 'test': the test picture that stands on them, or '',
         'devices': shown_devices of every device that has lights (one nobody has placed
         yet without a pose: it is lit and listed, and drawn nowhere), 'key'}. Its
         cooler's screen is not in `machine-screen`: the app shows no picture on it, so
         the real one shows its own and the drawn one stays dark. (None, None) while the
-        app does not say. The second is None while the hubs show no theme (not held, the
+        app does not say. The second is None while they show no theme (not lit, the
         still colour, a test picture): no frame of colours is then made for them.
         `one` is read_own's word."""
         if one is None:

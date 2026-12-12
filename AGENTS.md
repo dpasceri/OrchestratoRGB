@@ -206,15 +206,17 @@ shows from that before it has a map. What holds for new work:
   `forget`, `air` -> the slave's `machine.Mapper`. Nothing comes back: as an
   order goes out, the app does it on this PC's own copy of that slave's map
   (`leading.Copy`, the same `machine.Mapper`), and the page shows the copy.
-  The same page also maps the PC it runs on, where the app drives that PC's
-  own hubs (the part `icue-link-hub`): an order whose `machine` is `"own"`
+  The same page also maps the PC it runs on, where that PC has devices on a
+  map of its own, however each is plugged in (a part of `parts.MAPPED`:
+  `icue-link-hub` for its own hubs, `it8297-fans` for fans on the board's
+  light plug): an order whose `machine` is `"own"`
   (`map_order.THIS_PC`) takes the same path as far as the app and ends
   there, done on this PC's own map by the keeper's own `machine.Mapper`
   (`ownshow.Shown.order`). **It goes on no line**: no caller is handed it
   and no message of the beat is made of it (`tests/test_own_map.py` holds
-  that with every socket set to raise). On a PC without `icue-link-hub` such
-  an order is refused by the viewer and by the app, as any unknown machine
-  is. Who may send an order is no wider for it.
+  that with every socket set to raise). On a PC with none of those parts
+  such an order is refused by the viewer and by the app, as any unknown
+  machine is. Who may send an order is no wider for it.
   docs/MULTI_MACHINE.md, "The map over the line", has the rules; what
   holds for anyone changing it:
   - one contract, `orchestratorgb/link/map_order.py`, read again at every hop, and each
@@ -317,10 +319,11 @@ shows from that before it has a map. What holds for new work:
   on the fan it is on. A fan is drawn at the size the owner says on the
   mapper's page, 120, 140 or 200 (the viewer keeps it, for drawing and for the
   deck's fans gauge, which reads it to show that PC's speeds; a fan is a 120
-  until they say otherwise), and none turns. The parts `createSecondPC`
-  builds into the case, those the build names (it returns the board, the
-  memory and the cooler as `board`, `ram` and `cooler`), are each built in
-  its own guard: one that
+  until they say otherwise), a plain fan chained on the light plug of that
+  PC's board at the size its config's `chain` says, and none turns. The parts
+  `createSecondPC` builds into the case, those the build names (it returns
+  the board, the memory and the cooler as `board`, `ram` and `cooler`), are
+  each built in its own guard: one that
   cannot be built is left out, said once on the console, and the rest stand.
   So is the graphics card: if it cannot be built, the case is as it comes.
   The cooler's two groups of lights and the card's five lit parts are lit as
@@ -370,7 +373,7 @@ in the chat. What holds for anyone changing the project:
   folder is `pair.state_dir()` (`~/.local/state/rgb`; on Windows
   `%LOCALAPPDATA%\rgb-hardware`), and the part a person or their agent
   writes by hand is `config.json` (`orchestratorgb/pc/config.py`, whose top says every
-  part): `parts`, `ram`, `launchers`. Nothing in it is taken on trust: a part
+  part): `parts`, `ram`, `chain`, `launchers`. Nothing in it is taken on trust: a part
   that is wrong is said in words and left out, and a wrong config stops no
   light it does not name. `python3 -m orchestratorgb.pc.config
   check` says whether the file is right, and is run before a restart. A new
@@ -401,14 +404,15 @@ in the chat. What holds for anyone changing the project:
   `PARTS` in `tests/sample.py` is the list of a made-up PC that has every
   part).
 - **`python3 -m orchestratorgb.pc.found` only looks.** It reads what the PC says of
-  itself (USB ids, `/sys`, `/proc`) and the app's own record of what its hub
-  holds (`found.json` in the PC's folder, written by the keeper), sends no
-  byte to any device and opens none, and prints the config's `parts` line
-  and the build's `drawn` line for what it saw. Three parts are never
-  "found", because nothing read without touching says they are there:
-  `it8297-strip` (a strip on a header has no id), `trident-z-rgb-ddr4` and
-  `icue-link-hub`. Those are the person's word. Keep it so: a look that
-  writes to find out is no look.
+  itself (USB ids, `/sys`, `/proc`) and the app's own record of what is
+  plugged in (`found.json` in the PC's folder, written by the keeper),
+  sends no byte to any device and opens none, and prints the config's
+  `parts` line and the build's `drawn` line for what it saw. Four parts are
+  never "found", because nothing read without touching says they are there:
+  `it8297-strip` and `it8297-fans` (a strip or fans on a plug of the board's
+  light chip have no id), `trident-z-rgb-ddr4` and `icue-link-hub`. Those
+  are the person's word (for `it8297-fans`, with the config's `chain`). Keep
+  it so: a look that writes to find out is no look.
 - **The twelve fans' layout stays in the code** (`orchestratorgb/map/linkmap.py`), as
   the stage the three kept themes were written for, and the part
   `twelve-fans` switches it on. Taking the fan numbers out of the kept
@@ -423,15 +427,27 @@ in the chat. What holds for anyone changing the project:
   another board, more than one bus of the name, a bus that is not the
   `piix4_smbus` driver's, or a device of its own at a place that would be
   written to (`ram.Refused`; a refusal stands until a restart).
-- **A hub lit by a PC's own map is the part `icue-link-hub`** (a hub that
-  holds the twelve fans of `linkmap.py` is `twelve-fans`, which the engine
-  paints; a PC has one or the other): `ownshow.run`, a thread of the app, runs
-  `keeper.Keeper` beside the engine, handed what the engine plays
-  (`telemetry.playing`) and the show's one clock, so the hubs, the engine's
-  own lights and a slave's show the same moment. What is on the hubs is lit
-  by that PC's own map from the themes' looks (`orchestratorgb/themes/<theme>/look.py`). A PC has
-  `icue-link-hub` or `twelve-fans`, never both (`config.check` leaves
-  `icue-link-hub` out and says so).
+- **How a lit device is plugged in decides nothing**: a device on a fan
+  hub and one on a plug of the board's light chip are mapped, drawn on the
+  3D page, shown to a designer and lit by a theme the same way. The parts
+  that bring devices onto a PC's own map are `parts.MAPPED`
+  (`orchestratorgb/devices/parts.py`): `icue-link-hub`, every iCUE LINK hub
+  plugged into the PC, and `it8297-fans`, fans chained on the second D_LED
+  plug of the board's light chip, which the config's `chain` says, nearest
+  the plug first (a plug cannot say what is on it). Whatever asks whether a
+  PC has such devices asks `parts.mapped()`. Where a PC has any of them,
+  `ownshow.run`, a thread of the app, runs `keeper.Keeper` beside the
+  engine, handed what the engine plays (`telemetry.playing`) and the show's
+  one clock, so those devices, the engine's own lights and a slave's show
+  the same moment. Each is lit by that PC's own map from the themes' looks
+  (`orchestratorgb/themes/<theme>/look.py`): a hub's devices as that hub's
+  row, the plug's fans as a row of their own, which the keeper leaves for
+  the chip's one worker to send (`plug_fans.py`, `case_strip.run`). The
+  plug carries their lights alone: what turns those fans is not the app's.
+  A hub that holds the twelve fans of `linkmap.py` is `twelve-fans`, which
+  the engine paints, and a PC is lit by its own map or on that stage, never
+  both (`config.check` leaves the parts of `parts.MAPPED` out and says so;
+  it leaves `it8297-fans` out too where no `chain` is right).
   What holds:
   - On Linux the door to a hub (`linkhub.LinuxDoor`) refuses before it
     opens anything while a hub service runs, is set to start, or its port
@@ -439,7 +455,20 @@ in the chat. What holds for anyone changing the project:
     `linkhub.Held`). Nobody works round that refusal, in code or by hand:
     while a hub service stands on a PC its hub is that service's, and
     stopping that service is the owner's to decide.
-  - The fans and the pump are the keeper's by its own rule, and the floors
+  - The keeper listens to every hub before it takes any: if one of them is
+    another program's (refused so, or one that answers another program:
+    `linkhub.Busy`), no hub is touched, and the log says `left alone` and
+    why. The hubs are kept together: one that cannot be opened, listened to
+    or taken, or that fails later, has every hub handed back.
+  - The keeper needs no hub, and what it lights on no hub never waits for
+    one: the plug's fans (and on a slave its card's lights, its board's own
+    light and its cooler's screen). Where it has any of those, the hubs are
+    left out instead (said once), asked for again every five seconds and
+    taken as it runs once every one can be had; "no hub is plugged in", or
+    `left alone`, ends a session only where there is nothing else to light.
+    On a PC whose config names no `icue-link-hub` it looks for no hub and
+    opens none.
+  - A hub's fans and pump are the keeper's by its own rule, and the floors
     are the hub file's (a fan never under 20, a pump never under 50, a
     pump at 70 until someone says otherwise). Where a hub has a liquid
     cooler the fans go by its coolant and no setting reaches them. Where
@@ -449,10 +478,10 @@ in the chat. What holds for anyone changing the project:
     cooler" is not known and the fans are held at 70 (`Keeper.unsure`). A
     hub's speeds not coming for ten seconds still makes every fan loud.
     `GET /v1/own` says which holds (`fans`).
-  - A paired slave with `icue-link-hub` listens to its master exactly as the
-    keeper run by itself does (`keeper.Keeper.look` finds the pairing first).
-    Nothing new crosses the line for it, and the rules of the door above
-    are untouched.
+  - A paired slave with a part of `parts.MAPPED` listens to its master
+    exactly as the keeper run by itself does (`keeper.Keeper.look` finds the
+    pairing first). Nothing new crosses the line for it, and the rules of
+    the door above are untouched.
   - The keeper run by itself on a Windows PC (`python -m orchestratorgb.engine.keeper`, its
     task, its stop file; docs/WINDOWS.md) is not this and stays as it is.
 - **The twelve fans' hub is the keeper's too** (`twelve-fans`). There is one
@@ -499,11 +528,13 @@ in the chat. What holds for anyone changing the project:
   `case-second-pc.js` draws a slave beside the desk (`createSecondPC`: the
   7000D with the parts drawn for it, "More than one machine" above) and the
   PC the page runs on in the main place (`createOwnPC`, the drawing
-  `own-pc`, brought by `icue-link-hub`): the case its own map names, as a
-  case alone, or the plain box, with the fans and a cooler's head where the
-  map puts each, lit by the code the keeper lights the real ones by (`machines`
-  event's `own`, `machine-lighting`'s machine `own`, from the app's `GET
-  /v1/own` and the stream's `own`). A device nobody has placed is counted
+  `own-pc`, brought by any part of `parts.MAPPED`): the case its own map
+  names, as a case alone, or the plain box, with the fans and a cooler's
+  head where the map puts each, however each is plugged in (a fan on the
+  board's light plug is a plain fan of its size), lit by the code the
+  keeper lights the real ones by (`machines` event's `own`,
+  `machine-lighting`'s machine `own`, from the app's `GET /v1/own` and the
+  stream's `own`). A device nobody has placed is counted
   and listed and drawn nowhere, and a line of plain words says so. `own-pc`
   has the FRAME 5000D's place and stands only where that does not. The page
   of a PC with `twelve-fans` takes none of it.
@@ -519,14 +550,15 @@ in the chat. What holds for anyone changing the project:
   or install a root file by itself: those it hands to the person, in words.
 - **The setup page is tried on a PC that does not exist** before a change
   to it is called done: `python3 tools/walk/pc.py` puts every command of
-  SETUP.md on a made-up PC with a made-up hub, in the test sandbox's PC of
+  SETUP.md on a made-up PC with a made-up hub, or with no hub and fans
+  chained on the board's light plug (`--plug`), in the test sandbox's PC of
   its own (`docs/WALK.md` says what is faithful and what is not).
   A cold try is a fresh agent that is handed the repository and that
   prefix and nothing else, with someone playing the person from what the
-  made-up hub was really sent (`--seen`). It proves the page's words and
-  their order, never a real hub. The agent's own file tools and any command
-  typed without the prefix act on the real PC: say so in its brief, and
-  check the real config afterwards.
+  made-up hub or light chip was really sent (`--seen`). It proves the
+  page's words and their order, never a real device. The agent's own file
+  tools and any command typed without the prefix act on the real PC: say
+  so in its brief, and check the real config afterwards.
 
 ## The lights and the engine
 
@@ -632,8 +664,8 @@ in the chat. What holds for anyone changing the project:
       on them; this rule asks for no change to them.
     - **The tool for both is `tools/twin.py`** (its top comment is the
       manual). `python3 tools/twin.py map` prints the map as the code holds
-      it at that moment: this PC's lights, the map of what is on this PC's
-      own hubs where the app drives them (as the app makes it from the PC's
+      it at that moment: this PC's lights, its own map of the devices on its
+      hubs and on the board's light plug (as the app makes it from the PC's
       own folder), and each slave's written-down map, each map drawn by the
       code the 3D view uses, every light with its place; and, read off the
       3D page as it runs, where the page draws each light of this PC (the
@@ -642,13 +674,18 @@ in the chat. What holds for anyone changing the project:
       `look` does: run it under a memory cap ("Checking").
       `python3 tools/twin.py look PAINT.json --out DIR` shows a painting on
       the real 3D page and takes pictures: any colours on any light of this
-      PC, of the devices on its own hubs and of a slave's devices, one frame
+      PC, of the devices on its own map and of a slave's devices, one frame
       or many (a theme at second 0, 0.5, 1, ...), from the page's own views.
       It stands up a viewer of its own with nothing behind it but the
-      painting: the live page, the app, the hubs and the slave are not
-      touched or asked. What it takes is colours, not a theme: how a
+      painting: the live page, the app, the PC's devices and the slave are
+      not touched or asked. What it takes is colours, not a theme: how a
       designer makes them is the designer's. Nothing turns in it, and the
-      monitor stands in the desk view with its glass dark.
+      monitor stands in the desk view with its glass dark. Both describe
+      this PC as its own config and build have it, whatever it has and
+      however its devices are plugged in, and say in words where nothing
+      of it is mapped yet. The PC that has every part and every drawing
+      stands only when asked for by name (`--every-part`), for work on the
+      project's own themes, never in place of a PC.
     - This PC keeps its own copy of each slave's map (`leading.Copy`, beside
       that slave's key; a slave tells nothing), so the map can be asked
       while that PC is off.
@@ -663,7 +700,8 @@ in the chat. What holds for anyone changing the project:
   an owner has stay live and untouched, and each new one is on trial beside
   its old one** until they have looked. How it is built:
   - One file a theme, `orchestratorgb/themes/<theme>/look.py`, holds both halves. `Look` is
-    the theme on a mapped machine (a slave, or a PC with `icue-link-hub`): handed
+    the theme on a mapped machine (a slave, or a PC with a part of
+    `parts.MAPPED`, however its devices are plugged in): handed
     every light with its place, it gives colours from the show time alone
     (`orchestratorgb/themes/rig.py` is where it plugs in, and its top is the contract).
     That machine lights itself through it (`keeper.py`, `see_map`) and a
@@ -1354,9 +1392,10 @@ Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
   animation starts, and the hold is kept up to confirm. Then comes a launch
   code on the deck's keys: every key is black, one lights up green at
   random and has to be pressed, then the next one lights, and after ten of
-  them the launch goes. It takes every single fan and pushes it to 100 %:
+  them the launch goes. It takes every fan the app turns and pushes it to 100 %:
   every one, the fans the ordinary fan control leaves alone too (the
-  graphics cards'). A press and hold of both knobs ends it. The hold that
+  graphics cards'). Fans on the board's light plug get their lights from the
+  app, not their speed. A press and hold of both knobs ends it. The hold that
   arms it is four seconds (two proved too short). The other times: six
   seconds for each key, three of countdown, a second and a half to end.
 - **It changes nothing that is kept.** `state.State.blast` is in memory
@@ -1434,9 +1473,10 @@ Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
   (`case-desk.js`, `deskPlan`: `views`, `groups`, `home`; a view stands
   when its subject does, and Desk when anything does). A PC with nothing
   drawn gets no tab and a line that says so, with its lights in the list.
-  On a PC whose own hubs the app drives, the first group is that PC in the
-  case its map names (PC, Front, Back). `tools/verify/page.py compare`
-  draws every tab at desktop and phone size, old against new.
+  On a PC with devices on a map of its own, however each is plugged in, the
+  first group is that PC in the case its map names (PC, Front, Back).
+  `tools/verify/page.py compare` draws every tab at desktop and phone size,
+  old against new.
 - What follows is the page of a PC that has every drawing: nine tabs in
   three groups, the PC in the FRAME 5000D (PC, Front, Back), its slave
   (7000D, Front) and the desk (Desk, Screen, Keyboard, Mouse). The views
@@ -1685,7 +1725,9 @@ holds:
     (`tools/verify/features.toml`, about three minutes; on a tree whose shelf
     has the part `icue-link-hub`, three more made-up PCs are stood up after
     the first, each with a hub of its own that the app drives, one of them
-    with fans alone and no cooler: about a minute and a half more). A tree from
+    with fans alone and no cooler: about a minute and a half more; on one
+    whose shelf has `it8297-fans`, one more after those, with no hub and
+    its fans chained on the board's light plug). A tree from
     before 3bbe6e5 is refused: before it the parts had other names, and before
     e21b7ea it needed a hub service stood up. One run at a time
     on a PC: its ports are fixed (27650 to 27659), and a second run says

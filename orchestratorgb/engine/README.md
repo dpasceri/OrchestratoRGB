@@ -3,8 +3,9 @@
 The app itself, started by `python3 -m orchestratorgb`. `app.py` runs the API and a worker for each
 part the PC's config names; `api.py` and `schema.py` are the HTTP API, and `state.py` the
 settings it keeps; `engine.py` draws every frame and hands it to the devices' workers;
-`keeper.py` holds the iCUE LINK hubs, with `stage.py` between it and the engine, and also
-runs by itself where the app cannot ([docs/windows/keeper.md](../../docs/windows/keeper.md)).
+`keeper.py` lights the devices on this PC's own map, however each is plugged in, and holds
+the iCUE LINK hubs, with `stage.py` between it and the engine; it also runs by itself where
+the app cannot ([docs/windows/keeper.md](../../docs/windows/keeper.md)).
 The rest serve those: Time Warp (`timewarp.py`, `fanhold.py`, `warp_match.py`), readings
 (`telemetry.py`, `sync_probe.py`), a PC on its own playing its own settings (`ownshow.py`),
 and the pictures' nearest-neighbour stretch (`stretch.py`).

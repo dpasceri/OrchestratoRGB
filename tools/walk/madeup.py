@@ -7,7 +7,10 @@ address, and nothing in it opens anything outside the folder it is given.
     make(folder, ...)       the PC, once: its facts (pc.json) and the folders made from them
     person(folder, fact)    one thing only the person does (the rule file put in place, ...)
     Hub, Node               its iCUE LINK hub, for one process at a time: what a hub answers
-    seen(folder)            what the hub was last sent, in plain words, for whoever plays the person
+    Chip                    with `plug`, in place of a hub: the board's light chip, with fans chained
+                            on its second plug, for whoever has its node open: what it was sent
+    seen(folder)            what the hub, or the chip's plug, was last sent, in plain words, for
+                            whoever plays the person
 
 The folder:
 
@@ -28,6 +31,8 @@ The folder:
     pc/covers.json          which of these stands where, for tools/walk/inside.py to put in place
     pc/hub.json             the hub as it stands: who drives it, its fans' speeds, its last picture
     hub.log                 a line whenever that changes, and one a second while frames come
+    pc/chip.json, chip.log  the same of the board's light chip, on a PC made with `plug`: which of
+                            its plugs' own engines are off, and what its second plug shows
 
 The hub answers as the real ones were heard to (docs/windows/hub.md, and the hub file's own
 tests, which say which replies were heard and which are built): its firmware always; what
@@ -54,6 +59,14 @@ FIRMWARE = (4, 1, 656)                            # as real hubs said
 QX, LX, RX, TITAN, NEVER_HEARD_OF = (1, 0), (2, 0), (15, 0), (17, 2), (42, 0)
 FANS = {1: QX, 2: LX, 3: RX, 4: QX}               # four fans and no liquid cooler: what most people have
 COOLER_AT, UNKNOWN_AT = 13, 5
+# With `plug`: no hub at all, and the board's light chip (its USB ids, as it8297.py and found.py know it) with three
+# fans chained on its second plug, nearest the plug first, each (how many lights, its size): what the person writes into
+# the config's chain. Nothing on the PC says it. Their names on the map are the plug's letters and their number.
+CHIP_IDS = ('048d', '8297')
+CHAIN = ((24, 120), (24, 120), (16, 140))
+PLUG = '8297'
+CHIP_PLUG_DATA, CHIP_MASK, CHIP_COUNTS = 0x59, 0x32, 0x34    # the chip's own words for the plug's pipe, its engines and its plugs' classes
+PLUG_MASK = 0x02
 KEYBOARD = (('1b1c', '2b0c', 'the GALLEON 100 SD keyboard'), ('1b1c', '2b18', "that keyboard's Stream Deck"))
 BOARD, PROCESSOR = 'WALK B650 MADE-UP', 'Made-up Processor 8-Core'
 # The hub's own description of its reports, as a real hub's control interface gives it:
@@ -68,6 +81,10 @@ TRUTH = {1: {'place': 'front-1', 'facing': 'in', 'turn': 225, 'air': 'intake'},
          3: {'place': 'top-1', 'facing': 'in', 'turn': 0, 'air': 'exhaust'},
          4: {'place': 'rear-1', 'facing': 'in', 'turn': 135, 'air': 'exhaust'},
          COOLER_AT: {'place': 'cpu', 'facing': 'out', 'turn': 0, 'air': None}}
+# ... and each fan on the plug, by its number along the chain
+PLUG_TRUTH = {1: {'place': 'front-1', 'facing': 'out', 'turn': 60, 'air': 'intake'},
+              2: {'place': 'front-2', 'facing': 'out', 'turn': 210, 'air': 'intake'},
+              3: {'place': 'rear-1', 'facing': 'in', 'turn': 90, 'air': 'exhaust'}}
 CASE = 'plain'
 
 FACTS = {'hardware-rule-installed': 'sudo bash deploy/install-hardware.sh was run',
@@ -76,6 +93,7 @@ FACTS = {'hardware-rule-installed': 'sudo bash deploy/install-hardware.sh was ru
 
 LATELY = 360.0              # seconds after a hand-back in which a hub still says what is plugged in (about six minutes)
 TAKES_BACK = 30.0           # seconds of silence after which a hub that was taken drives itself again
+STANDS = 2.0                # seconds after the last frame on the chip's plug from which its lights stand still: the chip keeps the last one
 FRAME_TAKES = 0.008         # seconds a hub takes over one colour frame: real ones took 117 to 127 a second
 REPORT = 512
 
@@ -86,6 +104,11 @@ class Wrong(Exception):
 
 def name(channel):
     return f'{SERIAL[:4]}-{channel}'
+
+
+def plug_name(number):
+    """A fan on the chip's plug, by its number along the chain (plug_fans.names)."""
+    return f'{PLUG}-{number}'
 
 
 # The facts and the folders ---------------------------------------------------------------
@@ -104,22 +127,28 @@ def _write(folder, pc):
     os.replace(new, path)
 
 
-def make(folder, cooler=False, unknown=False, keyboard=False, service=False, rule=False):
-    """Make the PC in `folder`, which must be empty or not there. The facts come back."""
+def make(folder, cooler=False, unknown=False, keyboard=False, service=False, rule=False, plug=False):
+    """Make the PC in `folder`, which must be empty or not there. The facts come back. With
+    `plug` it has no hub: its fans are chained on the board light chip's second plug."""
     folder = Path(folder)
     if folder.exists() and any(folder.iterdir()):
         raise Wrong(f'{folder} is not empty: a PC is made once, in a folder of its own')
-    devices = dict(FANS)
+    if plug and (cooler or unknown):
+        raise Wrong('a cooler and a thing of a kind no table has are on a hub, and a PC made with plug has none')
+    devices = {} if plug else dict(FANS)
     if cooler:
         devices[COOLER_AT] = TITAN
     if unknown:
         devices[UNKNOWN_AT] = NEVER_HEARD_OF
+    truth = {name(channel): entry for channel, entry in TRUTH.items() if channel in devices and devices[channel] != NEVER_HEARD_OF}
+    if plug:
+        truth.update({plug_name(number): entry for number, entry in PLUG_TRUTH.items()})
     pc = {'token': secrets.token_hex(8), 'serial': SERIAL,
           'hub': {str(channel): list(kind) for channel, kind in sorted(devices.items())},
+          'chain': [list(fan) for fan in CHAIN] if plug else [],
           'usb': [list(device) for device in KEYBOARD] if keyboard else [],
           'service': bool(service), 'hardware_rule': bool(rule),
-          'board': BOARD, 'processor': PROCESSOR, 'case': CASE,
-          'truth': {name(channel): entry for channel, entry in TRUTH.items() if channel in devices and devices[channel] != NEVER_HEARD_OF}}
+          'board': BOARD, 'processor': PROCESSOR, 'case': CASE, 'truth': truth}
     for each in ('pc', 'home', 'runtime', 'tmp', 'cache', 'shims', 'systemd'):
         (folder / each).mkdir(parents=True, exist_ok=True)
     _write(folder, pc)
@@ -162,6 +191,11 @@ def _usb(sys, number, vendor, product, serial, said, descriptions, uevents=()):
 def node_of(folder):
     """The hub's node on this PC: a plain file in its own /dev."""
     return Path(folder) / 'pc' / 'dev' / 'hidraw8'
+
+
+def chip_node(folder):
+    """The board light chip's node on a PC made with `plug`: a plain file in its own /dev."""
+    return Path(folder) / 'pc' / 'dev' / 'hidraw12'
 
 
 # The names a PC's lighting and fan programs go by, in small letters, as a user, a package, a program or
@@ -253,7 +287,10 @@ def lay(folder, pc):
             (sys / empty).mkdir(parents=True, exist_ok=True)
         _text(sys / 'class' / 'dmi' / 'id' / 'board_name', pc['board'] + '\n')
         second = bytes.fromhex('0642ff0902a10109011580257f750895208102c0')       # a hub's other interface: 32 bytes in, none out
-        _usb(sys, 8, *HUB_IDS, pc['serial'], 'iCUE LINK System Hub', (DESCRIPTION, second))
+        if pc['hub']:
+            _usb(sys, 8, *HUB_IDS, pc['serial'], 'iCUE LINK System Hub', (DESCRIPTION, second))
+        if pc.get('chain'):                         # the board's light chip, whose plugs say nothing of what is on them
+            _usb(sys, 12, *CHIP_IDS, None, 'ITE Device(8297)', (bytes(4),))
         for at, (vendor, product, said) in enumerate(pc['usb']):
             described = [bytes(4)] * 4
             if (vendor, product) == KEYBOARD[0][:2]:
@@ -313,14 +350,16 @@ def lay(folder, pc):
     _keep(made / 'covers.json', json.dumps(covers(folder, pc), indent=1) + '\n')
 
     dev.mkdir(exist_ok=True)
-    node = node_of(folder)
-    node.touch()
-    node.chmod(0o600 if may_open(pc) else 0o000)
+    for node, there in ((node_of(folder), bool(pc['hub'])), (chip_node(folder), bool(pc.get('chain')))):
+        if there:
+            node.touch()
+            node.chmod(0o600 if may_open(pc) else 0o000)
 
 
 def may_open(pc):
-    """Whether this PC's user may open the hub: with the app's one rule in place (99-rgb-app.rules, which
-    deploy/install-hardware.sh writes), which gives the hub's control interface to the user's group."""
+    """Whether this PC's user may open the hub, or the board's light chip: with the app's one rule in place
+    (99-rgb-app.rules, which deploy/install-hardware.sh writes), which gives the hub's control interface and the
+    chip to the user's group."""
     return bool(pc['hardware_rule'])
 
 
@@ -332,7 +371,8 @@ def person(folder, fact):
     if fact.startswith('hardware-rule-'):
         pc['hardware_rule'] = fact.endswith('installed')
         there = 'is in' if pc['hardware_rule'] else 'is gone from'
-        hub = 'the user may open the hub now' if may_open(pc) else 'the user may not open the hub any more'
+        what = 'the hub' if pc['hub'] else "the board's light chip"
+        hub = f'the user may open {what} now' if may_open(pc) else f'the user may not open {what} any more'
         said = (f"99-rgb-app.rules {there} this PC's /etc/udev/rules.d, and {hub}. Nothing else changes: "
                 + ('this PC has no made-up keyboard, deck, stand or light chip behind its nodes' if pc['usb']
                    else 'nothing else of what that rule is for is plugged into this PC'))
@@ -604,6 +644,109 @@ class Node:
                 self.gone(fd)
 
 
+# The board's light chip, on a PC made with `plug` --------------------------------------------
+
+class Chip:
+    """The board's light chip, for the one program that has its node open (tools/walk/site/
+    walk_inside.py hands it the feature reports that program writes). It takes them as the
+    real one does, in the chip's own words (it8297.py): a packet on a plug's data pipe puts
+    colours on that plug's lights from the light its offset names, in the chain's GRB wire
+    order; the builtin-engine mask says which plugs' own engines are off; the plugs'
+    classes say how many lights the chip clocks on each. Only the second plug has anything
+    on it here: the fans of the PC's chain, and the lights past the chain are no light. What
+    that plug shows (its own engine's cycle until the program turns that engine off) is kept
+    in pc/chip.json, read by seen(), with a line in chip.log whenever the kind of picture
+    changes and once a second while frames come. A GET of a feature report stalls, as the
+    real chip's do."""
+
+    def __init__(self, folder, clock=time.time):
+        self.folder, self.clock = Path(folder), clock
+        pc = read(folder)
+        self.lights = sum(lights for lights, _ in pc['chain'])
+        self.rows = [(plug_name(number), lights) for number, (lights, _) in enumerate(pc['chain'], 1)]
+        try:
+            state = json.loads((self.folder / 'pc' / 'chip.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            state = {}
+        self.state = {'mask': 0, 'classes': [0, 0], 'frame': None, 'changing': False, 'rate': 0, 'said': None, **state}
+        self.shown = bytearray(bytes.fromhex(self.state['frame']) if self.state['frame'] else bytes(3 * self.lights))
+        self.second, self.frames, self.pictures, self._key = None, 0, set(), None
+
+    def feature(self, report):
+        report = bytes(report)
+        if len(report) < 5 or report[0] != 0xCC:
+            return
+        kind, now = report[1], self.clock()
+        if kind == CHIP_MASK:
+            self.state['mask'] = report[2]
+            off = [str(plug) for plug, bit in ((1, 1), (2, PLUG_MASK)) if report[2] & bit]
+            self._say(now, f"the own engine of plug {' and '.join(off)} {'is' if len(off) == 1 else 'are'} off" if off
+                      else "every plug's own engine is on")
+        elif kind == CHIP_COUNTS:
+            self.state['classes'] = [report[2] & 0x0F, report[2] >> 4]
+            self._save()
+        elif kind == CHIP_PLUG_DATA:
+            offset, length = int.from_bytes(report[2:4], 'little'), report[4]
+            first = offset // 3
+            clocked = (32, 64, 256, 512, 1024)[min(self.state['classes'][1], 4)]
+            for i in range(length // 3):
+                at = first + i
+                if at < min(self.lights, clocked):          # past the chain, or past what the chip clocks: no light
+                    g, r, b = report[5 + 3 * i:8 + 3 * i]
+                    self.shown[3 * at:3 * at + 3] = bytes((r, g, b))
+            if first + length // 3 >= self.lights:           # the chain's last light: a whole frame has come
+                self._whole(now)
+
+    def _whole(self, now):
+        frame = bytes(self.shown)
+        if int(now) != self.second:
+            if self.second is not None:
+                self.state['rate'], self.state['changing'] = self.frames, len(self.pictures) > 1
+            self.second, self.frames, self.pictures = int(now), 0, set()
+        self.frames += 1
+        self.pictures.add(hash(frame))
+        what = picture(frame, self.rows)
+        key = what if what[0] in ('one', 'split') else what[:1]
+        changed, self._key = key != self._key, key
+        self.state['frame'], self.state['frame_at'] = frame.hex(), now
+        if changed or self.frames == 1:
+            self._say(now)
+        else:
+            self._save()
+
+    def _say(self, now, why=None):
+        words = chip_brief(self.state, self.rows)
+        if why or words != self.state['said']:
+            self.state['said'] = words
+            with open(self.folder / 'chip.log', 'a', encoding='utf-8') as log:
+                log.write(time.strftime('%H:%M:%S', time.localtime(now)) + '  ' + (why + ': ' if why else '') + words + '\n')
+        self._save()
+
+    def _save(self):
+        path = self.folder / 'pc' / 'chip.json'
+        new = path.with_name(f'chip.json.{os.getpid()}')
+        new.write_text(json.dumps(self.state) + '\n', encoding='utf-8')
+        os.replace(new, path)
+
+
+def chip_brief(state, rows):
+    """The chip's second plug as it stands, in one line: for its log."""
+    if not state['mask'] & PLUG_MASK:
+        return "the plug shows the chip's own colour cycle"
+    if state['frame'] is None:
+        return "the plug's own engine is off, and no light was sent yet"
+    what = picture(bytes.fromhex(state['frame']), rows)
+    if what[0] == 'one colour':
+        shown = f'every light {colour(what[1])}'
+    elif what[0] == 'one':
+        shown = f'{what[1]} {colour(what[2])}, the rest dark'
+    elif what[0] == 'split':
+        shown = 'the split picture on ' + ', '.join(what[1]) + ' (a white light and a green tail), the rest dark'
+    else:
+        shown = ('moving colours' if state['changing'] else 'a still picture') + ', mostly ' + ', '.join(colour(rgb) for rgb in what[1])
+    return f"{len(state['frame']) // 6} lights on the plug: {shown}"
+
+
 # In plain words -----------------------------------------------------------------------------
 
 WHITE, TAIL, DARK, SOFT = (255, 255, 255), (0, 110, 0), (0, 0, 0), (128, 112, 96)
@@ -743,13 +886,68 @@ def truth_words(pc, device, kinds):
             f"{'out of' if truth['facing'] == 'out' else 'into'} the case; {blows}")
 
 
+def settle_chip(state, now):
+    """The chip keeps the last frame it was sent on its plug: once none has come for STANDS seconds,
+    what the plug shows stands still, whatever it showed while frames came."""
+    if state.get('frame_at') is not None and now - state['frame_at'] > STANDS:
+        state.update(changing=False, rate=0)
+    return state
+
+
+def plug_seen(folder, pc, kinds, machine, now=None):
+    """What the fans on the board light chip's second plug show, in plain words, a line each, as
+    they stand at `now` (the clock's, when none is given)."""
+    rows = [(plug_name(number), lights) for number, (lights, _) in enumerate(pc['chain'], 1)]
+    kind_of = {plug_name(number): next(key for key, mm in kinds.PLAIN.items() if mm == size)
+               for number, (_, size) in enumerate(pc['chain'], 1)}
+    lines = ["On the board's light chip's second plug: " + ', '.join(f'{device} ({lights} lights)' for device, lights in rows)
+             + ', one after another, nearest the plug first. Nothing turns them here: the plug carries their lights alone.']
+    try:
+        state = json.loads((Path(folder) / 'pc' / 'chip.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return lines + ["Their lights: the chip's own colour cycle; nothing has spoken to the chip on this PC."]
+    if not state['mask'] & PLUG_MASK:
+        return lines + ["Their lights: the chip's own colour cycle (the plug's own engine is on)."]
+    if state['frame'] is None:
+        return lines + ["Their lights: the plug's own engine was turned off and nothing was sent since: they show what they showed."]
+    now = time.time() if now is None else now
+    state = settle_chip({'changing': False, 'rate': 0, 'frame_at': None, **state}, now)
+    if state['frame_at'] is not None and now - state['frame_at'] > STANDS:
+        lines.append(f"Nothing has been sent to the plug for {max(0, round(now - state['frame_at']))} s: the chip keeps the last "
+                     'frame it was sent, standing still.')
+    frame = bytes.fromhex(state['frame'])
+    what = picture(frame, rows)
+    if what[0] == 'one colour':
+        lines.append(f'Their lights: every light {colour(what[1])}, ' + ('one colour that is changing.' if state['changing'] else 'standing still.'))
+    elif what[0] == 'one':
+        lines.append(f'Their lights: a test picture. {what[1]} alone is lit, all of it {colour(what[2])}; every other light is dark.')
+        lines.append('  For the person: ' + truth_words(pc, what[1], kinds) + '.')
+    elif what[0] == 'split':
+        lines.append('Their lights: the split picture. On ' + ' and '.join(what[1]) + ' one light is white with a short green tail '
+                     'beside it; every other light is dark.')
+        at = 0
+        for device, count in rows:
+            if device in what[1]:
+                lines.append('  For the person: ' + truth_words(pc, device, kinds) + '.')
+                lines += _split_seen(pc, device, _lights(frame)[at:at + count], kind_of[device], kinds, machine)
+            at += count
+    else:
+        moving = 'moving colours' if state['changing'] else 'a still picture of several colours'
+        lines.append(f"Their lights: {moving} ({len(frame) // 3} lights; frames in the last second: {state['rate']}); mostly "
+                     + ', '.join(colour(rgb) for rgb in what[1]) + '.')
+    return lines
+
+
 def seen(folder, now=None, link=None, kinds=None, machine=None):
     """What the hub was last sent, in plain words, a line each: for whoever plays the person
     and is asked what the lights show and what the fans do. `link`, `kinds`, `machine`:
-    the hub file, the kinds and the map's own rules (orchestratorgb's), handed in by the caller."""
+    the hub file, the kinds and the map's own rules (orchestratorgb's), handed in by the caller.
+    On a PC made with `plug`, what the fans on the board's light chip show instead."""
     folder = Path(folder)
     pc = read(folder)
     now = time.time() if now is None else now
+    if not pc['hub']:
+        return ['This PC has no iCUE LINK hub.'] + plug_seen(folder, pc, kinds, machine, now)
     try:
         state = json.loads((folder / 'pc' / 'hub.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):

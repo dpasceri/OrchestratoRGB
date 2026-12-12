@@ -39,12 +39,17 @@ SAMPLE_BUILD names, unless `--pc` names another (PCS): `hubs` is a PC whose conf
 only the part `icue-link-hub`, a PC with an iCUE LINK hub that no hub service holds, which
 the app drives itself (ledlab/linkhub.py, ledlab/keeper.py); `hubs-keyboard` has the
 keyboard as well; `hubs-fans` is the first of them with a hub of fans alone, no liquid
-cooler. A PC's build.json (BUILDS) is written by e2e.py before the app and the viewer start,
+cooler; and `plug` is a PC with no hub at all, whose config names only the part
+`it8297-fans`: three fans chained on the second plug of the board's light chip
+(PLUG_CHAIN), lit by the app's keeper through the chip's one worker, its fake chip
+(FakeIT8297) recording what that plug is sent as the light `plug-fans`.
+A PC's build.json (BUILDS) is written by e2e.py before the app and the viewer start,
 since a program reads its build once, as it starts; its config.json is written here.
 On each of them a made-up hub stands behind the hub file's own way to one
 (OwnHub): it answers as a real hub was heard to, keeps what it is told, and
 records each colour frame as the light `own-hub`. Such a PC is given a map of
-that hub's devices (OWN_MAP), as a person would have made one. What is ready,
+that hub's devices (OWN_MAP), as a person would have made one; the PC `plug` a map of its
+plug's fans (PLUG_MAP). What is ready,
 what is put back between features and what is calibrated go by the PC's parts.
 
 `viewer` runs the real case viewer (ledlab/fan_map.py) from TREE, told the
@@ -596,8 +601,20 @@ SAMPLE_BUILD = {'drawn': ['board', 'memory', 'processor', 'card-top', 'card-midd
 # one hub cannot be driven two ways.) And that PC with a hub of fans alone (`hubs-fans`): most
 # people's, a hub and some fans and no liquid cooler. Those with a hub name no drawing: no
 # feature of theirs looks at the page, and they have no build.json (BUILDS), so the sample's stands.
+# And a PC with no hub whose fans are chained on the second plug of the board's light chip (`plug`): its config says
+# them, nearest the plug first (PLUG_CHAIN), and its map places them (PLUG_MAP).
+PLUG_CHAIN = [{'lights': 24, 'size': 120}, {'lights': 24, 'size': 140}, {'lights': 16, 'size': 120}]
 PCS = {'first': SAMPLE_CONFIG, 'hubs': {'parts': ['icue-link-hub']},
-       'hubs-keyboard': {'parts': ['galleon-100-sd', 'icue-link-hub']}, 'hubs-fans': {'parts': ['icue-link-hub']}}
+       'hubs-keyboard': {'parts': ['galleon-100-sd', 'icue-link-hub']}, 'hubs-fans': {'parts': ['icue-link-hub']},
+       'plug': {'parts': ['it8297-fans'], 'chain': PLUG_CHAIN}}
+PLUG_MAP = {'case': 'plain', 'devices': {
+    '8297-1': {'place': 'front-1', 'facing': 'out', 'turn': 0, 'layer': 'outer', 'air': 'intake'},
+    '8297-2': {'place': 'front-2', 'facing': 'out', 'turn': 90, 'layer': 'outer', 'air': 'intake'},
+    '8297-3': {'place': 'rear-1', 'facing': 'in', 'turn': 180, 'layer': 'outer', 'air': 'exhaust'}}}
+PLUG_LIGHTS = sum(fan['lights'] for fan in PLUG_CHAIN)
+# The chip's own words for the plug (it8297.py's, written out here): its data pipe, its bit of the builtin-engine mask
+# and the command that sets that mask.
+PLUG_PIPE, PLUG_BIT, ENGINES = 0x59, 0x02, 0x32
 # Each made-up PC's build.json, by its name (PCS), where it has one.
 BUILDS = {'first': SAMPLE_BUILD}
 
@@ -693,6 +710,8 @@ class Box:
         self.pad = None                 # what the made-up pad counted, where the PC has one (MadeUpPad)
         self.mouse = None               # the same of the mouse (MadeUpMouse)
         self.strip = [(0, 0, 0)] * 64
+        self.plug = [(0, 0, 0)] * PLUG_LIGHTS   # the lights of the fans on the chip's second plug, where the PC has them
+        self.engines = None                     # the chip's builtin-engine mask as last sent
         self.board = {6: (0, 0, 0), 2: (0, 0, 0), 3: (0, 0, 0)}
         self.board_mode = {6: None, 2: None, 3: None}
         self.deck_keys = [(0, 0, 0)] * 12
@@ -1486,13 +1505,32 @@ def chip_packet(box, buf):
             box.board_mode[slot] = {0: 'off', 1: 'steady', 2: 'pulse', 4: "the chip's own cycle"}.get(etype, etype)
             box.board[slot] = color if etype in (1, 2) else (0, 0, 0)
             rec.frame('board', bytes(c for s in (6, 2, 3) for c in box.board[s]))
+    elif kind == PLUG_PIPE:                         # the second plug's data pipe: GRB, 19 LEDs a packet
+        offset, length = struct.unpack_from('<H', buf, 2)[0], buf[4]
+        data, plug = buf[5:5 + length], box.plug
+        for i in range(length // 3):
+            at = offset // 3 + i
+            if at < len(plug):
+                plug[at] = (data[3 * i + 1], data[3 * i], data[3 * i + 2])
+        if offset // 3 + length // 3 >= len(plug):  # the chain's last light: a whole frame has come
+            rec.frame('plug-fans', bytes(c for rgb in plug for c in rgb))
+    elif kind == ENGINES:
+        before, box.engines = box.engines, buf[2]
+        if before is not None and before & PLUG_BIT and not buf[2] & PLUG_BIT:
+            rec.event('board-chip', "the plug's own engine on again")
     elif kind == 0x60:
         rec.event('board-chip', 'woken')
 
 
+def mapped(parts):
+    """Whether a made-up PC's parts bring devices onto its own map, lit by the app's keeper (the tree's
+    parts.MAPPED, written out here: the parts of a hub of its own and of fans on the board's plug)."""
+    return any(part in parts for part in ('icue-link-hub', 'it8297-fans'))
+
+
 # -- what a light shows, read from the records ---------------------------------------------
 
-HELD = ('deck-keys', 'deck-free-keys', 'deck-rings', 'case-strip', 'ram-0', 'ram-1', 'board')   # sent only what changed
+HELD = ('deck-keys', 'deck-free-keys', 'deck-rings', 'case-strip', 'ram-0', 'ram-1', 'board', 'plug-fans')   # sent only what changed
 FREE_KEYS = slice(3, 9)         # deck keys 1 and 2: the main page's two with no picture over the theme's colours
 SETTLE_FRAMES = 2               # fan frames after the hub's answer to a freeze that may still be the
                                 # engine's from before it read the answer (the one in flight); then it has settled
@@ -1929,7 +1967,7 @@ class Control:
         for part, its in (('galleon-100-sd', ['keyboard']), ('nightsword-rgb', ['mouse']), ('mm700-rgb', ['mousepad']),
                           ('st100-rgb', ['headset-stand']), ('galleon-100-sd-deck', ['deck-free-keys', 'deck-rings', 'deck-lcd']),
                           ('it8297-strip', ['case-strip']), ('trident-z-rgb-ddr4', ['ram-0', 'ram-1']),
-                          ('x570-aorus-xtreme', ['board']), ('icue-link-hub', ['own-hub'])):
+                          ('x570-aorus-xtreme', ['board']), ('icue-link-hub', ['own-hub']), ('it8297-fans', ['plug-fans'])):
             if part in parts:
                 lights += its
         return lights
@@ -1969,6 +2007,10 @@ class Control:
                 missing.append('the hub of its own, taken by the app')
             elif newest is None or newest[2] == OWN_STILL * (len(newest[2]) // 3):
                 missing.append('the hub of its own, lit by the theme')
+        if 'it8297-fans' in parts:                  # the fans on the chip's plug, lit by a theme: no longer the keeper's still colour
+            newest = box.rec.latest('plug-fans')
+            if newest is None or newest[2] == OWN_STILL * PLUG_LIGHTS:
+                missing.append("the fans on the chip's plug, lit by the theme")
         return {'ready': not missing, 'missing': missing, 'guard': getattr(box, 'guarded', None)}
 
     def reset(self, settle=True):
@@ -2017,7 +2059,7 @@ class Control:
             wait_s = max(wait_s, facts['engine'].SWITCH_S + 0.3)
         if held:
             wait_s = max(wait_s, 1.6)
-        if 'icue-link-hub' in box.parts and (changed_scene or changed_level):     # its fade begins later and lasts longer (OWN_SETTLE_S)
+        if mapped(box.parts) and (changed_scene or changed_level):     # its fade begins later and lasts longer (OWN_SETTLE_S)
             wait_s = max(wait_s, OWN_SETTLE_S)
         end = time.monotonic() + wait_s
         while time.monotonic() < end:
@@ -2043,7 +2085,7 @@ class Control:
         window of every light's frames; and the drawn deck's stills' revision."""
         box, facts = self.box, self.box.facts
         lights = self.lights()
-        settle = max(facts['engine'].SWITCH_S + 1.2, OWN_SETTLE_S if 'icue-link-hub' in box.parts else 0.0)
+        settle = max(facts['engine'].SWITCH_S + 1.2, OWN_SETTLE_S if mapped(box.parts) else 0.0)
         for theme in THEMES:
             box.state.controls({'scene': theme})
             time.sleep(settle)
@@ -2079,7 +2121,7 @@ class Control:
         box = self.box
         last = {}
         for light in ['fans', 'keyboard', 'mouse', 'mousepad', 'headset-stand', 'deck-keys', 'deck-rings',
-                      'case-strip', 'ram-0', 'ram-1', 'board', 'own-hub']:
+                      'case-strip', 'ram-0', 'ram-1', 'board', 'own-hub', 'plug-fans']:
             frames = light_frames(box, light, max(0, box.rec.seq - 400))
             if frames:
                 seen = colors(frames[-1][2])
@@ -2268,6 +2310,8 @@ def run_app(args):
     if 'icue-link-hub' in box.parts and not (own / 'devices.json').exists():        # its map, as a person would have made it
         placed = {name: entry for name, entry in OWN_MAP['devices'].items() if int(name.split('-')[1]) in box.plugged}
         (own / 'devices.json').write_text(json.dumps(dict(OWN_MAP, devices=placed), indent=1, sort_keys=True) + '\n')
+    if 'it8297-fans' in box.parts and not (own / 'devices.json').exists():          # the plug's fans' map, the same way
+        (own / 'devices.json').write_text(json.dumps(PLUG_MAP, indent=1, sort_keys=True) + '\n')
     sys.argv = ['ledlab', '--port', str(ports['api']), '--state-dir', str(own)]
     code = app.main()
     (sandbox / 'final.json').write_text(json.dumps(final_record(box, code), default=str))

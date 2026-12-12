@@ -65,8 +65,8 @@ class Rig(unittest.TestCase):
         mapper.found(FOUND)
         shown = ownshow.Shown(rate)
         # (no settings are played on it: these tests are of its map; the fans' word is the keeper's own and asked for with every report)
-        shown.keeper = SimpleNamespace(holds=1 if held else 0, gave_way=None, mapper=mapper, following=None, listener=None, number=lambda: None,
-                                       cooled=True, dialled=lambda listener: None)
+        shown.keeper = SimpleNamespace(holds=1 if held else 0, live=bool(held), gave_way=None, mapper=mapper, following=None, listener=None,
+                                       number=lambda: None, cooled=True, dialled=lambda listener: None)
         return shown, folder
 
     def placed(self, folder):

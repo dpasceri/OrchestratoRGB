@@ -13,8 +13,10 @@ has them. Read it to learn whether your PC is covered.
 Three things first.
 
 - **Every module below was made for a part in one of the two PCs the project
-  was built on**, one a Linux PC, the other a Windows PC. A part that works
-  there has been seen working on that one unit, by the ids given.
+  was built on**, one a Linux PC, the other a Windows PC, but those for fans on
+  the second plug of the board's light chip and the plain fan kinds, which
+  neither PC has. A part that works there has been seen working on that one
+  unit, by the ids given.
 - **Some of one PC is still written into the code**: which fan is on which
   channel of the twelve fans' stage, and the editor of their places. And the
   sample build (`orchestratorgb/pc/sample-build.json`), which stands on a PC
@@ -55,7 +57,7 @@ have the rest.
 
 | Device | Ids | What the project does with it | The file that speaks to it | How sure |
 | --- | --- | --- | --- | --- |
-| Corsair iCUE LINK System Hub | USB `1b1c:0c3f` | Lights the fans and the cooler on it (the twelve fans' stage, below: 328 lights at 95 frames a second); sets the fans' and the pump's speed; reads speeds and temperatures. What can be plugged into it: "Fan kinds and cases the map knows", below | `orchestratorgb/devices/linkhub.py`, held by `orchestratorgb/engine/keeper.py`: on Linux by the app, painted by `orchestratorgb/engine/engine.py` through `orchestratorgb/engine/stage.py` (the part `twelve-fans`) or lit by the PC's own map (the part `icue-link-hub`); on Windows by the keeper run by itself. Which fan is where on the twelve fans' hub: `orchestratorgb/map/linkmap.py` | Seen on the hub built into an HX1500i SHIFT power supply, firmware 4.1.656: each fan's place was found by lighting one fan red at a time, through the hub service (`orchestratorgb/map/linkmap.py`), and the rates are measured ([HARDWARE.md](HARDWARE.md), "Ownership and timing"). Through the app's own hub file that hub was lit by the looks for a map, and it takes the engine's own frames: measured, and seen, the dial, Time Warp and Tornado Mode too. Seen on two more hubs, one built into an HX1200i SHIFT power supply, with the keeper: every light red, then green, then blue ([windows/hub.md](windows/hub.md)). 125 and 116 frames a second measured, every one acknowledged |
+| Corsair iCUE LINK System Hub | USB `1b1c:0c3f` | Lights the fans and the cooler on it (the twelve fans' stage, below: 328 lights at 95 frames a second); sets the fans' and the pump's speed; reads speeds and temperatures. What can be plugged into it: "Fan kinds and cases the map knows", below | `orchestratorgb/devices/linkhub.py`, held by `orchestratorgb/engine/keeper.py`: on Linux by the app, painted by `orchestratorgb/engine/engine.py` through `orchestratorgb/engine/stage.py` (the part `twelve-fans`) or lit by the PC's own map (the part `icue-link-hub`; while another program holds one of them, or one fails, the hubs are left out together and asked for again every 5 s, and what of that map is on no hub stays lit); on Windows by the keeper run by itself. Which fan is where on the twelve fans' hub: `orchestratorgb/map/linkmap.py` | Seen on the hub built into an HX1500i SHIFT power supply, firmware 4.1.656: each fan's place was found by lighting one fan red at a time, through the hub service (`orchestratorgb/map/linkmap.py`), and the rates are measured ([HARDWARE.md](HARDWARE.md), "Ownership and timing"). Through the app's own hub file that hub was lit by the looks for a map, and it takes the engine's own frames: measured, and seen, the dial, Time Warp and Tornado Mode too. Seen on two more hubs, one built into an HX1200i SHIFT power supply, with the keeper: every light red, then green, then blue ([windows/hub.md](windows/hub.md)). 125 and 116 frames a second measured, every one acknowledged |
 | Corsair HX1500i SHIFT power supply | channel 25 of its built-in hub | Read only: watts out, and volts and amps of each rail, asked of the hub once a second (the part `icue-link-psu`). No setting of it is written | `orchestratorgb/devices/psu.py` checks the answers; the keeper asks (`orchestratorgb/engine/keeper.py`, `linkhub.Reading`) | Measured by listening to the hub service's own asking, while that program held the hub ([psu-telemetry](psu-telemetry/README.md)). The app's own asking is answered by the real supply; nobody has held its watts against a number known another way |
 | Corsair HX1200i SHIFT power supply | behind its built-in hub | Read: its volts and amps | `orchestratorgb/devices/linkhub.py`, with the keeper | Heard (two answers, [windows/hub.md](windows/hub.md)) |
 | Corsair GALLEON 100 SD keyboard, firmware 2.3.88 | USB `1b1c:2b0c`, its command interface (1) alone | Lit: 146 lights, the keys and the bar along its top. Never what is typed: the interface the PC types through is closed to the app | `orchestratorgb/devices/galleon.py` | Seen: photos of test frames. Firmware 1 spoke another form, which the file does not speak |
@@ -65,6 +67,7 @@ have the rest.
 | Corsair ST100 RGB headset stand | USB `1b1c:0a34` (its own hub is `1b1c:0a36`) | Lit: nine lights | `orchestratorgb/devices/st100.py` | Seen: each light, by eye |
 | The light controller on a Gigabyte X570 AORUS XTREME board (ITE IT8297) | USB `048d:8297` | A light strip on its first D_LED header (the part `it8297-strip`). The page draws those lights only as the FRAME 5000D's front light line and the ring of its power button (`orchestratorgb/page/drawings.py`; that drawing's entry, below, has the strip's facts) | `orchestratorgb/devices/it8297.py`, `orchestratorgb/devices/case_strip.py` | Seen: photos of four test frames |
 | The same board's own three light sections | the same controller, on the X570 AORUS XTREME alone | Lit: one colour or one fade each. Three sections, top left, bottom left and bottom right; each section is one colour, and the top left is six lights that nothing found sets one by one (HARDWARE.md has what was tried). From the app alone a look could be no more than flicker: a section changes about seven times a second at best. So ember, beads and firefly use the chip's own fades (`board.LOOKS`): three coals that swell and never quite go out, a drop passing down the three sections, three fireflies each at its own pace. Firefly's bottom right light is the palette's teal: the palette's yellow-green shows as orange on that light | `orchestratorgb/devices/board.py` ([HARDWARE.md](HARDWARE.md), "The board's light chip") | Seen: each section in the colour sent, and firefly's fades. Of the chip's fades only firefly's kind has been seen run: 1,200 to 1,600 ms, the rise as long as the fall, 200 held, no floor; longer ones have not been seen to work. Beads' 600 ms rise and its sections started 0.8 s apart, and ember's rises shorter than their falls and its floor, rest on things about the chip nobody has looked at ([HARDWARE.md](HARDWARE.md), "Open about the fades") |
+| Fans chained on the same controller's second D_LED plug (D_LED2) | the same controller. The plug says nothing of what is on it: the config's `chain` says the fans, nearest the plug first, as `[{"lights": 24, "size": 120}, ...]` (1 to 64 lights and 120, 140 or 200 mm each; 16 fans and 256 lights at most), checked as `ram` is | Lit, each fan a device of the PC's own map (the part `it8297-fans`, left out without a right `chain` and beside `twelve-fans`): named by the plug's four letters and its number along the chain (`8297-1` is the one nearest the plug), a plain fan of its size (below), placed on the mapper's page, drawn on the 3D page and lit by the themes' looks as a hub's fans are. The keeper draws the chain's frames and never opens the chip; the chip's one worker sends them on pipe 0x59, one packet of 19 lights in a pass the strip and the board left free: a chain of 64 lights shows about eight frames a second where nothing else is on the chip, fewer beside a strip, and a frame that has not changed goes again every second. At the app's stop the plug is handed back to the chip's own engine. The plug carries lights alone: nothing turns these fans | `orchestratorgb/devices/plug_fans.py`, sent by `orchestratorgb/devices/case_strip.py` through `orchestratorgb/devices/it8297.py` | Built from a reading (the chip's published command layout), and seen by nobody: no chain on that plug has been lit. Its colour order is taken to be the strip's, GRB ([HARDWARE.md](HARDWARE.md), "The chip's second plug"). Proven on a made-up chip alone |
 | G.Skill Trident Z RGB memory (ENE controllers), two sticks | the board's SMBus (PIIX4, port 0), at the two addresses the PC's config names (0x73 and 0x74 are the only ones tried) | Lit: five lights a stick | `orchestratorgb/devices/ram.py` | Seen: which stick is which and which end is first, by eye and photo |
 | AMD Radeon AI PRO R9700 graphics cards (ASUS Turbo, PowerColor) | found by their PCI ids | Read: temperature and fan speed, from the kernel's sensors. In Tornado Mode their fans' least speed is raised to the most, by a helper the owner installs once. They have no lights | `orchestratorgb/engine/telemetry.py`, `orchestratorgb/pc/pci_cards.py`; the helper: `deploy/cardfans/rgb_cardfans.py`, `orchestratorgb/devices/cardfans.py` | Measured, Tornado Mode included |
 | AMD Ryzen 9 5900XT processor | the kernel's `k10temp` | Read: its temperature | `orchestratorgb/pc/cpu_sensor.py` | Measured |
@@ -78,8 +81,11 @@ have the rest.
 
 What is plugged into an iCUE LINK hub has no USB ids: the hub says what each
 device is when it is taken, by a number of its own (`KINDS` in
-`orchestratorgb/devices/linkhub.py`). A kind the map knows is its rings of lights, in the order
-the hub counts them: how many, how far from the middle in millimetres, and on
+`orchestratorgb/devices/linkhub.py`). What is chained on a plug of the board's
+light chip says nothing at all: the person says each fan's lights and size in
+the config's `chain`, and its kind is a plain fan of that size (`PLAIN` in
+`orchestratorgb/map/kinds.py`). A kind the map knows is its rings of lights, in the order
+they are sent: how many, how far from the middle in millimetres, and on
 which face (`KINDS` and `OF_HUB` in `orchestratorgb/map/kinds.py`). Within a ring on the lit
 face the lights run clockwise seen from that face, starting where the machine's
 own entry says (its `turn`). A ring on the other face runs clockwise seen on its
@@ -93,6 +99,7 @@ map ([MULTI_MACHINE.md](MULTI_MACHINE.md), "The map").
 | Corsair iCUE LINK LX RGB fan (`lx`) | 2 | 18, on its lit face: 12 at 55.4 mm, 6 round the hub at 18.3 | Lit; speed set and read; Time Warp | Seen: the rings and their order, on real fans. Its lights are all on one face, so no `datum` is needed. Time Warp frozen seen on an LX fan through the glass |
 | Corsair iCUE LINK RX RGB fan (`rx`) | 15 | 8, round the hub, lighting the blades | Lit; speed set and read. **A hub refuses Time Warp for an RX** | Seen lit, as the hubs. Which of its lights is first and which way they run has been seen by nobody |
 | Corsair iCUE LINK TITAN 360 liquid cooler (`titan`), with its screen cap (`cap`) | 17, and 6 for the cap | 20 on the pump and 24 round the cap. The hub counts the 44 as the cooler's and lists the cap after it with none; `kinds.apart` gives the cap its own lights back, so that each is lit, placed and turned by itself | Its pump's speed set (never under its floor); the liquid's temperature read; the 20 lights on the pump and the 24 round the cap lit. Its screen is a USB device of its own (the drivers above) | Seen lit with the fans. The pump was measured holding its speed while its hub drove itself ([windows/hub.md](windows/hub.md)). Which ring is the outer one, where each one's first light is and which way it runs has been seen by nobody: both are drawn as rings round the head until someone has |
+| A plain fan of 120, 140 or 200 mm (`fan120`, `fan140`, `fan200`): any fan whose lights are a chain of their own, as on the second plug of the board's light chip | none: on no hub. Its lights and its size are said where it is plugged in (the config's `chain` for the board's plug) | One ring of as many lights as the fan has, on its lit face: 55.4 mm from the middle on a 120 (an LX's outer ring), in proportion on a bigger one (64.6 on a 140, 92.3 on a 200) | Lit; placed, faced and turned on the map as any fan; drawn as a plain fan of its size (below); ember and firefly light it as a fan. Nothing sets or reads its speed | Seen by nobody. Where a real fan's lights are (round its frame, or in its hub lighting the blades) and which way they run is not known: the person turns the entry until the real lights match the "split" picture, as on any fan |
 
 On the keeper's hubs the light counts hold as far as an eye at the desk can
 tell; nobody has counted lights. A kind the map does not know is kind `other`,
@@ -158,6 +165,11 @@ project has lit, set or read none of them:
 
 The speeds a fan and a pump are never set under are from that source too.
 The TITAN 360's is the one pump the file has driven.
+
+The second plug of the board's light chip is known from a reading too: its
+pipe, its engine's bit and its classes are the chip's published command layout
+(`orchestratorgb/devices/it8297.py`), and no chain on it has been lit (its row
+above).
 
 ## Drawings of product models
 
@@ -482,7 +494,13 @@ Fans:
   `FAN_MODELS`' proportions, the LX from the LX140's trace); a QX or an LX at
   200 is drawn from `FAN_MODELS`' proportions at that size (no 200 is traced);
   a size no fan of that kind is drawn at stays a 120, as an RX at 140 or 200
-  does.
+  does. A plain fan is the next drawing, at the size its kind says.
+- **A plain fan** (`FAN` in `FAN_MODELS`, `orchestratorgb/page/case-fans.js`), for the
+  map's plain kinds, such as a fan on the board light chip's second plug. Nobody
+  has drawn one from a real fan, so nothing in it is traced: a fan of its size,
+  120, 140 or 200, with seven blades and one loop of light on its lit face,
+  where the map puts its one ring, every one of its lights on that loop
+  (`plainSegments`); no hub ring and no light bar.
 
 On the desk:
 
@@ -645,8 +663,10 @@ A mapped PC:
 - **A mapped PC, drawn one way, whoever it is** (`orchestratorgb/page/case-second-pc.js`,
   `createMappedPC`). One function draws a mapped PC wherever it stands: a slave
   whose map this PC holds, beside the desk (the drawing `second-pc`,
-  `createSecondPC`), and the PC the page runs on, in the main place, where the
-  part `icue-link-hub` brings it (the drawing `own-pc`, `createOwnPC`). Where the map
+  `createSecondPC`), and the PC the page runs on, in the main place, where a
+  part that brings devices onto its own map brings it, however each is plugged
+  in (`icue-link-hub` or `it8297-fans`, `parts.MAPPED`; the drawing `own-pc`,
+  `createOwnPC`). Where the map
   names `7000d` the case is the Corsair 7000D AIRFLOW (`case-7000d.js`): for a
   slave with what this PC's build names for it (`second-pc` in
   `orchestratorgb/pc/build.py`: the HX1200i SHIFT in its bay, `case-psu-hx1200i.js`, and
@@ -695,8 +715,8 @@ every look keeps, and what each new look is, are in [AGENTS.md](../AGENTS.md),
     picture on its deck key (`orchestratorgb/themes/<theme>/deck_key.py`), its screen saver scene and its cooler
     screen's pictures (below).
 - **The plain picture** (`orchestratorgb/link/follow.py`): what a mapped machine shows for a
-  theme with no Look, and for a frame a Look cannot give, each hub a row of
-  lights from first to last; never dark. The brightness, the fade between
+  theme with no Look, and for a frame a Look cannot give, each row of lights (a
+  hub's, the chain on a plug's) from first to last; never dark. The brightness, the fade between
   themes, Time Warp's colour and its hold on the theme's picture are
   `follow.py`'s for every look.
 - **The engine's other scenes** (`anims.SCENES`, each a class in `anims.py`

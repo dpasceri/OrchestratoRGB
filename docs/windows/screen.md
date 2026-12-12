@@ -75,8 +75,9 @@ Seen three times, the same each time:
   opens every device of that kind to hear volume and media keys: the "Human
   Interface Device Service" (`hidserv`), whose own file (`hidserv.inf`) is
   the one Windows put on the screen's child. It is running (seen; it starts
-  on demand). The keeper opens only the hubs. Naming the holder for certain
-  needs administrator rights, and has not been done.
+  on demand). When this was seen the keeper opened only the hubs. Naming
+  the holder for certain needs administrator rights, and has not been
+  done.
 - So a program of ours does not have the screen to itself: it shares it
   with whatever holds it.
 

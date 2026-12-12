@@ -14,7 +14,10 @@
 //
 // A fan's size, 120, 140 or 200 mm, is said on the mapper's page and kept by the
 // viewer for drawing only (the event's `size`; fan_map.py, Sizes): the fan hub
-// tells none, and a fan is a 120 until its owner says otherwise. A 120 is the
+// tells none, and a fan is a 120 until its owner says otherwise. A plain fan
+// (kinds.PLAIN: one on a plug of a board's light chip) comes with its size, the
+// one its kind says, and is drawn as case-fans.js draws a plain fan of that size
+// (FAN_MODELS.FAN), its one ring of lights where the map puts it. A 120 is the
 // kind traced from Corsair's pictures (FAN_KINDS); a QX or an LX at 140 is the
 // 140 this PC's own page draws for its own fans (createFan: the QX from
 // FAN_MODELS' proportions, the LX from the LX140's trace), and at 200 its
@@ -32,8 +35,9 @@
 // and its screen cap.
 import { createFan, paintCaseFan, setFanPower, caseToLayout, rxWordTops, FAN_KINDS, FAN_MODELS, FAN_SIZES } from './case-fans.js';
 
-// The kinds of the map (kinds.py) that are fans, and case-fans.js' name for each.
-export const SECOND_FAN_KINDS = Object.freeze({qx: 'QX', lx: 'LX', rx: 'RX'});
+// The kinds of the map (kinds.py) that are fans, and case-fans.js' name for each: a
+// plain fan of each size (kinds.PLAIN) is its plain fan, FAN.
+export const SECOND_FAN_KINDS = Object.freeze({qx: 'QX', lx: 'LX', rx: 'RX', fan120: 'FAN', fan140: 'FAN', fan200: 'FAN'});
 export const SECOND_FAN_SIZE = 120;
 
 // The size a fan of case-fans.js' `kind` is drawn at, for the `size` the event

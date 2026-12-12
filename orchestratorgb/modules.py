@@ -67,13 +67,17 @@ def groups():
     def kind(of):
         count, rings = sum(ring.count for ring in of.rings), len(of.rings)
         seen = 'their order was seen on a real one' if of.sure else 'their order has been seen by nobody'
+        if not count:               # a plain fan (kinds.PLAIN): as many lights as its owner says it has
+            return (f'{of.name}: one ring of as many lights as it has, said where it is plugged in (the config\'s "chain" '
+                    f'for fans on a plug of the board\'s light chip); {seen}')
         return f'{of.name}: {count} lights in {rings} ring{"s" if rings > 1 else ""}; {seen}'
 
     return [
         ('Device drivers: the parts a config may name in "parts", each by its product (orchestratorgb/devices/parts.py), with the lights '
          'it brings, by name and how many each has.',
          [(name, f'{part.says}. Lights: {_lights(part.lights)}') for name, part in parts.SHELF.items()]),
-        ('Fan kinds the map knows: what a hub may say a device on it is (orchestratorgb/map/kinds.py, KINDS).',
+        ('Fan kinds the map knows: what a hub may say a device on it is, and a plain fan of each size, as one on a plug of '
+         "the board's light chip is (orchestratorgb/map/kinds.py, KINDS).",
          [(name, kind(of)) for name, of in kinds.KINDS.items()]),
         ("Cases the map knows: what a PC's map may say its case is (orchestratorgb/map/kinds.py, CASES; python3 -m orchestratorgb.map.machine cases).",
          [(name, kinds.ABOUT[name]) for name in kinds.CASES]),

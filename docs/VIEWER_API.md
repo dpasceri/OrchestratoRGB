@@ -27,7 +27,7 @@ Hardware access is observational through the existing API but for three routes:
 deck" below allows (a theme, the Time Warp page's keys, the two dials);
 `POST /api/map` hands the mapper's orders to the app, only
 from this viewer's own page ("The mapper" below: a test picture on a slave
-or on this PC's own hubs, a device's entry or its air), and keeps a fan's size
+or on this PC's own mapped devices, a device's entry or its air), and keeps a fan's size
 here, in `fan-sizes.json`,
 which the app reads too (every 2 s, for a slave's speed on the deck's fan
 gauge); and `PUT /api/layout` saves the validated
@@ -197,9 +197,11 @@ Events:
   lit face) and way round (1 or -1); all worked out by `fan_map.drawn_map`
   from the map the slave told. `air` is the person's word, `"intake"`,
   `"exhaust"` or `null`. `size` is a fan's size in
-  millimetres, 120, 140 or 200: the person's word on the mapper's page, kept by this
-  viewer and not by the slave ("The mapper" below), 120 unless said; `null`
-  for a device that is not a fan. `colours` is the device's lights one by one
+  millimetres, 120, 140 or 200: for a `qx`, `lx` or `rx` the person's word on the
+  mapper's page, kept by this viewer and not by the slave ("The mapper" below),
+  120 unless said; for a plain fan (`fan120`, `fan140`, `fan200`: one chained on a
+  plug of the board's light chip) its kind's, as the config's `chain` says it;
+  `null` for a device that is not a fan. `colours` is the device's lights one by one
   while a "split" test picture shows it, else `null`: what a slave shows of a theme
   is not in this event but in `machine-lighting`. `key` is eight letters
   that name these devices and their counts of lights; a `machine-lighting`
@@ -215,7 +217,9 @@ Events:
   what stands stays, which is the 7000D on a page never told a case. The 3D view draws a `qx`, `lx` or `rx` as a fan of its `size`
   (`case-second-fans.js`: a QX or LX at 140 as the twelve fans' 140s are drawn,
   and at 200 from its kind's proportions, since no 200 is traced; an RX at 140
-  or 200 as a 120, since no RX of either size is drawn), and paints the cooler's
+  or 200 as a 120, since no RX of either size is drawn), a plain fan as a fan of
+  its size with one ring of lights, traced from no real fan (`case-fans.js`),
+  and paints the cooler's
   two groups of lights (`titan`, `cap`) and a graphics card's lit parts
   (`aorus`) on its own drawings of them (`case-second-lights.js`). A device
   the page stands by its own drawing and not by a place of the map (a
@@ -223,23 +227,24 @@ Events:
   and `rings` all `null`, so that its lights travel in `machine-lighting`
   with the others'.
 
-  On a PC whose config names the part `icue-link-hub` (its own iCUE LINK hubs,
-  driven by the app) the event also has `own`: that PC itself, for
-  the main place of the page, in a slave's shape. It is `null` while the app
-  does not say (it is down, or was started before the config named `icue-link-hub`),
+  On a PC whose config names `icue-link-hub` (its own iCUE LINK hubs) or
+  `it8297-fans` (fans chained on a plug of its board's light chip), and so has
+  devices on a map of its own, however each is plugged in, the event also has
+  `own`: that PC itself, for the main place of the page, in a slave's shape. It is `null` while the app
+  does not say (it is down, or was started before the config named such a part),
   and else
   `{"machine":"own","live":true,"follows":"own","mapped":true,"case":"plain","test":"","devices":[...],"key":"f6bb0d33"}`,
-  made from the app's `GET /v1/own` ([API.md](API.md), "This PC's own hubs")
-  once a second (`fan_map.Server.own_entry`). `live`: the app holds the hubs
+  made from the app's `GET /v1/own` ([API.md](API.md), "This PC's own mapped devices")
+  once a second (`fan_map.Server.own_entry`). `live`: the app lights them
   now. `follows`: whose settings light them, `"own"`, `"master"` or `null`
-  (the still colour, or nothing). `mapped`: the app has looked at a hub and
-  tells a map. `case`: the kind of case that map names, `""` when it names
-  none. `test`: the test picture that stands on the hubs (`"all"`, `"one"`,
+  (the still colour, or nothing). `mapped`: the app has looked at what is
+  plugged in and tells a map. `case`: the kind of case that map names, `""` when
+  it names none. `test`: the test picture that stands on them (`"all"`, `"one"`,
   `"split"`), or `""`. `devices` are as a slave's, with one difference:
   every device that has lights is in it. One nobody has placed yet has
   `place`, `at`, `up`, `lit`, `out` and `rings` all `null`. One that has a
   place in the map and no drawing here (a kind the map does not know) keeps
-  its `place` and `layer` and has the other four `null`. Either is lit all
+  its `place` and `layer` and has the other five `null`. Either is lit all
   the same (the theme's plain picture), so its colours travel in
   `machine-lighting`, and a reader lists it and draws it nowhere. The 3D view
   (`case-second-pc.js`, `createMappedPC`: the one way a mapped PC is drawn,
@@ -255,8 +260,8 @@ Events:
   sent only when it changed:
   `{"machines":[{"machine":"1","key":"a1b2c3d4","rgb":"<base64>"}]}`. `rgb`
   is three bytes a light, the lights of that machine's devices in the
-  `machines` event, in that event's order, each device's in the order its
-  hub has them. A reader paints a frame only when its `key` is the `key` of
+  `machines` event, in that event's order, each device's in the order they
+  are sent to it. A reader paints a frame only when its `key` is the `key` of
   the `machines` event it holds for that machine, so one map's colours never
   land on another's devices. No colour comes from the slave for this: a
   slave lights itself from the beat's settings and the show time alone
@@ -268,12 +273,12 @@ Events:
   needs the engine's frame stream: with sampled colours only, it is not
   sent.
 
-  This PC's own hubs are in it too, after the slaves, as
+  This PC's own mapped devices are in it too, after the slaves, as
   the machine `"own"` with the `key` of the `machines` event's `own`: what
-  those hubs show at that moment, worked out the same way from what the app
+  they show at that moment, worked out the same way from what the app
   says their lights stand on (the engine frame stream's `own`), by the code
   the app's keeper lights them with (`follow.py`, `rig.py`). It is there only
-  while the app holds the hubs and they show a theme: not for the still
+  while the app lights them and they show a theme: not for the still
   colour, and not while a test picture stands. On a PC with none of the
   engine's own lights the engine's frames come four a second; there the
   mapped machines' colours are made thirty times a second by this viewer's
@@ -336,7 +341,7 @@ drawings that stand, in the order below, worked out by `orchestratorgb/page/draw
 | name | the drawing | it stands where |
 | --- | --- | --- |
 | `frame-5000d` | the Corsair FRAME 5000D with the twelve fans, its front light line and its power button | the PC has the part `twelve-fans` |
-| `own-pc` | this PC in the case its own map names, with what is on its own iCUE LINK hubs where the map puts each (`machines`, `own`); it has the FRAME 5000D's place on the page | the PC has the part `icue-link-hub` |
+| `own-pc` | this PC in the case its own map names, with each device of that map where the map puts it, however it is plugged in (`machines`, `own`); it has the FRAME 5000D's place on the page | the part `icue-link-hub` or `it8297-fans` |
 | `keyboard` | the GALLEON 100 SD with its Stream Deck | the part `galleon-100-sd` or `galleon-100-sd-deck` |
 | `mouse` | the NIGHTSWORD RGB | the part `nightsword-rgb` |
 | `mousepad` | the MM700 RGB | the part `mm700-rgb` |
@@ -366,9 +371,10 @@ nothing answers `{"parts": [], "draws": []}`.
   `rgb-viewer` is restarted.
 - A viewer told of no PC (a test's, a tool's: `Server(...)` with no `has`)
   answers the whole of both shelves, which is no PC's: `frame-5000d` and
-  `own-pc` are never one PC's (a config never has `icue-link-hub` with
-  `twelve-fans`), and a reader told both stands the FRAME 5000D. `python3 -m
-  orchestratorgb.page.fan_map` is always told this PC's config and build.
+  `own-pc` are never one PC's (a config never has `icue-link-hub` or
+  `it8297-fans` with `twelve-fans`), and a reader told both stands the FRAME
+  5000D. `python3 -m orchestratorgb.page.fan_map` is always told this PC's
+  config and build.
 - When the viewer cannot say it, the answer has `fans` and no `desk`: this
   PC's `config.json` is there and cannot be read as a config at all (cut
   short while it is being saved, not JSON), or its folder cannot be read. No
@@ -401,15 +407,16 @@ builds anything, and builds exactly the drawings named:
   list, the saved fan map and the three round buttons are not there.
 - Where `own-pc` stands, the first group's tabs (PC, Front, Back) look at
   this PC in its own case, and the page opens on PC. Nothing of it is built
-  until the stream's `machines` event has told its map. Each lit device on
-  its own hubs is one more light for the status pill, live while the app
-  holds the hubs, and has a row in the list by its name in the map, placed
+  until the stream's `machines` event has told its map. Each lit device of
+  its own map is one more light for the status pill, live while the app
+  lights them, and has a row in the list by its name in the map, placed
   or not. While the place is empty or what stands is unlit, a line of plain
-  words says why, from what the app says of those hubs: in the middle of the
+  words says why, from what the app says of them: in the middle of the
   page while nothing stands there and the page looks there (the element
   `nothing-drawn`), else at the bottom (`caption`). It says so when the app
-  does not answer, holds no hub, has a map that names no case, has devices
-  with no place yet or with no drawing, shows a test picture, or shows its still colour
+  does not answer, has not yet said what is plugged in, lights none of them
+  right now, has a map that names no case, has devices with no place yet or
+  with no drawing, shows a test picture, or shows its still colour
   (`case-second-pc.js`, `ownPcStatus`). What it says never calls the plain
   box that PC's case and names no maker the map does not.
 - A cable is drawn where its far end is: in a socket of something that
@@ -639,12 +646,13 @@ On a master: a page of its own, `GET /map`
 (`machine-map.html`, `machine-map.js`), on which the owner maps a slave PC's
 lights ([MULTI_MACHINE.md](MULTI_MACHINE.md), "The map over the line", has
 the design and its rules). It is not part of `/case` and not embedded in
-another page. It maps the PC it runs on as well, where the app
-drives that PC's own hubs (the part `icue-link-hub`): the same page, clicks, pictures
-and rules, for the machine `"own"`. With a slave as well, two buttons on the
-page say which PC is mapped. A PC whose config names no `icue-link-hub` has no `"own"`
-on the page: there `"own"` is no machine, and an
-order for it is `refused` (422) by this viewer and sent nowhere.
+another page. It maps the PC it runs on as well, where that PC has devices on
+its own map, however each is plugged in (its config names `icue-link-hub` or
+`it8297-fans`): the same page, clicks, pictures and rules, for the machine
+`"own"`. With a slave as well, two buttons on the page say which PC is mapped.
+A PC whose config names neither has no `"own"` on the page: there `"own"` is
+no machine, and an order for it is `refused` (422) by this viewer and sent
+nowhere.
 
 - `GET /api/machines` (a local request, like every read): the app's
   `GET /v1/machines` ([API.md](API.md)), rebuilt here field by field, and for
@@ -653,24 +661,32 @@ order for it is `refused` (422) by this viewer and sent nowhere.
   clockwise}}`, the case's own millimetres; a turn is counted from `up`, the
   "split" picture's lit half is on `side`, and `clockwise` is the facing with
   which a device there is lit as one that has no place is), `stack` (how much
-  further in an inner device sits) and `devices` (`{name: {rings: [[[x, y,
+  further in an inner device sits), `devices` (`{name: {rings: [[[x, y,
   z], ...], ...], faces: [1 | -1, ...], colours: [[[r, g, b], ...], ...],
-  way: 1 | -1, step}}`: where every light of each placed device is, worked
+  way: 1 | -1}}`: where every light of each placed device is, worked
   out by `machine.lights`; the "split" picture's colour for each of them, as
-  the slave sends it for that entry (`machine.split_colour`); which way its
-  lights run for someone with `side` on their right; and the degrees that move
-  the picture by one light). `{"machines": []}` while the app cannot be
-  reached. Each device of `map` also says `size`, as the `machines` event
-  does: this viewer's, not the slave's. The page draws the 7000D round a
+  the slave sends it for that entry (`machine.split_colour`); and which way its
+  lights run for someone with `side` on their right) and `kinds` (`{kind:
+  {turn, step, mark, meet}}`: for each kind of device, the turn of one screwed
+  on upright, the degrees that move the picture by one light, and where the
+  picture is read, `kinds.mark`). A plain fan (`fan120`, `fan140`, `fan200`)
+  has as many lights as it has, so its kind is not in `kinds`: it is turned
+  from 0 and read at the bottom, and its entry in `devices` has its own `step`,
+  exact where its lights do not divide 360 (22.5 for sixteen): the page counts a
+  press in those steps and rounds only the turn it sends (`machine.turned`), so
+  a whole round comes back to where it began.
+  `{"machines": []}` while the app cannot be reached. Each device of `map`
+  also says `size`, as the `machines` event does: this viewer's, not the
+  slave's (a plain fan's is its kind's). The page draws the 7000D round a
   `7000d` map's places and the plain box (`case-plain.js`) round any other
   case's; for a case with no `drawn` it draws the box,
   no ring, and says that nothing can be placed.
-  On a PC whose config names `icue-link-hub`, and on no other, the answer also has
-  `own`: this PC's own hubs in a slave's shape, `{"machine":
-  "own", "live", "follows", "map", "drawn"}`, from the app's `GET /v1/own`
-  ([API.md](API.md), "This PC's own hubs"), or `null` while the app does not
-  say. Its `map` is this PC's own map file as the app reads it at that asking,
-  so the page shows what the file holds, a typed command's change as a
+  On a PC whose config names `icue-link-hub` or `it8297-fans`, and on no other,
+  the answer also has `own`: this PC's own mapped devices in a slave's shape,
+  `{"machine": "own", "live", "follows", "map", "drawn"}`, from the app's
+  `GET /v1/own` ([API.md](API.md), "This PC's own mapped devices"), or `null`
+  while the app does not say. Its `map` is this PC's own map file as the app
+  reads it at that asking, so the page shows what the file holds, a typed command's change as a
   click's, and never what the page sent. The page draws this PC's own 7000D
   as a case alone, without the power supply and the cable cover that a
   slave's is drawn with: its map names neither (as on `/case`).
@@ -686,18 +702,19 @@ order for it is `refused` (422) by this viewer and sent nowhere.
   same door, no wider, and goes the same one way: to the app's route, which
   does it on this PC's own map and sends nothing to any other PC.
 - One order is this viewer's own and goes no further: how
-  big a fan is, `{"machine": "1", "order": "size", "device": "AB12-1",
+  big a QX, LX or RX fan is, `{"machine": "1", "order": "size", "device": "AB12-1",
   "size": 140}`, 120, 140 or 200, the person's word from the page's three buttons (the
-  fan hub tells no size). Same door, same body rules. It is kept here, for drawing and for the
+  fan hub tells no size; a plain fan's is its kind's, from the config's `chain`,
+  and it has no buttons). Same door, same body rules. It is kept here, for drawing and for the
   deck's gauge, in `fan-sizes.json` in the state folder beside `fan-layout.json` (its user's
   alone, 0600: `{"version": 1, "sizes": {"AB12-1": 140}}`, by the device's
   name, no address or machine's number; a fan not named is a 120, so 120 takes
   its name out), read back strictly: anything not of that shape is as if
   nothing was said. The order goes no further: nothing of it is sent to the app,
   the line or a slave (the viewer only reads the app's `GET /v1/machines` to
-  check that the device is a fan that slave told the master it has; for
-  `"machine": "own"` the app's `GET /v1/own`, that it is a fan on this PC's
-  own hubs), and the app
+  check that the device is a QX, LX or RX fan that slave told the master it
+  has; for `"machine": "own"` the app's `GET /v1/own`, that it is one on this
+  PC's own map), and the app
   refuses it as anything it cannot send. The app reads the file itself
   (`fan_speeds.py`, every 2 s), for a slave's speed on the
   deck's fan gauge. It is `refused` for any other device, `unavailable` while

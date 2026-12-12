@@ -49,7 +49,7 @@ class OwnTests(unittest.TestCase):
         if settings is not None:
             following.take(dict(settings), 1000.0)
         shown = ownshow.Shown()
-        shown.keeper = SimpleNamespace(holds=1 if held else 0, gave_way=None, mapper=mapper, following=following, number=lambda: None, cooled=True,
+        shown.keeper = SimpleNamespace(holds=1 if held else 0, live=bool(held), gave_way=None, mapper=mapper, following=following, number=lambda: None, cooled=True,
                                        listener=SimpleNamespace(own=True, clock=SimpleNamespace(now=lambda at=None: AHEAD + (at or 0.0))))
         return api.AppAPI(State(None), Telemetry(), own=shown), folder
 

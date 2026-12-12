@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A made-up PC to walk SETUP.md on, end to end: one prefix in front of every command.
 
-    python3 tools/walk/pc.py PCFOLDER --make [--cooler] [--unknown] [--keyboard] [--service] [--rule]
+    python3 tools/walk/pc.py PCFOLDER --make [--cooler] [--unknown] [--keyboard] [--service] [--rule] [--plug]
     python3 tools/walk/pc.py PCFOLDER -- COMMAND ...
 
     python3 tools/walk/pc.py PCFOLDER --person [FACT]     what only the person does: done (no FACT: the list)
@@ -15,7 +15,9 @@ who may not open the hub yet. `--cooler` adds a liquid cooler, `--unknown` a thi
 kind no table has, `--keyboard` a GALLEON keyboard (by its ids; nothing is behind them),
 `--service` a hub service that runs and starts with the PC, and with `--rule` the app's
 one rule (deploy/install-hardware.sh's) is in place from the start, so the user may open
-the hub.
+the hub. `--plug` makes a PC with no hub at all: its fans are chained on the second plug
+of the board's light chip (the IT8297, by its USB ids), three of them, which nothing on the
+PC can see; `--seen` says what they show.
 
 Every COMMAND then sees that PC and no other (docs/WALK.md says how far that
 goes, and what is not faithful):
@@ -54,7 +56,7 @@ ROOT = HERE.parents[1]
 PRIVATE = ROOT / 'tools' / 'verify' / 'sandbox' / 'private.py'
 INSIDE, BIN, SITE = HERE / 'inside.py', HERE / 'bin', HERE / 'site'
 STANDINS = ('systemctl', 'journalctl', 'sudo', 'udevadm', 'ps', 'pgrep', 'pidof', 'kill')
-MAKES = ('--cooler', '--unknown', '--keyboard', '--service', '--rule')
+MAKES = ('--cooler', '--unknown', '--keyboard', '--service', '--rule', '--plug')
 KEEP = ('LANG', 'LANGUAGE', 'TZ', 'USER', 'LOGNAME', 'SHELL', 'TERM')
 # A walk's /proc is the real PC's (all but the processor's name), so these would list the
 # real PC's programs as if they ran on the made-up one. They say no, with the way that works.
@@ -290,15 +292,16 @@ def seen(folder, say=print):
     from orchestratorgb.devices import linkhub
     for line in madeup.seen(folder, link=linkhub, kinds=kinds, machine=machine):
         say(line)
-    try:
-        last = (Path(folder) / 'hub.log').read_text(encoding='utf-8').splitlines()[-6:]
-    except OSError:
-        last = []
-    if last:
-        say('')
-        say("The hub's log, its last lines (hub.log in the PC's folder has them all):")
-        for line in last:
-            say('  ' + line)
+    for log, whose in (('hub.log', "The hub's log"), ('chip.log', "The light chip's log")):
+        try:
+            last = (Path(folder) / log).read_text(encoding='utf-8').splitlines()[-6:]
+        except OSError:
+            last = []
+        if last:
+            say('')
+            say(f"{whose}, its last lines ({log} in the PC's folder has them all):")
+            for line in last:
+                say('  ' + line)
     watch(folder, say)
     return 0
 
@@ -339,8 +342,11 @@ def main(argv):
         if what == '--make':
             pc = make(folder, rest)
             on = ', '.join(f'channel {channel}: kind {kind[0]}' for channel, kind in pc['hub'].items())
-            print(f"Made: a PC in {Path(folder).resolve()}. On its hub: {on}. "
-                  f"The user {'may' if madeup.may_open(pc) else 'may not yet'} open the hub; a hub service {'runs' if pc['service'] else 'does not run'}.")
+            chained = ', '.join(f'{madeup.plug_name(number)}: {lights} lights, {size} mm' for number, (lights, size) in enumerate(pc['chain'], 1))
+            print(f"Made: a PC in {Path(folder).resolve()}. "
+                  + (f'On its hub: {on}. ' if pc['hub'] else f"No hub; on the second plug of the board's light chip: {chained}. ")
+                  + f"The user {'may' if madeup.may_open(pc) else 'may not yet'} open the {'hub' if pc['hub'] else 'chip'}; "
+                  f"a hub service {'runs' if pc['service'] else 'does not run'}.")
             print(f'Every command of the walk: python3 {HERE / "pc.py"} {Path(folder).resolve()} -- COMMAND ...')
             return 0
         if what == '--person' and len(rest) <= 1:

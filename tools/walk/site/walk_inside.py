@@ -1,4 +1,4 @@
-"""What every Python program of a walk loads first: it points the hub file at the made-up PC.
+"""What every Python program of a walk loads first: it points the hub file and the light chip's file at the made-up PC.
 
 tools/walk/pc.py puts this folder on PYTHONPATH for every command it runs, so its
 sitecustomize.py installs this in each Python of the walk, the app's and the stand-ins'
@@ -14,7 +14,12 @@ the owner's, and nothing here opens one:
   not the made-up hub's own node is "no such file". There is no branch that opens a node
   of /dev;
 - a lock the door takes on its node is taken on the made-up node's own file, so that two
-  programs of a walk never hold one hub, as two programs never hold a real one.
+  programs of a walk never hold one hub, as two programs never hold a real one;
+- the board light chip's file (orchestratorgb/devices/it8297.py) finds its chip by the made-up
+  /sys as it finds a real one, and its one opening of a node of /dev gives the made-up chip
+  (tools/walk/madeup.py, Chip) where that is the made-up chip's node, or refuses; its feature
+  reports go to that chip, and a GET of one stalls, as on the real chip. Every other file it
+  opens (the /sys it looks in) is opened as ever.
 
 It does this where the file is loaded, not where it is imported: `python3 -m
 orchestratorgb.devices.linkhub` runs that file as the program itself, under another name than the one an
@@ -37,7 +42,7 @@ import sys
 import types
 
 HERE = Path(__file__).resolve().parent
-WATCHED = {'orchestratorgb.devices.linkhub': '_door'}
+WATCHED = {'orchestratorgb.devices.linkhub': '_door', 'orchestratorgb.devices.it8297': '_chip'}
 FOLDER = None               # the made-up PC's folder, once install() was told it
 _LOCKS = {}                 # a door's own end -> (the node's file held for its lock, who opened it)
 _flock = None               # fcntl.flock as it was before install(): Linux's own, loaded there
@@ -224,3 +229,45 @@ def _door(space):
             _released(fd)
 
     door._open, door.close = staticmethod(open_node), closed
+
+
+# The board's light chip ---------------------------------------------------------------------
+
+def _chip(space):
+    """Point the light chip's file at the made-up PC's chip: its `open` and its `fcntl`, both the
+    file's own names, so that what it does is what it does on a real PC."""
+    import builtins
+    node = '/dev/' + madeup().chip_node(FOLDER).name
+    real = builtins.open
+
+    class Opened:
+        """The chip's node as the file holds it: what it writes goes to the made-up chip."""
+
+        def __init__(self):
+            self.chip = madeup().Chip(FOLDER)
+
+        def close(self):
+            self.chip = None
+
+    def opening(path, *args, **kwargs):
+        path = os.fspath(path)
+        if path == node and madeup().read(FOLDER).get('chain'):
+            if not madeup().may_open(madeup().read(FOLDER)):     # asked each time: the person may have put a rule in place since
+                raise PermissionError(13, os.strerror(13), path)
+            return Opened()
+        if path.startswith('/dev/'):
+            raise FileNotFoundError(2, os.strerror(2), path)
+        return real(path, *args, **kwargs)
+
+    class Ioctl:
+        """fcntl.ioctl for the chip's node alone: a SET is handed to the chip, a GET stalls."""
+
+        @staticmethod
+        def ioctl(fd, request, buffer, mutate=True):
+            if not isinstance(fd, Opened) or fd.chip is None:
+                raise OSError(9, os.strerror(9))
+            if request == space['HIDIOCSFEATURE']:
+                fd.chip.feature(bytes(buffer))
+                return 0
+            raise OSError(32, os.strerror(32))
+    space['open'], space['fcntl'] = opening, Ioctl

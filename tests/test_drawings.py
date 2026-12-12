@@ -182,8 +182,8 @@ class BuildTests(unittest.TestCase):
 
     def test_a_config_that_still_names_drawn_is_told_it_is_no_part(self):
         said, faults = config.check({'parts': ['nightsword-rgb'], 'drawn': ['monitor']})
-        self.assertEqual(said, {'launchers': (None, None, None), 'ram': None, 'parts': ('nightsword-rgb',)})
-        self.assertEqual(faults, ['drawn: no such part (the parts: launchers, parts, ram)'])
+        self.assertEqual(said, {'launchers': (None, None, None), 'ram': None, 'chain': None, 'parts': ('nightsword-rgb',)})
+        self.assertEqual(faults, ['drawn: no such part (the parts: chain, launchers, parts, ram)'])
 
     def test_the_command_says_the_drawings(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -204,19 +204,20 @@ class DeskTests(unittest.TestCase):
     """What the viewer tells the page: `desk` in GET /api/topology."""
 
     def test_the_four_made_up_pcs(self):
-        # the sample PC: every part it has, which is every part but `icue-link-hub` (its fans are the twelve fans' hub's,
-        # and one hub is never driven two ways: parts.py)
-        self.assertEqual(sample.PARTS, [name for name in parts.NAMES if name != 'icue-link-hub'])
+        # the sample PC: every part it has, which is every part but those that bring devices onto a PC's own map (its
+        # fans are the twelve fans' hub's, and a PC is lit by the one or the other: parts.py)
+        self.assertEqual(sample.PARTS, [name for name in parts.NAMES if name not in parts.MAPPED])
         self.assertEqual(fan_map.desk_of(EVERYTHING), {'parts': sample.PARTS, 'draws': list(SAMPLE_PAGE)})
         self.assertEqual(fan_map.desk_of(NOTHING), {'parts': [], 'draws': []})
         self.assertEqual(fan_map.desk_of(KEYS_AND_MOUSE), {'parts': ['galleon-100-sd', 'nightsword-rgb'], 'draws': ['keyboard', 'mouse']})
         self.assertEqual(fan_map.desk_of(TWELVE_FANS), {'parts': ['twelve-fans'], 'draws': ['frame-5000d']})
         self.assertEqual(fan_map.desk_of(OWN_HUBS), {'parts': ['icue-link-hub'], 'draws': ['own-pc']})
+        self.assertEqual(fan_map.desk_of({**OWN_HUBS, 'parts': ['it8297-fans']}), {'parts': ['it8297-fans'], 'draws': ['own-pc']})
         # a build that names a drawing whose stand-in the parts do not bring: the viewer leaves it out
         self.assertEqual(fan_map.desk_of({**KEYS_AND_MOUSE, 'drawn': ['board', 'card-top', 'monitor', 'palm-rest']})['draws'],
                          ['keyboard', 'mouse', 'monitor', 'palm-rest'])
         # told of no PC, a viewer has all of both shelves: what a test's or a tool's viewer shows. The page makes
-        # the sample PC's page of it: the one part more on the shelf, `icue-link-hub`, brings the PC's own case, which has
+        # the sample PC's page of it: the parts more on the shelf, those of parts.MAPPED, bring the PC's own case, which has
         # the FRAME 5000D's place and stands only where that does not (tests/test_case_desk.mjs)
         self.assertEqual(fan_map.desk_of(None), {'parts': list(parts.NAMES), 'draws': list(drawings.PAGE)})
         self.assertEqual([name for name in drawings.PAGE if name not in SAMPLE_PAGE], ['own-pc'])

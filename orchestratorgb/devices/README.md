@@ -1,8 +1,9 @@
 # orchestratorgb/devices/
 
 A file for each device the app lights, sets or reads: `linkhub.py` for an iCUE LINK hub,
-`galleon.py` for the keyboard, `mm700.py` for the mousepad, `ram.py` for the memory sticks,
-and so on; some are for a PC running Windows (`boardlight.py`, `cardlights.py`). Beside them,
+`plug_fans.py` for fans chained on a plug of the board's light chip, `galleon.py` for the
+keyboard, `mm700.py` for the mousepad, `ram.py` for the memory sticks, and so on; some are
+for a PC running Windows (`boardlight.py`, `cardlights.py`). Beside them,
 `parts.py` is the shelf of every part the app can drive and the lights each brings, and
 `known.py` every device the project knows by name, `added` or `not yet`
 (`python3 -m orchestratorgb.devices.known`). The Stream Deck is in `deck/`.

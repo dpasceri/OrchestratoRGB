@@ -32,7 +32,7 @@ def named_folder(words):
 build.use(named_folder(sys.argv[1:]))
 
 from ..link import beat, leading
-from ..devices import cardfans, case_strip, psu, ram
+from ..devices import cardfans, case_strip, parts, plug_fans, psu, ram
 from ..devices.deck import deck_press, numpad
 from . import engine, ownshow
 from ..pc import config
@@ -123,9 +123,10 @@ def main():
         presses = deck_press.Presses()
         # the master's paired slaves, for the mapper: told by the beat's thread, asked by the API
         slaves = leading.Slaves()
-        # this PC's own hubs, where the app drives them itself, for the API and whoever draws them (ownshow.Shown)
-        # (its map is the mapper's to work on too, at the rate the slaves' orders have: one rate for every order)
-        own = ownshow.Shown(slaves.rate) if 'icue-link-hub' in have and not args.no_hardware else None
+        # this PC's own mapped devices, however each is plugged in (a part of parts.MAPPED), for the API and whoever
+        # draws them (ownshow.Shown) (its map is the mapper's to work on too, at the rate the slaves' orders have: one
+        # rate for every order)
+        own = ownshow.Shown(slaves.rate) if parts.mapped(have) and not args.no_hardware else None
         api = AppAPI(state, telemetry, hardware=not args.no_hardware, presses=presses, slaves=slaves, own=own)
         token = args.token_file.read_text().strip() if args.token_file else None
         server = Server((args.host, args.port), api, token)
@@ -171,8 +172,13 @@ def main():
                     lambda channels: telemetry.put('link_sensors', {'updated_unix': time.time(), 'channels': channels}),
                     lambda per_s: telemetry.put('hub_frames', {'updated_unix': time.time(), 'per_s': per_s}),
                     psu.DEFAULT_OUTPUT if power else None, stage.frames if fans else None))
-            if 'it8297-strip' in have or 'x570-aorus-xtreme' in have:     # one chip, one worker: it writes the share the state holds
-                start('case-strip', case_strip.run, stop, state, telemetry)
+            # The fans chained on the second plug of the board's light chip, as the config says them (`chain`): devices of
+            # this PC's map, lit by the keeper below and sent by the chip's one worker. config.check leaves the part out
+            # where no chain is right, so a PC with the part has one.
+            said = config.get()['chain']
+            chain = plug_fans.Chain(said) if 'it8297-fans' in have and said is not None else None
+            if 'it8297-strip' in have or 'x570-aorus-xtreme' in have or chain is not None:     # one chip, one worker: it writes the share the state holds
+                start('case-strip', case_strip.run, stop, state, telemetry, *(() if chain is None else (chain,)))
             if 'trident-z-rgb-ddr4' in have:
                 start('ram', ram.run, stop, state, telemetry)
             # the real app alone is handed the number pad's way to type (numpad.py)
@@ -204,17 +210,21 @@ def main():
                          state_dir / 'keeper.log')
                 start('hubs', functools.partial(ownshow.run, stop, state_dir, lambda: telemetry.playing, show, None,
                                                 state.fan_number, stage=stage, own_each=state.fan_numbers))
-            if 'icue-link-hub' in have:
-                # This PC's own iCUE LINK hubs, taken by the app itself (ownshow.py): the keeper, one more worker
-                # beside the engine. It is handed what the engine says it plays and the show's one clock, so the
-                # hubs' lights, the engine's and a slave's show the same moment; the fans and the pump on those
-                # hubs are the keeper's from then on, by its own rule. Its log is keeper.log in this PC's folder.
-                # It is handed this PC's own fan number too, as the state has it for the fans that are this PC's
-                # (fan_number: the settings' fan_percent, which a deck's dial sets where there is a deck, and 100
-                # while Tornado Mode blows). The keeper turns the fans at it only where no hub has a liquid cooler.
-                LOG.info("this PC's own hubs are the app's own to take: what it does with them is said in %s",
-                         state_dir / 'keeper.log')
-                start('hubs', ownshow.run, stop, state_dir, lambda: telemetry.playing, show, own, state.fan_number)
+            if parts.mapped(have):
+                # This PC's own mapped devices, lit by the app itself (ownshow.py): the keeper, one more worker beside
+                # the engine. It is handed what the engine says it plays and the show's one clock, so these lights, the
+                # engine's and a slave's show the same moment. Its log is keeper.log in this PC's folder.
+                # Where the config names `icue-link-hub` it takes this PC's own iCUE LINK hubs, whose fans and pump
+                # are the keeper's from then on, by its own rule; it is handed this PC's own fan number for them, as
+                # the state has it for the fans that are this PC's (fan_number: the settings' fan_percent, which a
+                # deck's dial sets where there is a deck, and 100 while Tornado Mode blows), and turns the fans at it
+                # only where no hub has a liquid cooler. Where it does not, the keeper looks for no hub and opens none.
+                # Where the config names `it8297-fans` it lights the fans on the board's plug too (`chain`).
+                hubs = 'icue-link-hub' in have
+                LOG.info("this PC's own %s the app's own to %s: what it does with them is said in %s",
+                         *(('hubs are', 'take') if hubs else ('mapped devices are', 'light')), state_dir / 'keeper.log')
+                start('hubs', functools.partial(ownshow.run, stop, state_dir, lambda: telemetry.playing, show, own, state.fan_number,
+                                                **({} if hubs else {'find': lambda: ()}), plug=chain))
             # the master's settings to its slaves; on a PC that is on its own it does nothing (leading.py)
             start('beat', functools.partial(leading.run, slaves=slaves, show=show, fans=state.second_percent,
                                             tornado=lambda: state.blast), stop, telemetry)

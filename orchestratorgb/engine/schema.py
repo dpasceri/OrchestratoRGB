@@ -57,7 +57,7 @@ def document(lights=None):
             '/v1/deck': "Stills of the Stream Deck keys' own pictures, made once per picture; no presses",
             '/v1/deck/screen': "A still of the Stream Deck's screen, made when asked, at most once a second",
             '/v1/machines': "This master's paired slaves as the mapper sees them: each one's number, whether its line is up, and its map as it last told it",
-            '/v1/own': "This PC's own hubs where the app drives them itself: where its map puts what is on them, and what their lights stand on; null on a PC that has none",
+            '/v1/own': "This PC's own mapped devices (on its own iCUE LINK hubs, on the board's light plug): where its map puts each, and what their lights stand on; null on a PC that has none",
             '/openapi.json': 'This OpenAPI document'}
     paths = {path: {'get': operation(summary)} for path, summary in gets.items()}
     paths['/v1/devices/{id}'] = {'get': operation('One device')}
@@ -89,7 +89,7 @@ def document(lights=None):
                       '422': response('{"ok": false, "error": "refused"}: a shape, name or body not allowed'),
                       '429': response(f'{{"ok": false, "error": "busy"}}: more than {deck_press.RATE:g} a second'),
                       '503': response('{"ok": false, "error": "unavailable"}: no deck open, or no hardware')}}}
-    # An order from the mapper to one slave, or to this PC itself where the app drives its own hubs: exactly one of these (map_order.py).
+    # An order from the mapper to one slave, or to this PC itself where it has devices on its own map: exactly one of these (map_order.py).
     name = {'type': 'string', 'pattern': '^[0-9A-F]{4}-[0-9]{1,2}$'}
     slave = {'type': 'string', 'enum': [*map_order.MACHINES, map_order.THIS_PC]}
     shape = lambda order, fields: {'type': 'object', 'additionalProperties': False, 'required': ['machine', 'order', *fields],

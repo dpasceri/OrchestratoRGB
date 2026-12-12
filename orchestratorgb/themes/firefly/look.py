@@ -46,8 +46,11 @@ import math
 import zlib
 
 from ..looks import FIREFLY_PALETTE, flash, hashf, hue_lerp, make_palette, smoothstep
+from ...map.kinds import PLAIN
 
 TWO_PI = 2.0 * math.pi
+RINGED = ('qx', 'lx', *PLAIN)       # the map's kinds of fan with a ring of lights round their blades: a plain fan's is one
+FAN_KINDS = (*RINGED, 'rx')         # ... and every kind of fan, the RX's lights being on its blades
 UP = (0.0, 1.0, 0.0)
 
 # -- colours ---------------------------------------------------------------------------------
@@ -358,7 +361,7 @@ class Look:
                     break
             normal[name] = n
         self.centre, self.normal, self.radius, self.kinds = centre, normal, radius, kinds
-        fans = [name for name in placed if kinds[name] in ('qx', 'lx', 'rx', 'titan', 'cap')]
+        fans = [name for name in placed if kinds[name] in (*FAN_KINDS, 'titan', 'cap')]
         ys = [centre[name][1] for name in fans] or [0.0, 1.0]
         self.lo, self.span = min(ys), (max(ys) - min(ys)) or 1.0
         xs = [centre[name][0] for name in fans] or [0.0, 1.0]
@@ -370,7 +373,7 @@ class Look:
         if cooler:
             moon = cooler
         else:
-            sideways = [name for name in placed if kinds[name] in ('qx', 'lx') and abs(normal[name][1]) < 0.7]
+            sideways = [name for name in placed if kinds[name] in RINGED and abs(normal[name][1]) < 0.7]
 
             def score(name):
                 return ((centre[name][1] - self.lo) / self.span
@@ -427,7 +430,7 @@ class Look:
                         part = 'disc' if _dist(lights[i].at, centre[name]) < 0.6 * radius[name] else 'corona'
                     ring.append((pos, part, x, ang, lit))
                 moon_rows[name] = tuple(ring)
-                if kind in ('qx', 'lx'):            # a shooting star burns out over the moon's corona
+                if kind in RINGED:                  # a shooting star burns out over the moon's corona
                     c = centre[name]
                     sky_lights[name] = tuple((pos, lights[idx[pos]].at,
                                               0.8 * smoothstep((lights[idx[pos]].at[1] - c[1]) / (0.7 * radius[name]) + 0.15))
@@ -526,7 +529,7 @@ class Look:
                     fly.spots = ((tuple((q, (w,) * steps) for q, w in near), near),)
                     flies.append(fly)
                 continue
-            if kind not in ('qx', 'lx', 'rx'):
+            if kind not in FAN_KINDS:
                 continue
             c = centre[name]
             h = (c[1] - self.lo) / self.span
@@ -567,7 +570,7 @@ class Look:
         # the swarm's light on each fan: its own fireflies' halo, and a little of the fans' next to it
         halo = {}
         for name in self.order:
-            if name not in centre or name in self.moon or kinds[name] not in ('qx', 'lx', 'rx'):
+            if name not in centre or name in self.moon or kinds[name] not in FAN_KINDS:
                 continue
             got = []
             for f, fly in enumerate(flies):

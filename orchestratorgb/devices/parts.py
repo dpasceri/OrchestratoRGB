@@ -34,14 +34,18 @@ the board chip's worker go by the lights the state holds, state.State.lights):
                          other PC the readings say that the app does not hold the fans' hub
     card-fans            the messages to the graphics cards' helper while Tornado Mode blows
                          (cardfans.run)
-    icue-link-hub        the keeper beside the engine (ownshow.run): every iCUE LINK hub
-                         plugged into this PC is taken by the app itself.
-                         What is on them is lit by this PC's own map (machine.py) from the
-                         theme and the brightness the app plays, and their fans and pump are
-                         set by the keeper (keeper.py): the fans by the coolant of a liquid
-                         cooler on a hub, where this PC's fan number does not reach them;
-                         where no hub has one, at this PC's own fan number (the settings'
-                         fan_percent, 50 on a fresh PC, never under 20); a pump at 70 %
+    icue-link-hub        every iCUE LINK hub plugged into this PC, taken by the app itself:
+                         what is on them goes on this PC's own map (MAPPED, below), and
+                         their fans and pump are set by the keeper (keeper.py): the fans by
+                         the coolant of a liquid cooler on a hub, where this PC's fan number
+                         does not reach them; where no hub has one, at this PC's own fan
+                         number (the settings' fan_percent, 50 on a fresh PC, never under
+                         20); a pump at 70 %
+    it8297-fans          the fans chained on the second D_LED plug (D_LED2) of the board's
+                         light chip, as the config's `chain` says them, one after another
+                         (config.py): each goes on this PC's own map (MAPPED, below), and
+                         their lights go through the chip's one worker (case_strip.run). The
+                         plug carries lights only: what turns these fans is not this part's
 
 A part is named by its product, the device's own name (`twelve-fans`, a layout, and
 `card-fans`, a helper, are no product). The lights keep names of their own (`keyboard`,
@@ -51,8 +55,18 @@ What the hub said is told to the API once a second (psu.run): the fans' sensors,
 frames the hub took and the power supply's readings, where a PC has twelve-fans or
 icue-link-psu.
 
-One hub cannot be lit two ways, so a PC has `icue-link-hub` or `twelve-fans`, never both: a
-config that names both is told so, and `icue-link-hub` is left out of it (config.check). On
+Devices on this PC's own map (MAPPED): however a device is plugged in (a hub, a plug of the
+board's light chip), what it is and where it sits is one thing, this PC's map (machine.py),
+and so is how it is lit. Where a PC has any part of MAPPED, the keeper runs beside the engine
+(ownshow.run): it lights every such device from the theme and the brightness the app plays,
+by this PC's own map, writes down what it has (found.json), shows the map's test pictures on
+it, and the mapper's page, the 3D page (`own-pc`) and tools/twin.py show it. Which parts those
+are is said here and nowhere else: whatever asks whether this PC has devices on its own map
+asks mapped().
+
+The twelve fans' stage and a map are two ways to light a PC, so a PC has `twelve-fans` or
+parts of MAPPED, never both: a config that names both is told so, and the parts of MAPPED are
+left out of it (config.check). On
 Linux the app takes no hub at all while a hub service runs or is set to start
 (linkhub.LinuxDoor.held), so there neither `icue-link-hub` nor `twelve-fans` lights a fan
 for as long as that service stands: the app says so in its log and in the fans' health,
@@ -60,9 +74,10 @@ and never stops that service itself.
 The mouse and the mousepad go by the same account of the PC: while a hub service stands
 the app leaves both to it.
 
-The lights on such hubs are none of the shelf's: which devices a hub has, and how many
-lights each, is read from the hub when it is taken, and where each sits is in this PC's map.
-The API lists none of them among its lights (GET /v1/lighting).
+The lights of the devices on this PC's map are none of the shelf's: which devices a hub has,
+and how many lights each, is read from the hub when it is taken, what is chained on a plug
+is the config's word, and where each sits is in this PC's map. The API lists none of them
+among its lights (GET /v1/lighting).
 
 The shelf's order is the order the lights are listed and streamed in (state.LIGHTS): a new
 part goes after the last one that brings lights, never in between.
@@ -96,8 +111,12 @@ SHELF = {
     'icue-link-hub': Part({}, "this PC's iCUE LINK hubs, driven by the app itself, directly: their lights by this PC's own map, "
                               "and their fans and pump by the app's own rule (by a liquid cooler's coolant; with no such cooler, "
                               "at this PC's own fan number). Never together with twelve-fans"),
+    'it8297-fans': Part({}, "fans chained on the second D_LED plug of the board's light chip (IT8297), as the config's chain "
+                            "says them: their lights by this PC's own map. Never together with twelve-fans"),
 }
 NAMES = tuple(SHELF)
+# The parts that bring devices onto this PC's own map (the top of this file), in the shelf's order.
+MAPPED = ('icue-link-hub', 'it8297-fans')
 
 
 def named(names):
@@ -105,6 +124,11 @@ def named(names):
     itself is that one part."""
     names = (names,) if isinstance(names, str) else tuple(names)
     return tuple(name for name in NAMES if name in names)
+
+
+def mapped(names):
+    """Whether a PC with the parts named has devices on its own map: any part of MAPPED."""
+    return any(name in MAPPED for name in named(names))
 
 
 def lights(names=None):

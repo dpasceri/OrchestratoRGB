@@ -25,14 +25,15 @@
 // from no one else (fan_map.py, mapper_request). No key press is read but this
 // page's own shortcuts while it has the focus (arrows, F), and none is sent.
 //
-// The PC it runs on, the same way. Where the app drives that PC's
-// own fan hubs (the part `icue-link-hub`), GET /api/machines also says `own`: its own
-// map, in a slave's shape, as the app reads it from the map's file. The page
-// lists those devices and maps them by the same clicks, pictures and rules,
-// with the machine `own` in each order; the app does such an order on this
-// PC's own map, with the code that does a typed command, and it goes on no
-// line. With a slave as well, two buttons say which PC is mapped; a PC whose
-// app drives no hubs of its own maps its slave alone.
+// The PC it runs on, the same way. Where that PC has devices on a map of its
+// own, however each is plugged in (its own fan hubs, fans on a plug of its
+// board's light chip: a part of parts.MAPPED), GET /api/machines also says
+// `own`: its own map, in a slave's shape, as the app reads it from the map's
+// file. The page lists those devices and maps them by the same clicks, pictures
+// and rules, with the machine `own` in each order; the app does such an order
+// on this PC's own map, with the code that does a typed command, and it goes on
+// no line. With a slave as well, two buttons say which PC is mapped; a PC with
+// no map of its own maps its slave alone.
 import * as T from 'three';
 import { OrbitControls } from './three/OrbitControls.js';
 import { createCase7000D } from './case-7000d.js';
@@ -50,7 +51,8 @@ const caseMaker = kind => Object.hasOwn(CASES, kind) ? CASES[kind] : createCaseP
 // names no power supply, and the cable cover would stand in front of fans beside the board. The other PC's is
 // drawn as its case's module makes it by default, with its power supply.
 const CASE_ALONE = {supply: false, cableCover: false};
-const KINDS = {qx: 'QX fan', lx: 'LX fan', rx: 'RX fan', titan: 'TITAN cooler', cap: "the cooler's screen cap", other: 'device'};
+const KINDS = {qx: 'QX fan', lx: 'LX fan', rx: 'RX fan', titan: 'TITAN cooler', cap: "the cooler's screen cap",
+  fan120: 'plain fan', fan140: 'plain fan', fan200: 'plain fan', other: 'device'};
 // The cooler and its screen cap sit one on the other, and each has the one place it can be in: a
 // click on either of the two rings there, or on the other of the pair, puts the chosen one into its own.
 const HOME = {titan: 'cpu', cap: 'cpu-cap'};
@@ -68,11 +70,11 @@ const ERRORS = {refused: 'That was not something the other PC can be told.', bus
 // This PC itself among the machines: what its orders name it by (map_order.py), and the page's words for it.
 const OWN = 'own';
 const OWN_ERRORS = {refused: 'That is not something this PC\'s map can take.', busy: ERRORS.busy,
-  unavailable: 'The lighting app does not hold this PC\'s fan hub right now.'};
+  unavailable: 'The lighting app does not light this PC\'s mapped devices right now.'};
 const WORDS = {
   other: {heading: 'Map the other PC\'s lights', pc: 'the other PC', has: 'What the other PC has',
     label: 'The other PC\'s case with a ring at every place a fan can sit. Choose a device in the list, then click the ring where it sits.'},
-  own: {heading: 'Map this PC\'s lights', pc: 'this PC', has: 'What is on this PC\'s fan hubs',
+  own: {heading: 'Map this PC\'s lights', pc: 'this PC', has: 'What this PC\'s map has',
     label: 'This PC\'s case with a ring at every place a fan can sit. Choose a device in the list, then click the ring where it sits.'}};
 // A word on a kind's lights, said under what to look for while the chosen one is in a place: `bottom`
 // is where its white light goes, in the place's words (bottomWords). A QX screwed on square has no
@@ -195,12 +197,12 @@ function empty(group) {
 
 // ---- what the other PC told ---------------------------------------------------------
 let machine = null, chosen = null, drawnCase = null, drawnKey = '', soonUntil = 0, lastError = '';
-// The PCs that can be mapped from here: this one's own hubs, where the app drives them (`ownHere`: the viewer says
-// `own`, even while the app does not say what is on them), and the first of its slaves. One is mapped at a time:
+// The PCs that can be mapped from here: this one, where it has devices on a map of its own (`ownHere`: the viewer says
+// `own`, even while the app does not say what they are), and the first of its slaves. One is mapped at a time:
 // `picked` is the one the person chose, and `machine` the one that shows.
 let machines = [], picked = null, ownHere = false;
 const mine = () => machine?.machine === OWN;
-// Whether the page speaks of this PC: it shows, or nothing shows on a PC that has hubs of its own and the person
+// Whether the page speaks of this PC: it shows, or nothing shows on a PC that has a map of its own and the person
 // did not choose the other PC (while the viewer does not answer, the words stay those of the PC they chose).
 const ownMeant = () => mine() || (!machine && ownHere && (picked ?? OWN) === OWN);
 const words = () => WORDS[ownMeant() ? 'own' : 'other'];
@@ -240,8 +242,11 @@ const placeOf = d => d.place && machine?.drawn?.places?.[d.place] ? d.place : nu
 // owner said it with the two buttons, and nothing when they have not. That word is never worked
 // out here, not even from the facing (which face each ring is said to be on and which way a
 // normal fan's blades push): it is theirs to say, as in the twelve fans' editor (fan-map.html).
-const FANS = new Set(['qx', 'lx', 'rx']);
-// And for a fan how big it is, as the viewer keeps it (the owner's word, 120 until they say otherwise).
+// A plain fan (kinds.PLAIN: one on a plug of a board's light chip) is a fan like any other.
+const FANS = new Set(['qx', 'lx', 'rx', 'fan120', 'fan140', 'fan200']);
+// And for a fan how big it is, as the viewer keeps it (the owner's word, 120 until they say otherwise). A
+// plain fan's size is its kind's, said where it is plugged in (the config's chain): it has no buttons here.
+const SIZED = new Set(['qx', 'lx', 'rx']);
 const sizeWords = d => Number.isInteger(d.size) ? `, ${d.size} mm` : '';
 const where = d => placeOf(d) ? `${d.place}${d.layer === 'inner' ? ' (inner)' : ''}, ${d.turn}°${FANS.has(d.kind) ? `, ${d.air ?? 'intake or exhaust: not said'}${sizeWords(d)}` : ''}` : 'not placed yet';
 const sizeButtons = [...document.querySelectorAll('[data-size]')];
@@ -290,7 +295,7 @@ function showStatus() {
   const status = $('status');
   let text, state = 'bad';
   if (mine()) [text, state] = ownStatus();
-  else if (!machine) text = ownMeant() ? 'The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named icue-link-hub?'
+  else if (!machine) text = ownMeant() ? 'The lighting app does not say what this PC\'s map has. Is it running, and was it started after this PC\'s config named what brings devices onto it (icue-link-hub for its own hubs, it8297-fans for fans on its board\'s plug)?'
     : 'No other PC is paired with this one, or the lighting app is not running.';
   else if (!machine.live) text = 'No line to the other PC right now. Is it on?';
   else if (!machine.map) text = 'This PC holds no map of the other PC yet.';
@@ -304,15 +309,15 @@ function showStatus() {
   if (lastError) {text = lastError; state = 'bad';}
   status.textContent = text; status.dataset.state = state;
 }
-// The same for this PC's own hubs: what stands between the person and a map, from what the app says of them.
+// The same for this PC's own map: what stands between the person and a map, from what the app says of it.
 function ownStatus() {
-  if (!machine.map) return ['The lighting app has not looked at a fan hub of this PC yet: none is plugged in, or another program has it.', 'bad'];
-  if (!machine.live) return ['The lighting app does not hold this PC\'s fan hub right now.', 'bad'];
+  if (!machine.map) return ['The lighting app has not said what is plugged into this PC yet: a hub it would take is not plugged in, or another program has it.', 'bad'];
+  if (!machine.live) return ['The lighting app does not light this PC\'s mapped devices right now.', 'bad'];
   if (!machine.map.case) return ['This PC\'s map does not say which case it is in. Say it on this PC first: python3 -m orchestratorgb.map.machine case NAME.', 'bad'];
   if (!machine.drawn) return [`This PC's map names a case this page knows no places of (${machine.map.case}): nothing can be placed in it.`, 'bad'];
-  if (!machine.map.devices.length) return ['Nothing is on this PC\'s fan hubs.', 'bad'];
+  if (!machine.map.devices.length) return ['Nothing of this PC\'s map is plugged in.', 'bad'];
   const placed = devicesOf().filter(d => d.lights && placeOf(d)).length, lit = devicesOf().filter(d => d.lights).length;
-  return [`This PC's fan hub is held: ${placed} of ${lit} placed.`, 'ok'];
+  return [`This PC's mapped devices are lit: ${placed} of ${lit} placed.`, 'ok'];
 }
 // Which PC is mapped, in the page's words; and, where there are two, the two buttons that say which.
 function showWho() {
@@ -358,8 +363,9 @@ function showChosen() {
   const fan = placed && FANS.has(d.kind);
   $('air-row').hidden = !fan;
   for (const [id, word] of [['intake', 'intake'], ['exhaust', 'exhaust']]) $(id).setAttribute('aria-pressed', String(fan && d.air === word));
-  $('size-row').hidden = !fan;
-  for (const button of sizeButtons) button.setAttribute('aria-pressed', String(fan && d.size === Number(button.dataset.size)));
+  const sized = fan && SIZED.has(d.kind);
+  $('size-row').hidden = !sized;
+  for (const button of sizeButtons) button.setAttribute('aria-pressed', String(sized && d.size === Number(button.dataset.size)));
   $('layer').disabled = !placed || d.place.startsWith('cpu');
   const place = placed ? machine.drawn.places[d.place] : null;
   $('match').textContent = !d ? '' : !placed ? `It is lit on ${words().pc} now. Click the ring where you see it.`
@@ -512,11 +518,23 @@ function turnLights(way) {
     const lights = machine.drawn.devices[d.name], place = machine.drawn.places[d.place];
     const side = new T.Vector3(...place.side), up = new T.Vector3(...place.up), toward = new T.Vector3().crossVectors(side, up);
     const seen = toCamera.copy(camera.position).sub(new T.Vector3(...place.at)).dot(toward) >= 0 ? 1 : -1;
-    // One light on, counted from the kind's upright turn: a turn that was set off that row of
-    // steps (by hand, or by an older page) comes onto it at the first press.
-    const sort = sortOf(d), grows = -way * seen * (lights?.way ?? 1), steps = (d.turn - sort.turn) / sort.step;
-    return {turn: wrap(sort.turn + (grows > 0 ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * sort.step)};
+    // One light on, counted from the kind's upright turn (turned). A plain fan has as many
+    // lights as it has, so the viewer says its own step (fan_map.drawn_map).
+    const sort = sortOf(d), step = lights?.step ?? sort.step, grows = -way * seen * (lights?.way ?? 1);
+    return {turn: turned(d.turn, sort.turn, step, grows > 0 ? 1 : -1, lights?.way ?? 1)};
   });
+}
+// The turn one light on (machine.turned, the same rule): counted in exact steps from the kind's
+// upright turn, so that a whole round comes back to where it began whatever the count of lights
+// (a step of 22.5 for sixteen); rounded to whole degrees only as it is sent, down where the lit
+// face looks the place's way (`faces` 1) and up where it looks the other, so that each press
+// moves the picture by one light. A turn off that row of lights (by hand, or by an older page)
+// comes onto it at the first press.
+function turned(turn, upright, step, grows, faces = 1) {
+  const lights = (turn - upright) / step, near = Math.round(lights);
+  const on = Math.abs(upright + near * step - turn) < 1 ? near + grows : grows > 0 ? Math.floor(lights) + 1 : Math.ceil(lights) - 1;
+  const exact = upright + on * step;
+  return wrap(faces >= 0 ? Math.floor(exact + 1e-9) : Math.ceil(exact - 1e-9));
 }
 // The other way round: the fan's other face is the lit one. On the real fan the white light
 // stays at the bottom (the one on the line; one of a pair either side of it changes for the
@@ -543,7 +561,7 @@ async function say(air) {
 // a 120 until they say otherwise, and what the buttons show is what the viewer tells back.
 function sayFanSize(size) {
   const d = chosen && deviceBy(chosen);
-  if (!d || !placeOf(d) || !FANS.has(d.kind) || d.size === size) return;
+  if (!d || !placeOf(d) || !SIZED.has(d.kind) || d.size === size) return;
   order({order: 'size', device: d.name, size});
 }
 $('intake').addEventListener('click', () => say('intake'));
@@ -589,4 +607,4 @@ canvas.addEventListener('pointerup', event => {
 });
 
 setView('corner'); resize(); show();
-globalThis.__map = {T, scene, camera, controls, renderer, state: () => ({machine, chosen})};       // for checks from a test browser; nothing reads it
+globalThis.__map = {T, scene, camera, controls, renderer, turned, state: () => ({machine, chosen})};       // for checks from a test browser; nothing reads it

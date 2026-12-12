@@ -141,10 +141,11 @@ and the master's viewer draws that PC through the same code; `follow.py`
 keeps the fade, the brightness and Time Warp. A look is told when its theme
 was chosen (the beat's `theme_at`, to a `frame()` that asks for `chosen`).
 Until a look is written for it, and for a theme that has none, a machine
-that follows the beat shows `follow.py`'s plain picture, each hub a row of
-lights from first to last. The engine hands every frame its show time
-(`Frame.show`), so a new scene on the master and a Look on a slave show the
-same moment. A new scene for the engine's own lights is on trial beside the
+that follows the beat shows `follow.py`'s plain picture, each hub, and the
+fans on a plug of the board's light chip, a row of lights from first to
+last. The engine hands every frame its show time (`Frame.show`), so a new
+scene on the master and a Look on a slave show the same moment. A new scene
+for the engine's own lights is on trial beside the
 kept theme (`python3 -m orchestratorgb.themes.rig`): the engine shows it only for the
 themes the PC's trial file names, and it gives way to the kept one for good
 if it fails. With no `themes/<theme>/look.py` in the repository all of this lights
@@ -161,10 +162,10 @@ code on the two PCs, until both have fetched; a graphics card, which is in a
 slave's looks only once it has answered there while the master's copy of the
 map always lists it (ember's hub colours depend on it); a map entry the
 slave refuses whole where the page drops only that entry; a hub that counts
-a device's lights otherwise than the map; each hub drawing at show times of
-its own where the page draws all at one; a beat lost or late, which moves
-the slave's brightness ease; and the last digit of the two PCs' maths
-libraries.
+a device's lights otherwise than the map; each hub, and a board's plug,
+drawing at show times of its own where the page draws all at one; a beat
+lost or late, which moves the slave's brightness ease; and the last digit of
+the two PCs' maths libraries.
 
 **A screen that keeps time with its theme.** A cooler's screen on a slave
 shows a picture for the theme (`orchestratorgb/themes/<theme>/cooler_pictures/`). Both PCs
@@ -236,12 +237,15 @@ that holds a pairing (`orchestratorgb/engine/keeper.py`). `python3 -m orchestrat
 listen` listens by hand, for a trial. The master never listens: in pair mode
 (`python3 -m orchestratorgb.link.role pair`) it calls out, and its app calls every slave
 it is paired with and sends its real settings (`orchestratorgb/link/leading.py`). A
-slave's keeper lights its hubs from them (`orchestratorgb/engine/keeper.py` with
-`orchestratorgb/link/follow.py`). Time Warp on a slave is a held colour and the blades'
-way: the keeper sets the switch in each fan that has one (a QX or an LX; an
-RX has none). Time Warp's other choice, "hold the theme's picture", which a
-beat's fields cannot say, crosses in a message of its own ("Time Warp on the
-theme's picture", below).
+slave's keeper lights its devices from them (`orchestratorgb/engine/keeper.py` with
+`orchestratorgb/link/follow.py`), with a hub or without one: what is on its hubs,
+and each device on no hub that it has a way to (the fans on its board's plug,
+its graphics card's lights, its board's own light, its cooler's screen). It
+leaves out only a hub another program holds ("For anyone's PC"). Time Warp on
+a slave is a held colour and the blades' way: the keeper sets the switch in
+each fan that has one (a QX or an LX; an RX has none). Time Warp's other
+choice, "hold the theme's picture", which a beat's fields cannot say, crosses
+in a message of its own ("Time Warp on the theme's picture", below).
 
 - **The show time** is the seconds since 2026-01-01 00:00:00 UTC. The master
   reads its wall clock once when it starts and counts on from there with its
@@ -402,9 +406,9 @@ its own lights.
   LX) go in and stand on that picture, the same bytes on every frame
   (`follow.still`; `keeper.held_runs` says where they are in a hub's row).
   Everything else there goes on with the theme, as the master's other lights
-  do: an RX, a cooler and its cap, a graphics card, a board's light, a
-  cooler's screen. For a colour every light there still takes the colour. A
-  hub whose row is not known holds no picture.
+  do: an RX, a fan on a board's plug, a cooler and its cap, a graphics card,
+  a board's light, a cooler's screen. For a colour every light there still
+  takes the colour. A hub whose row is not known holds no picture.
 - **Made up for the dimness.** A fan in Time Warp looks about a fifth as
   bright as it is lit. Once its hub has taken a fan in, that whole fan is
   lit up to five times its picture's numbers, as far as its brightest
@@ -634,8 +638,9 @@ code:
   edit any machine's: it sends a corrected entry there, a number one way.
   What that machine has plugged in the master knows from its own copy of
   that machine's map ("The map over the line"). It also edits the entries
-  of the PC it runs on, where the app drives that PC's own hubs, and sends
-  those nowhere ("This PC's own map", below).
+  of the PC it runs on, where the app lights devices of that PC's own map,
+  however each is plugged in, and sends those nowhere ("This PC's own map",
+  below).
 - A config file is never in git. The project carries the ability to map,
   never anyone's map; a lost map can be made again in a sitting.
 - The rule in AGENTS.md holds: where a light is, is known only when the person
@@ -658,8 +663,11 @@ lights a new machine or device sensibly until an agent has.
 ### The map, as it is built
 
 - `orchestratorgb/map/kinds.py` is what a kind is: a device's rings of lights in the
-  hub's order (QX 34 in four rings, LX 18 in two, RX 8, the TITAN's 20 and
-  24), and a case's places for a fan (the 7000D's twelve and the cooler's
+  order they are sent (QX 34 in four rings, LX 18 in two, RX 8, the TITAN's 20
+  and 24; a plain fan of 120, 140 or 200 mm, `fan120`, `fan140` or `fan200`,
+  one ring of as many lights as its owner says, for a fan chained on a plug of
+  the board's light chip, which says nothing of what is on it), and a case's
+  places for a fan (the 7000D's twelve and the cooler's
   head, by name: `front-2`, `top-1`, `tray-4`, `rear-1`, `cpu`; the same
   numbers as the 3D model's). The QX's and LX's rings were seen on real
   fans; the RX's and the TITAN's order has been seen by nobody.
@@ -672,11 +680,15 @@ lights a new machine or device sensibly until an agent has.
   outer and an inner one: the 7000D's table has twelve places, and a PC
   with push and pull on a radiator in its top has six fans there, three
   each side of the radiator. Which fan is where is not known until it is
-  seen. A device is named by four letters of its hub's serial and its
-  channel. `machine.lights()` gives every light's place in the case from
-  the entries and the kinds: what a look for that machine is drawn from.
+  seen. A device is named by four letters for what it is plugged into, a
+  dash and its number there: the first four of its hub's serial and its
+  channel (`AB12-3`), the board's light plug and the fan's place along the
+  chain, 1 nearest the plug (`8297-1`), or a graphics card's own id
+  (`7550-1`). `machine.lights()` gives every
+  light's place in the case from the entries and the kinds: what a look for
+  that machine is drawn from.
 - **Seeing which is which**: a test picture, ordered in a small file that
-  whatever holds the hubs looks at, ending by itself when its time is up
+  whatever lights the devices looks at, ending by itself when its time is up
   (`python3 -m orchestratorgb.map.machine test all`, `test one AB12-3`, `test split`,
   `test split AB12-3`, `test off`). "One" lights one device and leaves the
   rest dark. "All" gives every device a colour of its own, its first light
@@ -693,8 +705,9 @@ lights a new machine or device sensibly until an agent has.
   the glass side, and the front for a place against the glass or the tray).
   A device with no entry is drawn as if it were screwed on upright with its
   lit face seen.
-- Whatever holds the hubs (the keeper) shows a test that stands, and writes
-  down what it found each time it takes its hubs.
+- Whatever lights the devices (the keeper), on a hub or on none, shows a
+  test that stands, and writes down what it found each time it takes what
+  is plugged in anew.
 
 **The mapping is done on a page, and not from photographs.** The mapper's
 page shows the case with its places; the owner chooses one of that PC's
@@ -829,19 +842,20 @@ holds that PC's devices where its map puts them:
   light and way round), its size, and the owner's word on its air. It rides
   the stream Home Assistant already passes on. Sent again only when a map
   changes.
-- `case-second-fans.js` stands a QX, LX or RX there (`case-fans.js`,
-  `createFan`), at its size (below), its blades the way the owner's word
-  has the air go.
+- `case-second-fans.js` stands a QX, LX or RX there, or a plain fan for one
+  on a board's plug (`case-fans.js`, `createFan`), at its size (below), its
+  blades the way the owner's word has the air go.
 - **Lit as the slave lights them, and no colour crosses the line for it.**
   A slave lights itself from the beat's settings and the show time alone, so
   the master can tell what it shows at any moment: `leading.Slaves` keeps
   what a slave makes of the beat (the same small memory a slave keeps), the
   app names it on its frame stream (`beat`), and the viewer runs the slave's
   own code (`follow.py`, and through `rig.py` a theme's `Look`) for the
-  moment of each frame it relays, cuts each hub's row into the drawn devices
-  (`fan_map.lights_plan`) and sends the stream's `machine-lighting` event,
-  which `case-second-fans.js` paints. It is made for any device a map names,
-  not for fans: a cooler's two groups of lights and a graphics card's five
+  moment of each frame it relays, cuts each row (a hub's, a board plug's)
+  into the drawn devices (`fan_map.lights_plan`) and sends the stream's
+  `machine-lighting` event, which `case-second-fans.js` paints. It is made
+  for any device a map names, not for fans: a cooler's two groups of lights
+  and a graphics card's five
   lit parts are painted from the same frames (`case-second-lights.js`).
   Known limits: a slave that is on the line but could not draw its picture
   (the keeper's "the lights give way") still shows as lit here; a test
@@ -857,14 +871,18 @@ device's name) and answers the order (`size`) itself; nothing of it goes on
 the line or to the slave, and the app refuses it as an order. The app reads
 that file itself, read only: the deck's fan gauge works out a slave's fans'
 speed from their sizes (`fan_speeds.Second`). A fan is a 120 until the
-owner says otherwise. The `machines` event says each fan's size, and the 3D
+owner says otherwise. A fan on a board's plug has no such buttons: its size
+is its kind's (`fan120`, `fan140`, `fan200`), said in the config's `chain`
+on the PC it is in. The `machines` event says each fan's size, and the 3D
 view draws a QX or LX at 140 as the 140 mm ones are drawn, and at 200 from
 its kind's proportions (`FAN_MODELS` in `case-fans.js`), since no 200 is
 traced; an RX at 140 or 200 stays a 120, since no RX of either size is
-drawn. Not changed by it: where `machine.lights` puts a fan's lights (at a
-120's radii whatever its size, as `kinds.py` has them, for the looks and the
-mapper's drawing alike), and a place's middle (a 120's, for a 140 or a 200
-too; the 7000D's rear 140 sits on the same middle).
+drawn; a plain fan stands at its own size. Not changed by the word: where
+`machine.lights` puts a fan's lights (at a 120's radii whatever size is
+said, as `kinds.py` has them, for the looks and the mapper's drawing alike;
+a plain fan's ring is at its kind's own size), and a place's middle (a
+120's, for a 140 or a 200 too; the 7000D's rear 140 sits on the same
+middle).
 
 **A second ring only where the radiator is.** A second ring behind a place
 is for a fan on the other side of a radiator, and it is drawn only where a
@@ -919,12 +937,14 @@ refused). One order goes no further than the viewer: a fan's size, which it
 keeps for drawing and the app reads for the deck's fans gauge (above, "A
 fan's size is the owner's word").
 
-**This PC's own map.** On a PC whose app drives its own hubs (the part
-`icue-link-hub`, "For anyone's PC"), the same page maps that PC: it opens on
-"Map this PC's lights", and where the PC is also a master a button changes
-to its slave. An order for it has `"own"` where a slave's has its number
-(`map_order.THIS_PC`), is checked at every hop by the same contract, and
-ends at the app:
+**This PC's own map.** On a PC whose app lights devices of its own map,
+however each is plugged in (the parts of `parts.MAPPED`: `icue-link-hub` for
+what is on its own hubs, `it8297-fans` for the fans chained on a plug of its
+board's light chip; "For anyone's PC"), the same page maps that PC: it opens
+on "Map this PC's lights", and where the PC is also a master a button
+changes to its slave. An order for it has `"own"` where a slave's has its
+number (`map_order.THIS_PC`), is checked at every hop by the same contract,
+and ends at the app:
 
     the mapper's page   orchestratorgb/page/machine-map.html, .js   http://127.0.0.1:27602/map
       -> the viewer     POST /api/map                  fan_map.py
@@ -936,10 +956,10 @@ It goes on no line: no caller is handed it and no message of the beat is
 made of it (`tests/test_own_map.py`, with every socket set to raise). The
 page reads the map back from the app (`GET /v1/own`, through the viewer's
 `GET /api/machines`, which has `own` only on such a PC). Who may send an
-order is who may send one for a slave, and on a PC without `icue-link-hub`
-an order for `"own"` is refused by the viewer and the app, as any unknown
+order is who may send one for a slave, and on a PC with neither part an
+order for `"own"` is refused by the viewer and the app, as any unknown
 machine is. The rate is one for every order, a slave's or this PC's. On a PC
-that has `icue-link-hub` and follows a master, a click changes its own map
+that has its own map and follows a master, a click changes its own map
 and its master's copy is not told, as with a typed command: nothing a slave
 sends is added for it. Proven on made-up hubs
 (`python3 tools/map_trial.py --own alone`, `--own master`, and real clicks
@@ -998,9 +1018,10 @@ owner says where each thing sits from the master's page, and the slave keeps
 the result in its own file. The master is where the mapping is done from and
 owns no map of a slave's. (Its
 own lights are another matter: the twelve fans of the kept themes are laid
-out in the code, and a master whose app drives its own hubs has a map of its
-own, made on the same page: "This PC's own map", above.) A slave draws its
-own lights, so it needs its map whether or not a master is there; the map
+out in the code, and a master whose app lights what is on its own hubs or
+on its board's plug has a map of its own, made on the same page: "This PC's
+own map", above.) A slave draws its own lights, so it needs its map whether
+or not a master is there; the map
 outlives a master that is reinstalled or swapped; and one page maps any
 number of slaves.
 
@@ -1126,8 +1147,10 @@ of the PC works without it.
   of parts (`orchestratorgb/devices/parts.py`), and which of them a PC has is its config's
   `parts`. What the deck's three launcher keys open is the config's
   `launchers`; the lit memory sticks' kind, the board they are in and their
-  places on the memory bus are its `ram`; the power supply's and the strip's
-  names are the build's `names`.
+  places on the memory bus are its `ram`; the fans chained on the second
+  D_LED plug of the board's light chip, which says nothing of what is on it,
+  are its `chain`; the power supply's and the strip's names are the build's
+  `names`.
 - **`orchestratorgb/map/linkmap.py` stays in the code**: twelve fans by channel, the
   stage the three kept themes are written for (fan numbers are written into
   `anims.py` in dozens of places, and those looks do not change). So it is
@@ -1144,28 +1167,42 @@ of the PC works without it.
   The viewer's `GET /api/topology` lists those twelve fans under `fans` on
   every PC (the layout editor reads it); a page reads `desk`.
 - **The way written for a mapped machine** (`orchestratorgb/engine/keeper.py`,
-  `orchestratorgb/devices/linkhub.py`, `orchestratorgb/map/machine.py`, a theme's `Look`) is the one
-  another person's PC runs:
+  `orchestratorgb/devices/linkhub.py`, `orchestratorgb/devices/plug_fans.py`,
+  `orchestratorgb/map/machine.py`, a theme's `Look`) is the one another
+  person's PC runs. How a device is plugged in decides nothing of it: a fan
+  on a hub and a fan chained on a plug of the board's light chip are mapped,
+  drawn on the 3D page, shown to a designer by `tools/twin.py` and lit by a
+  theme alike.
   - `linkhub.py` reaches a hub on Windows, and on Linux through the hub's
     own node (`linkhub.LinuxDoor`). The Linux door refuses, before it opens
     anything, a hub another program holds or will hold: on a PC where a hub
     service runs or is set to start, the hub is that program's.
     [windows/hub.md](windows/hub.md), "The Linux way to a hub", has what a
-    first real try must see, step by step. On Linux the keeper is handed the
-    hubs alone (`keeper.ways`): the ways to a graphics card's lights and
-    fans, a board's own light and a cooler's screen are written for Windows
-    only.
-  - A PC on its own plays the themes on its hubs. A theme reaches a mapped
-    machine on a master's beat, and where a PC follows no master, a keeper
-    that is handed its PC's own settings plays those on its hubs
+    first real try must see, step by step. On Linux the keeper is handed no
+    way to a graphics card's lights and fans, a board's own light or a
+    cooler's screen (`keeper.ways`): those are written for Windows only.
+  - A PC on its own plays the themes on the devices of its own map. A theme
+    reaches a mapped machine on a master's beat, and where a PC follows no
+    master, a keeper that is handed its PC's own settings plays those
     (`orchestratorgb/engine/ownshow.py`); the app starts that keeper beside
-    its engine on a PC whose config names the part `icue-link-hub`
-    (`orchestratorgb/devices/parts.py`).
-  - The fans on such hubs: by the coolant where a hub has a liquid cooler;
-    where none has, which is most people's PC, at that PC's own fan number
-    (the settings' `fan_percent`, 50 on a fresh PC, never under 20); and
-    held at 70 % where a hub has something of a kind the hub file has never
-    heard of, since that may be a cooler.
+    its engine on a PC whose config names a part that brings devices onto
+    its own map (`parts.MAPPED` in `orchestratorgb/devices/parts.py`:
+    `icue-link-hub` for its hubs, `it8297-fans` for the fans on its board's
+    plug, whose frames the chip's one worker sends, `case_strip.run`).
+  - A keeper needs no hub, and what it lights on no hub never waits for
+    one: the fans on the board's plug, and on a slave its graphics card's
+    lights, its board's own light and its cooler's screen. The hubs are
+    kept together: while another program holds one (its log says `left
+    alone` and why), or one fails, every hub is left out, and they are
+    asked for again every 5 s and taken as it runs once every one can be
+    had. With nothing at all to light, it says why in its log and tries
+    again every 5 s.
+  - The fans on a PC's own hubs: by the coolant where a hub has a liquid
+    cooler; where none has, which is most people's PC, at that PC's own fan
+    number (the settings' `fan_percent`, 50 on a fresh PC, never under 20);
+    and held at 70 % where a hub has something of a kind the hub file has
+    never heard of, since that may be a cooler. A fan on the board's plug
+    has only its lights there: what turns it is not the app's.
   - `kinds.CASES` has two kinds of case: the 7000D, and `plain`, for a case
     nobody has drawn: a box with places for a fan on every side, each on the
     right side and in the right order and not at that case's real
@@ -1204,9 +1241,9 @@ twice):
   its hubs are taken again.
 - The checks: `e2e.py` has no feature that sends an order for this PC's own
   map (held by `tests/test_own_map.py` and `tools/map_trial.py --own`);
-  `page.py shoot` calls the page of a PC's own hubs not right while its app
-  is down, and its lit floor misjudges a sparse PC's Desk tab at phone
-  size.
+  `page.py shoot` calls the page of a PC with a map of its own not right
+  while its app is down, and its lit floor misjudges a sparse PC's Desk tab
+  at phone size.
 
 ## One app
 
@@ -1221,7 +1258,8 @@ same way.
 (OpenLinkHub) runs on a PC or is set to start, it leaves the hub, the mouse
 and the mousepad alone and says why (`linkhub.LinuxDoor.held`), because a
 person's PC may have that program installed: it takes nothing of the hub, no
-fan is lit, and its log, `keeper.log` and each fan's `reason` say why. The
+fan on it is lit, and its log, `keeper.log` and each fan's `reason` say why.
+The fans on the board's plug are lit all the same: they are on no hub. The
 thanks are in THANKS.md.
 
 Taking such a program off a PC for good is the owner's to do, one line as
@@ -1256,10 +1294,11 @@ the keeper, which the engine hands its frames to:
   `/v1/psu`'s `hub_serial` give the hub by its serial's two ends, and
   a fan's `hardware_id` in `/v1/devices` its id's two ends: nothing in the
   project reads them for more than a name.
-- What the app plays on `icue-link-hub` is the looks made for a map
-  (`rig.py`), not the kept themes. Those are the engine's, on the stage of
-  `orchestratorgb/map/linkmap.py`, and reach the hub where the PC has `twelve-fans`. A
-  PC has one of the two parts and never both.
+- What the app plays on a PC's own map (what `icue-link-hub` and
+  `it8297-fans` bring onto it) is the looks made for a map (`rig.py`), not
+  the kept themes. Those are the engine's, on the stage of
+  `orchestratorgb/map/linkmap.py`, and reach the hub where the PC has
+  `twelve-fans`. A PC has `twelve-fans` or a map of its own, never both.
 - `deploy/99-rgb-app.rules` gives the app's group the hub's control
   interface, so that the app may take the hub from the PC's start on, also
   before anybody has signed in.
@@ -1338,18 +1377,19 @@ with no USB ids, as the memory has: `/sys` shows the receiver alone.
 `twelve-fans` and `icue-link-psu` from the app's own record of what the hub
 holds: `found.json` in the PC's folder, which the keeper writes each time it
 takes the hubs. With no iCUE LINK hub plugged in, neither is found. With one
-plugged in and a record that lists exactly one hub (the graphics card's own
-row in that file is no hub) whose list is `linkmap.py`'s twelve fans,
+plugged in and a record that lists exactly one hub (the rows of a graphics
+card and of the fans on the board's plug in that file are on no hub:
+`found.on_no_hub`) whose list is `linkmap.py`'s twelve fans,
 channel by channel and kind by kind, with nothing else on it but a power
 supply: `twelve-fans` is found, as the app wrote it down when it last took
 the hub, with the record's time; `icue-link-psu` where that list has one;
 and the line for `icue-link-hub` says to leave `icue-link-hub` out, since a
-PC has one of the two and never both. With no record, or one that cannot be
-read, neither is found, and the line says that what is on a hub is written
-down when the app first takes it, which `icue-link-hub`, the person's word,
-brings about. A record that differs: not found, with the first differences
-in words. No line carries a serial, and the look opens nothing and writes
-nothing. For a mouse or a
+PC has `twelve-fans` or a map of its own and never both. With no record, or
+one that cannot be read, neither is found, and the line says that what is on
+a hub is written down when the app first takes it, which `icue-link-hub`,
+the person's word, brings about. A record that differs: not found, with the
+first differences in words. No line carries a serial, and the look opens
+nothing and writes nothing. For a mouse or a
 mousepad its line says what stands in the app's way. `python3 -m
 orchestratorgb.devices.mm700` and `python3 -m orchestratorgb.devices.nightsword`, the looks that open
 nothing, call the device another program's and say the app would not light

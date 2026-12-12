@@ -13,11 +13,11 @@
 // other PC on the desk past the pad's far-left corner, its glass turned to the
 // eyes of whoever sits at the monitor (its case, power supply, board, memory,
 // cooler and graphics card, and
-// its fans where that PC's own map puts them). On a PC whose own fan hubs the
-// app drives, that PC itself stands where the FRAME 5000D stands when the page
-// draws it, drawn as the other PC is: the case its own map names, with what
-// is on those hubs where the map puts each, lit as the app lights the real
-// ones. A PC that has none of them
+// its fans where that PC's own map puts them). On a PC with devices on a map
+// of its own, however each is plugged in, that PC itself stands where the
+// FRAME 5000D stands when the page draws it, drawn as the other PC is: the case
+// its own map names, with those devices where the map puts each, lit as the
+// app lights the real ones. A PC that has none of them
 // has the floor, the list of its lights and a line that says so.
 // The fans, the strip, the lit RAM sticks, the mouse, the stand, the pad, the
 // keyboard and the Stream Deck's keys and dial rings are lit by their observed
@@ -407,7 +407,7 @@ if (model) {
 }
 // On a PC whose fans are those of its own map (plan.own) the main place is
 // that PC's own, drawn as a mapped PC is (case-second-pc.js): the case its map
-// names, with what is on its own hubs. Which case and what stands in it the
+// names, with the devices of that map. Which case and what stands in it the
 // stream says (the `machines` event's `own`): nothing of it is built until
 // then, and a line says what the page waits for. Its panes reflect the same
 // studio as every glass here, and it stands on the soft shadow a case has.
@@ -983,7 +983,7 @@ function buildLightRows() {
     row.querySelector('.sub').textContent = lightSub(device);
     list.append(row); lightRows.set(device.id, row);
   }
-  // After them, where this PC itself stands in the main place: every lit device on its own hubs, by its name in its
+  // After them, where this PC itself stands in the main place: every lit device of its own map, by its name in its
   // map, placed or not. One nobody has placed is lit all the same and drawn nowhere: here it is never dropped.
   ownRows.clear();
   for (const device of ownListed) {
@@ -1003,7 +1003,7 @@ const ownRows = new Map();
 let ownListed = [], ownListedKey = '[]';
 // What stands of this PC in the main place, in words: said in the middle of the page while nothing stands there and
 // the page looks there, else in the line at the bottom; nothing when it stands lit and whole. From what the app says
-// of its own hubs (ownPcStatus). Its devices are counted with the lights and listed with them.
+// of its own map (ownPcStatus). Its devices are counted with the lights and listed with them.
 function showOwn() {
   ownSaid = ownPcStatus(ownMachine);
   ownListed = Array.isArray(ownMachine?.devices) ? ownMachine.devices.filter(d => typeof d?.name === 'string' && Number.isInteger(d.lights) && d.lights > 0) : [];
@@ -1064,7 +1064,7 @@ function updateStatus() {
   const pill = $('status'), text = $('status-text');
   // A PC with the twelve fans counts them, as ever. Any other counts its lights, whatever they
   // are (but a light that reports no colours, the deck's screen), and says so when it has none.
-  // (Where this PC itself stands in the main place, each lit device on its own hubs is one more light: live while the app holds the hubs.)
+  // (Where this PC itself stands in the main place, each lit device of its own map is one more light: live while the app lights them.)
   const fans = fanViews.size > 0, mapped = ownSaid?.devices ?? 0;
   const all = (fans ? fanViews.size : (lightingLayout?.devices ?? []).filter(device => device.kind !== 'lcd').length) + mapped;
   const on = (fans ? liveFans : [...lights.values()].filter(light => light?.status === 'ok' && light.kind !== 'lcd').length) + (ownMachine?.live ? mapped : 0);
@@ -1152,7 +1152,7 @@ const DEVICES = new Map([antenna && ['antenna', {info: ANTENNA_INFO, status: () 
   cpu && ['cpu', {info: CPU_INFO, status: () => cpuStatus(cpuReading)}],
   // (its card is the 7000D's, or the plain box's for a mapped PC in another case: case-second-pc.js, dress)
   second && ['second-pc', {get info() {return second.info;}, status: () => second.status(secondMachine, secondFans.views.size)}],
-  // (this PC itself in the main place: the case that stands there, and what the app says of its own hubs)
+  // (this PC itself in the main place: the case that stands there, and what the app says of its own map)
   ownPc && ['own-pc', {get info() {return ownPc.info;}, status: () => ownPc.status(ownMachine, ownFans.views.size)}]].filter(Boolean));
 function updateDeviceCard() {
   const device = DEVICES.get(shownDevice);
@@ -1445,7 +1445,7 @@ const live = new LiveConnection({
       }
       secondLighting.machineIs(secondMachine?.machine); secondScreenFrame.machineIs(secondMachine?.machine);
     }
-    // This PC's own hubs, the same way, from the event's `own`. It stands under the key light, so its shadow is drawn again.
+    // This PC's own map, the same way, from the event's `own`. It stands under the key light, so its shadow is drawn again.
     if (ownPc) {
       ownMachine = value?.own && typeof value.own === 'object' ? value.own : null;
       const dressed = dressMapped(ownPc, ownMachine, null, 'own-pc'), stood = ownFans.set(ownMachine);
@@ -1484,7 +1484,7 @@ const live = new LiveConnection({
     if (psuMotion) setMotionTelemetry(psuMotion, null, performance.now());
     cpuReading = null; screenReading = null; glass?.set(null); updateDeviceCard(); updateDetails();
     deckPictures?.offline(); updateDialCard(); secondScreenFrame?.screen(null); secondLighting?.lighting(null);
-    // This PC's own hubs: unlit, and nothing is known of them until the stream says it again.
+    // This PC's own map: unlit, and nothing is known of it until the stream says it again.
     if (ownPc) {ownLighting.lighting(null); ownMachine = undefined; showOwn();}
   },
 });

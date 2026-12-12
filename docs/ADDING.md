@@ -1,10 +1,11 @@
 # Adding a part nobody has added
 
 For an agent whose person has a part this project does not know: a device it
-does not light, a fan or a cooler its hub file has never met, a case nobody
-has drawn, a thing the 3D page cannot stand on the desk, a theme with no look
-for a mapped PC. Until someone adds it, that part is not lit and not drawn,
-and the rest of the PC works without it ([SETUP.md](../SETUP.md)).
+does not light, a fan or a cooler its hub file has never met, fans on a plug
+it does not drive yet, a case nobody has drawn, a thing the 3D page cannot
+stand on the desk, a theme with no look for a mapped PC. Until someone adds
+it, that part is not lit and not drawn, and the rest of the PC works without
+it ([SETUP.md](../SETUP.md)).
 
 **The list.** `orchestratorgb/devices/known.py` holds every device the project knows by
 name, each with its USB ids and marked `added` (the app drives it) or `not
@@ -175,6 +176,61 @@ order; each step needs only the ones before it.
     as not added. The device gets its row in [PARTS.md](PARTS.md), with what
     was seen and what was only read.
 
+## Devices on a plug the project does not drive yet
+
+Fans, or any lit device that stands on the map, on a plug no file here speaks
+to: another maker's board light chip, say. However a device is plugged in, it
+is a device of the PC's own map like any other: named, placed on the mapper's
+page, drawn on the 3D page and lit by the themes' looks by the same code. What
+a new plug brings is how its devices come onto the map and how their frames
+reach them. The fans on the second plug of the board's light chip are the
+pattern (`orchestratorgb/devices/plug_fans.py`, whose top says it whole). The
+device the plug is on is spoken to first: by its driver where it has one
+(`orchestratorgb/devices/it8297.py` for that chip), else by the steps above and
+the two rules.
+
+1. **The part**: a name on the shelf, by its product, with no lights of its
+   own there (the map's lights are none of the shelf's), and the same name in
+   `parts.MAPPED` (`orchestratorgb/devices/parts.py`). Whatever asks whether a
+   PC has devices on its own map asks `parts.mapped()`: the app starts the
+   keeper by it, and the API's `own`, the mapper's page, the 3D page's own PC
+   and `tools/twin.py` show that map.
+2. **What is on the plug.** A hub says it; a board's plug says nothing, so the
+   person does, in a word of the PC's config checked as `ram` is (`chain` in
+   `orchestratorgb/pc/config.py`), and the look gives the part a `your word`
+   line (`orchestratorgb/pc/found.py`). The devices are then rows of (name,
+   kind, lights), in the order their lights are sent (`plug_fans.rows`): a name
+   is four hex digits for the plug, a dash and the device's number along it
+   (`8297-1`; `machine.NAME`), four that no other row of that PC has, since the
+   3D page finds a row by them (`fan_map.lights_plan`).
+3. **The keeper's row** (`orchestratorgb/engine/keeper.py`, "Fans on a plug of
+   the board's light chip"): the devices are one more row, lit by the call a
+   hub's row is lit from, on a thread of its own (`plug_feed`), with the map's
+   test pictures (`plug_test`), written into `found.json` after the hubs'
+   devices (`say_found`) and named in `beside`, so that a keeper with no hub
+   goes on for them. `orchestratorgb/engine/app.py` hands the row in. The
+   graphics card's row is the other pattern (`cardlights.MAP_ROW`,
+   `card_feed`): a device the keeper opens itself.
+4. **One holder for the device.** Where a worker of the app already holds the
+   device the plug is on, as `case_strip.run` holds the chip, the keeper never
+   opens it: it leaves its newest frame (`plug_fans.Chain`), and that worker
+   sends it in the gaps its own packets leave (`plug_fans.Sending`) and hands
+   the plug back at its stop.
+5. **A kind the map does not know** goes into `KINDS` in
+   `orchestratorgb/map/kinds.py` with its rings (`PLAIN`, one ring of as many
+   lights as the fan has, is the pattern), then into its drawing (`FAN_MODELS`
+   in `orchestratorgb/page/case-fans.js`), the pages' words for a kind
+   (`SECOND_FAN_KINDS` in `orchestratorgb/page/case-second-fans.js`,
+   `MAPPED_DEVICE_WORDS` in `orchestratorgb/page/case-second-pc.js`, `KINDS`
+   and `FANS` in `orchestratorgb/page/machine-map.js`) and the looks that pick
+   fans by kind (`FAN_KINDS` in `orchestratorgb/themes/ember/look.py`;
+   `RINGED` and `FAN_KINDS` in `orchestratorgb/themes/firefly/look.py`).
+6. **The checks**: tests against a made-up device (`tests/test_plug_fans.py`),
+   a made-up PC for the whole-app check (`plug` in `tools/verify/fakes.py`) and
+   a walk (`python3 tools/walk/pc.py PCFOLDER --make --plug`,
+   [WALK.md](WALK.md)). Then the first real write, by the two rules: one plain
+   colour and the hand-back first, then the split picture on each device.
+
 ## A case
 
 A person says which case their PC is in, and where the project does not have
@@ -340,6 +396,7 @@ is drawn as a file of its own, so the next person with that part has it too
 | --- | --- | --- | --- |
 | A device the app lights | The one file that speaks to it, `orchestratorgb/devices/<device>.py`: find it, open it, `send(payload)`, `close(restore)`. Its name (its product's, as `mm700-rgb`), lights and one-line description on the shelf, `orchestratorgb/devices/parts.py`, after the last part that brings lights. How it is found without touching it, in `orchestratorgb/pc/found.py`. Its place in the engine (`engine.Peripheral`) and its lights' description (`orchestratorgb/map/lighting_layout.py`). On Linux a line for its node in `deploy/99-rgb-app.rules`. | `orchestratorgb/devices/st100.py`, the smallest: software mode, nine colours, back to its own lighting | `tests/test_parts.py` and `tests/test_found.py` hold the shelf and the finding. `tests/test_loads_anywhere.py`: the file loads on a PC without the device, and on Windows. The whole app on fake devices needs a fake of it in `tools/verify/fakes.py`, in a commit of its own before the device's. `python3 tools/verify/regress.py` holds the bytes a driver sends. A row in [PARTS.md](PARTS.md) |
 | A kind of fan, cooler or pump on a hub | What the hub calls it, its lights and whether it is a pump: `KINDS` in `orchestratorgb/devices/linkhub.py`. Its rings of lights for the map: `KINDS` and `OF_HUB` in `orchestratorgb/map/kinds.py` | `qx` in `orchestratorgb/map/kinds.py`, which is seen; `rx` there, which says what nobody has seen | `tests/test_linkhub.py`, `tests/test_machine.py`. A pump keeps its floor: an unknown model of a known kind is taken for that kind "so that a pump is never missed" |
+| Devices on a plug the project does not drive yet ("Devices on a plug the project does not drive yet", above) | The part, on the shelf and in `parts.MAPPED` (`orchestratorgb/devices/parts.py`). The devices as the map's rows, from what the plug says or from a word of the config (`orchestratorgb/pc/config.py`). One more row of the keeper's (`orchestratorgb/engine/keeper.py`), handed in by `orchestratorgb/engine/app.py`, its frames sent by the device's one holder. A kind the map does not know, in `KINDS` in `orchestratorgb/map/kinds.py` | `orchestratorgb/devices/plug_fans.py` and the plug's row in the keeper; the graphics card's row (`cardlights.MAP_ROW`) for a device the keeper opens itself; `PLAIN` in `orchestratorgb/map/kinds.py` for a kind | `tests/test_plug_fans.py`, `tests/test_parts.py`, `tests/test_config.py`. The whole app on fake devices needs a made-up PC with the plug in `tools/verify/fakes.py` (`PCS`) and its features in `tools/verify/features.toml`, in a commit of its own. A walk with `--plug` ([WALK.md](WALK.md)). A row in [PARTS.md](PARTS.md) |
 | A case ("A case", above) | Its places for a fan, in millimetres, and which way is out at each: `CASES` and `ABOUT` in `orchestratorgb/map/kinds.py`. Its model for the pages, `orchestratorgb/page/case-<name>.js`, with the same places | `orchestratorgb/page/case-plain.js`, the smallest; `orchestratorgb/page/case-7000d.js`, a traced one | `tests/test_machine.py` holds the plain case's model and places alike (a new case gets the same short test); `tests/test_case_plain.mjs` |
 | A drawing for the 3D page | The model, `orchestratorgb/page/case-<thing>.js`. Its name on the shelf of drawings, `orchestratorgb/page/drawings.py`: in `BROUGHT` when a part brings it, in `SHELF` with what it `needs` when the app lights nothing of it. The same name in the page's own list, `DRAWS` in `orchestratorgb/page/case-desk.js`. How it is found, in `found.look_drawn` | `orchestratorgb/page/case-stand.js` for a lit thing on the desk; `orchestratorgb/page/case-antenna.js` for one that is only drawn | `tests/test_drawings.py`, `tests/test_found_drawn.py`, `tests/test_case_desk.mjs`. A new part is built in its own guard: one that cannot be built is left out and the rest of the page stands. `python3 tools/verify/page.py compare` draws every tab, old against new. A maker's name or mark on it goes into [MARKS.md](MARKS.md) |
 | A theme's look for a mapped PC | A class `Look` in `orchestratorgb/themes/<theme>/look.py`: it is handed every light with its place in that PC's map and gives the colours for a show time. `orchestratorgb/themes/rig.py`'s top is the whole agreement | `orchestratorgb/themes/beads/look.py` | `tests/test_rig_beads.py` and `tests/test_prop_looks.py`: a colour comes only from the show time and where the light is. No dice while it runs, no memory between frames. A theme with no look, and a look that fails, show the plain picture: nothing goes dark |
@@ -370,8 +427,9 @@ steps in full.
    that PC's notes.
 7. A new part's name goes into that PC's `config.json`, in `parts`, by hand
    (`python3 -m orchestratorgb.pc.config check`), or `python3 -m orchestratorgb.pc.found` learns to
-   find it. A new drawing of a thing the app lights nothing of goes into that
-   PC's `build.json`, in `drawn`. Where it stands on that PC, and what it is
+   find it. What is on a plug that cannot say it goes into the same file, in
+   the part's own word (`chain`). A new drawing of a thing the app lights
+   nothing of goes into that PC's `build.json`, in `drawn`. Where it stands on that PC, and what it is
    called there, go into the same `build.json` (`python3 -m orchestratorgb.pc.build`
    says whether it is whole).
 

@@ -1,4 +1,4 @@
-// A PC whose own fan hubs the app drives (the part `icue-link-hub`) stands in the main place of the 3D
+// A PC with devices on a map of its own (here its own fan hubs, the part `icue-link-hub`) stands in the main place of the 3D
 // page, drawn as a mapped PC is: the case its own map names, with what is on those hubs where
 // the map puts each, lit by the stream's frames for the machine `own`. The page's own script
 // (orchestratorgb/page/case-view.js) is run here whole, headless (tests/case_page.mjs), and told what the
@@ -99,7 +99,7 @@ test('a PC in a case nobody has drawn, five fans placed: the plain box in the ma
     assert.deepEqual(page.stands(), ['Floor', 'This PC']);
     assert.deepEqual([page.tabs(), page.pressed()], [['pc', 'front', 'back', 'desk'], ['pc']]);
     assert.deepEqual([under(page, 'This PC'), fans(page)], [['This PC · fans'], 0], 'no case and no fan: only the place its fans will stand in');
-    assert.deepEqual(said(page), {middle: 'Asking the lighting app what is on this PC\'s fan hubs…', bottom: ''});
+    assert.deepEqual(said(page), {middle: 'Asking the lighting app what this PC\'s map has…', bottom: ''});
     assert.equal(page.document.title, 'Live lights');
     assert.equal(page.el('hint').textContent, 'Tap a device · drag to turn · pinch to zoom');
     assert.deepEqual(['toggles', 'fans-title', 'fan-rows', 'psu'].map(id => page.el(id).hidden), [true, true, true, true], 'no speeds are known of these fans: nothing of them is offered');
@@ -127,14 +127,14 @@ test('a PC in a case nobody has drawn, five fans placed: the plain box in the ma
     const card = ['device-model', 'device-kind', 'device-about', 'device-status-text', 'device-where'].map(id => page.el(id).textContent);
     assert.deepEqual(card.slice(0, 2), ['A plain case', 'PC case · not drawn from a real one']);
     assert.match(card[2], /^This PC\. Nobody has drawn its case, so it stands in a plain box/);
-    assert.deepEqual(card.slice(3), ['Lit as its hubs are', '5 of the 5 lit devices on its fan hubs have a place in its map.']);
+    assert.deepEqual(card.slice(3), ['Lit as this PC plays', '5 of the 5 lit devices have a place in its map.']);
     assert.doesNotMatch(card.join(' '), /Corsair|7000D|other PC|Windows/);
     await exercise(page, [['machines', {machines: [], own: entry}], ['machine-lighting', {machines: [frameFor(entry)]}]]);
     assert.deepEqual([under(page, 'This PC'), fans(page), pill(page)], [['This PC · fans', 'A plain case'], 5, ['live', '5/5 <span class="wide">lights live</span>']]);
     assert.deepEqual(page.stands(), ['Floor', 'This PC'], 'nothing the stream says builds a thing that was not named');
     // The stream is lost: unlit, and nothing is known until it says it again; what stands stays.
     page.stream.onerror?.(); page.frame();
-    assert.deepEqual([fans(page), said(page).bottom], [5, 'Asking the lighting app what is on this PC\'s fan hubs…']);
+    assert.deepEqual([fans(page), said(page).bottom], [5, 'Asking the lighting app what this PC\'s map has…']);
     assert.deepEqual(listed(page), [], 'none of its devices is listed while nothing is known of them');
   } finally {page.close();}
 });

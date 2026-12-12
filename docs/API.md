@@ -32,19 +32,27 @@ is not shown. `psu` is among
 `/v1/devices` only with `icue-link-psu`. With no parts named `/v1/lighting` is
 empty, `/v1/devices` and `/v1/fans` hold only what the kernel shows by itself
 (a graphics card as `gpu-PCI_ADDRESS`), and the API still answers. The examples
-on this page are those of a PC that has every part but `icue-link-hub`.
+on this page are those of a PC that has every part but `icue-link-hub` and
+`it8297-fans`.
 
-The part `icue-link-hub` is a PC's own iCUE LINK hubs, taken by the app itself
-(`orchestratorgb/engine/ownshow.py`). It brings none of the lights
-above: what is on such a hub is read from the hub when it is taken and lit by
-this PC's own map, from `scene` and `brightness_percent` as every other light
-is, and none of it is in `/v1/lighting`, `/v1/devices` or the frames. Its fans
-and its pump are set by the app's own rule (`orchestratorgb/engine/keeper.py`), one of two:
+Two parts put devices on this PC's own map, and how a device is plugged in
+decides nothing about whether it is mapped, drawn or lit: `icue-link-hub`, this
+PC's own iCUE LINK hubs, taken by the app itself, and `it8297-fans`, fans chained on
+the second D_LED plug of the board's light chip, as the config's `chain` says
+them (without a `chain` that is right the part is left out). They bring none of
+the lights above: what is on a hub is read from the hub when it is taken, what
+is on the plug is the config's word, and every such device is lit by this PC's
+own map (`orchestratorgb/engine/ownshow.py`), from `scene` and
+`brightness_percent` as every other light is. None of it is in `/v1/lighting`,
+`/v1/devices` or the frames: `GET /v1/own` tells of it
+("This PC's own mapped devices" below). The plug carries the fans' lights alone:
+what turns those fans is not the app's. A hub's fans and its pump are set by the
+app's own rule (`orchestratorgb/engine/keeper.py`), one of two:
 
 - Where a hub has a liquid cooler, the fans go by its coolant, and nothing on
   this page reaches them: `fan_percent` does not.
-- Where no hub has one there is no coolant to read, and every fan turns at
-  `fan_percent`: 10 to 100, 50 on a fresh PC, set with `PUT
+- Where no hub has one there is no coolant to read, and every fan on the hubs
+  turns at `fan_percent`: 10 to 100, 50 on a fresh PC, set with `PUT
   /v1/controls` or with `PUT /v1/fans` and a percent. No fan is ever set under
   20. A change reaches the fans within a second or two; one of a single
   percent, within half a minute. That holds on a PC that follows a master
@@ -54,7 +62,8 @@ and its pump are set by the app's own rule (`orchestratorgb/engine/keeper.py`), 
 
 A pump is at 70 %. One fan by itself (`/v1/fans/{id}`), a fan profile and Time
 Warp reach none of these fans. `GET /v1/own` says which of the two holds
-(`fans`). A config never has `icue-link-hub` together with `twelve-fans`.
+(`fans`). A config never has `icue-link-hub` or `it8297-fans` together with
+`twelve-fans`: named with it, they are left out.
 
 `/v1/state` separates `desired` from `observed`. Fan commands have an
 `acknowledged` desired snapshot; an older acknowledgement is reported as pending.
@@ -338,11 +347,11 @@ With it the viewer draws a slave's lights by the code the slave runs
 lights)`), for the moment of a frame: its monotonic milliseconds over 1000,
 plus `ahead`. It names no slave and no address. It is for
 the viewer service; poll `/v1/lighting` otherwise.
-On a PC whose own hubs the app drives (the part `icue-link-hub`) it also carries
-`event: own`, at its start and whenever it changes: `data:
-null` while those hubs are not held, or show the still colour because nothing
-can be played, else what their lights stand on, in the `beat` event's own shape
-("This PC's own hubs" below). A PC without `icue-link-hub` is never sent it.
+On a PC with devices on its own map (`icue-link-hub` or `it8297-fans`) it also
+carries `event: own`, at its start and whenever it changes: `data: null` while
+the app lights none of them, or they show the still colour because nothing can
+be played, else what their lights stand on, in the `beat` event's own shape
+("This PC's own mapped devices" below). A PC with neither part is never sent it.
 
 `GET /v1/lighting` and `GET /v1/lighting/{id}` expose settings and recent rendered
 colors. These are software observations of the submitted output, not optical
@@ -474,8 +483,9 @@ number on this master ("1" to "8", in the order of their addresses; never an
 address or a key), `live` (a line to it is up) and `map`, `null` when this
 PC holds no map of it, else its kind of `case`, the `test` picture that
 stands there and the `test_device` it is for, the `age` in seconds of what
-is written down, and its `devices`, each with `name`, `kind`, `lights` and,
-when it has a place, `place`, `facing`, `turn` and `layer`. The map is this
+is written down, and its `devices`, each with `name`, `kind`, `lights`,
+`place`, `facing`, `turn`, `layer` and `air`, the last five `null` for a device
+nobody has placed. The map is this
 PC's own copy (`leading.Copy`): a slave tells nothing
 ([MULTI_MACHINE.md](MULTI_MACHINE.md), "What may cross the network"). A PC
 that is on its own gives an empty list.
@@ -502,9 +512,10 @@ a fan is) is the viewer's own and never comes here: sent here, it is refused
 "The mapper").
 
 `machine` is a slave's number, `"1"` to `"8"`, or `"own"`:
-this PC itself, where the app drives its own hubs ("This PC's own hubs"
-below). An order for `"own"` is one of the same four shapes, checked by the
-same contract word for word, and is handed to no line: the app does it on this
+this PC itself, where the app lights devices of its own map
+("This PC's own mapped devices" below). An order for `"own"` is one of the same
+four shapes, checked by the same contract word for word, and is handed to no
+line: the app does it on this
 PC's own map, by the code that does a typed `python3 -m orchestratorgb.map.machine`
 command and a master's order on a slave (`ownshow.Shown.order`, the keeper's
 `machine.Mapper`), which checks it again as if it had been typed there.
@@ -512,49 +523,62 @@ command and a master's order on a slave (`ownshow.Shown.order`, the keeper's
 stands. `"refused"` (422) is also what the map itself refuses (a place this
 PC's case has not, a word on a device that has no entry), `"busy"` (429) the
 same ten a second, shared with the slaves' orders, and `"unavailable"` (503)
-that the app holds no hub of its own right now. On a PC whose app drives no
-hubs of its own, `"own"` is no machine and such an order is `"refused"` (422).
+that the app lights none of them right now, or has not yet looked at what is
+plugged in. On a PC with neither `icue-link-hub` nor `it8297-fans`, `"own"` is
+no machine and such an order is `"refused"` (422).
 Nothing of such an order goes on the network.
 
-## This PC's own hubs
+## This PC's own mapped devices
 
-For a PC whose config names the part `icue-link-hub`: the app takes
-its iCUE LINK hubs itself (`orchestratorgb/engine/ownshow.py`), and none of what is on them is
-among the lights above. For whoever draws them:
+For a PC whose config names `icue-link-hub` or `it8297-fans` (above): the app
+itself lights what is on its own iCUE LINK hubs and the fans chained on the
+second plug of its board's light chip, each by this PC's own map
+(`orchestratorgb/engine/ownshow.py`), and none of it is among the lights above.
+For whoever draws them:
 
 ```bash
 curl -s http://127.0.0.1:27600/v1/own
 ```
 
-`GET /v1/own` gives `{"own": null}` on a PC that has no such hubs, and else
+`GET /v1/own` gives `{"own": null}` on a PC that has neither part, and else
 `{"own": {"live", "follows", "map", "standing", "fans"}}`:
 
-- `live`: the app holds the hubs now. `false` while none is plugged in or
-  another program holds one; the app's `keeper.log`, in its state folder, says
-  which.
+- `live`: the app lights them now. `false` while it lights nothing: where no
+  hub can be had (none is plugged in, another program holds one, or one
+  fails) and the fans on the plug are not lit either (there are none, or the
+  board's light chip cannot be reached). While another program holds a hub,
+  or one fails, every hub is left out and the fans on the plug are lit all
+  the same; the hubs are asked for again every 5 s. The app's `keeper.log`,
+  in its state folder, says why (`left alone: hub ...`, the hub's fault, or
+  that the chip cannot be reached).
 - `follows`: whose settings light them. `"own"`, this PC's (`scene` and
   `brightness_percent`); `"master"`, a master's beat, on a PC paired as a
-  slave; `null` while they are not held, or show the still colour because
+  slave; `null` while they are not lit, or show the still colour because
   nothing can be played.
-- `map`: `null` until the app has looked at a hub, else what `GET
+- `map`: `null` until the app has looked at what is plugged in, else what `GET
   /v1/machines` gives as a slave's `map`, from this PC's own map file as it
   stands (`python3 -m orchestratorgb.map.machine`) and what was found plugged in: `case`,
   `test`, `test_device`, `age` (always 0: the file is read as this is asked)
   and `devices`, each with `name`, `kind`, `lights`, `place`, `facing`,
   `turn`, `layer` and `air`, the last five `null` for a device nobody has
-  placed. Never a serial: a device's name begins with four letters of its
-  hub's.
-- `standing`: what the hubs' lights stand on, or `null`: the `beat` event's
+  placed. Never a serial: a device's name begins with four letters of what it
+  is plugged into, its hub's, or `8297` for a fan on the board's plug, whose
+  number is then its place along the chain (`8297-1` is the one nearest the
+  plug). A fan on the plug is a plain fan of its size, `fan120`, `fan140` or
+  `fan200`: one ring of as many lights as the config's `chain` gives it.
+- `standing`: what their lights stand on, or `null`: the `beat` event's
   own shape, `{"ahead", "settings", "before", "came_from", "since"}`, from the
-  memory the hubs are lit from. With it and the map a reader draws each hub's
-  row as the app sends it: `follow.Following((settings, before, came_from,
-  since)).frame(show time, lights, row_of)` with `rig.row_of` for that hub's
-  devices, at this PC's monotonic clock plus `ahead`. Two things a hub shows
-  are not in it: for the first second after the settings are first known the
-  hubs still show the still colour, while their fans are set; and while a test
-  picture for the map stands (`map.test`), the hubs show that.
-- `fans`: what the fans on those hubs go by, or `null`
-  while no hub is held. `{"by": "coolant"}` where a hub has a liquid cooler:
+  memory they are lit from. With it and the map a reader draws each row as the
+  app sends it (the devices whose names begin with the same four letters: a
+  hub's, or the chain on the plug): `follow.Following((settings, before,
+  came_from, since)).frame(show time, lights, row_of)` with `rig.row_of` for
+  that row's devices, at this PC's monotonic clock plus `ahead`. Two things a
+  row shows are not in it: for the first second after the settings are first
+  known it still shows the still colour, while the hubs' fans are set; and
+  while a test picture for the map stands (`map.test`), it shows that.
+- `fans`: what the fans on its hubs go by, or `null` while no hub is held, and
+  so always on a PC with no hub (what turns the fans on the plug is not the
+  app's). `{"by": "coolant"}` where a hub has a liquid cooler:
   the app's curves by its coolant, and `fan_percent` reaches no fan.
   `{"by": "dial", "percent": n}` where a hub has one and this PC follows a
   master whose fans' dial says a percent for it: that percent, and never less
@@ -572,7 +596,7 @@ curl -s http://127.0.0.1:27600/v1/own
 
 The frame stream's `event: own` carries `standing` alone, so a reader need
 not poll for a change of theme. `GET /v1/own` sets nothing: the theme and the
-brightness are `/v1/controls`, and the fans and the pump on those hubs go by
+brightness are `/v1/controls`, and the fans and the pump on its hubs go by
 the app's own rule. The map is changed with `python3 -m orchestratorgb.map.machine` on that
 PC, or by the mapper's page through `POST
 /v1/machines/order` with `"machine": "own"` ("The paired slaves, for the

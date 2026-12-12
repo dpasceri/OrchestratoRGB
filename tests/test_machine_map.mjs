@@ -278,16 +278,16 @@ test('what the page shows of this PC\'s map is what the app says at its next loo
   page.choose('C0DE-1'); page.view('front');
   assert.deepEqual(picked(page.click(inRing(page, 'front-2'))), [{machine: 'own', order: 'entry', device: 'C0DE-1', place: 'front-2', layer: 'outer'}]);
   // The order was answered ok. Nothing of it is drawn or said: the list, the count and the drawing are the last look's.
-  assert.deepEqual(shown(), ['not placed yet', 'not placed yet', 'This PC\'s fan hub is held: 0 of 5 placed.', []]);
+  assert.deepEqual(shown(), ['not placed yet', 'not placed yet', 'This PC\'s mapped devices are lit: 0 of 5 placed.', []]);
   // The app's next word is another one than the click's (a typed command got there first, and placed a second fan): that is what shows.
   await page.look(viewerAnswer({}, {own: {kind: 'plain', entries: {'C0DE-1': ['top-1', 'in', 90, 'outer'], 'C0DE-2': ['rear-1', 'out', 0, 'outer']}}, slave: false}));
-  assert.deepEqual(shown(), ['top-1, 90°, intake or exhaust: not said, 120 mm', 'rear-1, 0°, intake or exhaust: not said, 120 mm', 'This PC\'s fan hub is held: 2 of 5 placed.', ['C0DE-1', 'C0DE-2']]);
+  assert.deepEqual(shown(), ['top-1, 90°, intake or exhaust: not said, 120 mm', 'rear-1, 0°, intake or exhaust: not said, 120 mm', 'This PC\'s mapped devices are lit: 2 of 5 placed.', ['C0DE-1', 'C0DE-2']]);
   // The app says the map is empty again: so does the page, whatever it once sent and once showed.
   await page.look(viewerAnswer({}, {own: {kind: 'plain'}, slave: false}));
-  assert.deepEqual(shown(), ['not placed yet', 'not placed yet', 'This PC\'s fan hub is held: 0 of 5 placed.', []]);
+  assert.deepEqual(shown(), ['not placed yet', 'not placed yet', 'This PC\'s mapped devices are lit: 0 of 5 placed.', []]);
   // The app lets its hub go, and then says nothing: the page says each, and keeps no device of its own memory.
   await page.look(viewerAnswer({}, {own: {kind: 'plain', live: false}, slave: false}));
-  assert.deepEqual([page.byId('status').textContent, page.byId('devices').children.length], ['The lighting app does not hold this PC\'s fan hub right now.', 5]);
+  assert.deepEqual([page.byId('status').textContent, page.byId('devices').children.length], ['The lighting app does not light this PC\'s mapped devices right now.', 5]);
   await page.look(viewerAnswer({}, {own: null, slave: false}));
   assert.deepEqual([page.byId('heading').textContent, page.byId('status').dataset.state, page.byId('devices').children.length, names()], ['Map this PC\'s lights', 'bad', 0, []]);
   assert.deepEqual(page.sent.splice(0), [], 'a look sends no order');
@@ -309,18 +309,18 @@ test('a click\'s second order goes to the PC the click was for, though the other
   // The buttons show the PC as the newest look has it: after a look that placed a fan of this PC's, choosing this PC shows it placed.
   await page.look(viewerAnswer(OTHER_FANS, {own: {kind: 'plain', entries: {...OWN_FANS, 'C0DE-3': ['rear-1', 'out', 0, 'outer']}}}));
   page.byId('machines').children[0].dispatch('click');
-  assert.deepEqual([page.byId('heading').textContent, page.byId('status').textContent], ['Map this PC\'s lights', 'This PC\'s fan hub is held: 3 of 5 placed.']);
+  assert.deepEqual([page.byId('heading').textContent, page.byId('status').textContent], ['Map this PC\'s lights', 'This PC\'s mapped devices are lit: 3 of 5 placed.']);
 });
 
 test('what stands between a person and this PC\'s map is said in the page\'s status, and a PC with no hubs of its own sees the page as it was', async () => {
   const status = async answer => {const page = await openPage(answer); return [page.byId('heading').textContent, page.byId('status').textContent, page.byId('status').dataset.state, page.byId('devices').children.length];};
-  // The app does not say (it is down, or was started before the config named icue-link-hub), and no slave is paired.
+  // The app does not say (it is down, or was started before the config named a part of parts.MAPPED), and no slave is paired.
   assert.deepEqual(await status(viewerAnswer({}, {own: null, slave: false})), ['Map this PC\'s lights',
-    'The lighting app does not say what is on this PC\'s fan hubs. Is it running, and was it started after this PC\'s config named icue-link-hub?', 'bad', 0]);
+    'The lighting app does not say what this PC\'s map has. Is it running, and was it started after this PC\'s config named what brings devices onto it (icue-link-hub for its own hubs, it8297-fans for fans on its board\'s plug)?', 'bad', 0]);
   // It has looked at no hub yet; it does not hold the hub; its map names no case.
   assert.deepEqual((await status(viewerAnswer({}, {own: {found: null, live: false}, slave: false}))).slice(1),
-    ['The lighting app has not looked at a fan hub of this PC yet: none is plugged in, or another program has it.', 'bad', 0]);
-  assert.deepEqual((await status(viewerAnswer({}, {own: {kind: 'plain', live: false}, slave: false}))).slice(1), ['The lighting app does not hold this PC\'s fan hub right now.', 'bad', 5]);
+    ['The lighting app has not said what is plugged into this PC yet: a hub it would take is not plugged in, or another program has it.', 'bad', 0]);
+  assert.deepEqual((await status(viewerAnswer({}, {own: {kind: 'plain', live: false}, slave: false}))).slice(1), ['The lighting app does not light this PC\'s mapped devices right now.', 'bad', 5]);
   const caseless = await openPage(viewerAnswer({}, {own: {kind: ''}, slave: false}));
   assert.deepEqual([caseless.byId('status').textContent, caseDrawn(caseless), caseless.byId('devices').children.length],
     ['This PC\'s map does not say which case it is in. Say it on this PC first: python3 -m orchestratorgb.map.machine case NAME.', [], 5]);
@@ -380,4 +380,32 @@ test('a placed fan is said to be a 120, a 140 or a 200 by its own button, each s
   // A fan already that size is sent nothing: a fan not said is a 120.
   page.doc.querySelectorAll('[data-size]').find(button => button.dataset.size === '120').dispatch('click');
   assert.deepEqual(page.sent.splice(0), []);
+});
+
+test('a plain fan of sixteen or twenty-four lights is turned by exact steps, as machine.turned turns it, and comes round whole', async () => {
+  const page = await openPage(viewerAnswer(OTHER_FANS));
+  const cases = [];
+  for (const [count, step] of [[16, 22.5], [24, 15]])
+    for (const faces of [1, -1])
+      for (const grows of [1, -1]) cases.push({count, step, faces, grows});
+  // machine.py's own turns, a whole round of presses each, and the page's by its own function
+  const python = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys
+from orchestratorgb.map import machine
+out = []
+for one in json.loads(sys.argv[1]):
+    turns = [0]
+    for _ in range(one['count']):
+        turns.append(machine.turned(turns[-1], 0, one['step'], one['grows'], one['faces']))
+    out.append(turns)
+print(json.dumps(out))
+`, JSON.stringify(cases)], {cwd: root, encoding: 'utf8'}));
+  cases.forEach((one, at) => {
+    const turns = [0];
+    for (let press = 0; press < one.count; press++) turns.push(page.page.turned(turns.at(-1), 0, one.step, one.grows, one.faces));
+    assert.deepEqual(turns, python[at], JSON.stringify(one));
+    assert.equal(turns.at(-1), 0, 'a whole round comes back to where it began');
+    assert.equal(new Set(turns.slice(0, -1)).size, one.count, 'each light once on the way');
+  });
+  assert.deepEqual([page.page.turned(352, 0, 22.5, 1), page.page.turned(0, 0, 22.5, -1)], [0, 337]);
 });

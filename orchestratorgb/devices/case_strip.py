@@ -14,7 +14,15 @@ does not: it keeps the theme.
 Which of the two a PC has is its own (parts.py: `it8297-strip`, `x570-aorus-xtreme`), and the
 worker goes by the lights the state holds: it claims, writes, reports and hands
 back only the share that is this PC's, and the other is never written. The app
-starts it where a PC has either.
+starts it where a PC has either, or the fans on the chip's second plug.
+
+Those fans (`it8297-fans`, plug_fans.py) are devices of this PC's own map, lit by
+the keeper, which never opens the chip: it leaves its newest frame for them, and
+this worker sends it on the second plug's pipe, one packet a pass and only in a
+pass where neither the strip nor the board sent one, within that pass's own wait,
+so what those two are sent, and when, is as it was. Their plug is claimed with the strip's (assert_strip) or,
+on a PC without the strip, by itself (assert_plug), and handed back with every
+other engine of the chip at the stop.
 
 The strip's look: a 13-bit LFSR computing from hardware entropy, bits
 crawling in the theme palette; irregular machine rhythm (run / burst / hold),
@@ -24,10 +32,10 @@ no loop, ever.
 import random
 import time
 
-from . import board
+from . import board, plug_fans
 from ..engine import warp_match
 from .it8297 import (IT8297, EFFECT_NONE, HDR_STRIP, HDR_STRIP_DATA,
-                    STRIP_MASK)
+                    STRIP_MASK, PLUG_DATA, PLUG_MASK, CLASS_MOST)
 from ..themes.anims import scene_palette
 from ..map.linkmap import palette
 
@@ -137,18 +145,36 @@ class Register:
 ONBOARD_REASON = 'onboard lighting selected; the app leaves it alone'
 
 
-def assert_strip(dev):
+def assert_strip(dev, plug=None):
     """(Re)claim the strip: its effect engine idle, D_LED builtin off, length
     class set. The mask is the strip's bit alone: the board's sections are
     painted by the chip's engine from their effect slots, so every other
     engine stays on. The EC randomly drops packets and the chip is
-    write-only, so this is re-run periodically."""
+    write-only, so this is re-run periodically. With fans on the second plug
+    (`plug`, a plug_fans.Chain) that plug's bit is in the mask too, and its
+    class is the chain's: one command sets both plugs' classes."""
     dev.effect(HDR_STRIP, EFFECT_NONE)
     time.sleep(PACKET_GAP)
     dev.apply(1 << HDR_STRIP)
     time.sleep(PACKET_GAP)
-    dev.builtin_mask(STRIP_MASK)         # bit0 only
-    dev.set_led_counts(d1=1)
+    if plug is None:
+        dev.builtin_mask(STRIP_MASK)         # bit0 only
+        dev.set_led_counts(d1=1)
+    else:
+        dev.builtin_mask(STRIP_MASK | PLUG_MASK)
+        dev.set_led_counts(d1=1, d2=plug.led_class)
+    time.sleep(PACKET_GAP)
+
+
+def assert_plug(dev, plug):
+    """(Re)claim the second plug on a PC with fans there and no strip: its
+    builtin engine off and its class the chain's (plug_fans.led_class). One
+    command sets every plug's class, so the plugs that are not the app's (the
+    first, and D_LED3 and D_LED4) are given the largest (CLASS_MOST): whatever
+    the chip runs on them itself is cut by none. Re-run periodically, as
+    assert_strip is."""
+    dev.builtin_mask(PLUG_MASK)
+    dev.set_led_counts(d1=CLASS_MOST, d2=plug.led_class, d3=CLASS_MOST, d4=CLASS_MOST)
     time.sleep(PACKET_GAP)
 
 
@@ -172,9 +198,13 @@ def board_wanted(state, settings, now, pal, held=None):
     return [board.steady(color) for color in colors], board.TOGETHER
 
 
-def run(stop, state, telemetry):
+def run(stop, state, telemetry, plug=None):
+    """The chip's one worker, until `stop`. `plug`: the fans on the chip's second
+    plug (plug_fans.Chain), where this PC has them; None where it has not, and
+    then nothing is ever sent to that plug."""
     # which of the chip's two this PC has (state.State.lights): the other is never written
     strip, lit = 'case-strip' in state.lights, 'board' in state.lights
+    sending = None if plug is None else plug_fans.Sending(plug)
     while not stop:
         dev = None
         try:
@@ -183,13 +213,21 @@ def run(stop, state, telemetry):
             sections = board.Board(dev)
             ours = lit and not board_handed_back(state.view())
             for _ in range(3 if strip else 0):
-                assert_strip(dev)
+                assert_strip(dev, plug)
                 time.sleep(0.5)
+            for _ in range(3 if plug is not None and not strip else 0):
+                assert_plug(dev, plug)
+                time.sleep(0.5)
+            if sending is not None:
+                sending.forget()
             if ours:
                 sections.claim()
+            if plug is not None:
+                plug.fault = None            # the chip is reached: the keeper says the fans are lit again
             said = 'claimed' if ours else 'left on their own cycle' if lit else "not this PC's"
-            print(f"strip claimed — the register is computing (board lights {said})" if strip
-                  else f"no strip is this PC's (board lights {said})", flush=True)
+            print((f"strip claimed — the register is computing (board lights {said})" if strip
+                   else f"no strip is this PC's (board lights {said})")
+                  + ('' if plug is None else f"; the second plug's {len(plug.rows)} fans claimed"), flush=True)
 
             reg = Register()
             tint = warp_match.Tint()         # Time Warp's colour on the board's sections
@@ -207,8 +245,10 @@ def run(stop, state, telemetry):
                 setting = settings['lighting'].get('case-strip')
                 pal = scene_palette(settings['scene'])
                 flip = settings['scene'] in FLIPPED
+                sent = False         # whether this pass sent the chip anything: the plug's packets go in passes that did not
                 if lit and board_handed_back(settings) == sections.ours:
                     sections.release() if sections.ours else sections.claim()
+                    sent = True
                 full = now >= next_assert or setting != last_setting or pal is not last_pal
                 last_setting = setting
                 last_pal = pal
@@ -222,7 +262,10 @@ def run(stop, state, telemetry):
                 if full:
                     if now >= next_assert:
                         if strip:
-                            assert_strip(dev)
+                            assert_strip(dev, plug)
+                        elif plug is not None:
+                            assert_plug(dev, plug)
+                        sent = strip or plug is not None
                         sections.forget(now)
                         next_assert = now + 60.0
                     if strip:
@@ -230,6 +273,7 @@ def run(stop, state, telemetry):
                                   + readout_tail(CLOCKED_LEN - STRIP_LEN, tail_t, pal))
                         last_colors = state.colors('case-strip', colors, settings)
                         dev.strip_data(HDR_STRIP_DATA, last_colors)
+                        sent = True
                     last_frame = None
                 reg.tick(now)
                 if strip and now >= next_push:
@@ -244,6 +288,7 @@ def run(stop, state, telemetry):
                         last_frame = frame
                         dev.strip_data(HDR_STRIP_DATA, frame)
                         last_colors[:len(frame)] = frame
+                        sent = True
                     next_push = now + 0.125
                 if strip:
                     telemetry.output('case-strip', True, last_colors)
@@ -255,15 +300,22 @@ def run(stop, state, telemetry):
                 turn = time.monotonic()
                 if sections.due(turn):
                     sections.show(turn, *board_wanted(state, settings, now, pal, tint.step(now + BOARD_LAG)))
-                sections.step(turn)
+                sent = sections.step(turn) or sent
                 if sections.ours:
                     telemetry.output('board', True, sections.picture(turn))
                 elif lit:
                     telemetry.output('board', False, reason=ONBOARD_REASON)
-                stop.wait(0.03)
+                gap = 0.03
+                if sending is not None and not sent:     # the plug's next packet, in a pass the strip and the board left free,
+                    began = time.monotonic()             # and within that pass's own wait, so no pass grows by it
+                    if sending.step(dev, PLUG_DATA, turn):
+                        gap = max(0.0, gap - (time.monotonic() - began))
+                stop.wait(gap)
         except OSError as e:
             if stop:
                 break
+            if plug is not None:
+                plug.fault = str(e)          # the keeper says why the fans on the plug are not lit (Keeper.look_at_plug)
             if strip:
                 telemetry.output('case-strip', False, reason=str(e))
             if lit:
@@ -282,6 +334,9 @@ def run(stop, state, telemetry):
             dev.colorcycle(HDR_STRIP)
             time.sleep(PACKET_GAP)
             dev.apply(1 << HDR_STRIP)
+            time.sleep(PACKET_GAP)
+        elif plug is not None:       # the second plug back to the chip's own engine (with the strip, the mask above did it)
+            dev.builtin_mask(0x00)
             time.sleep(PACKET_GAP)
         if lit:
             board.Board(dev).release()

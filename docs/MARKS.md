@@ -52,7 +52,7 @@ Thirteen things, the ones closest to a copy or furthest from plain naming.
 | LG's logo, the round face with L and G, **from LG's own logo file** ("lg.com's lg_logo.svg") | `orchestratorgb/page/case-monitor.js` line 291 (`LG_LOGO`; the source is said at line 68) | LG |
 | Corsair's sails shown **cracking and falling apart under a red "PWNED" stamp**, with "CORSAIR" under them, on the fun facts page | `tools/funfacts_art.py` lines 74 to 109 (`SAILS`, "traced from its outline at this size"), 201, 320; the file's first line: "Corsair's sails getting pwned" | Corsair |
 | The same page sets Corsair's list prices ("THE CORSAIR WAY") and iCUE's size beside the project's own | `tools/funfacts.py` lines 65, 94 to 128, 587 to 697 | Corsair, and Elgato, Gigabyte and MSI by their programs' names |
-| The Claude Code mascot, redrawn from its welcome art as nine flat rectangles, in "Claude's terracotta" | `orchestratorgb/devices/deck/key_icons/claude.py` lines 1 to 8, 22, 30 to 33 | Anthropic |
+| The Claude Code mascot, redrawn from its welcome art with shaded terracotta blocks and highlights in its eyes | `orchestratorgb/devices/deck/key_icons/claude.py` lines 1 to 8, 21 to 25, 30 to 33, 102 to 107, 137 to 148 | Anthropic |
 | OpenAI's logo ("OpenAI's blossom"), rebuilt by code from thirteen measurements "in logo units", in "ChatGPT green" | `orchestratorgb/devices/deck/key_icons/chatgpt.py` lines 1, 30 to 48 | OpenAI |
 | Lines and a look from films on the terminal key: "neo", "nice try, neo.", "there is no spoon", "hack the planet!", and green code falling behind the text | `orchestratorgb/devices/deck/key_icons/terminal.py` lines 72, 77, 80, 189 to 227. The code names no film | The Matrix films and the film Hackers, by this page's reading |
 | AMD's word mark with its arrow, and RADEON, traced off shop and press photographs | `orchestratorgb/page/case-gpu-powercolor.js` lines 137 to 158 (reused on the processor, `orchestratorgb/page/case-cpu.js` line 85), `orchestratorgb/page/case-gpu-turbo.js` line 67, `orchestratorgb/page/case-gpu-aorus9070xt.js` lines 147 and 148 | AMD |
@@ -182,7 +182,7 @@ Which picture a launcher key wears is each PC's own
 
 | File and line | What is drawn | Whose | Where it shows |
 | --- | --- | --- | --- |
-| `orchestratorgb/devices/deck/key_icons/claude.py` 30 to 33, 86 | likeness, close to traced: the Claude Code mascot "read as pixels" from its welcome art; the art itself as block characters in the comment (lines 6 to 8) | Anthropic | a launcher key, and its still on the drawn deck |
+| `orchestratorgb/devices/deck/key_icons/claude.py` 6 to 8, 30 to 33, 102 to 107, 137 to 148 | likeness, close to traced. The shaded blocks follow the Claude Code mascot's welcome art, shown as block characters in the comment | Anthropic | a launcher key, and its still on the drawn deck |
 | `orchestratorgb/devices/deck/key_icons/chatgpt.py` 30 to 54, 211 | likeness: OpenAI's logo, computed | OpenAI | a launcher key |
 | `orchestratorgb/devices/deck/key_icons/terminal.py` 71 to 80, 189 to 227 | words and a likeness: the film lines and the falling code; the screen and the rest are the project's own | the films', by this page's reading | a launcher key |
 | `orchestratorgb/devices/deck/shortcuts.py` 20 | two brands' colours as a key's plain colour until its picture is ready | Anthropic, OpenAI | the launcher keys |

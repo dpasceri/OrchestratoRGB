@@ -158,6 +158,12 @@ class KeeperTests(unittest.TestCase):
         self.assertTrue(self.a.closed)
         self.assertIn('left alone', self.log())
 
+    def test_with_no_hub_and_nothing_else_to_light_it_stops_and_says_so_as_ever(self):
+        self.doors.clear()
+        self.keeper().run(seconds=12)
+        self.assertEqual(self.log().count("the hubs were handed back: OSError('no hub is plugged in')"), 3)  # and again every five seconds
+        self.assertNotIn('no hub is held', self.log())
+
 
 # Following the master (docs/windows/keeper.md, "Following the master") ----------------------
 
@@ -813,6 +819,83 @@ class FollowTests(unittest.TestCase):
 
 
 
+
+    # What is on no hub never waits for the hubs (the top of keeper.py): a slave's card and board's light.
+
+    def test_a_slave_whose_hub_another_program_holds_still_lights_its_card_and_its_boards_light(self):
+        self.doors_made(both=False)                                 # hub A alone, and another program holds it
+        self.pair_now()
+        line, board = CardLine(), test_boardlight.Door()
+        subject = self.keeper(beats=self.beating(2.5, 12), open_card=lambda: Card(line), open_board=lambda: boardlight.Light(board))
+        asked, wire = [], self.wire
+
+        def held(serial, write=True):
+            asked.append(serial)
+            raise linkhub.Held(f"hub {linkhub.short(serial)} is another program's on this PC, and nothing of it was opened: "
+                               'a made-up program holds it')
+
+        def resting(stop, seconds):                                 # no hub's packets move the made-up clock: the card's
+            wire.on(seconds)                                        # and the board's own waits do
+            time.sleep(0)
+        subject.open_door, subject.rest = held, resting
+        subject.run(seconds=12)
+        self.assertEqual((self.a.log, self.a.frames), ([], []))     # the held hub's own devices get nothing
+        self.assertGreaterEqual(asked.count(SERIAL_A), 2)           # it is asked again while it is held
+        self.assertGreater(len(line.shown), 20)                     # the card follows the master ...
+        self.assertGreater(len(set(line.shown)), 5)
+        self.assertGreater(len(board.took), 20)                     # ... and so does the board's light
+        self.assertGreater(len({bytes(sent[75:78]) for sent in board.took}), 5)
+        said = self.log()
+        self.assertEqual(said.count('left alone: '), 1)
+        self.assertIn("left alone: hub 7A00...0041 is another program's on this PC, and nothing of it was opened", said)
+        self.assertIn('following the master: no hub is held, only what is on no hub', said)
+        self.assertNotIn('taken', said)
+        self.assertNotIn('no hub is plugged in', said)
+
+    def test_a_slave_with_no_hub_lights_its_card_on_the_masters_beat_and_takes_a_hub_plugged_in_later(self):
+        self.doors_made(both=False)
+        plugged, self.doors = dict(self.doors), {}                  # no hub plugged in, until hub A is
+        later = 14.0
+        self.pair_now()
+        line = CardLine()
+        subject = self.keeper(beats=self.beating(2.5, 40), then=[(later, lambda: setattr(self, 'doors', dict(plugged)))],
+                              open_card=lambda: Card(line))
+        wire = self.wire
+        wire.time(self.a)                                           # once it is there, its packets move the made-up clock too
+
+        def resting(stop, seconds):                                 # until then, the card's own waits do
+            wire.on(seconds)
+            time.sleep(0)
+        subject.rest = resting
+        subject.run(seconds=later + keeper.RETRY + 8.0)
+        said = self.log()
+        self.assertIn("no hub is held: it lights what is on no hub, the graphics card's lights, while settings stand", said)
+        self.assertNotIn('no hub is plugged in', said)
+        alone = said[:said.index('taken: 7A00...0041')]                 # the hub plugged in later is taken as the card goes on ...
+        self.assertIn('following the master: no hub is held, only what is on no hub', alone)
+        self.assertGreater(len(set(line.shown)), 20)
+        self.assertEqual(said.count('following the master'), 1)        # ... with no new start of following, and no hand-back
+        self.assertNotIn('the hubs were handed back', said)
+        self.assertGreater(len(self.a.frames), 100)                     # the hub follows the master from its first frame
+        self.assertEqual((self.a.log[-1], self.a.mode), ('hand back', 'hardware'))
+
+    def test_while_one_hub_answers_another_program_no_hub_is_touched_and_the_card_goes_on(self):
+        self.pair_now()
+        self.b.chatter = 10 ** 6
+        line = CardLine()
+        subject = self.keeper(beats=self.beating(2.5, 12), open_card=lambda: Card(line))
+        subject.listen, wire = 0.05, self.wire
+
+        def resting(stop, seconds):                                 # no hub's packets move the made-up clock: the card's own waits do
+            wire.on(seconds)
+            time.sleep(0)
+        subject.rest = resting
+        subject.run(seconds=12)
+        self.assertEqual((self.a.log, self.b.log), ([], []))       # the quiet hub too: if one answers another program, none is touched
+        self.assertTrue(self.a.closed)
+        self.assertGreater(len(set(line.shown)), 20)                # what is on no hub goes on
+        self.assertIn('left alone: ', self.log())
+        self.assertEqual(self.log().count('left alone: '), 1)      # said once, though asked again every five seconds
 
     def test_a_keeper_has_neither_unless_it_is_given_them_and_the_program_gives_it_both(self):
         plain = keeper.Keeper(where=self.where)

@@ -5,9 +5,11 @@ lights in one way only, on a master's beat (keeper.py, "Following the master"), 
 that is on its own would show the keeper's one still colour for ever. A PC with no other
 beside it is on its own.
 
-With this a PC that follows no master plays its own settings on its own hubs. Nothing
-about the lights is new. The keeper asks what it listens to for a few things only, and
-Own gives it the same things from this PC itself:
+With this a PC that follows no master plays its own settings on the devices of its own map,
+however each is plugged in: on its own hubs, and on a plug of the board's light chip
+(keeper.py, "Fans on a plug of the board's light chip"). Nothing about the lights is new.
+The keeper asks what it listens to for a few things only, and Own gives it the same things
+from this PC itself:
 
     the settings    What this PC plays, asked of `playing` every EVERY seconds, as often
                     as a beat brings a slave its master's. `playing()` gives what the
@@ -52,11 +54,11 @@ two themes and the same ease of the brightness, on the keeper's same threads.
 
 keeper() is the keeper as the app starts it: handed these settings, at home in the one
 folder the app was started with, and stopped by the app's own stop. run() is the app's
-worker for it, on a PC whose config names `icue-link-hub` (parts.py): one more worker beside the
-engine, which goes on as on every PC and says what is played (telemetry.playing).
-Shown is what the app's API says of those hubs, for whoever draws them (GET /v1/own and
-the frame stream's `own` event, docs/API.md): where this PC's map puts what is on them,
-and what their lights stand on, in the shapes a master gives of a slave.
+worker for it, on a PC with devices on its own map (parts.mapped: a part of parts.MAPPED in
+its config): one more worker beside the engine, which goes on as on every PC and says what
+is played (telemetry.playing). Shown is what the app's API says of those devices, for
+whoever draws them (GET /v1/own and the frame stream's `own` event, docs/API.md): where this
+PC's map puts each, and what their lights stand on, in the shapes a master gives of a slave.
 
 What the engine says, and when:
 - Before its first frame it says nothing (None): nothing is handed on, and the hubs
@@ -237,11 +239,13 @@ AHEAD_MOVED = 0.001     # seconds the show time must move against the stopwatch 
 
 
 class Shown:
-    """This PC's own hubs as the app's API tells of them (see the top of this file). The
-    keeper is asked from the API's threads while its own thread works: everything here
-    only reads what the keeper holds, waits for no hub and changes nothing, but for
-    order(), which changes this PC's own map and nothing else. Before run() has made
-    the keeper, and while no hub is held, it says so.
+    """This PC's own mapped devices as the app's API tells of them (see the top of this
+    file): what is on its hubs and on a plug of its board's light chip. The keeper is
+    asked from the API's threads while its own thread works: everything here only reads
+    what the keeper holds, waits for no hub and changes nothing, but for order(), which
+    changes this PC's own map and nothing else. Before run() has made the keeper, and while
+    it lights nothing (no hub held, and no plug, or a plug whose chip cannot be reached:
+    keeper.Keeper.look_at_plug), it says so.
 
         shown.report()      GET /v1/own
         shown.standing()    the frame stream's `own` event, sent again whenever
@@ -257,12 +261,12 @@ class Shown:
         self._number = 0
 
     def _now(self):
-        """(whose settings light the hubs: 'own', 'master' or None; what the keeper's
+        """(whose settings light the devices: 'own', 'master' or None; what the keeper's
         Following holds; the show time less this machine's stopwatch). None, None, None
-        while no hub is held, no settings are known, or the lights have given way to the
-        still colour because a picture could not be drawn (keeper.Keeper.gave_way)."""
+        while the keeper lights nothing, no settings are known, or the lights have given
+        way to the still colour because a picture could not be drawn (keeper.Keeper.gave_way)."""
         made = self.keeper
-        if made is None or not made.holds or made.gave_way is not None:
+        if made is None or not made.live or made.gave_way is not None:
             return None, None, None
         listener, following = made.listener, made.following
         if listener is None or following is None:
@@ -286,19 +290,19 @@ class Shown:
         return told
 
     def standing(self):
-        """What the lights on this PC's own hubs stand on, as leading.Slaves.standing gives
+        """What the lights of this PC's own mapped devices stand on, as leading.Slaves.standing gives
         a slave's: {'ahead': the show time less this machine's stopwatch (time.monotonic),
         'settings': the ones that stand (leading.settings_of's names), 'before': the ones
         they took the place of or None, 'came_from': the brightness it eases from, 'since':
         the show time they were taken at}, from the keeper's own follow.Following.
         follow.Following((settings, before, came_from, since)).frame(show time, lights,
-        row_of) is then a hub's row of lights, as the keeper makes it. None while the hubs
-        are not held, or show the still colour because no settings are known or a picture
-        could not be drawn.
+        row_of) is then a row of lights (a hub's, the plug's), as the keeper makes it. None
+        while the keeper lights nothing, or shows the still colour because no settings are
+        known or a picture could not be drawn.
 
-        Two things a hub shows are not in it. For the first second after its settings are
+        Two things a row shows are not in it. For the first second after its settings are
         first known the keeper still shows the still colour, while it sets the fans
-        (keeper.Keeper.session). And while a test picture for the map stands, the hubs
+        (keeper.Keeper.session). And while a test picture for the map stands, the devices
         show that: report()'s `map` names it (`test`)."""
         _, held, ahead = self._now()
         if held is None:
@@ -321,10 +325,10 @@ class Shown:
             return self._number
 
     def report(self):
-        """This PC's own hubs as a master's mapper sees a slave (leading.Slaves.report):
-        {'live': the keeper holds them now, 'follows': whose settings light them ('own',
+        """This PC's own mapped devices as a master's mapper sees a slave (leading.Slaves.report):
+        {'live': the keeper lights them now, 'follows': whose settings light them ('own',
         this PC's; 'master', a master's beat; None: the still colour, or nothing),
-        'map': None until the keeper has looked at a hub, else {'case', 'test',
+        'map': None until the keeper has looked at what is plugged in, else {'case', 'test',
         'test_device', 'age', 'devices': [{'name', 'kind', 'lights', 'place', 'facing',
         'turn', 'layer', 'air'}]} from this PC's own map file as it stands and what the
         keeper found plugged in (the last five None for a device nobody has placed; the
@@ -337,12 +341,13 @@ class Shown:
             said = mapper.report()
             told = {'case': said['case'], 'test': said['test'], 'test_device': said['test_device'], 'age': 0.0,
                     'devices': [dict(zip(DEVICE, beat.device(row))) for row in said['devices']]}
-        return {'live': bool(made is not None and made.holds), 'follows': self._now()[0], 'map': told, 'standing': self.standing(),
+        return {'live': bool(made is not None and made.live), 'follows': self._now()[0], 'map': told, 'standing': self.standing(),
                 'fans': self.fans()}
 
     def fans(self):
         """What the fans on this PC's own hubs go by while every reading comes, as the
-        keeper decides it (keeper.Keeper.set_fans). None while no hub is held, else:
+        keeper decides it (keeper.Keeper.set_fans). None while no hub is held (a plug's
+        fans are no hub's: their speed is not the keeper's), else:
         {'by': 'coolant'} where a hub has a liquid cooler: the keeper's curves by its
         coolant, and this PC's own fan number reaches no fan;
         {'by': 'dial', 'percent': n} where a hub has one and this PC follows a master
@@ -370,8 +375,8 @@ class Shown:
     def order(self, order):
         """Do one checked order of the mapper's for this PC itself (map_order.check's own
         dict, its `machine` map_order.THIS_PC) on this PC's own map: 'ok', 'refused',
-        'busy' (over the mapper's rate) or 'unavailable' (no hub is held, or the keeper
-        has not looked at one yet: nothing would show what was ordered). It is done by
+        'busy' (over the mapper's rate) or 'unavailable' (the keeper lights nothing now, or
+        has not looked at what is plugged in yet: nothing would show what was ordered). It is done by
         the keeper's own machine.Mapper, the code a typed command (python3 -m
         orchestratorgb.map.machine) and a master's order on a slave go through, which checks it
         again as if it had been typed here. What that refuses (a place this PC's case
@@ -381,7 +386,7 @@ class Shown:
         caller is asked, no message of the beat is made of it, and nothing is opened or
         sent."""
         made = self.keeper
-        mapper = None if made is None or not made.holds else made.mapper
+        mapper = None if made is None or not made.live else made.mapper
         if mapper is None:
             return 'unavailable'
         if not self.rate.take():
@@ -392,7 +397,7 @@ class Shown:
 
 
 def keeper(folder, playing, stop, show=None, every=EVERY, fans=None, stage=None, **more):
-    """The keeper for the app to run on a PC whose hubs the app drives itself: handed
+    """The keeper for the app to run on a PC whose mapped devices the app lights itself: handed
     this PC's own settings (`playing`, `show`, `every` and `fans` are Own's), and at home in
     `folder`, the one folder the app was started with. Its log, the file of its still
     colour and what it found are there, and so are the role, the pairing and the map it
@@ -403,8 +408,11 @@ def keeper(folder, playing, stop, show=None, every=EVERY, fans=None, stage=None,
     `stop` is the app's own stop (an event), and this keeper goes by it alone: it reads
     no stop file, and none stops it. The hubs are found and opened by the hub file as it
     stands when each is asked for (linkhub.hubs, linkhub.door), on Linux and on Windows
-    alike. `fans`, what says this PC's own fan number, is handed to the keeper too, for
-    while its settings do not stand (keeper.Keeper.number). `more`: keeper.Keeper's own.
+    alike, unless `more` says how they are found (`find`: on a PC whose config names no
+    `icue-link-hub` the app hands one that finds none, and no hub is ever opened). `fans`,
+    what says this PC's own fan number, is handed to the keeper too, for while its settings
+    do not stand (keeper.Keeper.number). `more`: keeper.Keeper's own, `plug` among them (the
+    fans on a plug of the board's light chip, where this PC has them).
 
     `stage`: on a PC whose twelve fans are the stage the kept themes were written for
     (the part `twelve-fans`), the one object the engine leaves its frames with
@@ -428,16 +436,20 @@ def keeper(folder, playing, stop, show=None, every=EVERY, fans=None, stage=None,
 
 
 def run(stop, folder, playing, show=None, shown=None, fans=None, **more):
-    """The app's worker on a PC that has `icue-link-hub` or `twelve-fans` (app.py starts it
-    beside the engine; with `twelve-fans` it is handed the engine's stage among `more`,
-    and the hub is lit by the engine's own frames: keeper()):
+    """The app's worker on a PC with devices on its own map (parts.mapped) or with
+    `twelve-fans` (app.py starts it beside the engine; with `twelve-fans` it is handed the
+    engine's stage among `more`, and the hub is lit by the engine's own frames: keeper()):
     keeper()'s keeper, kept running until `stop` is set. It takes every iCUE LINK hub
-    plugged into this PC that no other program drives, lights what is on them from what
-    the app plays, sets their fans and pump by its own rule, and has handed every hub
-    back when this returns. While no hub can be kept (none plugged in, or another
-    program holds one) it says why in its log, lights nothing and tries again every few
-    seconds. `playing`, `show`, `fans`: Own's; `shown`: the API's Shown, which is handed
-    the keeper; `more`: keeper.Keeper's own.
+    plugged into this PC that no other program drives, where it is handed a way to find
+    them, lights what is on them and on a plug of the board's light chip from what the
+    app plays, sets the hubs' fans and pump by its own rule, and has handed every hub
+    back when this returns. While another program holds one of the hubs, or one fails,
+    the hubs are left out together (said in its log) and asked for again every few
+    seconds, and the fans on the plug are lit throughout. While nothing can be kept (no
+    hub that can be had, and no plug) it says why in its log, lights nothing and tries
+    again every few seconds. `playing`, `show`, `fans`:
+    Own's; `shown`: the API's Shown, which is handed the keeper; `more`: keeper.Keeper's
+    own.
 
     The fans: where a hub has a liquid cooler, by the keeper's curves from its coolant.
     Where none has, at this PC's own fan number (`fans`), never under the hub file's
@@ -468,8 +480,8 @@ def run(stop, folder, playing, show=None, shown=None, fans=None, **more):
             made.log(f'the keeper ended on a fault and starts again in {keeping.RETRY:g} s: {words}')
             if type(error) is not said:
                 said = type(error)
-                LOG.warning("the keeper of this PC's own hubs ended on a fault (%s) and starts again; %s has it",
-                            type(error).__name__, made.where / 'keeper.log')
+                LOG.warning("the keeper of this PC's own %s ended on a fault (%s) and starts again; %s has it",
+                            'hubs' if stage is not None else 'mapped devices', type(error).__name__, made.where / 'keeper.log')
             if stage is not None:
                 stage.lost(f"the hub's keeper ended on a fault ({type(error).__name__}) and starts again in {keeping.RETRY:g} s")
         if stop.wait(keeping.RETRY):

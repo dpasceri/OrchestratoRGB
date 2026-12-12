@@ -59,10 +59,11 @@ def settings():
 
 
 class Held:
-    """What the app's keeper is to whoever maps this PC's own hubs (ownshow.Shown): a hub
-    held, and this PC's map worked on by machine.Mapper. No hub is behind it and no
-    settings are played, so nothing here shows a test picture or a theme."""
-    holds, gave_way, listener, following, cooled = 1, None, None, None, True
+    """What the app's keeper is to whoever maps this PC's own devices (ownshow.Shown): a
+    keeper that is live and holds a hub, and this PC's map worked on by machine.Mapper. No
+    hub is behind it and no settings are played, so nothing here shows a test picture or
+    a theme."""
+    holds, gave_way, listener, following, cooled, live = 1, None, None, None, True, True
 
     def __init__(self, mapper):
         self.mapper = mapper

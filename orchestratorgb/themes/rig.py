@@ -13,8 +13,9 @@ What a theme gives for a mapped machine is a class, `Look`, in `orchestratorgb/t
 
     class Look:
         def __init__(self, lights):
-            # `lights`: every light of the machine, a tuple of Light, in the order its
-            # hubs count them. Work out here whatever does not change with the time.
+            # `lights`: every light of the machine, a tuple of Light, in the order it lights
+            # them (its hubs', the fans' on a plug of its board's light chip, the graphics
+            # card's). Work out here whatever does not change with the time.
 
         def frame(self, t, devices=None):
             # The colours at show time `t` (seconds on the clock every machine shares,
@@ -30,9 +31,9 @@ What a theme gives for a mapped machine is a class, `Look`, in `orchestratorgb/t
 - **The timetable rule binds it** (docs/MULTI_MACHINE.md): a colour comes only from `t`
   and from where the light is. No dice rolled while it runs, no memory from one frame to
   the next, no clock of its own. The look of chance comes from looks.hashf.
-- frame() is asked by several threads at once (one for each hub and one for the graphics
-  card), each for its own devices, so it keeps nothing on itself between calls and works
-  out no more than it is asked for.
+- frame() is asked by several threads at once (one for each hub, one for the fans on a plug
+  of the board's light chip and one for the graphics card), each for its own devices, so it
+  keeps nothing on itself between calls and works out no more than it is asked for.
 - The brightness, the fade from one theme to the next and Time Warp's held colour are not
   a look's: follow.py does them, for every theme alike.
 - A light whose place is not known has `at` None (a device not yet placed, or one that
@@ -87,7 +88,8 @@ from ..link import follow
 from ..map import kinds, machine
 
 # One light: its device's name in the map (AB12-3), its device's kind (kinds.py: qx, lx, rx,
-# titan, cap; aorus for the graphics card), which of the device's rings it is in and its
+# titan, cap; fan120, fan140 or fan200 for a plain fan, kinds.PLAIN, such as one on a plug of
+# the board's light chip; aorus for the graphics card), which of the device's rings it is in and its
 # number in that ring, where it is in its case's millimetres (+X front, +Y up, +Z the glass
 # side; None when not known), and which face of the device its ring is on (1 the lit face,
 # -1 the other: a QX's two back rings).
@@ -98,7 +100,7 @@ THEMES = ('ember', 'beads', 'firefly')      # the themes that may have a look: o
 
 def lights_of(found, held):
     """Every light of a machine, for a Look. `found`: its devices as (name, kind, how
-    many lights), in the order its hubs count them; `held`: its map (machine.read)."""
+    many lights), in the order the machine lights them; `held`: its map (machine.read)."""
     shapes = {name: kinds.rings(kind, count) for name, kind, count in found}
     kind_of = {name: kind for name, kind, _ in found}
     return tuple(Light(name, kind_of[name], ring, index, at, shapes[name][ring].face)

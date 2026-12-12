@@ -124,7 +124,7 @@ has and takes the rest as patterns.
 | `PUT /v1/fans` or `/v1/fans/fan-1` | All case fans or one fan: duty percent; there are no fan curves, and a profile is refused |
 | `PUT /v1/lighting/keyboard` | Scene, off, solid color or individual LED colors (also `mouse`, `deck-keys`, ...) |
 | `PUT /v1/controls` | Scene, main brightness and global case-fan duty |
-| `GET /v1/own` | On a PC whose iCUE LINK hubs the app drives itself (the part `icue-link-hub`): what is on them, what they show and what their fans go by |
+| `GET /v1/own` | On a PC with devices on its own map (its iCUE LINK hubs, fans on the board's light plug): where each is, what they show, and what a hub's fans go by |
 | `GET /openapi.json` | Machine-readable API contract |
 
 ```bash

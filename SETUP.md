@@ -110,9 +110,10 @@ Then, in the chat, one at a time:
    else look up how it is spoken to or work it out, and add it
    ([docs/ADDING.md](docs/ADDING.md)). Lit memory sticks are such a part.
 5. For each `your word` line that names step 2, one plain question, unless item 4's
-   answer settled it. A strip on the board's light chip: "Is a light strip plugged
-   straight into your motherboard?" (The hub's line is asked at step 4; the monitor's,
-   the palm rest's and the antenna's at step 7.)
+   answer settled it. The board's light chip: "Is anything plugged straight into your
+   motherboard's light plugs: a light strip, fans?" For fans chained there: which ones,
+   nearest the plug first, with each one's lights and size (its maker says). (The hub's
+   line is asked at step 4; the monitor's, the palm rest's and the antenna's at step 7.)
 6. Before these go in the list, say the catch and take the yes or no:
    - the GALLEON's built-in deck: its keys act; the bottom row picks a theme; one key
      fills the monitor with a picture until it is pressed again, and the key to its
@@ -140,6 +141,7 @@ it from step 2:
 | --- | --- |
 | `parts` | the parts the person said yes to, by the names the look printed |
 | `ram` | for lit memory sticks: their kind, the board's name and their two places, as you worked them out (`python3 -m orchestratorgb.devices.ram` prints the board's name and the memory bus, and opens nothing). The memory bus is not in step 4's rule: the person's user must be in the group that has it (`i2c` on Debian and Ubuntu: `sudo usermod -aG i2c "$USER"`, which holds from their next sign-in; the kernel's `i2c-dev` module makes the bus's file; [docs/HARDWARE.md](docs/HARDWARE.md) says more) |
+| `chain` | for fans chained on the board's light plug (`it8297-fans`): each fan's lights and size, nearest the plug first: `[{"lights": 24, "size": 120}, {"lights": 24, "size": 120}]` |
 | `launchers` | what the deck's three keys of its second row open: only if the person asks |
 
     {"parts": ["galleon-100-sd", "st100-rgb"]}
@@ -180,16 +182,20 @@ Read the app's own report:
 
     curl -s http://127.0.0.1:27600/health
     curl -s http://127.0.0.1:27600/v1/lighting
-    curl -s http://127.0.0.1:27600/v1/own                 # with a hub
-    tail -n 20 ~/.local/state/rgb/keeper.log               # with a hub
+    curl -s http://127.0.0.1:27600/v1/own                 # with a hub, or fans on the board's plug
+    tail -n 20 ~/.local/state/rgb/keeper.log               # with a hub, or fans on the board's plug
 
-*All tried.* `/health` says `"status": "ok"` and a count of frames that grows (with a hub
-the app drives itself, its `fan_control` reads `unavailable`: those fans are under
-`/v1/own`). In `/v1/lighting` each light's `observed.status` is `ok`, or `unavailable`
+*All tried.* `/health` says `"status": "ok"` and a count of frames that grows (where the
+app turns no case fan itself, its `fan_control` reads `unavailable`: a hub's fans are
+under `/v1/own`; fans on the board's plug get their lights from the app, not their
+speed). In `/v1/lighting` each light's `observed.status` is `ok`, or `unavailable`
 with its `reason`: read that reason to the person. Two things to hold against what the
 person said:
-- the `taken:` line counts the fans: as many as they said? If not, ask them to count
+- the `taken:` line counts a hub's fans: as many as they said? If not, ask them to count
   again;
+- fans on the board's plug: `/v1/own` lists each one of the chain (`8297-1` is the one
+  nearest the plug) and says `"live": true`, and the log names the plug's fans and
+  lights. Where it does not, the log or the look says why;
 - where they said a liquid cooler is on the hub, the log names its pump. If it does not,
   or the log says a device "has a kind this program has never heard of", stop the app,
   add that kind ([docs/ADDING.md](docs/ADDING.md)), and start it again.
@@ -199,10 +205,10 @@ Then ask once: "Is everything lit?" Where something is not, its reason above, or
 
 ## 6. Map
 
-Where every fan sits. With no hub, go to step 7. If you are not sure the map page fits
-this PC (a fan size or kind
-it does not offer, fans chained on one plug, a spot the case has), ask once and fit the
-tool first.
+Where every fan sits, whatever it is plugged into: fans on a hub and fans on the board's
+light plug are mapped the same way. If you are not sure the map page fits this PC (a fan
+size or kind it does not offer, a plug the project does not drive yet, a spot the case
+has), ask once and fit the tool first ([docs/ADDING.md](docs/ADDING.md)).
 
 Tell the person to open `http://127.0.0.1:27602/map` in a browser on that PC (with no
 browser there, map by commands: [docs/VIEWER.md](docs/VIEWER.md), "By commands, for an
@@ -210,15 +216,19 @@ agent with no browser"). For each fan:
 
 1. Click it in the list. On the real PC it shows one white light with a short green
    tail, and every other light goes dark.
-2. Click its spot in the drawing. Then `Intake` or `Exhaust`, and its size.
+2. Click its spot in the drawing. Then `Intake` or `Exhaust`, and a hub's fan's size (a
+   fan on the board's plug has its size from the chain).
 3. Press `Turn the lights` until the real fan looks like the drawn one. If the tail is on
    the other side, press `Tail is on the wrong side`.
 4. The next fan. At the end, `Back to the theme`.
 
 Every click is written at once (`devices.json` in the PC's folder). When they are done,
 read it: `python3 -m orchestratorgb.map.machine show` (*tried*). Every fan needs a spot
-and `intake` or `exhaust`. Fans of one kind line up with each other a quarter turn
-apart: ask the person to look again at one that does not. What they see stands.
+and `intake` or `exhaust`. Fans of one model line up with each other a quarter turn
+apart: ask the person to look again at one that does not. What they see stands. On the
+board's plug, a test that lights part of two fans, or a fan that is not lit all the way
+round, means the `chain` is wrong (the order, or a fan's count of lights): mend it, restart
+the app (`systemctl --user restart rgb-app rgb-viewer`), and map those fans again.
 
 ## 7. Render
 
@@ -295,8 +305,8 @@ says how a PC is set up (*tried*). A slave with more than one network is told to
 which address to listen on: the person runs the questions again with `--bind <address>`.
 `python3 -m orchestratorgb.link.role --single` puts a PC back on its own.
 
-What follows the master is what is on a slave's fan hubs; its other lights play its own
-theme. Each PC maps itself (step 6 on that PC); the master's 3D page does not draw a new
+What follows the master is what is on a slave's own map (its hubs' devices, the fans on
+its board's plug); its other lights play its own theme. Each PC maps itself (step 6 on that PC); the master's 3D page does not draw a new
 slave yet.
 
 ## 10. The fun facts page
