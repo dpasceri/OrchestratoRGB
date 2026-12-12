@@ -93,7 +93,7 @@ html:not(.ready) #bar,html:not(.ready) #dock{opacity:0;visibility:hidden}
 #bar,#dock{transition:opacity .6s .3s}
 #views{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
 #views div{display:flex;gap:2px;padding:3px;border-radius:999px}
-#views button{border:0;background:none;min-height:34px;padding:0 11px;border-radius:999px;color:var(--muted);font-size:13px;font-weight:560;transition:background .2s,color .2s}
+#views button{border:0;background:none;white-space:nowrap;min-height:34px;padding:0 11px;border-radius:999px;color:var(--muted);font-size:13px;font-weight:560;transition:background .2s,color .2s}
 #views button[aria-pressed=true]{background:rgba(129,216,198,.17);color:var(--accent)}
 #status{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 15px 0 13px;border-radius:999px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 #status i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
@@ -141,7 +141,7 @@ html.touched #hint{opacity:0;pointer-events:none}
 #card-air{margin:4px 0 0;font-size:13px}
 .quiet{color:var(--faint);font-size:12px;margin:3px 0 0}
 .close{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.06);color:var(--muted);font-size:21px;line-height:1}
-#fan-list{top:calc(max(12px,env(safe-area-inset-top)) + 52px);right:max(12px,env(safe-area-inset-right));width:min(360px,calc(100% - 24px));max-height:calc(100% - 136px);overflow:auto;overscroll-behavior:contain;padding:14px 8px 10px;touch-action:pan-y}
+#fan-list{--list-top:calc(var(--bar-bottom,54px) + 10px);top:var(--list-top);right:max(12px,env(safe-area-inset-right));width:min(360px,calc(100% - 24px));max-height:calc(100% - var(--list-top) - 72px);overflow:auto;overscroll-behavior:contain;padding:14px 8px 10px;touch-action:pan-y}
 #fan-list h2{margin:2px 10px 8px;font-size:15px;font-weight:620}
 #fan-rows,#light-rows{list-style:none;margin:0;padding:0}
 #fan-rows button,#light-rows li{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"swatch name value" "swatch sub value";column-gap:10px;width:100%;text-align:left;padding:9px 10px;border:0;border-radius:14px;background:none}
@@ -159,11 +159,12 @@ html.touched #hint{opacity:0;pointer-events:none}
 #nothing-drawn code{color:var(--text);font:600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:nowrap}
 html:not(.ready) #nothing-drawn{opacity:0}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* Keep both case names together on narrow screens. The status can sit beside the desk tabs. */
+@media (max-width:540px){#bar{flex-wrap:wrap;gap:6px;justify-content:flex-start}#views{display:contents}#status{margin-left:auto}}
 @media (max-width:520px){#fan-card,#device-card{right:max(12px,env(safe-area-inset-right));width:auto}}
 @media (max-width:480px){.wide{display:none}#views button{padding:0 9px}#status{padding:0 12px 0 11px}}
 @media (max-width:380px){#views button{padding:0 6px}}
-@media (max-width:360px){#views button{padding:0 5px}}
-@media (max-width:340px){#views button{padding:0 5px;font-size:12px}}
+@media (max-width:360px){#views button{padding:0 5px;font-size:12px}}
 @media (prefers-reduced-motion:reduce){.scan,.fan,#status i,#status[data-state] i{animation:none}#fan-card,#device-card,#fan-list{animation:none}}
 </style>
 </head>
@@ -187,7 +188,7 @@ html:not(.ready) #nothing-drawn{opacity:0}
   <p id="nothing-drawn" class="panel" role="status" hidden>Nothing to draw here: this PC's config and build name nothing this page has a drawing for. Whatever is lit is in the list at the top. To learn what this PC can name, run <code>python3 -m orchestratorgb.pc.found</code> on it.</p>
   <header id="bar">
     <nav id="views" aria-label="Camera view">
-      <div class="panel" role="group" aria-label="This PC"><button type="button" data-view="pc" aria-pressed="true">PC</button><button type="button" data-view="front" aria-pressed="false">Front</button><button type="button" data-view="back" aria-pressed="false">Back</button></div>
+      <div class="panel" role="group" aria-label="This PC"><button type="button" data-view="pc" aria-pressed="true">5000 FRAME</button><button type="button" data-view="front" aria-pressed="false">Front</button><button type="button" data-view="back" aria-pressed="false">Back</button></div>
       <div class="panel" role="group" aria-label="The other PC"><button type="button" data-view="second" aria-pressed="false">Case</button><button type="button" data-view="second-front" aria-pressed="false">Front</button></div>
       <div class="panel" role="group" aria-label="The desk"><button type="button" data-view="desk" aria-pressed="false">Desk</button><button type="button" data-view="screen" aria-pressed="false">Screen</button><button type="button" data-view="keyboard" aria-pressed="false">Keyboard</button><button type="button" data-view="mouse" aria-pressed="false">Mouse</button></div>
     </nav>

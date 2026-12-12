@@ -112,7 +112,7 @@ export const VIEWS = Object.freeze([
   // the floor fans over the low row in front of them (no lower view clears
   // it), the low row, the board, the memory and the cards; from higher on a
   // tall page, which has height to spare.
-  {id: 'pc', label: 'PC', group: 'pc', from: atGlass(42), tall: atGlass(52), show: ['pc'], also: ['stand', 'antenna']},
+  {id: 'pc', label: '5000 FRAME', group: 'pc', from: atGlass(42), tall: atGlass(52), show: ['pc'], also: ['stand', 'antenna']},
   // The stand and the antenna stand in front of the case: the front view has them whole.
   {id: 'front', label: 'Front', group: 'pc', from: [1, .05, 0], show: ['pc', 'stand', 'antenna']},
   {id: 'back', label: 'Back', group: 'pc', from: [-1, .05, 0], show: ['pc']},

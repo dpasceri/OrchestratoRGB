@@ -1071,7 +1071,7 @@ Read [docs/SCREENSAVER.md](docs/SCREENSAVER.md) before touching it.
 - A print or a line on a face lies 0.05 mm or more off it, or is drawn with a
   polygon offset in depth steps only (no slope share where something solid
   stands a hair over it: a share of two drew the ASUS Turbo's backplate dark
-  over its screws). From the PC tab on a phone one depth step is about 0.015
+  over its screws). From the 5000 FRAME tab on a phone one depth step is about 0.015
   mm, and the Turbo's corner screw, 0.01 mm proud, broke up.
   `tests/test_case_lighting.mjs` holds it for the Turbo; the PowerColor's
   prints are still 0.02 to 0.04 mm off and were not seen to shimmer.
@@ -1490,18 +1490,24 @@ Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
   when its subject does, and Desk when anything does). A PC with nothing
   drawn gets no tab and a line that says so, with its lights in the list.
   On a PC with devices on a map of its own, however each is plugged in, the
-  first group is that PC in the case its map names (PC, Front, Back).
+  first group looks at the case its map names, then its front and back.
   `tools/verify/page.py compare` draws every tab at desktop and phone size,
   old against new.
+- **Use the case name for every PC in the camera HUD.** The first tab of
+  each PC's group shows the short name of the case drawn there. Use
+  `5000 FRAME` for the FRAME 5000D and `7000D` for the 7000D AIRFLOW.
+  Use `Case` while waiting for a case or showing the plain box. When a
+  map changes the case, update the label without changing the view ID or
+  the selected camera. Front and Back keep their direction names.
 - What follows is the page of a PC that has every drawing: nine tabs in
-  three groups, the PC in the FRAME 5000D (PC, Front, Back), its slave
+  three groups, the PC in the FRAME 5000D (5000 FRAME, Front, Back), its slave
   (7000D, Front) and the desk (Desk, Screen, Keyboard, Mouse). The views
   are chosen to show each thing once and well, without two that show the
   same: a picture of every tab at the four page shapes below, and a count
   of each fan's lit pixels in every view, each fan lit alone, say which
-  views are redundant. The page opens on PC.
+  views are redundant. The page opens on 5000 FRAME.
 - What each shows that the others do not:
-  - PC: square on through the FRAME 5000D's glass from 42° up (52° on a
+  - 5000 FRAME: square on through the FRAME 5000D's glass from 42° up (52° on a
     page taller than wide, which has height to spare): the side row with
     its X covers, the floor fans over the low row in front of them, the low
     row, the board, the memory and the cards, and on a wide page the
@@ -1529,13 +1535,13 @@ Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
   looks at the middle of the case cut the things on the desk off. A new
   thing on the desk gets a box there and joins Desk's list.
 - Do not add a tab without asking: nine is two rows on a phone, and the page
-  is not to become a wall of buttons. The three groups are three pills. On a
-  phone the slave's shares the first row with this PC's and the status pill,
-  and the desk's has the second: two rows from 340 px wide while the stream
-  is live (below 480 px the buttons are a little narrower and the status
-  pill shows only the count), three below 340 px and while the pill says
-  Connecting or Lights offline. When the bars change height, the tab's
-  camera is framed again for them (`case-view.js`).
+  is not to become a wall of buttons. Keep each group together and each
+  case name on one line. On a phone the two case groups share the first
+  row, with the desk and the live count on the second. Check that all
+  nine tabs fit in two rows from 340 px wide with the live count. A
+  smaller screen or a longer status can need another row. When the bars
+  change height, keep the lights list below the status button and frame
+  the tab's camera again for the space left (`case-view.js`).
 - The Keyboard tab aims at the drawn keyboard: `THINGS.keyboard` is its
   model's own box (`KEYBOARD_DIMENSIONS` where `KEYBOARD_POSE` puts it, its
   cable's plug out of the back and its palm rest on the front included; the
@@ -1548,7 +1554,7 @@ Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
   2 px of width; a desktop window (1.18) leaves it out.
 - A tab that stands far back (Desk on a phone is 9.5 m away) pushes the floor's
   fade behind the last thing it shows (`setFog` in `case-view.js`); the PCs'
-  tabs keep the fade where it was (PC on a phone moves it 6 cm). The tabs'
+  tabs keep the fade where it was (5000 FRAME on a phone moves it 6 cm). The tabs'
   looks are checked at four page shapes: 1600 × 900 (a desktop window),
   924 × 690 (an iPad lying down in Home Assistant: the frame is the page
   minus the sidebar, 112 px less than the screen's height), 820 × 1044 (an

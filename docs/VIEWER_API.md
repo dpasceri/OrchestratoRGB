@@ -394,9 +394,13 @@ The case viewer (`case-desk.js`, `case-view.js`) reads it once, before it
 builds anything, and builds exactly the drawings named:
 
 - Its tabs are those that have something to show, each showing only what
-  stands, and it opens on the first of them: PC where the FRAME 5000D or
-  this PC's own case (`own-pc`) stands, else a slave's, else Desk. A
-  tab with nothing to show is taken out of the page.
+  stands. It opens on this PC's case where it stands, else a slave's,
+  else Desk. A tab with nothing to show is taken out of the page.
+- The camera HUD labels each PC's first tab with its case name. The view
+  IDs `pc` and `second` stay the same. The FRAME 5000D reads `5000 FRAME`.
+  For either mapped PC the tab follows the drawing as `machines` changes
+  it, reading `7000D` for the 7000D AIRFLOW and `Case` for the plain box
+  or while waiting for a drawing. The other tabs keep their view names.
 - Where nothing stands it has no tab: the floor, the status pill with the
   list of whatever is lit, and in the middle of the page a line that says
   there is nothing to draw here and that `python3 -m orchestratorgb.pc.found`
@@ -406,8 +410,8 @@ builds anything, and builds exactly the drawings named:
   the drawn board's slots. Without the twelve fans the status pill counts
   the lights (`3/4 lights live`, or `No lights`), and the Fans part of the
   list, the saved fan map and the three round buttons are not there.
-- Where `own-pc` stands, the first group's tabs (PC, Front, Back) look at
-  this PC in its own case, and the page opens on PC. Nothing of it is built
+- Where `own-pc` stands, the first group's tabs look through this PC's
+  glass, at its front and at its back. Nothing of it is built
   until the stream's `machines` event has told its map. Each lit device of
   its own map is one more light for the status pill, live while the app
   lights them, and has a row in the list by its name in the map, placed

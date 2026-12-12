@@ -95,11 +95,13 @@ lights drawn in the view (their rows say so), the Stream Deck's screen, which
 reports no colours, and any new kind of light. A light on its own onboard
 lighting says so instead of reading as off.
 
-The top bar's tabs turn the camera to one thing each (a PC's page has the
-tabs that have something to show on it), in three groups: this
-PC (PC, through its glass from above; Front; Back), a slave
-(its case, through its glass from the chair; Front, its front and board
-side) and the desk (Desk for everything, Screen, Keyboard, Mouse). No two
+The camera HUD at the top shows only the tabs that have something to show.
+Each PC's first tab uses its case name. `5000 FRAME` looks through the
+FRAME 5000D's glass from above. `7000D` names the 7000D AIRFLOW on either
+PC. A plain box or a place waiting for a case is labelled `Case`.
+This PC also has Front and Back. The other PC's first tab looks through
+its glass from the chair and its Front shows the front and board side.
+The desk group has Desk for everything, Screen, Keyboard and Mouse. No two
 views of one PC look from within 60° of each other (`APART`). A tab's camera
 is worked out, not typed in (`case-views.js`): its things land whole, in the
 middle of the part of the page the bars leave free and as large as they fit,

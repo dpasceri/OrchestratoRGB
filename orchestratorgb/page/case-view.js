@@ -346,11 +346,11 @@ function resize() {
   if (first || (!flight && document.querySelector('[data-view][aria-pressed="true"]'))) flyTo(viewPose(currentView), 0);
 }
 new ResizeObserver(resize).observe(stage); resize();
-// The bars can change height while a tab's camera stands or is on its way:
-// the status pill's words change, and on a phone the other PC's tabs, which
-// share the first row with that pill, move to another row. The tab is framed
-// again for the bars as they are; a flight on its way goes on to the new place.
+// A case name or the status pill can move a group to another row.
+// Keep the list below its button, even during a free orbit. Reframe a
+// selected view or redirect a flight already on its way.
 new ResizeObserver(() => {
+  $('fan-list').style.setProperty('--bar-bottom', $('bar').getBoundingClientRect().bottom + 'px');
   if (!width || !document.querySelector('[data-view][aria-pressed="true"]')) return;
   const pose = viewPose(currentView);
   if (!flight) {flyTo(pose, 0); return;}
@@ -423,6 +423,7 @@ function caseShade() {
 const ownShade = ownPc ? caseShade() : null;
 if (ownPc) {
   scene.add(ownPc.root); ownPc.reflect(glassStudio);
+  document.querySelector('[data-view="pc"]').textContent = ownPc.tab;
   ownShade.visible = false; ownPc.root.add(ownShade);          // shown once a case stands on it
 }
 const board = plan.board ? createCaseBoard(T) : null;
@@ -1469,7 +1470,7 @@ const live = new LiveConnection({
     // This PC's own map, the same way, from the event's `own`. It stands under the key light, so its shadow is drawn again.
     if (ownPc) {
       ownMachine = value?.own && typeof value.own === 'object' ? value.own : null;
-      const dressed = dressMapped(ownPc, ownMachine, null, 'own-pc'), stood = ownFans.set(ownMachine);
+      const dressed = dressMapped(ownPc, ownMachine, '[data-view="pc"]', 'own-pc'), stood = ownFans.set(ownMachine);
       if (stood) trimHigh(ownFans.group);
       if (dressed || stood) {ownShade.visible = Boolean(ownPc.drawing); redrawShadows(); moved();}
       ownLighting.machineIs(ownMachine?.machine);

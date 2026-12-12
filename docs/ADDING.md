@@ -516,6 +516,11 @@ checks, as a file of its own, so the next person with that part has it too
      `case-view.html` ([AGENTS.md](../AGENTS.md), "The case viewer is what
      Home Assistant shows"). `grep -rln case-stand orchestratorgb tests tools`
      lists every file that names the stand's drawing.
+   - For a case, give it a short model name in the camera HUD. The first
+     tab for every PC uses the case it shows, in either position on the
+     desk. Check both positions and the change to and from the plain
+     box (`Case`). Keep the view IDs and direction labels stable. See
+     [AGENTS.md](../AGENTS.md), "The tabs (quick views)".
    - It is built in a guard of its own, as `part` builds each piece of a
      mapped PC in `createMappedPC` (`orchestratorgb/page/case-second-pc.js`),
      so that one that cannot be built is left out and the rest of the page

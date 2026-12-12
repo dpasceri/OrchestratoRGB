@@ -90,6 +90,21 @@ async function exercise(page, events) {
   assert.deepEqual(page.thrown, [], 'no handler of the stream threw');
 }
 
+test('the first camera tab follows the mapped case and keeps the same view selected', async () => {
+  const page = await ranPage({desk: OWN});
+  try {
+    open(page);
+    assert.deepEqual(page.words(), ['Case', 'Front', 'Back', 'Desk']);
+    page.press('front');
+    for (const [name, label] of [['7000d', '7000D'], ['plain', 'Case'], ['7000d', '7000D']]) {
+      page.say('machines', {machines: [], own: viewerSays(name, FIVE).entry});
+      assert.equal(page.words()[0], label);
+      assert.deepEqual(page.pressed(), ['front']);
+    }
+    assert.deepEqual(page.thrown, []);
+  } finally {page.close();}
+});
+
 test('a PC in a case nobody has drawn, five fans placed: the plain box in the main place, its fans in it, lit by its own frames', async () => {
   const {entry, lit} = viewerSays('plain', FIVE);
   assert.equal(lit, true, 'the viewer makes frames for it');

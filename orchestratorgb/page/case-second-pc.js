@@ -234,7 +234,7 @@ export function secondPcStatus(machine = null, fans = 0, parts = SECOND_PC_PARTS
 // box for every other name, known here or not, and null for no name at all (no
 // map, or one that does not say): what stands then stays.
 export const secondCaseDrawing = name => typeof name !== 'string' || name === '' ? null : name === '7000d' ? '7000d' : 'plain';
-// The card of a PC drawn in the plain box, and the word on its tab. It says
+// The card of a PC drawn in the plain box. It says
 // what the box is: no maker's case, and no real millimetres.
 export const SECOND_PC_PLAIN_INFO = Object.freeze({
   model: 'A plain case',
@@ -242,6 +242,7 @@ export const SECOND_PC_PLAIN_INFO = Object.freeze({
   about: 'The other PC. Nobody has drawn its case, so it stands in a plain box: each fan is on the side its map says and in its turn along that side, '
     + 'not at the real millimetres of that case.',
 });
+// Both mapped PCs use the same case names in the camera controls.
 export const SECOND_PC_TABS = Object.freeze({'7000d': '7000D', plain: 'Case'});
 // What the card says of it: whether it is on the line, and how many of its
 // fans stand in the box. No part of it but its fans is drawn there, and its
@@ -377,7 +378,7 @@ export function createMappedPC(T, {anisotropy = 4, pose = MAIN_PLACE, name, devi
     get head() {return head?.root.visible ? head : null;},
     reflect(map) {room = map; for (const pane of [seven?.tower.glass, plain?.glass]) if (pane) pane.envMap = map;},
     get info() {return words.info[drawing ?? 'none'];},
-    get tab() {return words.tabs[drawing];},
+    get tab() {return words.tabs[drawing ?? 'plain'];},
     status: (machine, fans) => words.status(drawing, machine, fans, seven?.parts ?? [])};
 }
 
@@ -482,7 +483,7 @@ export function ownPcStatus(own) {
     `This PC's mapped devices show their one still colour, not a theme, so what is drawn is unlit. ${KEEPER_LOG} why.`);
   return say('ok', own.follows === 'master' ? 'Lit as its master plays' : 'Lit as this PC plays', '', true);
 }
-const OWN_PC_WORDS = Object.freeze({info: OWN_PC_INFO, tabs: Object.freeze({'7000d': 'PC', plain: 'PC'}),
+const OWN_PC_WORDS = Object.freeze({info: OWN_PC_INFO, tabs: SECOND_PC_TABS,
   status: (drawing, machine) => ownPcStatus(machine)});
 
 // This PC itself in the main place of the page, where it has devices on a map

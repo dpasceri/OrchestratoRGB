@@ -112,6 +112,15 @@ test('each drawing stands by its own name alone, and the page it makes takes eve
       // (a PC that stands in the main place by its own map is empty until the stream has told that map, and says in that
       // line what it waits for: tests/test_case_view_own.mjs)
       assert.equal(one.el('nothing-drawn').hidden, name !== 'own-pc', name);
+      if (name === 'frame-5000d') {
+        assert.deepEqual(one.words().slice(0, 3), ['5000 FRAME', 'Front', 'Back']);
+        // When the live count wraps, its list must still leave the button free.
+        for (const bottom of [102, 54]) {
+          one.el('bar').rect.bottom = bottom;
+          one.el('bar').resized();
+          assert.equal(one.el('fan-list').style['--bar-bottom'], bottom + 'px');
+        }
+      }
       if (name === 'own-pc') assert.match(one.el('nothing-drawn').textContent, /^Asking the lighting app/);
       assert.ok(one.tabs().length > 0 && one.pressed().length === 1 && one.pressed()[0] === one.tabs()[0], `${name}: the page opens on its first tab`);
       await exercise(one, PARTS);

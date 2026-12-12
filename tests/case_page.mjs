@@ -53,7 +53,7 @@ const context = () => new Proxy({}, {get: (kept, name) => name === 'measureText'
 
 class Element {
   constructor(tag = 'div', {id = '', hidden = false, text = ''} = {}) {
-    Object.assign(this, {tagName: tag.toUpperCase(), id, hidden, text, innerHTML: '', dataset: {}, style: {}, attributes: {}, children: [], listeners: {},
+    Object.assign(this, {tagName: tag.toUpperCase(), id, hidden, text, innerHTML: '', dataset: {}, style: {setProperty(name, value) {this[name] = value;}}, attributes: {}, children: [], listeners: {},
       classList: new Classes(), found: new Map(), removed: false, width: 300, height: 150, clientWidth: 0, clientHeight: 0, offsetWidth: 64, tabIndex: -1, rect: null, parentElement: null});
   }
   // Its words; setting them takes what was put into it away, as on a page.
@@ -226,7 +226,7 @@ export async function openPage({desk, layout = SAVED_FANS, size = {width: 1600, 
     requestAnimationFrame: callback => setImmediate(() => callback(performance.now())),
     // a short wait is over at once; a long one (the three seconds before asking again, the loader's leave) waits for page.later()
     setTimeout: (callback, ms = 0) => {ms <= 100 ? setImmediate(callback) : later.push(callback);},
-    ResizeObserver: class {observe() {}},
+    ResizeObserver: class {constructor(resized) {this.resized = resized;} observe(node) {node.resized = this.resized;}},
     IntersectionObserver: class {constructor(seen) {this.seen = seen;} observe() {this.seen([{isIntersecting: true}]);}},
     Image: class {set src(url) {setImmediate(() => this.onload?.());}},
     addEventListener: (type, listener) => {(keyListeners[type] ??= []).push(listener);},
