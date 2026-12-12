@@ -595,7 +595,7 @@ SAMPLE_CONFIG = {'launchers': [{'picture': 'claude', 'run': ['gtk-launch', 'com.
                            'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'lt100-starter-kit',
                            'icue-link-psu', 'card-fans']}
 SAMPLE_BUILD = {'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
-                          'monitor', 'palm-rest', 'antenna', 'light-towers']}
+                          'monitor', 'palm-rest', 'antenna']}
 # The PCs that can be made up, by name (--pc), each as its config.json: the sandbox PC with every
 # part above (`first`); a PC whose own iCUE LINK hub the app drives itself and nothing else (`hubs`); and
 # that one with a keyboard too. (`icue-link-hub` and `twelve-fans` are never one PC's:

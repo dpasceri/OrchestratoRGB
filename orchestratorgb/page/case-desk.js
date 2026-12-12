@@ -26,8 +26,8 @@ import { GPUS, CARD_DRAWS } from './case-gpus.js';
 import { MAPPED_PC_BOX } from './case-second-pc.js';
 
 // Every drawing the viewer may name, in the order it names them (drawings.py, PAGE).
-export const DRAWS = Object.freeze(['frame-5000d', 'own-pc', 'keyboard', 'mouse', 'mousepad', 'headset-stand', 'board', 'memory', 'processor',
-  'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor', 'palm-rest', 'antenna', 'light-towers', 'second-pc']);
+export const DRAWS = Object.freeze(['frame-5000d', 'own-pc', 'keyboard', 'mouse', 'mousepad', 'headset-stand', 'light-towers', 'board',
+  'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor', 'palm-rest', 'antenna', 'second-pc']);
 // A drawn graphics card's name, by the board's slot it is drawn in (case-gpus.js, which stands the cards).
 export { CARD_DRAWS };
 

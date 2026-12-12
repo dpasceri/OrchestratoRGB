@@ -181,7 +181,7 @@ SECOND_PC = {'supply': ('hx1200i', 'none'), 'cable-cover': ('on', 'off'), 'board
 # order a build holds them: the names `drawn` may say (drawings.py, SHELF, has the same, with what each is
 # and what it stands in; case-desk.js, DRAWS, has them too).
 DRAWINGS = ('board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor', 'palm-rest',
-            'antenna', 'light-towers')
+            'antenna')
 HOW = {'fans': f'[x, y, z] in millimetres: three numbers, none past {FAN_REACH:g} either way',
        'places': f'[x, y, z] in millimetres: three numbers, none past {DESK_REACH:g} either way',
        'names': f'a label: 1 to {LABEL} characters that all print, with no space at either end',

@@ -75,7 +75,7 @@ class SampleTests(unittest.TestCase):
 
 class ReadTests(Folder):
     def test_a_tower_can_reverse_its_post_without_turning_its_base(self):
-        found = self.read({'drawn': ['light-towers'], 'tower-posts': {'tower-2': 'rear'}})
+        found = self.read({'tower-posts': {'tower-2': 'rear'}})
         self.assertTrue(found.own)
         self.assertEqual(found.build['tower-posts']['tower-2'], 'rear')
         self.assertEqual(found.build['poses'], build.sample()['poses'])

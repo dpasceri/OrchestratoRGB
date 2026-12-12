@@ -98,6 +98,7 @@ BROUGHT = {
     'mouse': Brought('the Corsair NIGHTSWORD RGB mouse', ('nightsword-rgb',)),
     'mousepad': Brought('the Corsair MM700 RGB mousepad, the Extended 3XL', ('mm700-rgb',)),
     'headset-stand': Brought('the Corsair ST100 RGB headset stand', ('st100-rgb',)),
+    'light-towers': Brought('the two Corsair iCUE LT100 Smart Lighting Towers of the starter kit', ('lt100-starter-kit',)),
 }
 SHELF = {
     'board': Drawing('the Gigabyte X570 AORUS XTREME motherboard, in the FRAME 5000D', ('frame-5000d',)),
@@ -109,7 +110,6 @@ SHELF = {
     'monitor': Drawing('the LG UltraGear 39GX950B monitor, on the desk', ()),
     'palm-rest': Drawing("the GALLEON 100 SD's palm rest, at the keyboard's front edge", ('keyboard',)),
     'antenna': Drawing('the Home Assistant Connect ZWA-2 Z-Wave antenna, on the desk', ()),
-    'light-towers': Drawing('the two Corsair iCUE LT100 Smart Lighting Towers of the starter kit', ()),
 }
 NAMES = tuple(SHELF)
 # The other PC beside this one, with what its own map lists: drawn where this PC is a

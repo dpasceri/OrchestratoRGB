@@ -502,10 +502,10 @@ checks, as a file of its own, so the next person with that part has it too
      stands wherever a PC's config names the part; a thing the app lights
      nothing of in `SHELF`, with what it `needs`, and in `build.DRAWINGS`,
      with `found.look_drawn` saying whether a PC has it (on a PC that has it,
-     its build's `drawn` names it). When a drawing comes before its part,
-     like the LT100 kit, it stands by `drawn` and can take colours in
-     `tools/twin.py` alone. When the app takes it over, move the drawing to
-     `BROUGHT` and let the canvas read its light from the part.
+     its build's `drawn` names it). A drawing made before its part is
+     there stands by `drawn` and stays unlit; once the app lights the part,
+     the drawing moves to `BROUGHT`, brought by the part, and comes out of
+     `SHELF`, `build.DRAWINGS` and `found.look_drawn`.
    - The page takes the same name: `DRAWS`, a branch in `deskPlan` (a lit
      one's light ids in its `lights`) and its words in `deskWords`, in
      `orchestratorgb/page/case-desk.js`; a box in `THINGS` and the name in the

@@ -183,7 +183,7 @@ SAMPLE_CONFIG = {'launchers': [{'picture': 'claude', 'run': ['gtk-launch', 'com.
                            'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'lt100-starter-kit',
                            'icue-link-psu', 'card-fans']}
 SAMPLE_BUILD = {'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
-                          'monitor', 'palm-rest', 'antenna', 'light-towers']}
+                          'monitor', 'palm-rest', 'antenna']}
 # Each part's name in a tree from before the parts were named by their products, by its name now
 # (the two that are no product, twelve-fans and card-fans, kept theirs).
 NAMED_BEFORE = {'galleon-100-sd': 'keyboard', 'galleon-100-sd-deck': 'deck', 'nightsword-rgb': 'mouse',

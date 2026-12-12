@@ -346,16 +346,16 @@ drawings that stand, in the order below, worked out by `orchestratorgb/page/draw
 | `mouse` | the NIGHTSWORD RGB | the part `nightsword-rgb` |
 | `mousepad` | the MM700 RGB | the part `mm700-rgb` |
 | `headset-stand` | the ST100 RGB | the part `st100-rgb` |
+| `light-towers` | both Corsair iCUE LT100 towers | the part `lt100-starter-kit` |
 | `board` | the X570 AORUS XTREME | the build's `drawn` names it, and `frame-5000d` stands |
 | `memory`, `processor`, `card-top`, `card-middle`, `card-bottom` | the sticks the PC's memory table lists, the Ryzen 9 5900XT, the three graphics cards by the board's slot (which card stands in a slot is the build's, below) | `drawn` names it, and `board` stands |
 | `power-supply` | the HX1500i SHIFT | `drawn` names it, and `frame-5000d` stands |
 | `monitor`, `antenna` | the LG 39GX950B, the ZWA-2 | `drawn` names it |
 | `palm-rest` | the keyboard's palm rest | `drawn` names it, and `keyboard` stands |
-| `light-towers` | both Corsair iCUE LT100 towers | `drawn` names the kit |
 | `second-pc` | a slave PC beside this one, with what its own map lists (`machines`) | this PC holds a copy of a slave's map (written down when the slave last told it), that PC on or off |
 
 The build's `drawn` ("This PC's build" below) is a list of the names from `board`
-to `light-towers` (`python3 -m orchestratorgb.pc.found` prints the line for what it can see
+to `antenna` (`python3 -m orchestratorgb.pc.found` prints the line for what it can see
 on a PC). A name whose drawing has nothing to stand in makes no build wrong: it is
 left off the page until what it stands in stands. A PC whose config and build name
 nothing answers `{"parts": [], "draws": []}`.
@@ -466,8 +466,8 @@ in plain ASCII (the example is cut short: every part has more names).
     and `tower-2` in wire order. The controller appears in the USB reading.
     The stream carries the 54 colours of `light-towers` (a band and 26
     lights up each post) where the PC's config names the part
-    `lt100-starter-kit`; `tools/twin.py` can paint them wherever the kit is
-    drawn.
+    `lt100-starter-kit`, which brings the drawing; `tools/twin.py` can
+    paint them there.
   - `distances`: lengths in millimetres the page works other places out
     from: how far in from the pad's front edge the keyboard lies, how far
     in front of the monitor's glass the eyes are, how far out from the pad's

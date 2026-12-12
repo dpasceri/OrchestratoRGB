@@ -393,10 +393,10 @@ class ItselfTests(unittest.TestCase):
         pair.keep(pair.player_key_file('127.0.0.1', self.folder), beatlink.new_key(), '127.0.0.1')
         leading.keep_map('127.0.0.1', TOLD, self.folder, wall=lambda: 1000.0)
 
-    def test_towers_can_be_painted_only_on_the_drawing(self):
+    def test_the_towers_are_painted_where_the_config_names_their_part(self):
         from orchestratorgb.map.lighting_layout import describe
         self.assertNotIn('light-towers', twin.lights_of(twin.pc_of(self.folder)))      # a PC whose config does not name the kit
-        (self.folder / 'build.json').write_text(json.dumps({'drawn': ['light-towers']}))
+        (self.folder / 'config.json').write_text(json.dumps({'parts': [*ITSELF, 'lt100-starter-kit']}))
         self.assertEqual(twin.lights_of(twin.pc_of(self.folder))['light-towers'], 54)
         self.assertEqual([(z['start'], z['count']) for z in describe('light-towers', 54)['zones']],
                          [(0, 1), (1, 26), (27, 1), (28, 26)])

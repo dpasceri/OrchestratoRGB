@@ -518,7 +518,8 @@ On the desk:
   does (`ANTENNA_INFO`, `antennaStatus`): that line is the PC's own to say, its
   build's `about` for the antenna.
 - **The Corsair iCUE LT100 Smart Lighting Towers starter kit**
-  (`orchestratorgb/page/case-towers.js`, drawing `light-towers`). Each foot is
+  (`orchestratorgb/page/case-towers.js`, drawing `light-towers`; the part
+  `lt100-starter-kit` brings it). Each foot is
   95 × 95 mm and the tower stands 422 mm tall without the holder, from
   [Corsair's guide](https://assets.corsair.com/image/upload/corsairmedia/sys_master/productcontent/EU_iCUE_LT100_StarterKit_49_002022_AA.pdf#page=3).
   Traced from [Corsair's pictures](https://www.corsair.com/us/en/p/ambient-lights/cd-9010002-na/icue-lt100-smart-lighting-towers-starter-kit-cd-9010002-na)
@@ -529,9 +530,9 @@ On the desk:
   The build's `poses` and `names` take `tower-1` and `tower-2` in wire order.
   Each post can be reversed in its foot (`tower-posts`). Each card reports
   the one controller's presence on USB. Where a PC's config names the part
-  `lt100-starter-kit`, the drawing shows the kit's colours from the stream,
-  the light `light-towers`, all 54 in the driver's order; in `tools/twin.py`
-  it can be painted wherever it is drawn. Each group of
+  `lt100-starter-kit`, the drawing stands and shows the kit's colours from
+  the stream, the light `light-towers`, all 54 in the driver's order, and
+  `tools/twin.py` can paint them. Each group of
   27 starts with the entire band round the foot and continues up the strip.
   The map gives points round all four sides for that first light.
 - **The Corsair ST100 RGB headset stand** (`orchestratorgb/page/case-stand.js`; the part

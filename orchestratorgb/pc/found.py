@@ -100,7 +100,6 @@ graphics cards' ids and which sockets hold a monitor from /sys, the processor's 
                                     drawing's slot is said, for the person to take it out
     power-supply                    the app's record of the one hub lists a power supply by
                                     the drawn one's name
-    light-towers                    the LT100 controller's USB ids, for the two starter kit towers
     antenna                         its USB ids and the name it gives itself there (another
                                     device of its maker has the same ids)
     monitor                         never. A monitor on a socket and the size of its picture
@@ -730,9 +729,6 @@ def look_drawn(has, folder=None, usb_root=USB_ROOT, board_name=BOARD_NAME, memor
                        (NOT_FOUND, f'{ids} is plugged in and names itself {_plain(names[0])}: another device with these ids, not the '
                                    f'{ANTENNA_NAME}'))
 
-    controller = (f'{lt100.VID:04x}', f'{lt100.PID:04x}')
-    said['light-towers'] = ((FOUND, 'The LT100 controller is on USB. Only the two starter kit towers are drawn')
-                            if usb and controller in usb else (NOT_FOUND, 'No LT100 controller seen on USB'))
     standing = list(drawings.brought(has))
     for name in drawings.NAMES:                     # the shelf's order: what a drawing needs comes before it
         verdict, why = said.get(name, (NOT_FOUND, 'nothing here looks for it'))
