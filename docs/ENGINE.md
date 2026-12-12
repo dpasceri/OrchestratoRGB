@@ -120,9 +120,9 @@ glass, `render_case` paints the two sticks, the strip and the board's three fade
 colours for the case workers. In beads the keys wear the theme's fade, teal at the back to
 pink at the hand, poured down the rows; on the desk's drip clock a bead swells on the bar,
 lets go, runs down the keys and splashes along the front row in its colour, two to each
-slot in the kept look. In the trial (`themes/beads/look.py`) a drop on the bar
-overtakes a smaller one on the keys. The two close into one and a little bead
-bounces back above the splash. In firefly the keyboard is the night laid flat: the bar is the
+slot in the kept look. The trial sends one drop per slot. When a heavy drop
+hangs from the bar, the drops around it make way.
+In firefly the keyboard is the night laid flat. The bar is the
 sky with the moon at the logo, the F row the tree line, the rows below grass combed by
 the wind; the swarm's flashes show in the grass a little after their fans, a cloud over
 the moon drags its shadow across the keys, and a shooting star that crosses the case
@@ -154,7 +154,7 @@ case strip keeps its 8 FPS cadence and the RAM its 10 FPS cadence. The hub's rea
 and kernel polling are told separately.
 
 A look on trial can draw the case on the shared clock with `render_case(show)`.
-Ember and Beads give the strip 64 colours, the two sticks five each and the board three.
+Ember and Firefly give the strip 64 colours, the two sticks five each and the board three.
 `Guarded` checks and copies the rows before the engine hands the latest whole
 picture to the workers as `telemetry.case_lights`. The strip and sticks fade
 over their usual patterns. The board starts its own long rise on entry and

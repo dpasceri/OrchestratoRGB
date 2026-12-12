@@ -128,8 +128,8 @@ def settings(frame):
             g = min(1.0, (tick - HANG_FROM) / (HANG_TO - HANG_FROM))
             falling = min(1.0, max(0.0, tick - HANG_TO) / (rs.LAND - HANG_TO))     # its light goes with it as it falls
             u.update(uBeadGrow=g, uBeadR=0.30, uBeadC=colour, uBeadGlow=(0.3 + 0.7 * u['uDrain']) * (1.0 - falling),
-                     uQuiver=0.033 * smooth(HANG_TO - 21.0, HANG_TO - 3.0, tick) * (1.0 - smooth(HANG_TO - 1.5, HANG_TO, tick)),
-                     uQuivT=rb.HEAVY_HZ * (tick - HANG_TO) / rs.RATE,
+                     uQuiver=0.045 * smooth(HANG_TO - 21.0, HANG_TO - 3.0, tick) * (1.0 - smooth(HANG_TO - 1.5, HANG_TO, tick)),
+                     uQuivT=2.5 * tick / rs.RATE,
                      uBeadSlide=10.0 * (max(0.0, tick - HANG_TO) / rs.RATE) ** 2)
     elif name.startswith('hush'):
         # nothing gathers: the whole film dims at once, as the lights hush, to the dimmed film the shock finds

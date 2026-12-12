@@ -183,12 +183,8 @@ With a `deck-keys` override the bottom row shows that color instead (the Time Wa
 page still shows its pictures).
 
 The descriptions of `beads` below are for the kept look unless marked as a trial.
-In the trial, the lower fans mirror the side column. Paired drops merge on the
-keyboard and on the towers. Light spreads from each impact along the pad and
-back up the wall. The mouse catches the second beat, the stand the first.
-The keys and dial rings carry the same rain, with a light under the finger
-as each dial turns. The strip and sticks catch the drops and the board runs
-a swell down its three sections every 3.6 seconds.
+In the trial a drop on the keyboard sends a wave along the mousepad and
+across the mouse from front to back. The palm follows the other logos.
 
 The Ember descriptions below cover the kept look. In the trial, a seam opens
 through the keys and a spark lifts over the back log into the glow on the wall.

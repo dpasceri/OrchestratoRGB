@@ -271,9 +271,9 @@ python3 -m orchestratorgb.screensaver bench ember                               
 ## Reworking a scene
 
 ```bash
-python3 -m orchestratorgb.screensaver shots beads_next --at 10,30 --out DIR      # the reworked scene, off-screen
-python3 -m orchestratorgb.screensaver bench beads_next
-python3 -m orchestratorgb.screensaver show --scene beads --compare               # on the monitor: keys 1 and 2
+python3 -m orchestratorgb.screensaver shots firefly_next --at 10,30 --out DIR     # the reworked scene, off-screen
+python3 -m orchestratorgb.screensaver bench firefly_next
+python3 -m orchestratorgb.screensaver show --scene firefly --compare              # on the monitor: keys 1 and 2
 ```
 
 A scene is reworked in a folder beside it, `themes/<name>/screensaver_next/`, so the deck's key

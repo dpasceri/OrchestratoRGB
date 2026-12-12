@@ -651,6 +651,87 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(Palette.asked, 3)
 
 
+class CaseWorkerTests(unittest.TestCase):
+    @staticmethod
+    def rows(colour):
+        return [colour] * 64, [[colour] * 5] * 2, [colour] * 3
+
+    def picture(self, colour):
+        from orchestratorgb.engine.engine import CaseLights
+        return CaseLights.picture(self.rows(colour))._replace(theme='firefly')
+
+    def test_bad_case_picture_clears_the_last_good_one_and_restores_the_kept_look(self):
+        from orchestratorgb.engine import engine
+        scene = Lit()
+        scene.render_case = unittest.mock.Mock(return_value=self.rows(LIT))
+        guarded = engine.Guarded(scene, Old, 'firefly')
+        frame = engine.Frame()
+        guarded.render(frame, 0., .01)
+        self.assertIsNotNone(guarded.case_lights)
+        scene.render_case.return_value = [LIT] * 64, [[], []], [LIT] * 3
+        with unittest.mock.patch('builtins.print'):
+            guarded.render(frame, .01, .01)
+        self.assertIsNotNone(guarded.failed)
+        self.assertIsNone(guarded.case_lights)
+        self.assertIsInstance(guarded.scene, Old)
+
+    def test_ram_repaints_the_underlying_pair_when_the_picture_ends(self):
+        from orchestratorgb.devices import ram
+        from orchestratorgb.engine import state
+        from orchestratorgb.engine.telemetry import Telemetry
+        tele, settings = Telemetry(), state.State(None)
+        output = ram.RamOutput(None, settings, tele)
+        base = [[(10, 20, 30)] * 5, [(40, 50, 60)] * 5]
+        first = self.picture((80, 60, 40))
+        last = self.picture((20, 40, 60))
+        tele.case_lights = first
+        self.assertEqual(output.tinted(base), [list(row) for row in first.ram])
+        self.assertTrue(output.due())
+        tele.case_lights = last._replace(weight=.5)
+        self.assertEqual(output.tinted(base)[0][0], ram.lerp(base[0][0], last.ram[0][0], .5))
+        tele.case_lights = None
+        self.assertTrue(output.due())
+        self.assertEqual(output.tinted(base), base)
+        self.assertFalse(output.due())
+
+    def test_board_honours_brightness_hold_and_off_over_the_trial(self):
+        from orchestratorgb.devices import case_strip
+        from orchestratorgb.engine import state
+        settings = state.State(None)
+        last = self.picture((80, 60, 40))
+        cfg = {'scene': 'firefly', 'lighting': {'board': {'mode': 'scene', 'brightness_percent': 50}}}
+        fades, delays = case_strip.board_wanted(settings, cfg, 0., Old.palette, picture=last)
+        self.assertEqual(fades[0][1], (40, 30, 20))
+        self.assertAlmostEqual(sum(fades[0][2:5]) / 1000., 3.6)
+        self.assertEqual(delays, (0., 1.2, 2.4))
+        held, _ = case_strip.board_wanted(settings, cfg, 0., Old.palette, (20, 40, 60), last)
+        self.assertEqual(held, [('steady', (10, 20, 30))] * 3)
+        cfg['lighting']['board'] = {'mode': 'off'}
+        off, _ = case_strip.board_wanted(settings, cfg, 0., Old.palette, picture=last)
+        self.assertEqual(off, [('steady', (0, 0, 0))] * 3)
+
+    def test_board_does_not_repeat_a_fade_or_keep_a_cancelled_one(self):
+        from orchestratorgb.devices import board, case_strip
+        sections = board.Board(unittest.mock.Mock())
+        sections.ours = True
+        cfg = {'scene': 'firefly', 'lighting': {}}
+        pic = self.picture((80, 60, 40))._replace(weight=.02)
+        sections.show(0., *case_strip.board_wanted(None, cfg, 0., Old.palette))
+        self.assertTrue(sections.step(0.))
+        new = case_strip.board_wanted(None, cfg, .1, Old.palette, picture=pic)
+        sections.trial(.1, *new)
+        self.assertTrue(sections.step(.1))
+        self.assertEqual(sections.sent[0][2:5], (1600, 1600, 400))
+        sections.trial(.3, *new)
+        self.assertFalse(sections.step(.3))
+        held = case_strip.board_wanted(None, cfg, .4, Old.palette, (20, 40, 60), pic)
+        sections.trial(.4, *held)
+        for now in (.4, .45, .50):
+            self.assertTrue(sections.step(now))
+        self.assertEqual(sections.picture(.6), [(20, 40, 60)] * 3)
+        self.assertFalse(sections.step(2.6))
+
+
 class TrialRunTests(unittest.TestCase):
     """engine.run() with a theme's new look on trial that fails in each way it can: the app
     keeps running, on the kept theme, and the failure is written down (rig.Trial.fail), so

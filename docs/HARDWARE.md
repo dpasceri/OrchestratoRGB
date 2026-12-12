@@ -341,9 +341,8 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
   and says why.
 - The Ember trial draws two rising plumes against the wall, with a separate
   glow at the foot of each tower.
-- The Beads trial draws broad falls down the posts, a pool round each foot
-  and a faint return up the wall in `render_towers` (docs/ADDING.md, step 11).
-  A scene without that hook gets a slow wash in its own colours
+- A scene without `render_towers` (docs/ADDING.md, step 11), including
+  Beads, gets a slow wash in its own colours
   (`default_towers` in `orchestratorgb/engine/engine.py`).
 
 ## Device constraints
@@ -463,8 +462,8 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
   failed to start too often needs the installer run again.
 - Case strip: IT8297 D_LED1 only, header 7 / data pipe 0x58, GRB. It needs the known
   wake handshake and paced feature packets. The app clocks 64 positions.
-  In the Beads trial two ripples spread through positions 0 to 14 over the
-  register effect, which keeps running underneath. The strip's worker also sends for the board's own lights, which sit on the
+  When a trial draws the strip, the register effect keeps running underneath.
+  The strip's worker also sends for the board's own lights, which sit on the
   same chip ("The board's light chip" below), and for fans on the chip's second plug
   ("The chip's second plug" below). What the positions are, from the eye
   and photos of four test frames on one case (`FRONT_LINE` in `case-model.js` holds
@@ -548,15 +547,14 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
       a second kept every fade at its bottom, which would explain the try that showed
       all black; which change mended that is not known (above);
     - an apply that names one slot leaves the other slots' fades where they are.
-      Beads' drop rests on it. Its sections start 0.8 s apart in the kept
-      look and 1.2 s apart in the trial, a third of a rain beat;
+      Beads relies on this to start its sections 0.8 s apart.
     - the chip runs a fade's cycle in exactly its up, held and down, with no rest at
       the bottom. The app works out the colour it reports from that count, and once a
       minute sends each fade again at the moment the count says its cycle starts over
       (`Board.forget`), so that a fade the chip lost is back within about a minute and
       nothing shows otherwise. If one slot's apply moves the others, or the chip
       counts apart from the app, that re-send shows as a jump about once a minute;
-    - nobody has checked the kept Beads' 600 ms rise, the trial's 400 ms
+    - nobody has checked Beads' 600 ms rise, the Firefly trial's 400 ms
       hold and floor of 72, or ember's rises shorter than their falls.
 
     The 5 V current cannot settle these: it showed no clean wave even for long fades.
