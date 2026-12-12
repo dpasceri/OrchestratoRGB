@@ -184,3 +184,17 @@ test('at the edges of what a build may say every place is still a number', async
     }
   }
 });
+
+test('the LT100 bases turn separately and each post can face away from its own sails', async () => {
+  const {load} = pageOf({poses: {'tower-1': [100, -150, 30], 'tower-2': [220, 500, -90]},
+    names: {'tower-2': 'Right'}, 'tower-posts': {'tower-1': 'rear', 'tower-2': 'front'}});
+  const {createTower} = await load('case-towers.js');
+  const a = createTower(T), b = createTower(T, 1);
+  assert.deepEqual(a.root.position.toArray(), [100, 0, -150]);
+  assert.deepEqual(b.root.position.toArray(), [220, 0, 500]);
+  near(a.root.rotation.y, Math.PI / 6, 1e-8, 'first base');
+  near(b.root.rotation.y, -Math.PI / 2, 1e-8, 'second base');
+  assert.equal(a.upright.rotation.y, Math.PI);
+  assert.equal(b.upright.rotation.y, 0);
+  assert.ok(b.info.model.endsWith('Right'));
+});

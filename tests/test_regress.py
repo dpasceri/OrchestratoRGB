@@ -19,6 +19,16 @@ _spec.loader.exec_module(regress)
 DONE = ('done', {'seconds': 0.1, 'refused': []})
 
 
+class SampleTests(unittest.TestCase):
+    def test_a_tree_is_only_given_drawings_it_knows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / 'orchestratorgb' / 'pc'
+            page.mkdir(parents=True)
+            (page.parent / '__init__.py').touch()
+            (page / 'build.py').write_text("PARTS = ('drawn',)\nDRAWINGS = ('board', 'monitor')\n")
+            self.assertEqual(regress.made_up(folder)[1], {'drawn': ['board', 'monitor']})
+
+
 def lights(label, rows, segments=None):
     data = array('d', [v for colour in rows for v in colour]).tobytes()
     return ('item', label, 'lights', tuple(segments or (('', len(rows)),)), data)

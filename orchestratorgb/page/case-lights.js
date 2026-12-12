@@ -5,6 +5,7 @@ import { paintCaseFan, kneeScale } from './case-fans.js';
 import { paintCaseLighting, stripLightSpots } from './case-model.js';
 import { paintCaseMouse, mouseLightSpots } from './case-mouse.js';
 import { paintCaseRam, ramLightSpots } from './case-ram.js';
+import { paintTowers, towerLightSpots } from './case-towers.js';
 import { paintCaseStand, standLightSpots } from './case-stand.js';
 import { paintCaseMousepad, padLightSpots } from './case-mousepad.js';
 import { paintCaseKeyboard, keyboardLightSpots } from './case-keyboard.js';
@@ -28,11 +29,12 @@ export function stripReadout(strip) {
 // its deck's `deck-keys` and `deck-rings`) from the whole map. A thing that
 // does not stand on this PC's page is handed as null and is not live: the
 // strip's light line is the case's (`model`).
-export function paintLights(T, {fanViews, model, mouse, rams = new Map(), stand, pad, keyboard}, lights) {
+export function paintLights(T, {fanViews, model, mouse, rams = new Map(), stand, towers, pad, keyboard}, lights) {
   let fans = 0, ram = 0;
   fanViews.forEach((view, id) => {fans += Number(paintCaseFan(T, view, lights.get(id) ?? {status: 'unavailable', colors: null}));});
   rams.forEach((view, id) => {ram += Number(paintCaseRam(T, view, lights.get(id)));});
   const strip = model ? paintCaseLighting(T, model, stripReadout(lights.get('case-strip')), kneeScale) : {strip: false, tail: false};
+  if (towers) paintTowers(T, towers, lights.get('light-towers'));
   return {fans, strip: strip.strip, tail: strip.tail, mouse: mouse ? paintCaseMouse(T, mouse, lights.get('mouse')) : false, ram,
     stand: stand ? paintCaseStand(T, stand, lights.get('headset-stand')) : false, pad: pad ? paintCaseMousepad(T, pad, lights.get('mousepad')) : false,
     keyboard: keyboard ? paintCaseKeyboard(T, keyboard, lights) : false};
@@ -48,13 +50,14 @@ export function paintLights(T, {fanViews, model, mouse, rams = new Map(), stand,
 // at each step its drawing gives, and a single light the view does not draw none. Each
 // drawing's own ...LightSpots says where on it. Only read: nothing on the page is
 // changed, worked out anew or drawn.
-export function lightPlaces(T, {model, mouse, rams = new Map(), stand, pad, keyboard}, layout) {
+export function lightPlaces(T, {model, mouse, rams = new Map(), stand, towers, pad, keyboard}, layout) {
   const devices = new Map((Array.isArray(layout?.devices) ? layout.devices : []).filter(d => typeof d?.id === 'string').map(d => [d.id, d]));
   const found = new Map();
   if (model) found.set('case-strip', stripLightSpots(model, devices.get('case-strip')));
   if (mouse) found.set('mouse', mouseLightSpots(mouse, devices.get('mouse')));
   rams.forEach((view, id) => found.set(id, ramLightSpots(view, devices.get(id))));
   if (stand) found.set('headset-stand', standLightSpots(stand, devices.get('headset-stand')));
+  if (towers) found.set('light-towers', towerLightSpots(towers, devices.get('light-towers')));
   if (pad) found.set('mousepad', padLightSpots(pad, devices.get('mousepad')));
   if (keyboard) for (const [id, lights] of Object.entries(keyboardLightSpots(keyboard, devices))) found.set(id, lights);
   const out = {};

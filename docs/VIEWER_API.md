@@ -351,10 +351,11 @@ drawings that stand, in the order below, worked out by `orchestratorgb/page/draw
 | `power-supply` | the HX1500i SHIFT | `drawn` names it, and `frame-5000d` stands |
 | `monitor`, `antenna` | the LG 39GX950B, the ZWA-2 | `drawn` names it |
 | `palm-rest` | the keyboard's palm rest | `drawn` names it, and `keyboard` stands |
+| `light-towers` | both Corsair iCUE LT100 towers | `drawn` names the kit |
 | `second-pc` | a slave PC beside this one, with what its own map lists (`machines`) | this PC holds a copy of a slave's map (written down when the slave last told it), that PC on or off |
 
 The build's `drawn` ("This PC's build" below) is a list of the names from `board`
-to `antenna` (`python3 -m orchestratorgb.pc.found` prints the line for what it can see
+to `light-towers` (`python3 -m orchestratorgb.pc.found` prints the line for what it can see
 on a PC). A name whose drawing has nothing to stand in makes no build wrong: it is
 left off the page until what it stands in stands. A PC whose config and build name
 nothing answers `{"parts": [], "draws": []}`.
@@ -429,7 +430,7 @@ builds anything, and builds exactly the drawings named:
   tabs and round buttons are not there to press until it has built.
   The page of a PC whose `build.json` names no drawings (`drawn`) has only
   what its parts bring, and no board, memory, card, processor, supply,
-  monitor, palm rest or antenna.
+  monitor, palm rest, antenna or lighting towers.
 
 ## This PC's build (`/assets/case-build.js`)
 
@@ -451,10 +452,17 @@ in plain ASCII (the example is cut short: every part has more names).
 `build.json` may say for it.
 
 - What the page draws by:
-  - `poses`: where the headset stand, the antenna, the mouse pad and the
-    mouse stand, each `[x, z, turn]`: its middle on the desk in case
+  - `poses`: where the headset stand, the antenna, the mouse pad, the mouse
+    and the two LT100 feet stand, each `[x, z, turn]`: its middle on the desk in case
     millimetres (x toward the case front, z toward the glass, from the
     centre of the case floor) and its turn about the upright in degrees.
+  - `tower-posts` tells which way each LT100 strip faces in its base.
+    `front` faces the sails and `rear` the sockets. With zero turn the sails
+    face +Z. Here, in `poses` and in `names` the two towers are `tower-1`
+    and `tower-2` in wire order. The controller appears in the USB reading.
+    Only the picture tool `tools/twin.py` supplies the 54 colours of
+    `light-towers` (a band and 26 lights up each post). The live stream
+    reports no colours for the kit.
   - `distances`: lengths in millimetres the page works other places out
     from: how far in from the pad's front edge the keyboard lies, how far
     in front of the monitor's glass the eyes are, how far out from the pad's

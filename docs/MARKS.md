@@ -118,11 +118,12 @@ unit (the file's lines 30 to 58).
 | 347 (`LABEL_SHAPES`) | "drawn plainly": the signs of TÜV, FCC, RCM, RoHS, KC, BIS and CE, the crossed bin, a barcode's pattern | those bodies | the label |
 | 255 (`DANGER`) | stroke letters: `HIGH`, `VOLTAGE`, `DANGER`, and a bolt | a plain warning | by the label |
 
-### The desk (`orchestratorgb/page/case-stand.js`, `case-mousepad.js`, `case-mouse.js`, `case-palm-rest.js`, `case-keyboard.js`)
+### The desk (`orchestratorgb/page/case-stand.js`, `case-towers.js`, `case-mousepad.js`, `case-mouse.js`, `case-palm-rest.js`, `case-keyboard.js`)
 
 | File and line | What is drawn | Whose | Where it came from | Where it shows |
 | --- | --- | --- | --- | --- |
 | `case-stand.js` 187 (`SAILS`) | traced: the sails, 4 outlines | Corsair | "traced from the lit logo in the front photo" (Corsair's) | the stand's post |
+| `case-towers.js` 114 (`SAILS`) | the stand's four sails scaled to the LT100 | Corsair | size and place from Corsair's LT100 photo 08 | front of each tower's foot |
 | `case-mousepad.js` 286, 313 | the stand's sails again, 31 mm and 14 mm | Corsair | size and place from Corsair's photos | the pad's corner; its hub box |
 | `case-mouse.js` 250 (`SAILS`) | traced: the sails, 4 outlines | Corsair | Corsair's top view | the mouse's palm |
 | `case-palm-rest.js` 103, 112 | stroke letters: C O R S A I R | Corsair | Corsair's and Elgato's top views | the rest's middle plate |
@@ -222,7 +223,8 @@ the keyboard's looks.
 The 3D page names parts in its cards, its title and its labels, as plain
 text: the models and makers of the case, the board's lights, the cards, the
 processor, the monitor, the keyboard ("an Elgato Stream Deck"), the stand,
-the pad and the antenna (`orchestratorgb/page/case-view.js` lines 1145 to 1156,
+the pad, the LT100 towers (`case-towers.js` line 84) and the antenna
+(`orchestratorgb/page/case-view.js` lines 1159 to 1170,
 `DEVICES`, and the `*_INFO` constants it reads, and its title at line 370, from
 the build's `names`; the 3D view's own label, `deskWords` in
 `orchestratorgb/page/case-desk.js`, lines 111 to 124;

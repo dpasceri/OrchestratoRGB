@@ -83,6 +83,7 @@ ASSETS = {
     '/assets/case-mouse.js': 'case-mouse.js',
     '/assets/case-antenna.js': 'case-antenna.js',
     '/assets/case-stand.js': 'case-stand.js',
+    '/assets/case-towers.js': 'case-towers.js',
     '/assets/case-mousepad.js': 'case-mousepad.js',
     '/assets/case-monitor.js': 'case-monitor.js',
     '/assets/case-keyboard.js': 'case-keyboard.js',

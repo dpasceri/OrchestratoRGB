@@ -28,6 +28,7 @@ const ROOTS = {
   'frame-5000d': ['FRAME 5000D', ...FAN_ROOTS], 'own-pc': ['This PC'], keyboard: ['GALLEON 100 SD', 'GALLEON 100 SD cable'], mouse: ['129 mm NIGHTSWORD RGB mouse', 'NIGHTSWORD cable'],
   mousepad: ['Corsair MM700 RGB Extended 3XL', 'MM700 cable'], 'headset-stand': ['Corsair ST100 RGB', 'ST100 cable'], board: ['X570 AORUS XTREME', 'RAM'],
   processor: ['AMD Ryzen 9 5900XT'], monitor: ['LG UltraGear evo GX9 39GX950B', 'Monitor cable'], antenna: ['Home Assistant Connect ZWA-2', 'ZWA-2 cable'],
+  'light-towers': ['Corsair iCUE LT100 · Tower 1', 'Corsair iCUE LT100 · Tower 2'],
   'second-pc': ['The other PC'],
 };
 const sorted = names => [...names].sort();

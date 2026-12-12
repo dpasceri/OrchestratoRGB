@@ -468,14 +468,14 @@ checks, as a file of its own, so the next person with that part has it too
    pictures and those renders and nothing else (no code, no top comment, no
    notes of yours). It lists every difference it sees (outline, seams, ports,
    marks, where the lights sit, the finish). Mend, render again and hand it
-   the new renders, until all it lists are the estimates the top names. The
-   project has no command yet that draws one part's file by itself: the first
-   agent that needs one makes it, in `tools/`, with a short test, the way the
-   picture tools draw (`tools/verify/page_shot.mjs`: the Chromium of the PC's
-   own folder, on the display card, looking out for the screen saver), so the
-   next part has it. The pictures stay outside the checkout. How a drawing is
-   built headless and its points put through a camera: `edges` in
-   `tests/test_case_desk.mjs`.
+   the new renders, until all it lists are the estimates the top names. Run
+   `python3 tools/part.py case-towers createTower --out /tmp/tower` under the
+   memory cap in [AGENTS.md](../AGENTS.md). Give it the drawing's module and
+   builder. It draws the four standard views in the PC's own Chromium on the
+   display card and stops for the screen saver. For the maker's views give it
+   `--setup` with a JSON file. The top of `tools/part.py` gives a camera and
+   says how to pass arguments and a test frame. The pictures stay outside
+   the checkout.
 4. **Its lights**, where the app lights the part. Which light is which is
    the person's word on test frames (rule 2, at the top of this page), and
    the driver's top says the order they saw. The drawing shows every light
@@ -502,7 +502,10 @@ checks, as a file of its own, so the next person with that part has it too
      stands wherever a PC's config names the part; a thing the app lights
      nothing of in `SHELF`, with what it `needs`, and in `build.DRAWINGS`,
      with `found.look_drawn` saying whether a PC has it (on a PC that has it,
-     its build's `drawn` names it).
+     its build's `drawn` names it). When a drawing comes before its part,
+     like the LT100 kit, it stands by `drawn` and can take colours in
+     `tools/twin.py` alone. When the app takes it over, move the drawing to
+     `BROUGHT` and let the canvas read its light from the part.
    - The page takes the same name: `DRAWS`, a branch in `deskPlan` (a lit
      one's light ids in its `lights`) and its words in `deskWords`, in
      `orchestratorgb/page/case-desk.js`; a box in `THINGS` and the name in the

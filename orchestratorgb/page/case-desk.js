@@ -27,7 +27,7 @@ import { MAPPED_PC_BOX } from './case-second-pc.js';
 
 // Every drawing the viewer may name, in the order it names them (drawings.py, PAGE).
 export const DRAWS = Object.freeze(['frame-5000d', 'own-pc', 'keyboard', 'mouse', 'mousepad', 'headset-stand', 'board', 'memory', 'processor',
-  'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor', 'palm-rest', 'antenna', 'second-pc']);
+  'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor', 'palm-rest', 'antenna', 'light-towers', 'second-pc']);
 // A drawn graphics card's name, by the board's slot it is drawn in (case-gpus.js, which stands the cards).
 export { CARD_DRAWS };
 
@@ -57,7 +57,7 @@ const OWN_PC = Object.freeze({min: MAPPED_PC_BOX.min, max: MAPPED_PC_BOX.max, po
  *   stream's `machines` event says which case and what stands in it; until it has, the
  *   place is empty);
  * - on the desk `keyboard` with its deck, its `palmRest`, `mouse`, `pad`, `stand`,
- *   `monitor` and `antenna`, and beside it `second`, the other PC on the desk;
+ *   `monitor`, `antenna` and `towers`, and beside it `second`, the other PC on the desk;
  * - `psuReading`: the PC has the power supply's readings (the part `icue-link-psu`), so
  *   its fan's speed is in the list;
  * - `things`: the box of each thing that stands, by its name in case-views.js's THINGS;
@@ -81,11 +81,12 @@ export function deskPlan(said) {
   const plan = {pc, own: !pc && has('own-pc'), psu: pc && has('power-supply'), board, memory: board && has('memory'), processor: board && has('processor'),
     cards: Object.freeze(board ? GPUS.filter(card => has(CARD_DRAWS[card.slot])) : []), keyboard, palmRest: keyboard && has('palm-rest'),
     mouse: has('mouse'), pad: has('mousepad'), stand: has('headset-stand'), monitor: has('monitor'), antenna: has('antenna'),
-    second: has('second-pc'), psuReading: parts.has('icue-link-psu')};
+    towers: has('light-towers'), second: has('second-pc'), psuReading: parts.has('icue-link-psu')};
   const things = {};
   if (plan.pc) things.pc = THINGS.pc;
   if (plan.own) things.pc = OWN_PC;
   if (plan.stand) things.stand = THINGS.stand;
+  if (plan.towers) {things.tower1 = THINGS.tower1; things.tower2 = THINGS.tower2;}
   if (plan.antenna) things.antenna = THINGS.antenna;
   if (plan.pad) things.pad = THINGS.pad;
   if (plan.monitor) things.monitor = THINGS.monitor;
@@ -96,7 +97,7 @@ export function deskPlan(said) {
   const views = VIEWS.filter(view => view.id === 'desk' ? view.show.some(stands) : stands(view.show[0]))
     .map(view => Object.freeze({...view, show: Object.freeze(view.show.filter(stands)), ...(view.also ? {also: Object.freeze(view.also.filter(stands))} : {})}));
   const lights = [...(plan.pc ? ['case-strip'] : []), ...(plan.mouse ? ['mouse'] : []), ...(plan.stand ? ['headset-stand'] : []),
-    ...(plan.pad ? ['mousepad'] : []), ...(plan.keyboard ? ['keyboard', 'deck-keys', 'deck-rings'] : [])];
+    ...(plan.towers ? ['light-towers'] : []), ...(plan.pad ? ['mousepad'] : []), ...(plan.keyboard ? ['keyboard', 'deck-keys', 'deck-rings'] : [])];
   return Object.freeze({...plan, things: Object.freeze(things), views: Object.freeze(views),
     groups: Object.freeze(GROUPS.filter(group => views.some(view => view.group === group.id))),
     home: views[0]?.id ?? null, bare: views.length === 0, lights: Object.freeze(lights)});
@@ -115,7 +116,7 @@ export function deskWords(plan) {
   const stood = [plan.pc && `the Corsair FRAME 5000D with its twelve RGB fans${inside.length ? ` and its ${list(inside)}` : ''}`,
     plan.own && 'this PC as its own map has it, with each device of that map where the map puts it',
     plan.antenna && 'the Z-Wave antenna', plan.stand && 'the headset stand', plan.pad && 'the mouse pad', plan.mouse && 'the mouse',
-    plan.keyboard && 'the keyboard', plan.monitor && 'the monitor', plan.second && 'the other PC'].filter(Boolean);
+    plan.keyboard && 'the keyboard', plan.monitor && 'the monitor', plan.towers && 'the two lighting towers', plan.second && 'the other PC'].filter(Boolean);
   const hint = `${plan.pc ? 'Tap a fan · ' : stood.length ? 'Tap a device · ' : ''}drag to turn · pinch to zoom`;
   if (!stood.length) return {label: 'Nothing of this PC is drawn here. Drag to turn, pinch to zoom.', hint: hint[0].toUpperCase() + hint.slice(1)};
   const first = stood[0][0].toUpperCase() + stood[0].slice(1);

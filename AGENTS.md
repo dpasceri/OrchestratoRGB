@@ -523,8 +523,8 @@ in the chat. What holds for anyone changing the project:
   name in `case-desk.js`'s `DRAWS` (one of `SHELF` in `build.DRAWINGS` too),
   a box in `case-views.js`'s `THINGS`, and a branch in `deskPlan` and where
   `case-view.js` builds it, the building in a guard of its own, as `part`
-  builds each piece in `createMappedPC` (what `case-view.js` builds today has
-  no such guard yet: "New hardware must never break the view", below). A new
+  builds each piece in `createMappedPC` and `case-view.js` builds each LT100
+  tower ("New hardware must never break the view", below). A new
   page file is added to `fan_map.ASSETS`, and the viewer restarted, before a
   page imports it.
 - **A mapped PC is drawn one way, whoever it is**: `createMappedPC` in
@@ -1090,9 +1090,10 @@ Read [docs/SCREENSAVER.md](docs/SCREENSAVER.md) before touching it.
 - A drawing that cannot be built is left out, and the rest of the page
   stands. Each piece of a mapped PC is built in a guard of its own (`part`
   in `createMappedPC`, `case-second-pc.js`), and a new drawing is built in
-  one like it. What `case-view.js` builds itself (this PC's case, board,
-  memory, cards and processor, and everything on the desk) has no such
-  guard yet: a builder there that throws stops the whole page ("The 3D view
+  one like it. Each LT100 tower has its own guard and keeps its own place on
+  the wire if the other fails. The older drawings in `case-view.js` (this
+  PC's case, board, memory, cards and processor, and the other things on
+  the desk) have no such guard yet: a builder there that throws stops the whole page ("The 3D view
   could not start"). A drawing's file that does not load stops the page
   whatever the guard, since the page imports every drawing's file as it
   starts; `tests/test_case_view_desk.mjs` builds the page with each drawing

@@ -34,6 +34,7 @@ import { createCaseFan, setCaseFanPose, setFanPower, CASE_MOUNTS, FAN_DEPTH } fr
 import { createCaseBoard, usbSocketFor } from './case-board.js';
 import { createCaseMouse, setMouseCable } from './case-mouse.js';
 import { createCaseAntenna, setAntennaCable, antennaStatus, ANTENNA_USB, ANTENNA_INFO } from './case-antenna.js';
+import { createTower, towerStatus, TOWER_POSES } from './case-towers.js';
 import { createCaseStand, setStandCable, standStatus, STAND_USB, STAND_INFO } from './case-stand.js';
 import { createCaseMousepad, setPadCable, padStatus, mousePadPort, PAD_HUB_PORTS, PAD_INFO } from './case-mousepad.js';
 import { createCaseRam, setRamModules, setRamSlots } from './case-ram.js';
@@ -879,6 +880,20 @@ for (const fan of plan.pc ? inventory.fans : []) {
   button.addEventListener('click', () => {closeList(); selectFan(fan.id, true);});
   row.append(button); $('fan-rows').append(row); rows.set(fan.id, button);
 }
+// Build the towers after the fans. Making meshes consumes random numbers
+// that would otherwise change the starting points of the airflow trails.
+// Keep the two wire positions even when a build fails. The second tower
+// must never take the first one's colours or card.
+const towers = plan.towers ? TOWER_POSES.map((_, i) => {
+  try {
+    const tower = createTower(T, i);
+    scene.add(tower.root);
+    return tower;
+  } catch (error) {
+    console.warn('Could not draw LT100 tower', i + 1, error);
+    return null;
+  }
+}) : null;
 // The front light line's glow into the case: the case's own, as the line is.
 const stripGlow = model ? new T.PointLight(0x000000, 0, SPILL_REACH, 1) : null;
 if (stripGlow) {stripGlow.position.set(300, 70, 0); stripGlow.userData = {color: new T.Color(0, 0, 0), level: 0}; scene.add(stripGlow);}
@@ -908,11 +923,11 @@ function applyLayout(layout) {
 }
 let liveFans = 0, connected = false, lights = new Map(), lightingLayout = null, lightStates = {}, lightsDirty = true, lastRows = 0, statusShown = '';
 // Every light arrives by id; the view draws the fans, the strip, the mouse,
-// the headset stand, the mouse pad, the keyboard with its Stream Deck's keys
+// the headset stand, lighting towers, mouse pad, keyboard with its Stream Deck's keys
 // and dial rings, and the RAM sticks it has slots for.
 function paintLighting(next) {
   lights = next;
-  const live = paintLights(T, {fanViews, model, mouse, rams: rack?.sticks, stand, pad, keyboard}, lights);
+  const live = paintLights(T, {fanViews, model, mouse, rams: rack?.sticks, stand, towers, pad, keyboard}, lights);
   deckPictures?.setLive(keyboard.deckLive);         // the deck's pictures only while its light is live
   fanViews.forEach((view, id) => glows.get(id).userData.color.setRGB(...view.average));
   stripGlow?.userData.color.setRGB(...model.lighting.average);
@@ -926,7 +941,7 @@ const redrawShadows = staticShadows(renderer, [...[...fanViews.values()].map(vie
 // occlude nothing, and they are baked from the parts where they stand once
 // the stream has placed the sticks (or after 3 s without it), and again only
 // when the fans or the sticks have moved, coalesced into one bake. The spill
-// also stops at the stand and the antenna on the desk.
+// also stops at the stand, antenna and lighting towers on the desk.
 const solids = [model, board, rack, gpus, cpu].filter(Boolean).map(thing => thing.root).concat([...fanViews.values()].map(view => view.root));
 // Spill lights that stand close together share a channel of the spill volume.
 function spillGroups() {
@@ -948,7 +963,7 @@ function moved() {
   bakePending = true;
   setTimeout(() => {
     bakePending = false; updateOcclusion(occlusion, bakeOcclusion(T, solids));
-    updateSpill(occlusion, bakeSpill(T, [...solids, ...[stand, antenna].filter(Boolean).map(thing => thing.root)], spillGroups()));
+    updateSpill(occlusion, bakeSpill(T, [...solids, ...[stand, antenna, ...(towers ?? [])].filter(Boolean).map(thing => thing.root)], spillGroups()));
   }, 0);
 }
 spillOrder(scene, occlusion);
@@ -972,6 +987,7 @@ function words(view) {
 // colours and its state in words.
 // (DRAWN: the lights this page paints on a drawing that stands here; a light whose drawing does not is listed like any other.)
 const lightRows = new Map(), DRAWN = new Set(plan.lights);
+if (towers && !towers.every(Boolean)) DRAWN.delete('light-towers');
 // The keyboard's lights and its deck's: one USB device, in one socket (its own hub's).
 const KEYBOARD_LIGHTS = ['keyboard', 'deck-keys', 'deck-rings', 'deck-lcd'];
 function buildLightRows() {
@@ -1131,7 +1147,7 @@ function placeMarker() {
   marker.group.scale.setScalar(view.size / 140); marker.group.position.copy(view.root.position); marker.group.quaternion.copy(view.root.quaternion);
 }
 $('card-close').addEventListener('click', () => selectFan(null));
-// A device's card, the ZWA-2's, the headset stand's, the mouse pad's, the
+// A device's card, the ZWA-2's, the stand's, a tower's, the mouse pad's, the
 // monitor's, the keyboard's, a graphics card's, the processor's or the other
 // PC's: its model, whether the PC sees it and where, what it does. The other
 // PC's says whether it is on the line and what is drawn of it.
@@ -1144,6 +1160,7 @@ let screenReading = null, monitorPlace = displayPlace(null, drawnCards);
 // A card for each device that stands here, and for no other.
 const DEVICES = new Map([antenna && ['antenna', {info: ANTENNA_INFO, status: () => antennaStatus(usbReading, antennaSocket)}],
   stand && ['stand', {info: STAND_INFO, status: () => standStatus(usbReading, standSocket)}],
+  ...(towers ?? []).map((tower, i) => tower && ['tower-' + (i + 1), {info: tower.info, status: () => towerStatus(usbReading)}]),
   // The pad's port is never mapped: its controller sits behind the pad's own hub.
   pad && ['pad', {info: PAD_INFO, status: () => padStatus(usbReading, null)}],
   monitor && ['monitor', {info: MONITOR_INFO, status: () => monitorStatus(screenReading, monitorPlace.where)}],
@@ -1208,6 +1225,10 @@ canvas.addEventListener('pointerup', event => {
   const gpuHit = met(gpus), cpuHit = met(cpu), secondHit = met(second), ownHit = met(ownPc);
   closeList();
   const device = [antennaHit && {id: 'antenna', distance: antennaHit.distance}, standHit && {id: 'stand', distance: standHit.distance},
+    ...(towers ?? []).map((tower, i) => {
+      const hit = met(tower);
+      return hit && {id: 'tower-' + (i + 1), distance: hit.distance};
+    }),
     padHit && {id: 'pad', distance: padHit.distance}, monitorHit && {id: 'monitor', distance: monitorHit.distance},
     keyboardHit && {id: 'keyboard', distance: keyboardHit.distance},
     gpuHit && {id: cardOf(gpuHit.object), distance: gpuHit.distance},
@@ -1510,7 +1531,7 @@ updateStatus();
 // calls it, and calling it changes and draws nothing.
 window.__case = Object.freeze({places: () => ({
   layout: lightingLayout !== null,
-  lights: lightPlaces(T, {model, mouse, rams: rack?.sticks, stand, pad, keyboard}, lightingLayout),
+  lights: lightPlaces(T, {model, mouse, rams: rack?.sticks, stand, towers, pad, keyboard}, lightingLayout),
   fans: Object.fromEntries([...fanViews].map(([id, view]) => [id, placeOf(T, view.root)])),
   cases: Object.fromEntries([['own', ownPc], ['second', second]].filter(([, pc]) => pc).map(([name, pc]) => [name, frameOf(T, pc.root).toArray()])),
 })});

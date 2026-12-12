@@ -30,4 +30,4 @@ PARTS = ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb
 # every drawing of a thing the app lights nothing of, as a PC's build.json names them (its
 # `drawn`): a made-up PC whose 3D page draws them all
 DRAWN = ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor',
-         'palm-rest', 'antenna']
+         'palm-rest', 'antenna', 'light-towers']

@@ -74,6 +74,14 @@ class SampleTests(unittest.TestCase):
 
 
 class ReadTests(Folder):
+    def test_a_tower_can_reverse_its_post_without_turning_its_base(self):
+        found = self.read({'drawn': ['light-towers'], 'tower-posts': {'tower-2': 'rear'}})
+        self.assertTrue(found.own)
+        self.assertEqual(found.build['tower-posts']['tower-2'], 'rear')
+        self.assertEqual(found.build['poses'], build.sample()['poses'])
+        for bad in [True, 1, 'left', ['front']]:
+            self.wrong({'tower-posts': {'tower-2': bad}}, 'tower-2', 'front', 'rear')
+
     def test_no_file_is_the_sample_and_nothing_is_wrong(self):
         self.assertEqual(build.read(self.folder), build.Read(build.sample(), (), self.file, False))
         self.assertEqual(build.read(self.folder / 'no' / 'such' / 'folder').problems, ())

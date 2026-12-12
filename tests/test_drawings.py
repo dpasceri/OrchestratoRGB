@@ -80,7 +80,7 @@ class ShelfTests(unittest.TestCase):
         # the cards a build may name are the ones this shelf has, and the three stand where they always did in its order
         self.assertEqual(tuple(drawings.CARDS), build.CARD_MODELS)
         self.assertEqual(drawings.NAMES, ('board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor',
-                                          'palm-rest', 'antenna'))
+                                          'palm-rest', 'antenna', 'light-towers'))
         # and the drawings a build may name in `drawn` are this shelf's, in its order (build.py loads nothing of the app)
         self.assertEqual(build.DRAWINGS, drawings.NAMES)
 
@@ -196,7 +196,7 @@ class BuildTests(unittest.TestCase):
             lines.clear()
             self.assertEqual(build.main(['check'], lines.append), 1)
             self.assertIn('  drawn: "a-toaster" is none of board, memory, processor, card-top, card-middle, card-bottom, power-supply, '
-                          'monitor, palm-rest, antenna', lines)
+                          'monitor, palm-rest, antenna, light-towers', lines)
             self.assertEqual(lines[-1], "  none: the page draws what the config's parts bring, and nothing more")    # the sample's
 
 

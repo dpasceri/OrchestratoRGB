@@ -109,6 +109,7 @@ SHELF = {
     'monitor': Drawing('the LG UltraGear 39GX950B monitor, on the desk', ()),
     'palm-rest': Drawing("the GALLEON 100 SD's palm rest, at the keyboard's front edge", ('keyboard',)),
     'antenna': Drawing('the Home Assistant Connect ZWA-2 Z-Wave antenna, on the desk', ()),
+    'light-towers': Drawing('the two Corsair iCUE LT100 Smart Lighting Towers of the starter kit', ()),
 }
 NAMES = tuple(SHELF)
 # The other PC beside this one, with what its own map lists: drawn where this PC is a

@@ -278,7 +278,8 @@ app_files = beside('layout')   # where a file of the app is, in a tree laid out 
 # file. It is the table tools/verify/regress.py stands its made-up PC's fans by, taken from
 # that file, so that the checks have one sample layout and not two to keep alike. It is what a
 # made-up PC is given: nothing a check expects to see is taken from another tool.
-FAN_LAYOUT = beside('regress').FAN_LAYOUT
+regress = beside('regress')
+FAN_LAYOUT = regress.FAN_LAYOUT
 # Each made-up PC's build.json, where it has one (fakes.py's BUILDS; the PCs' configs are fakes.py's to write).
 # It is written here, before the app and the viewer are started: a program reads its build once, as the first
 # file that needs it is loaded (ledlab/build.py), and the viewer reads which drawings stand from it.
@@ -310,7 +311,7 @@ class Sandbox:
         (self.dir / 'state/rgb/looks.json').write_text(json.dumps({'new': ['ember', 'beads', 'firefly'], 'failed': {}}))
         (self.dir / 'state/rgb/fan-layout.json').write_text(json.dumps(FAN_LAYOUT, indent=1) + '\n')
         if self.pc in BUILDS:
-            (self.dir / 'state/rgb/build.json').write_text(json.dumps(BUILDS[self.pc], indent=1) + '\n')
+            (self.dir / 'state/rgb/build.json').write_text(json.dumps(regress.build_for(self.tree, BUILDS[self.pc]), indent=1) + '\n')
         # The deck's icon loops are drawn afresh (about 20 s of a core) unless --icons-cache
         # gives loops an earlier run drew: their names say what drew them, the tree's path
         # included, so they serve only the same tree. The live app's own cache is never read.

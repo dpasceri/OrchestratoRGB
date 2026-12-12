@@ -23,6 +23,7 @@ import { CASE_DIMENSIONS } from './case-model.js';
 import { PAD_DIMENSIONS, PAD_POSE, padToCase } from './case-mousepad.js';
 import { MONITOR_DIMENSIONS, MONITOR_POSE, MONITOR_STAND } from './case-monitor.js';
 import { MOUSE_POSE } from './case-mouse.js';
+import { TOWER_DIMENSIONS, TOWER_POSES, TOWER_REACH } from './case-towers.js';
 import { STAND_DIMENSIONS, STAND_POSE } from './case-stand.js';
 import { ANTENNA_DIMENSIONS, ANTENNA_POSE } from './case-antenna.js';
 import { KEYBOARD_DIMENSIONS, KEYBOARD_POSE, KEYBOARD_PLUG_REACH } from './case-keyboard.js';
@@ -42,6 +43,8 @@ const unit = a => scaled(a, 1 / Math.hypot(...a));
 // A thing as a box in its own model's axes, standing at the model's place.
 const box = (min, max, pose = {position: [0, 0, 0], rotationY: 0}) => Object.freeze({min, max, position: pose.position, rotationY: pose.rotationY});
 
+const towerBox = pose => box([-TOWER_REACH, 0, -TOWER_REACH], [TOWER_REACH, TOWER_DIMENSIONS.height, TOWER_REACH], pose);
+
 // Each box holds everything its model draws, measured on the models
 // (tests/test_case_views.mjs builds them and checks every box still fits):
 // the glow a lit base throws on the desk, a plug, the pad's hub box.
@@ -50,6 +53,7 @@ export const THINGS = Object.freeze({
   pc: box([-CASE_DIMENSIONS.length / 2 - 11, 0, -CASE_DIMENSIONS.width / 2], [CASE_DIMENSIONS.length / 2 + 3, CASE_DIMENSIONS.height, CASE_DIMENSIONS.width / 2]),
   // The headset stand and the glow round its base.
   stand: box([-92, 0, -92], [92, STAND_DIMENSIONS.height, 92], STAND_POSE),
+  tower1: towerBox(TOWER_POSES[0]), tower2: towerBox(TOWER_POSES[1]),
   // The antenna and its cable's plug, toward the case.
   antenna: box([-85, 0, -ANTENNA_DIMENSIONS.depth / 2], [ANTENNA_DIMENSIONS.width / 2, ANTENNA_DIMENSIONS.height, ANTENNA_DIMENSIONS.depth / 2], ANTENNA_POSE),
   // The mouse pad, the glow of its edge and the hub box at its back.
@@ -122,7 +126,7 @@ export const VIEWS = Object.freeze([
   // and the board side's, which its glass does not show.
   {id: 'second-front', label: 'Front', group: 'second', from: fromSecondPc([.7, .3, -.7]), show: ['secondPc']},
   // Everything, from the owner's left and above; from higher on a tall page, where the desk's depth fills the height.
-  {id: 'desk', label: 'Desk', group: 'desk', from: fromChair(44, 28), tall: fromChair(18, 55), show: ['pc', 'stand', 'antenna', 'pad', 'monitor', 'mouse', 'keyboard', 'secondPc']},
+  {id: 'desk', label: 'Desk', group: 'desk', from: fromChair(44, 28), tall: fromChair(18, 55), show: ['pc', 'stand', 'antenna', 'pad', 'monitor', 'mouse', 'keyboard', 'secondPc', 'tower1', 'tower2']},
   // The monitor square on from the chair; on a tall page from a little higher, the mat in front of it in the picture.
   // The keyboard in front of it may cost 1.125. With its palm rest it costs
   // 1.11 on an iPad lying down, past ALSO_COST, where it would reach under the

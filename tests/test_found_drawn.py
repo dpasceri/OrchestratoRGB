@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 from orchestratorgb.page import drawings
 from orchestratorgb.pc import found
-from tests.test_found import Pc, Record, twelve
+from tests.test_found import OWNERS, Pc, Record, twelve
 
 # Graphics cards as a PC's own files give their ids (orchestratorgb/pc/pci_cards.py: the card's two, then its
 # maker's two for that model), a processor as the kernel names it, and a monitor's own picture.
@@ -52,6 +52,7 @@ class DrawnPc(Pc):
     def __init__(self, folder, antenna='ZWA-2', sticks=4, cards=EVERY_CARD, processor=PROCESSOR, monitors=(PICTURE,), **what):
         """`antenna`: the name the device with the antenna's ids gives itself; '' for one whose
         name cannot be read, None for no such device."""
+        what.setdefault('plugged', (*OWNERS, ('1b1c', '0c23')))
         super().__init__(folder, **what)
         if antenna is not None and self.usb.is_dir():
             device = self.usb / '2-1'

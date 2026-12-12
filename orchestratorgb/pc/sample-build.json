@@ -28,7 +28,9 @@
   "it8297-strip": "Light strip",
   "page": "FRAME 5000D · Live fans",
   "this-pc": "This PC",
-  "other-pc": "The other PC"
+  "other-pc": "The other PC",
+  "tower-1": "Tower 1",
+  "tower-2": "Tower 2"
  },
  "about": {
   "antenna": "A Z-Wave radio on a USB cable. A home automation system reaches the home's Z-Wave devices through it.",
@@ -38,7 +40,13 @@
   "stand": [510.0, 80.0, 0.0],
   "antenna": [561.0, -80.0, 0.0],
   "pad": [-825.0, 805.0, 85.0],
-  "mouse": [-611.0, 312.0, 155.0]
+  "mouse": [-611.0, 312.0, 155.0],
+  "tower-1": [-1249.9, 1301.9, 113.0],
+  "tower-2": [-935.6, -168.3, 54.0]
+ },
+ "tower-posts": {
+  "tower-1": "front",
+  "tower-2": "front"
  },
  "distances": {
   "keyboard": 94.0,

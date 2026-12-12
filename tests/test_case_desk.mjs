@@ -64,7 +64,7 @@ test('the viewer\'s word is read as names, and a viewer that says none is told a
 
 test('a PC with nothing has nothing built and no tab, and the page says so where the case would stand', () => {
   const plan = deskPlan(NOTHING);
-  for (const flag of ['pc', 'psu', 'board', 'memory', 'processor', 'keyboard', 'palmRest', 'mouse', 'pad', 'stand', 'monitor', 'antenna', 'second', 'psuReading'])
+  for (const flag of ['pc', 'psu', 'board', 'memory', 'processor', 'keyboard', 'palmRest', 'mouse', 'pad', 'stand', 'monitor', 'antenna', 'towers', 'second', 'psuReading'])
     assert.equal(plan[flag], false, flag);
   assert.deepEqual([plan.cards, plan.views, plan.groups, plan.lights, Object.keys(plan.things)], [[], [], [], [], []]);
   assert.equal(plan.home, null); assert.equal(plan.bare, true);
@@ -80,7 +80,7 @@ test('each thing stands by its own name and nothing else brings it', () => {
   const only = (...draws) => deskPlan({parts: [], draws});
   const stood = plan => Object.entries(plan).filter(([key, value]) => value === true && key !== 'bare').map(([key]) => key);
   const FLAG = {'frame-5000d': 'pc', 'own-pc': 'own', keyboard: 'keyboard', mouse: 'mouse', mousepad: 'pad', 'headset-stand': 'stand', board: 'board', memory: 'memory',
-    processor: 'processor', monitor: 'monitor', antenna: 'antenna', 'second-pc': 'second'};
+    processor: 'processor', monitor: 'monitor', antenna: 'antenna', 'light-towers': 'towers', 'second-pc': 'second'};
   // what stands in another is named with it, as the viewer names them
   const IN = {board: ['frame-5000d'], memory: ['frame-5000d', 'board'], processor: ['frame-5000d', 'board']};
   for (const [name, flag] of Object.entries(FLAG)) {

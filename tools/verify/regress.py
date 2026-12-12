@@ -182,7 +182,7 @@ SAMPLE_CONFIG = {'launchers': [{'picture': 'claude', 'run': ['gtk-launch', 'com.
                  'parts': ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip',
                            'trident-z-rgb-ddr4', 'st100-rgb', 'mm700-rgb', 'x570-aorus-xtreme', 'icue-link-psu', 'card-fans']}
 SAMPLE_BUILD = {'drawn': ['board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply',
-                          'monitor', 'palm-rest', 'antenna']}
+                          'monitor', 'palm-rest', 'antenna', 'light-towers']}
 # Each part's name in a tree from before the parts were named by their products, by its name now
 # (the two that are no product, twelve-fans and card-fans, kept theirs).
 NAMED_BEFORE = {'galleon-100-sd': 'keyboard', 'galleon-100-sd-deck': 'deck', 'nightsword-rgb': 'mouse',
@@ -210,6 +210,15 @@ def _listed(root, old, name):
     return ()
 
 
+def build_for(root, sample):
+    """Keep only drawings the target tree can name. One new name in an older
+    tree makes it drop the entire build, even the drawings it knows."""
+    names = _listed(root, 'ledlab/build.py', 'DRAWINGS') or _listed(root, 'ledlab/config.py', 'DRAWINGS')
+    if not names:
+        names = _listed(root, 'ledlab/drawings.py', 'SHELF')
+    return {**sample, 'drawn': [name for name in sample['drawn'] if name in names]}
+
+
 def made_up(root):
     """The made-up PC's config.json and build.json (None: it has none) as the tree at `root`
     reads them: SAMPLE_CONFIG and SAMPLE_BUILD, where its shelf names the parts by their
@@ -219,9 +228,10 @@ def made_up(root):
     shelf = _listed(root, 'ledlab/parts.py', 'SHELF')
     if shelf and not set(config['parts']) <= set(shelf):
         config['parts'] = [NAMED_BEFORE.get(name, name) for name in config['parts']]
+    built = build_for(root, SAMPLE_BUILD)
     if 'drawn' in _listed(root, 'ledlab/build.py', 'PARTS'):
-        return config, dict(SAMPLE_BUILD)
-    return {**config, **SAMPLE_BUILD}, None
+        return config, built
+    return {**config, **built}, None
 
 
 def launch_keys(shortcuts):

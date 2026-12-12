@@ -118,9 +118,9 @@ class ReadingsTests(unittest.TestCase):
         every = {reading for found in read.values() for reading in found}
         # what the page draws by: every pose, length and line of the sample has a reader, and so have the page's own names (its
         # title, and what its two PCs' groups of tabs are called)
-        for part in ('about', 'poses', 'distances'):
+        for part in ('about', 'poses', 'tower-posts', 'distances'):
             self.assertEqual({said for of, said in every if of == part}, set(sample[part]), part)
-        self.assertEqual({said for of, said in every if of == 'names'}, {'page', 'this-pc', 'other-pc'})
+        self.assertEqual({said for of, said in every if of == 'names'}, {'page', 'this-pc', 'other-pc', 'tower-1', 'tower-2'})
         self.assertEqual({said for of, said in every if of == 'cards'}, {None}, 'by the drawing of each slot')
         self.assertEqual({said for of, said in every if of == 'second-pc'}, {None, 'head', 'tubes'})
         # where the fans are and where the themes time the desk by are the lights' side's, not the page's; and what the
@@ -130,7 +130,7 @@ class ReadingsTests(unittest.TestCase):
     def test_a_file_that_reads_the_build_takes_it_by_the_one_address_the_viewer_answers(self):
         readers = [name for name in page_files() if IMPORT in source(name)]
         self.assertEqual(readers, ['case-antenna.js', 'case-gpus.js', 'case-keyboard.js', 'case-mouse.js', 'case-mousepad.js',
-                                   'case-second-cooler.js', 'case-second-pc.js', 'case-stand.js', 'case-view.js', 'case-views.js'])
+                                   'case-second-cooler.js', 'case-second-pc.js', 'case-stand.js', 'case-towers.js', 'case-view.js', 'case-views.js'])
         for name in page_files():
             text = source(name)
             with self.subTest(file=name):
@@ -154,10 +154,11 @@ class WordsAsTextTests(unittest.TestCase):
     text: the tab's title, the line of a card, and what its two PCs' groups of tabs are called (an
     attribute's value). None is ever made part of the page's markup."""
 
-    def test_the_words_of_a_build_go_to_four_places(self):
+    def test_the_words_of_a_build_go_only_to_their_labels_and_cards(self):
         words = {name: [line.strip() for line in code(name).splitlines() if re.search(r"BUILD(\.|\[')(names|about)\b", line)] for name in page_files()}
         self.assertEqual({name: lines for name, lines in words.items() if lines}, {
             'case-view.js': ['if (plan.pc) document.title = BUILD.names.page;'],
+            'case-towers.js': ["const LABELS = [BUILD.names['tower-1'], BUILD.names['tower-2']];"],
             'case-antenna.js': ['about: BUILD.about.antenna,'],
             'case-second-pc.js': ["about: BUILD.about['second-pc'],"],
             'case-views.js': ["export const GROUPS = Object.freeze([{id: 'pc', label: BUILD.names['this-pc']}, {id: 'second', label: BUILD.names['other-pc']}, "

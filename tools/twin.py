@@ -10,7 +10,8 @@ designer is handed the map itself and the 3D copy to paint on, never a descripti
 Both describe this PC as its own config and its own build have it, whatever it has and
 however its devices are plugged in (pc_of): the lights of the parts its config names, on a
 page that draws what those parts bring and what its build names, placed where its build
-puts them. With --every-part they describe the PC that has every part and every drawing
+puts them. A drawn LT100 kit also has a preview light, light-towers, in the canvas alone:
+the app does not drive it. With --every-part they describe the PC that has every part and every drawing
 instead: every light the project knows, with the twelve fans, on a page with every drawing
 and the other PC, and no map of its own. That PC is nobody's; it is there for work on the
 project's own themes, and only when it is asked for by name.
@@ -109,7 +110,7 @@ from orchestratorgb.link import beat, leading, pair
 from orchestratorgb.pc import build, config, pictures
 from orchestratorgb.page import drawings, fan_map
 from orchestratorgb.map import linkmap, machine      # noqa: E402
-from orchestratorgb.devices import parts as shelf      # noqa: E402
+from orchestratorgb.devices import lt100, parts as shelf      # noqa: E402
 from orchestratorgb.pc.found import record_file      # noqa: E402
 from orchestratorgb.engine.state import LIGHTS, STATE_DIR      # noqa: E402
 
@@ -225,7 +226,12 @@ def pc_of(folder=None, maps=None, every=False):
 def lights_of(pc):
     """This PC's lights, {name: count} in the shelf's order: those of the parts its config
     names (pc_of); for the PC that has every part (None), every light the project knows."""
-    return dict(LIGHTS if pc is None else shelf.lights(pc['parts']))
+    lights = dict(LIGHTS if pc is None else shelf.lights(pc['parts']))
+    # A test frame on the drawing only. The standalone driver's light is
+    # absent from the live engine and the viewer never claims to observe it.
+    if pc is None or 'light-towers' in pc['drawn']:
+        lights['light-towers'] = lt100.LED_COUNT
+    return lights
 
 
 # What `map` and `look` say where nothing of this PC is mapped yet: own_map, the one place that says what is

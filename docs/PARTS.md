@@ -517,6 +517,22 @@ On the desk:
   card with its model, whether the PC sees it and in which port, and what it
   does (`ANTENNA_INFO`, `antennaStatus`): that line is the PC's own to say, its
   build's `about` for the antenna.
+- **The Corsair iCUE LT100 Smart Lighting Towers starter kit**
+  (`orchestratorgb/page/case-towers.js`, drawing `light-towers`). Each foot is
+  95 × 95 mm and the tower stands 422 mm tall without the holder, from
+  [Corsair's guide](https://assets.corsair.com/image/upload/corsairmedia/sys_master/productcontent/EU_iCUE_LT100_StarterKit_49_002022_AA.pdf#page=3).
+  Traced from [Corsair's pictures](https://www.corsair.com/us/en/p/ambient-lights/cd-9010002-na/icue-lt100-smart-lighting-towers-starter-kit-cd-9010002-na)
+  01, 08, 10, 12, 14 and 17–20, allowing for perspective. Only the controller
+  has the button, power and USB sockets. The bevels, finish, underside,
+  socket interiors, second foot's socket, spread of the light and spacing
+  under the silicone are estimates. No loose leads or headset hook.
+  The build's `poses` and `names` take `tower-1` and `tower-2` in wire order.
+  Each post can be reversed in its foot (`tower-posts`). Each card reports
+  the one controller's presence on USB. The app sends no colours to this kit
+  yet, so the live drawing is unlit. In `tools/twin.py` the preview light
+  `light-towers` takes all 54 colours in the driver's order. Each group of
+  27 starts with the entire band round the foot and continues up the strip.
+  The map gives points round all four sides for that first light.
 - **The Corsair ST100 RGB headset stand** (`orchestratorgb/page/case-stand.js`; the part
   `st100-rgb` brings it), traced from Corsair's product photos, 120 × 120 ×
   250 mm: the satin black base, the dark aluminium post and hook arm, its ports.

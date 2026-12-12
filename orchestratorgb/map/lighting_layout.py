@@ -15,6 +15,7 @@ import re
 from ..devices import board
 from ..pc import build
 from ..devices import galleon
+from ..devices import lt100
 from ..devices import mm700
 from ..devices import nightsword
 from ..devices import st100
@@ -119,6 +120,10 @@ def describe(device_id, led_count):
                     led_names=list(nightsword.LED_NAMES))
     elif device_id == 'headset-stand':
         item.update(kind='headset-stand', name='ST100 RGB headset stand', led_names=list(st100.LED_NAMES))
+    elif device_id == 'light-towers':
+        item.update(kind='light-towers', name='LT100 Smart Lighting Towers',
+                    zones=zones([(f'Tower {n} {area}', count) for n in range(1, lt100.TOWERS + 1)
+                                 for area, count in (('base', 1), ('strip, bottom to top', len(lt100.STRIP)))]))
     elif device_id == 'mousepad':
         item.update(kind='mousepad', name='MM700 RGB mousepad', led_names=list(mm700.LED_NAMES))
     elif device_id == 'case-strip':

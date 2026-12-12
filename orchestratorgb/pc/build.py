@@ -52,6 +52,8 @@ value then stands for it.
                                says it
                 other-pc       its group of tabs that look at the other PC on the desk, the one this
                                PC leads
+                tower-1        the first LT100 tower on the wire, drawn with the button
+                tower-2        the second LT100 tower on the wire
     about     what the 3D page's card says of one of this PC's own things, where what it says is
               that PC's own to say: a line of at most LINE characters, checked as a label is and
               shown as one.
@@ -70,6 +72,11 @@ value then stands for it.
                                glass side
                 mouse          the mouse, on the pad: with no turn its nose points to the case's
                                front
+                tower-1        the centre of the controller foot. With no turn the sails face
+                               the glass side and the sockets face away.
+                tower-2        the centre of the second foot, turned in the same way
+    tower-posts  which way the strip of each reversible LT100 post faces in its foot, by the
+                 same two names. front faces the sails, rear the sockets.
     distances lengths the 3D page works places out from, in millimetres, each from 0 to DESK_REACH:
                 keyboard       from the pad's front edge in to the keyboard's front edge (the
                                keyboard lies on the pad's centre line, square to it)
@@ -153,7 +160,7 @@ import unicodedata
 
 FILE = 'build.json'                                         # in the PC's own folder
 SAMPLE = Path(__file__).with_name('sample-build.json')      # where a PC's folder says nothing
-PARTS = ('fans', 'places', 'names', 'about', 'poses', 'distances', 'cards', 'second-pc', 'drawn')     # what a build says, in the order it is said
+PARTS = ('fans', 'places', 'names', 'about', 'poses', 'tower-posts', 'distances', 'cards', 'second-pc', 'drawn')     # what a build says, in the order it is said
 FAN_REACH = 1000.0          # mm: no fan's middle is further than this from the middle of the case's floor, along any axis
 DESK_REACH = 5000.0         # mm: and nothing on the desk further than this
 REACH = {'fans': FAN_REACH, 'places': DESK_REACH}
@@ -174,7 +181,7 @@ SECOND_PC = {'supply': ('hx1200i', 'none'), 'cable-cover': ('on', 'off'), 'board
 # order a build holds them: the names `drawn` may say (drawings.py, SHELF, has the same, with what each is
 # and what it stands in; case-desk.js, DRAWS, has them too).
 DRAWINGS = ('board', 'memory', 'processor', 'card-top', 'card-middle', 'card-bottom', 'power-supply', 'monitor', 'palm-rest',
-            'antenna')
+            'antenna', 'light-towers')
 HOW = {'fans': f'[x, y, z] in millimetres: three numbers, none past {FAN_REACH:g} either way',
        'places': f'[x, y, z] in millimetres: three numbers, none past {DESK_REACH:g} either way',
        'names': f'a label: 1 to {LABEL} characters that all print, with no space at either end',
@@ -270,6 +277,8 @@ def _shelf(part, name):
     """The names a build may say for `name` of `part`, where what it says there is one of the
     project's own names: a card's model, what stands in a place of the other PC. () for a name
     that has none."""
+    if part == 'tower-posts':
+        return ('front', 'rear')
     return CARD_MODELS if part == 'cards' else SECOND_PC.get(name, ()) if part == 'second-pc' else ()
 
 
@@ -486,6 +495,9 @@ def _lines(build):
     yield "poses on the desk, each thing's middle in the same millimetres (x, z) and its turn in degrees:"
     for name, (x, z, turn) in build['poses'].items():
         yield f'  {name}: at {x:g}, {z:g}, turned {turn:g}'
+    yield 'the light strips in the tower bases, toward the front or rear:'
+    for name, facing in build['tower-posts'].items():
+        yield f'  {name}: {facing}'
     yield 'distances the 3D page works places out from, in millimetres:'
     for name, length in build['distances'].items():
         yield f'  {name}: {length:g}'
