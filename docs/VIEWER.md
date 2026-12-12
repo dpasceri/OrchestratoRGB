@@ -76,8 +76,14 @@ its build names (`drawn`; `orchestratorgb/page/drawings.py`, `python3 -m orchest
 no drawing for is in its list all the same.
 
 What it draws: the PC and the desk, from the modules that PC has. Each drawing
-is a module of its own, traced from its maker's pictures and drawings, and each
-lit part is lit from the stream as the real one is. The page stands what the
+is a module of its own, traced from its maker's manual, published dimensions and
+pictures, and each lit part is lit from the stream as the real one is, each light
+where a person saw it. Where each thing stands is the PC's build, in that person's
+words. A part nobody has drawn is drawn as [ADDING.md](ADDING.md), "A drawing of a
+part", says, and is done when the person has held the page against their desk.
+Whoever designs the themes works from this page (`python3 tools/twin.py map` reads
+where it draws each light), so a thing drawn out of place is designed for the wrong
+place. The page stands what the
 PC's config and build name; a PC with devices on a map of its own stands in
 the case that map names, however each device is plugged in (a fan hub, a plug
 of the board's light chip), and a slave whose map this PC holds stands beside
@@ -121,7 +127,11 @@ commands, flags, tests, names, routes, units and commits a changed doc names
 counts, and `python3 tools/verify/docclaims.py --skipped` lists). `python3 tools/verify/sandbox/run.py tests/<file>`
 runs one file again in the same sandbox. [AGENTS.md](../AGENTS.md), "Checking", has the rest:
 old against new, the whole app on fake devices, the 3D page drawn and compared,
-and the live services after a restart.
+and the live services after a restart. Pictures of the page come from `python3
+tools/verify/page.py` and `python3 tools/twin.py`, in the Chromium of the project's
+own folder for them (`python3 -m orchestratorgb.pc.pictures` says whether it is
+there); the Claude app's built-in browser has no WebGL, and a page that cannot start
+it says so.
 
 `case-model.js` constructs the geometry in millimeters with +X toward the
 front, +Y upward, +Z toward the glass, and the origin centered at floor level.

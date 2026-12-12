@@ -13,7 +13,7 @@ them), the two small helpers that each do one thing for the app, with their inst
 an AMD card's zero-RPM mode off, so its fans keep turning at rest.
 
 A new device gets one line for its node in `99-rgb-app.rules`, the mousepad's line as the
-pattern ([docs/ADDING.md](../docs/ADDING.md), "A device on the list as `not yet`", step 7,
+pattern ([docs/ADDING.md](../docs/ADDING.md), "A device on the list as `not yet`", step 6,
 which also says who installs it).
 
 Read [SETUP.md](../SETUP.md), steps 4 and 5, which run `install-hardware.sh` and

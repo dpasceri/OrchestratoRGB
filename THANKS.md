@@ -24,6 +24,11 @@ one that takes it out, the report for its colours and the mouse's own number
 for each light, and the report that sets a DPI step. And so was what that
 program does for the mouse besides its lights: it acts on the mouse's DPI and
 sniper buttons, which this project does not.
+How the LT100 light towers are spoken to
+([orchestratorgb/devices/lt100.py](orchestratorgb/devices/lt100.py)) was learned there too: their
+controller's one interface, the report that puts the lights in the PC's hands and the
+one that hands them back, the colour reports and the one that shows them, how many
+lights a tower has and how many the controller holds.
 The list of every device this project knows by name and has not added yet
 ([orchestratorgb/devices/known.py](orchestratorgb/devices/known.py)) was read from that same source: its table
 of product ids, its rule file, what each of its wireless receivers hands on,

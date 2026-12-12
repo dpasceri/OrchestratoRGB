@@ -522,8 +522,11 @@ in the chat. What holds for anyone changing the project:
   ("The tabs", below). A new drawing is a name in `drawings.py` and the same
   name in `case-desk.js`'s `DRAWS` (one of `SHELF` in `build.DRAWINGS` too),
   a box in `case-views.js`'s `THINGS`, and a branch in `deskPlan` and where
-  `case-view.js` builds it, each in its own guard. A new page file is added
-  to `fan_map.ASSETS`, and the viewer restarted, before a page imports it.
+  `case-view.js` builds it, the building in a guard of its own, as `part`
+  builds each piece in `createMappedPC` (what `case-view.js` builds today has
+  no such guard yet: "New hardware must never break the view", below). A new
+  page file is added to `fan_map.ASSETS`, and the viewer restarted, before a
+  page imports it.
 - **A mapped PC is drawn one way, whoever it is**: `createMappedPC` in
   `case-second-pc.js` draws a slave beside the desk (`createSecondPC`: the
   7000D with the parts drawn for it, "More than one machine" above) and the
@@ -1081,7 +1084,19 @@ Read [docs/SCREENSAVER.md](docs/SCREENSAVER.md) before touching it.
 - Every light the stream reports is shown. One that is not drawn yet is listed
   with its name, LED count, a live swatch and its state (`listedLights`,
   `lightWords`, `lightSwatch` in `case-lights.js`). It is never dropped. To
-  draw a light, paint it by id in `paintLights`.
+  draw a light, paint it by id in `paintLights`, say where it shows in
+  `lightPlaces`, and name it in `deskPlan`'s `lights` (`case-desk.js`), so
+  that its row in the list says it is drawn.
+- A drawing that cannot be built is left out, and the rest of the page
+  stands. Each piece of a mapped PC is built in a guard of its own (`part`
+  in `createMappedPC`, `case-second-pc.js`), and a new drawing is built in
+  one like it. What `case-view.js` builds itself (this PC's case, board,
+  memory, cards and processor, and everything on the desk) has no such
+  guard yet: a builder there that throws stops the whole page ("The 3D view
+  could not start"). A drawing's file that does not load stops the page
+  whatever the guard, since the page imports every drawing's file as it
+  starts; `tests/test_case_view_desk.mjs` builds the page with each drawing
+  by itself.
 - `onboard` mode reads "Showing its own lighting", never off.
   `Engine unavailable` reads "Offline". A stale heartbeat blanks everything.
 
@@ -1591,10 +1606,14 @@ Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
 
   With these, flicker on the same recorded lighting is within 4 % of what it
   was without them, on a phone and on a desktop; keep it there.
-- Likeness comes from manufacturer documents and drawings and from reviews'
-  close-ups, not from an owner's photos, which only show what is wrong. Each
-  drawing's sources are in its file's top comment and in its entry in
-  [docs/PARTS.md](docs/PARTS.md).
+- Likeness comes from the maker's own papers and pictures (its manual or
+  quick start guide, its published dimensions, its product photos from every
+  side) and from reviews' close-ups, with a person's ruler where nothing is
+  published; not from a person's own photos, which only show what is wrong.
+  Each drawing's sources are in its file's top comment and in its entry in
+  [docs/PARTS.md](docs/PARTS.md). How a part is drawn, checked and stood
+  where a person's desk has it: [docs/ADDING.md](docs/ADDING.md), "A drawing
+  of a part".
 - Add no new objects without asking. What is drawn beside the case, board and
   fans is in [docs/PARTS.md](docs/PARTS.md), each drawing with what it is
   traced from, what is an estimate and how it is lit. What holds for them:

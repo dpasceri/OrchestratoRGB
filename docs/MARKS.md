@@ -9,6 +9,15 @@ The signature on the fun facts page's stamp is drawn by `tools/funfacts_art.py`
 alone; the page shows when a person runs `python3 tools/funfacts.py`
 themselves, nothing of the app starts it and no step of the setup asks for it.
 
+A new drawing adds its rows here in the same change ([ADDING.md](ADDING.md),
+"A drawing of a part"): every name, logo or mark it draws, by file and line, in
+the words below, with where it came from; or, where it draws none, a line under
+"Looked at and found to carry nobody's mark". Whose pictures it was traced from
+goes under "What the models were traced from", where that list lacks them. A
+mark is drawn as the files here draw one, and no picture of anybody's comes into
+the repository with it. Lines move as files change: read the file before
+trusting a line number here.
+
 ## How to read it
 
 What is drawn is one of these, told by what the code does:
@@ -22,7 +31,7 @@ What is drawn is one of these, told by what the code does:
   itself, a few lines and arcs a letter. Not a font and not the maker's
   outline, but fitted to where and how wide the maker prints it;
 - **plain letters**: a word drawn in the viewer's own font (the page's
-  `printMarkings`, `orchestratorgb/page/case-view.js` line 750, with canvas `fillText`),
+  `printMarkings`, `orchestratorgb/page/case-view.js` line 808, with canvas `fillText`),
   in the place the maker prints it;
 - **likeness**: a drawing of the project's own that is meant to be known as
   somebody's figure;
@@ -60,7 +69,7 @@ Thirteen things, the ones closest to a copy or furthest from plain naming.
 | The ASUS word mark, traced | `orchestratorgb/page/case-gpu-turbo.js` line 66 (drawn three times: lines 314, 370, 440) | ASUS |
 | The AORUS word mark and the AORUS eagle, traced | `orchestratorgb/page/case-gpu-aorus9070xt.js` lines 149 to 151 | Gigabyte |
 | The UltraGear "UG" mark and word mark, traced | `orchestratorgb/page/case-monitor.js` lines 252 and 263 | LG |
-| Microsoft's Copilot logo, traced "off Corsair's picture of the key", and Windows' four panes, built | `orchestratorgb/page/case-keyboard.js` lines 351 to 354, 382, 384, and the padlock with panes at 435 | Microsoft |
+| Microsoft's Copilot logo, traced "off Corsair's picture of the key", and Windows' four panes, built | `orchestratorgb/page/case-keyboard.js` lines 356 to 359, 387, 389, and the padlock with panes at 440 | Microsoft |
 
 ## Every mark, by where it is drawn
 
@@ -113,16 +122,16 @@ unit (the file's lines 30 to 58).
 
 | File and line | What is drawn | Whose | Where it came from | Where it shows |
 | --- | --- | --- | --- | --- |
-| `case-stand.js` 185 (`SAILS`) | traced: the sails, 4 outlines | Corsair | "traced from the lit logo in the front photo" (Corsair's) | the stand's post |
-| `case-mousepad.js` 287, 314 | the stand's sails again, 31 mm and 14 mm | Corsair | size and place from Corsair's photos | the pad's corner; its hub box |
-| `case-mouse.js` 248 (`SAILS`) | traced: the sails, 4 outlines | Corsair | Corsair's top view | the mouse's palm |
+| `case-stand.js` 187 (`SAILS`) | traced: the sails, 4 outlines | Corsair | "traced from the lit logo in the front photo" (Corsair's) | the stand's post |
+| `case-mousepad.js` 286, 313 | the stand's sails again, 31 mm and 14 mm | Corsair | size and place from Corsair's photos | the pad's corner; its hub box |
+| `case-mouse.js` 250 (`SAILS`) | traced: the sails, 4 outlines | Corsair | Corsair's top view | the mouse's palm |
 | `case-palm-rest.js` 103, 112 | stroke letters: C O R S A I R | Corsair | Corsair's and Elgato's top views | the rest's middle plate |
-| `case-keyboard.js` 230 to 459 | stroke letters and signs: the legends of all 87 keys | Corsair's lettering | "read off Corsair's own top view", its manual and two reviews | the key tops |
-| `case-keyboard.js` 382 | built: Windows' four panes | Microsoft | Corsair's top view | the Windows key |
-| `case-keyboard.js` 352 to 354, 384 | traced: the Copilot logo, a 20-point outline and three cuts | Microsoft | "traced off Corsair's picture of the key" | the key right of the menu key |
-| `case-keyboard.js` 423 | built: sixteen small signs on key fronts, one a padlock with the four panes (435) | Corsair's print; the panes Microsoft's | the manual's picture and review photos | the fronts of F1 to F11 and six more keys |
-| `case-keyboard.js` 673 (`BAR_PRINT`) | traced: 72 outlines, rows of Corsair's Y marks, a triangle and a dot | Corsair | "traced off Corsair's top view" | the light bar |
-| `case-keyboard.js` 749 (`WORDMARK`) | stroke letters: C O R S A I R | Corsair | each letter "where the picture has it" | the middle of the light bar |
+| `case-keyboard.js` 235 to 464 | stroke letters and signs: the legends of all 87 keys | Corsair's lettering | "read off Corsair's own top view", its manual and two reviews | the key tops |
+| `case-keyboard.js` 387 | built: Windows' four panes | Microsoft | Corsair's top view | the Windows key |
+| `case-keyboard.js` 357 to 359, 389 | traced: the Copilot logo, a 20-point outline and three cuts | Microsoft | "traced off Corsair's picture of the key" | the key right of the menu key |
+| `case-keyboard.js` 428 | built: sixteen small signs on key fronts, one a padlock with the four panes (440) | Corsair's print; the panes Microsoft's | the manual's picture and review photos | the fronts of F1 to F11 and six more keys |
+| `case-keyboard.js` 678 (`BAR_PRINT`) | traced: 72 outlines, rows of Corsair's Y marks, a triangle and a dot | Corsair | "traced off Corsair's top view" | the light bar |
+| `case-keyboard.js` 754 (`WORDMARK`) | stroke letters: C O R S A I R | Corsair | each letter "where the picture has it" | the middle of the light bar |
 
 Corsair's Y-shaped hole pattern is drawn on the case's meshes, the power
 supplies and a cooler's knurl (`case-model.js` lines 117 to 155 and others).
@@ -213,9 +222,10 @@ the keyboard's looks.
 The 3D page names parts in its cards, its title and its labels, as plain
 text: the models and makers of the case, the board's lights, the cards, the
 processor, the monitor, the keyboard ("an Elgato Stream Deck"), the stand,
-the pad and the antenna (`orchestratorgb/page/case-view.js` lines 1029 to 1038 and the
-`*_INFO` constants they read, and its title at line 361; the 3D view's own
-label, `orchestratorgb/page/case-desk.js` lines 99 to 111; `orchestratorgb/page/case-view.html` line 189;
+the pad and the antenna (`orchestratorgb/page/case-view.js` lines 1145 to 1156,
+`DEVICES`, and the `*_INFO` constants it reads, and its title at line 370, from
+the build's `names`; the 3D view's own label, `deskWords` in
+`orchestratorgb/page/case-desk.js`, lines 111 to 124;
 `orchestratorgb/map/lighting_layout.py` lines 100 to 128; `orchestratorgb/engine/telemetry.py` lines
 200 to 223).
 

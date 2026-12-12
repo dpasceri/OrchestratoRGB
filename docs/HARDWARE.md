@@ -665,7 +665,8 @@ keyboard/deck/headset-stand/strip access and the control interface of the fans' 
 (interface 0, the one the keeper opens), with no other program's user named in it. It
 also lets that group write, and not read, interface 1 of the mousepad and of the mouse,
 the one that takes lighting commands, and names every other interface of the two as
-root's alone, as it does the keyboard's typing interfaces. It reloads udev rules
+root's alone, as it does the keyboard's typing interfaces; and the same of the LT100
+light towers' controller, whose one interface, 0, takes the lighting commands. It reloads udev rules
 and emits change events; it does not reset USB or restart services. The rule opens the
 keyboard's interface 1 alone, and the script sets aside an older rule,
 `70-galleon-ledlab.rules`, where it finds one: that rule opened all of the keyboard's
@@ -682,8 +683,8 @@ terminal, from the checkout's folder. Without the rule an absent permission is
 reported as unavailable and retried.
 `bash deploy/install-hardware.sh --print "$USER"` prints the rule it would put in
 place, as this user, and changes nothing. The rule is the same on
-every PC and names no other program's user: the mousepad's and the mouse's lighting
-interfaces are the group's to write and nobody's to read, and the control interface of
+every PC and names no other program's user: the mousepad's, the mouse's and the light
+towers' lighting interfaces are the group's to write and nobody's to read, and the control interface of
 an iCUE LINK hub is the group's, so the app may take the fans' hub from the PC's start
 on, also before anybody has signed in (`tests/test_install_hardware.py` holds the
 printing). `deploy/remove-hub-service.sh` puts the same rule in place on a PC where it

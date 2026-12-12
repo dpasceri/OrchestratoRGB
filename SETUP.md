@@ -233,16 +233,22 @@ the app (`systemctl --user restart rgb-app rgb-viewer`), and map those fans agai
 ## 7. Render
 
 The 3D copy of the PC and its desk, at `http://127.0.0.1:27602/case`. The fans are
-there already, where the map put them.
+there already, where the map put them. It is looked at from both sides: the themes are
+designed from it (step 8), and the person holds it against their real desk and lights.
 
-Ask once, then work: what stands on the desk and where, in plain words ("the stand is
-left of the case"); which slot each graphics card the look found is in, where the PC
-does not say; and the questions the look's `your word` lines leave for step 7 (the
-monitor, the palm rest, the antenna). Then draw everything:
+Ask once, then work: what stands on the desk, where, and which way it faces, in plain
+words ("the stand is left of the case, its logo toward me"); which slot each graphics
+card the look found is in, where the PC does not say; and the questions the look's
+`your word` lines leave for step 7 (the monitor, the palm rest, the antenna). Where the
+person has not decided where a thing stands, its spot waits for them (a spot is never
+guessed), and so does designing the themes around it; its drawing need not wait. Then
+draw everything:
 - what the project has drawn, used as it is (`python3 -m orchestratorgb.modules`);
-- what it has not, drawn by you, each part as a file of its own
-  ([docs/ADDING.md](docs/ADDING.md)): the board, the memory and the cards from the real
-  parts' manuals and pictures, the case from its maker's drawings (a case's drawing says
+- what it has not, drawn by you, each part as a file of its own, from its maker's
+  manual, published dimensions and product photos, and the person's ruler for what
+  nobody publishes ([docs/ADDING.md](docs/ADDING.md), "A drawing of a part", says how
+  and when it is done): the board, the memory and the cards from the real parts'
+  manuals and pictures, the case from its maker's drawings (a case's drawing says
   where its board sits); where the page cannot place a thing as it stands, a PC on the
   floor say, fit the tool;
 - what the page draws (`drawn`, the line the look printed for it), where each thing
@@ -257,9 +263,13 @@ Look at it yourself first, as a person would, and mend what is off:
 
     python3 tools/verify/page.py shoot --url http://127.0.0.1:27602/case --out DIR
 
-Then show the person. They say what is wrong; you mend it; again, until it is right.
-With no picture tools and no browser on that PC, say so: the render waits until it can
-be seen.
+It draws every tab with the picture tools of step 1; a browser of your own may have no WebGL,
+and the page then says it could not start the 3D view. Then show the person, and ask
+them to hold it against their desk: where each thing stands, which way it faces, and
+each lit part's lights where they see them on the real one. They say what is wrong; you
+mend it; again, until they say it is right. With no picture tools and no browser on that
+PC, say so: the render waits until it can be seen. Once it is right, `python3
+tools/twin.py map` reads off it where every light is drawn: step 8 designs from that.
 
 ## 8. Theme
 

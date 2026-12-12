@@ -7,9 +7,13 @@ the pages it serves: the 3D page at `/case` (`case-view.html`, `case-view.js` an
 `machine-map.js`). Beside them: the read-only stream (`viewer_stream.py`), the shelf of
 drawings (`drawings.py`) and three.js (`vendor/three`).
 
-A new drawing is a copy of `case-stand.js` for a lit thing on the desk, or of
-`case-antenna.js` for one that is only drawn; a new case's drawing starts from
+A new drawing starts as a copy of `case-stand.js` for a lit thing on the desk, or of
+`case-antenna.js` for one that is only drawn, and its shape is traced from its maker's
+manual, published dimensions and photos, never guessed; a new case's drawing starts from
 `case-plain.js` ([docs/ADDING.md](../../docs/ADDING.md), "A drawing of a part" and "A case").
+Where a thing stands is the PC's build, never its drawing. Pictures of the pages come
+from `tools/verify/page.py` and `tools/twin.py`: a browser of an agent's own may have no
+WebGL.
 
 Read [docs/VIEWER.md](../../docs/VIEWER.md) and [docs/VIEWER_API.md](../../docs/VIEWER_API.md),
 and before saving a file here the page's rules in

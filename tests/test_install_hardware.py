@@ -83,6 +83,14 @@ class PrintTests(unittest.TestCase):
                                       f'SUBSYSTEM=="hidraw", ATTRS{{idVendor}}=="1b1c", ATTRS{{idProduct}}=="{product}", '
                                       'ENV{ID_USB_INTERFACE_NUM}!="01", OWNER="root", GROUP="root", MODE="0600"'])
 
+    def test_of_the_light_towers_only_the_controllers_one_interface_is_opened_and_only_for_writing(self):
+        # the towers' driver (orchestratorgb/devices/lt100.py) writes them and never reads them: the
+        # controller has one interface, 0, and its one line lets the group write and nobody but root read
+        rule = [line for line in self.run_it('--print', 'walker').stdout.splitlines() if not line.startswith('#')]
+        self.assertEqual([line for line in rule if '0c23' in line],
+                         ['SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0c23", '
+                          'ENV{ID_USB_INTERFACE_NUM}=="00", GROUP="walkers", MODE="0620"'])
+
     def test_printing_wants_the_users_name_and_a_user_the_pc_has(self):
         self.assertNotEqual(self.run_it('--print').returncode, 0)
         done = self.run_it('--print', 'nobody-here')

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One-time access for the app's user to the keyboard's command interface, the deck, the
-# headset stand, the mousepad's and the mouse's lighting interfaces (to write, not to read),
-# the board's light chip and the control interface of an iCUE LINK hub, from boot on. It
-# names only the devices that are listed in deploy/99-rgb-app.rules; a PC without one of
-# them is given nothing for it.
+# headset stand, the mousepad's, the mouse's and the light towers' lighting interfaces (to
+# write, not to read), the board's light chip and the control interface of an iCUE LINK hub,
+# from boot on. It names only the devices that are listed in deploy/99-rgb-app.rules; a PC
+# without one of them is given nothing for it.
 # Run: sudo bash deploy/install-hardware.sh "$USER"
 # To read the rule it would put in place, as this user, with nothing changed:
 #      bash deploy/install-hardware.sh --print "$USER"

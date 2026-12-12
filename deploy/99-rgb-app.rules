@@ -1,4 +1,4 @@
-# App group writes only the supported keyboard, deck, headset-stand, mousepad, mouse, case-strip and fan-hub interfaces.
+# App group writes only the supported keyboard, deck, headset-stand, mousepad, mouse, light-tower, case-strip and fan-hub interfaces.
 # Keyboard: interface 1 alone, the one that takes commands. Interface 0 is the one the PC
 # types through and interface 2 reports held keys in software mode, so those stay root's:
 # the app must never have access to keystrokes.
@@ -25,6 +25,10 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1bc9", ENV{ID_U
 # can hand it to whoever is signed in; the app never opens it.
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b5c", ENV{ID_USB_INTERFACE_NUM}=="01", GROUP="@GROUP@", MODE="0620"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="1b5c", ENV{ID_USB_INTERFACE_NUM}!="01", OWNER="root", GROUP="root", MODE="0600"
+# Light towers (LT100 Smart Lighting Towers): the controller has one interface, 0, the one that
+# takes lighting commands, and it is for writing only: the app never reads it
+# (orchestratorgb/devices/lt100.py).
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0c23", ENV{ID_USB_INTERFACE_NUM}=="00", GROUP="@GROUP@", MODE="0620"
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="048d", ATTRS{idProduct}=="8297", GROUP="@GROUP@", MODE="0660"
 # The iCUE LINK hub: its control interface alone (interface 0, the one that takes commands
 # and gives replies), which the app's keeper opens (orchestratorgb/engine/keeper.py, orchestratorgb/devices/linkhub.py). By
