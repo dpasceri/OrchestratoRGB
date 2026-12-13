@@ -484,8 +484,10 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
 - **Done** is: the checks pass (`python3 tools/verify/check.py --jobs 6`,
   under the memory cap in [AGENTS.md](../AGENTS.md)); `python3 -m
   orchestratorgb.modules` lists the theme's scene, and its look where it has
-  one; the app restarted, the theme's key is on the deck's theme page and
-  choosing it turns the lights; [PARTS.md](PARTS.md), "Themes and looks",
+  one; the app and the viewer both restarted (the viewer checks a press's
+  names by the list it loaded as it started, so until then the drawn deck's
+  key for the new theme does nothing), the theme's key is on the deck's
+  theme page and choosing it turns the lights; [PARTS.md](PARTS.md), "Themes and looks",
   says what the theme has; and the person has seen it on their PC and said
   what they see ([THEMES.md](THEMES.md)).
 
