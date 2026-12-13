@@ -1855,6 +1855,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                     if isinstance(before, CaseLights):
                         picture = picture.between(before, now - switch.t0)
                 telemetry.case_lights = picture
+            controlsmod.paint_empty_keys(frame.deck_keys)
             controlsmod.paint_theme_key(frame.deck_keys, scene_name, t, ctl.themes)
             shortcuts.paint_shortcut_keys(frame.deck_keys, ctl.launchers)
             frame.deck_keys[:] = state.colors('deck-keys', frame.deck_keys, settings)

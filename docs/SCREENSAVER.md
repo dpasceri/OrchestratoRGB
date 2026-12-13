@@ -110,7 +110,7 @@ minutes on a lit monitor the RGB app puts the monitor to sleep (`orchestratorgb/
     exact for about 17 years. On a clock that wraps at 4096, every grain in
     focus changes at once in the frame across the wrap.
 - The screen saver rests while nobody can see it. The desktop goes on asking
-  for frames when the monitor sleeps (key 6) or the picture is covered, as
+  for frames when the monitor sleeps (key 2) or the picture is covered, as
   fast as they come, and without a rest every one is painted in full with
   none shown. The desktop also says of every frame whether it reached the
   screen, so after a second without one the window hands out one frame a
@@ -170,7 +170,7 @@ minutes on a lit monitor the RGB app puts the monitor to sleep (`orchestratorgb/
   white). Sending more than a screen has flattens the brightest spots and
   pales their colour, so the monitor's own number is the safe one and
   stays. `--headroom` and the `hdrcheck` scene are there to try another.
-- The key left of it (key 6, `orchestratorgb/devices/monitor.py`) puts the monitor to sleep,
+- The deck's top-right key (key 2, `orchestratorgb/devices/monitor.py`) puts the monitor to sleep,
   so that an OLED's pixels rest. A second press brings the picture back only
   while the monitor is still on its socket; once fully asleep it cannot be
   woken from the PC (docs/HARDWARE.md). A press must ask the desktop for its

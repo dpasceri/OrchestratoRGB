@@ -102,7 +102,7 @@ class ControlsTests(unittest.TestCase):
         self.key(1)
         with patch('builtins.print'):
             self.key(4)                                      # the main page again: the terminal key
-            self.key(10)                                     # and the theme key, which opens its page
+            self.key(controlsmod.THEMES_KEY)                 # and the theme key, which opens its page
         self.ctl.shortcuts.press.assert_called_once_with(4)
         self.assertTrue(self.ctl.picker.page)
         self.assertEqual(self.state.snapshot()['scene'], 'beads')

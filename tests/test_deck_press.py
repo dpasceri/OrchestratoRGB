@@ -99,7 +99,7 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(set(REMOTE_KEYS), deck_press.KEYS, 'A name added in one place is added in the other')
         self.assertEqual(deck_press.THEMES, theme_menu.NAMES)
         main, page, themes = remote_names('main'), remote_names('time-warp'), remote_names('themes')
-        self.assertEqual(main, (None,) * 8 + ('warp:open', None, 'themes:open', None))
+        self.assertEqual(main, (None,) * 6 + ('themes:open', None, 'warp:open') + (None,) * 3)
         self.assertEqual(page[warp_menu.BACK], 'warp:back')
         self.assertEqual((page[warp_menu.OFF], page[warp_menu.THEME]), ('warp:off', 'warp:theme'))
         self.assertEqual({page[key] for key in warp_menu.COLORS}, {f'warp:{name}' for name in COLOURS})
@@ -113,7 +113,7 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(set(filter(None, main + page + themes)) | {'themes:prev', 'themes:next'}, deck_press.KEYS)
         unknown = remote_names('themes', 0, (('stranger', (1, 2, 3)),))
         self.assertEqual(unknown, (None, 'themes:back') + (None,) * 10, 'A theme no press may name has no name')
-        for key in (3, 4, 5, 6, 7):                                     # the app keys, the monitor, the screen saver
+        for key in (3, 4, 5, 2, 7):                                     # the app keys, the monitor, the screen saver
             self.assertIsNone(main[key])
         self.assertEqual(remote_names('settings'), (None,) * 12)
 

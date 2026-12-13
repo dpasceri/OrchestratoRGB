@@ -8,7 +8,7 @@ deck's theme page" below; what a new theme brings to be on it:
 [ADDING.md](ADDING.md), "A theme". The Time Warp page: [TIMEWARP.md](TIMEWARP.md), "The
 deck's page". What the deck drawn on the 3D page may show and press:
 [VIEWER.md](VIEWER.md), "The drawn deck's pictures". The monitor's sleep
-key and the screen saver's key (keys 6 and 7): [SCREENSAVER.md](SCREENSAVER.md),
+key and the screen saver's key (keys 2 and 7): [SCREENSAVER.md](SCREENSAVER.md),
 "What holds for whoever changes it"; the wallpaper page the deck wears while
 the screen saver shows is here. If the code disagrees with a line here,
 the line is wrong.
@@ -16,13 +16,13 @@ the line is wrong.
 ## Tests that press a key
 
 - A test that sends deck key 3, 4 or 5 through a real `Controls` must mock its
-  `shortcuts`, or every test run opens a real app. Key 6 needs its `monitor`
+  `shortcuts`, or every test run opens a real app. Key 2 needs its `monitor`
   mocked (a real press blacks out the monitor) and key 7 its `screensaver`
   (where that says a press started one, the wallpaper page opens and has
   every key: "The deck's wallpaper page" below).
   Key 8 opens the Time Warp page, which then has every key, so a test that
   presses keys after it mocks all three just the same
-  (`tests/test_warp_page.py` checks the page lets none through). Key 10 opens
+  (`tests/test_warp_page.py` checks the page lets none through). Key 6 opens
   the theme page, which has every key too (`tests/test_theme_page.py`). Key 0 opens
   the number pad page, which has every key too and types: a `Controls` has no
   typist until it is handed one, so a test cannot type. Never hand a test a
@@ -36,7 +36,7 @@ the line is wrong.
 
 Read `orchestratorgb/devices/deck/theme_menu.py`'s header before touching it.
 
-- **What it is.** The middle key of the main page's bottom row shows the
+- **What it is.** The left key of the main page's third row shows the
   theme the lights are on, its own picture playing, and opens the theme
   page. The page has all twelve keys until Back: Back top middle; under it
   nine themes at a time, a sheet of them, left to right and top to bottom in
@@ -44,10 +44,18 @@ Read `orchestratorgb/devices/deck/theme_menu.py`'s header before touching it.
   arrow top right that turns to the next sheet and one top left that turns
   to the one before. An arrow that leads nowhere is a dark key that does
   nothing, and so is a place no theme stands in. The page opens on the sheet
-  the lights' theme is on. The two keys beside the theme key on the main
-  page are empty: they have no picture and a press does nothing. The three
-  themes paint six keys of their own (`anims.DECK_KEYS`) and leave these two
-  dark; a scene that washes the whole deck in its palette washes them too.
+  the lights' theme is on.
+- **The main page's bottom row is empty**: its three keys have no picture
+  and a press does nothing. So that the empty tiles match the theme, each
+  shows the colour the scene painted for the key above it
+  (`controls.EMPTY_KEYS`, `paint_empty_keys`). A scene colours six keys of
+  its own (`anims.DECK_KEYS`, the row under the screen and the third row),
+  and every key of the third row wears a picture, so that row's colours are
+  seen on the bottom row and nowhere else. They are the scene's own colours,
+  changed when the scene changes them and faded with it on a change of
+  theme, so the empty keys ask the deck for no more key writes than a scene
+  may. A look for the bottom row of its own would be the themes' to paint:
+  nothing here is one.
 - **A theme's key chooses it at once, and the page stays.** Only Back leaves
   it, and nothing closes it by itself; both knobs do what they always do,
   and Tornado Mode is not armed from the page. The key of the theme the
@@ -165,10 +173,10 @@ with typing.
   the monitor's sleep, the screen saver or the theme page (a third of a
   second there lets those digits through). Back's own place on the main page
   is an empty key.
-- Key 0 stays one of `anims.DECK_KEYS`, like keys 6 to 8: the themes still
-  paint it, its picture covers their colour. Key 2 still shows the themes'
-  colours, and so does key 1 on a PC whose config names no dictation service
-  ("The deck's dictation page", below).
+- Key 0 stays one of `anims.DECK_KEYS`, like keys 2 and 6 to 8: the themes
+  still paint it, its picture covers their colour. Key 1 still shows the
+  themes' colours on a PC whose config names no dictation service ("The
+  deck's dictation page", below).
 - Without the typist the page opens with its typing keys asleep (dim and
   grey) and Back awake, and types nothing.
 

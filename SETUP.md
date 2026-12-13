@@ -116,8 +116,8 @@ Then, in the chat, one at a time:
    line is asked at step 4; the monitor's, the palm rest's and the antenna's at step 7.)
 6. Before these go in the list, say the catch and take the yes or no:
    - the GALLEON's built-in deck: its keys act; one key opens a page that picks a theme; one key
-     fills the monitor with a picture until it is pressed again, and the key to its
-     left puts the monitor to sleep;
+     fills the monitor with a picture until it is pressed again, and another
+     puts the monitor to sleep;
    - the NIGHTSWORD mouse: while the app lights it, its DPI and sniper buttons do
      nothing (everything else works as ever). A no leaves it out.
 

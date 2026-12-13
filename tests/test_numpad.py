@@ -917,9 +917,9 @@ class DeckPadTests(unittest.TestCase):
         self.now[0] += 1.0
         self.press(numpad.BACK)
         first = self.send()
-        self.assertEqual(sorted(k for kind, k, _ in first if kind == 'color'), [1, 2, 9, 11])   # the keys with no picture
+        self.assertEqual(sorted(k for kind, k, _ in first if kind == 'color'), [1, 9, 10, 11])  # the keys with no picture
         passes = [self.pictures(first)] + self.settle()
-        self.assertEqual([sorted(sent) for sent in passes], [[0, 3, 4], [5, 6, 7], [8, 10]])
+        self.assertEqual([sorted(sent) for sent in passes], [[0, 2, 3], [4, 5, 6], [7, 8]])
         self.assertEqual(passes[0][0][0], ('ember', 'door'))
         self.assertEqual(self.stand()['page'], 'main')
 

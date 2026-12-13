@@ -570,8 +570,8 @@ THEMES = ('ember', 'beads', 'firefly')
 OWN_HUB_SINCE, OWN_PAD_SINCE, OWN_MOUSE_SINCE = 'b0ee5fc', '2a0eaf5', 'e21b7ea'
 NAMED_BY_PRODUCT_SINCE = '3bbe6e5'        # the parts named by their products, the 3D list in the build
 # the keys of the deck's main page that have a still for the drawn deck once every picture is drawn: the number
-# pad's, the three launchers', the monitor's, the screen saver's, Time Warp's and the theme key
-MAIN_STILLS = [0, 3, 4, 5, 6, 7, 8, 10]
+# pad's, the monitor's, the three launchers', the theme key, the screen saver's and Time Warp's
+MAIN_STILLS = [0, 2, 3, 4, 5, 6, 7, 8]
 # The sandbox PC's own config (config.json in its state folder, ledlab/config.py): the deck's
 # three launcher keys. An older tree has the same three
 # written into shortcuts.py and does not read the file's launchers.
@@ -1632,7 +1632,8 @@ def mapped(parts):
 # -- what a light shows, read from the records ---------------------------------------------
 
 HELD = ('deck-keys', 'deck-free-keys', 'deck-rings', 'case-strip', 'ram-0', 'ram-1', 'board', 'plug-fans')   # sent only what changed
-FREE_KEYS = slice(3, 9)         # deck keys 1 and 2: the main page's two with no picture over the theme's colours
+FREE_KEYS = (1, 9, 10, 11)      # the main page's keys with no picture over the scene's colours: the top row's
+                                # middle one (this made-up PC has no dictation service) and the empty bottom row
 SETTLE_FRAMES = 2               # fan frames after the hub's answer to a freeze that may still be the
                                 # engine's from before it read the answer (the one in flight); then it has settled
 WHOLE = ('still',)              # checks judged over their whole window, when it has run out
@@ -1684,7 +1685,7 @@ def light_frames(box, light, seq):
             out.append((s, t, rgb))
         return out
     if light == 'deck-free-keys':           # cut out of the deck's twelve key colours, as a fan out of the hub's frames
-        return [(s, t, rgb[FREE_KEYS]) for s, t, rgb in box.rec.since('deck-keys', seq)]
+        return [(s, t, b''.join(rgb[3 * k:3 * k + 3] for k in FREE_KEYS)) for s, t, rgb in box.rec.since('deck-keys', seq)]
     if light == 'deck-lcd':
         out = []
         from PIL import Image

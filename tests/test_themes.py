@@ -135,8 +135,9 @@ class RunTests(unittest.TestCase):
                  'mousepad': (b'', 3), 'headset-stand': (b'', 3), 'keyboard': (b'', 3)}
 
         def lights(device, payload):
-            if device == 'deck':
-                return [payload[0][k] for k in anims.DECK_KEYS]
+            if device == 'deck':            # the keys that show the scene's own colours: its six but for the theme
+                return [payload[0][k]       # key, whose own colour goes over the scene's, and the empty keys
+                        for k in (*anims.DECK_KEYS, *controls.EMPTY_KEYS) if k != controls.THEMES_KEY]
             if device == 'deck-rings':
                 return list(payload)
             head, stride = heads[device]

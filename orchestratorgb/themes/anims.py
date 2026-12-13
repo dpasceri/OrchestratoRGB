@@ -34,8 +34,9 @@ from ..devices import mm700
 from ..devices import st100
 
 TWO_PI = 2 * math.pi
-# the deck keys a scene colours (render_deck); the second row shows the shortcuts'
-# pictures, and the bottom row the theme key's between two empty keys (controls.THEMES_KEY)
+# the deck keys a scene colours (render_deck): the row under the screen and the third row.
+# The second row shows the shortcuts' pictures, and the bottom row, which is empty, shows
+# the third row's colours again (controls.EMPTY_KEYS)
 DECK_KEYS = (0, 1, 2, 6, 7, 8)
 Y_COLOR = [palette(l.y) for l in LEDS]     # the case-height fade, per LED
 

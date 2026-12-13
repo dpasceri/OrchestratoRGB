@@ -141,23 +141,23 @@ The Stream Deck's second row of keys opens apps: which, is this PC's own, the
 `launchers` of its config (`python3 -m orchestratorgb.pc.config`; with none said the three keys
 are empty). Each
 app runs in its own systemd user unit so it outlives restarts of
-this service; their keys show animated icons. The middle key of the bottom row
+this service; their keys show animated icons. The left key of the third row
 shows the theme the lights are on and opens the deck's theme page, where a
 theme's key chooses it, the same as setting `scene`: `ember` (a wood fire), `beads` (the standing look)
 and `firefly` (a night meadow whose fireflies drift in and out of flashing
-together); the two keys beside it are empty. Each theme's key shows an animated picture of its theme (a flame standing
+together). Each theme's key shows an animated picture of its theme (a flame standing
 between two glowing coals, one glossy candy drop holding the whole beads fade
 and letting a pink bead go, a firefly in a meadow): the selected one
 plays at full color, the others sleep dimmed, and a press squeezes the key.
 
-The middle key of the row between them turns the full-screen screen saver on and
+The middle key of the third row turns the full-screen screen saver on and
 off ([orchestratorgb/screensaver](SCREENSAVER.md)): a live picture of the
 lights' theme on the monitor, in `rgb-screensaver.service`, a unit of its own. It
 never starts by itself. The key shows a small curved monitor playing the theme,
 asleep while the screen saver is off. The themes still paint this key as one of
 their six; the picture covers their colour once it is drawn.
 
-The key to its left puts the monitor to sleep: the desktop's own power saving, on
+The top-right key puts the monitor to sleep: the desktop's own power saving, on
 demand, without waiting for the idle timer. A second
 press brings the picture back for as long as the monitor is still on its socket;
 mouse and keyboard do not undo the key's off. Once the monitor has fallen fully
@@ -180,7 +180,7 @@ Time Warp is off ([Time Warp](TIMEWARP.md)).
 A press of the screen saver key turns the screen black within a quarter of a
 second, before the scene is built (ember takes about a second), and for three seconds after
 a start another press does not stop it.
-With a `deck-keys` override the theme key shows that color instead (the theme page
+With a `deck-keys` override the theme key and the empty bottom row show that color instead (the theme page
 and the Time Warp page still show their pictures).
 
 The descriptions of `beads` below are for the kept look unless marked as a trial.
@@ -394,7 +394,8 @@ drawings; nothing is read back from the deck.
 `keys` are the twelve keys in `deck-keys` order (row-major from the back-left),
 each a base64 JPEG, 80 × 80 at quality 80, of the key's picture at full
 brightness, or null for a key that shows its colour instead (`deck-keys` has
-it): key 2 on the main page, and key 1 too on a PC whose config names no dictation
+it): the three keys of the main page's bottom row, which are empty and show the
+scene's own key colours, and key 1 too on a PC whose config names no dictation
 service, every key while `deck-keys` is overridden, a key whose picture is not drawn yet. A key's still is what it shows standing: an
 animated picture's poster frame, a sleeping key dimmed and greyed as the deck
 shows it. Never a frame of its loop, a press's squeeze or flash, or the

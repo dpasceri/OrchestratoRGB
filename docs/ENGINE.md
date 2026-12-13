@@ -28,7 +28,7 @@ short note of their own on what they hold.
 | `devices/deck/shortcuts.py` | Second-row deck keys that open apps: which, is this PC's own (its config's `launchers`) |
 | `devices/deck/key_icons/` | The animated pictures of the shortcut keys, one module each; a theme's key and its screen saver key are in the theme's folder (`themes/<theme>/deck_key.py`, `screensaver_key.py`) |
 | `screensaver/` | The full-screen screen saver the deck's middle key of the third row turns on and off ([SCREENSAVER.md](SCREENSAVER.md)); a theme's scene is in its folder (`themes/<theme>/screensaver/`) |
-| `devices/monitor.py` | The key left of it: puts the monitor to sleep through the desktop's power saving, and does so by itself after 30 minutes of screen saver |
+| `devices/monitor.py` | The deck's top-right key: puts the monitor to sleep through the desktop's power saving, and does so by itself after 30 minutes of screen saver |
 | `devices/deck/deck_icons.py` | Plays the key pictures: rendered on a helper thread and kept in `~/.cache/rgb/deck-icons` until the code, fonts or libraries that draw them change (about 18 s of one core to draw, 0.1 s to read back), the chosen theme's awake, the others asleep |
 | `devices/deck/deck_view.py` | Small stills of what the deck's keys and screen show, for the case viewer's drawn deck (`GET /v1/deck`, `/v1/deck/screen`): a key's once per picture, the screen's only when asked; no presses |
 | `devices/deck/deck_press.py` | Presses on the case viewer's drawn deck: the contract's names and body rules (checked by the API and again by the viewer) and the queue to the deck's input thread, where `Controls.remote` does what the same press on the real deck does |

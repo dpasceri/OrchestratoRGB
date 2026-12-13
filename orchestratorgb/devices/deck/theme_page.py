@@ -3,7 +3,7 @@ theme_menu.py says which key does what and which themes there are, theme_keys.py
 draws the page's plain pictures, and each theme's own picture is in its folder
 (themes/<theme>/deck_key.py, made ready by deck_icons.IconBank).
 
-The middle key of the main page's bottom row (theme_menu.KEY) shows the theme
+The left key of the main page's third row (theme_menu.KEY) shows the theme
 the lights are on and opens the page, and the page then has all twelve keys
 until Back: no other key does its own job meanwhile. Choosing does not close
 it, and nothing closes it by itself. Both dials do what they always do.

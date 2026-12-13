@@ -761,11 +761,12 @@ four down, numbered from 0 at the top left, two dials and a screen.
   and `orchestratorgb/devices/deck/key_icons`): key 0 opens the number pad page; key 1 starts a
   dictation and opens the dictation page where the PC's config names a
   dictation service (`dictation`), and shows the theme's colours where it
-  names none; key 2 shows the theme's colours; keys 3, 4 and 5 open the apps the PC's config names
-  (`launchers`, `orchestratorgb/devices/deck/shortcuts.py`); key 6 puts the monitor to sleep
-  (`orchestratorgb/devices/monitor.py`); key 7 starts and stops the screen saver, and the deck wears its wallpaper page while that shows; key 8 opens
-  the Time Warp page; key 10 shows the theme the lights are on and opens the
-  theme page, and keys 9 and 11 beside it are empty. The
+  names none; key 2 puts the monitor to sleep
+  (`orchestratorgb/devices/monitor.py`); keys 3, 4 and 5 open the apps the PC's config names
+  (`launchers`, `orchestratorgb/devices/deck/shortcuts.py`); key 6 shows the theme the lights are on
+  and opens the theme page; key 7 starts and stops the screen saver, and the deck wears its wallpaper page while that shows; key 8 opens
+  the Time Warp page; keys 9, 10 and 11, the bottom row, are empty and show
+  the theme's own key colours. The
   left dial is the main brightness and the right one the fans' speed
   ([DECK.md](DECK.md), "The fans' dial"); each theme paints the dials'
   rings. The screen shows the gauges (`orchestratorgb/devices/deck/gauges.py`): the brightness and

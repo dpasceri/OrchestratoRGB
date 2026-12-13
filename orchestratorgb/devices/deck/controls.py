@@ -36,8 +36,8 @@ the deck is its own again. Only the real deck's knobs and keys count for any of 
 
 The theme key (theme_menu.KEY) shows the theme the lights are on and opens the theme
 page: Back, an arrow each way where there are more than nine themes, and nine themes
-at a time, each chosen by its key (theme_page.py). The two keys beside the theme key
-are empty.
+at a time, each chosen by its key (theme_page.py). The bottom row is empty: its three
+keys have no picture and no job, and show the scene's own key colours (EMPTY_KEYS).
 
 Presses on the case viewer's drawn deck (deck_press.py) come in through
 remote(), on the deck's input thread, and do what the same press on the real
@@ -87,14 +87,17 @@ SHOW_FADE_S = 0.3        # the gauges and Tornado Mode's show give way to each o
 # Off would have: True never writes it, False writes 100 as Time Warp goes on.
 BRIGHTNESS_BACK = True
 
-# The middle key of the bottom row shows the theme the lights are on and opens the theme
+# The left key of the third row shows the theme the lights are on and opens the theme
 # page (theme_menu.KEY), which then has every key until its Back key. Which themes the
-# page offers is theme_menu.THEMES. The two keys beside it are empty: no picture, and a
-# press does nothing (the three themes paint their own six keys, anims.DECK_KEYS, and
-# leave these two dark).
+# page offers is theme_menu.THEMES.
 THEMES_KEY = theme_menu.KEY
 THEME_KEY_IDLE = 0.22    # the key's colour while the lights are on a scene the page does not offer
-# The middle key of the row between the shortcuts and the themes turns the
+# The bottom row is empty: no picture, and a press does nothing. A scene colours six keys
+# of its own (anims.DECK_KEYS: the row under the screen and the third row), and every key
+# of the third row wears a picture, so each empty key shows what the scene painted for
+# the key above it: the empty tiles match the theme, in the theme's own key colours.
+EMPTY_KEYS = {9: 6, 10: 7, 11: 8}       # an empty key -> the key whose colour it shows
+# The middle key of the third row, between the theme key and the Time Warp key, turns the
 # full-screen screen saver on and off. The themes still paint this key (it is one
 # of anims.DECK_KEYS, and their looks are left as they are): its picture covers their
 # colour once it is drawn, and until then the key shows the theme's own colour.
@@ -102,15 +105,15 @@ THEME_KEY_IDLE = 0.22    # the key's colour while the lights are on a scene the 
 # (wallpaper.py), until that page's Back key, a press where this key is under the
 # picture, or the screen saver ending any other way.
 SCREEN_KEY = wallpaper.KEY
-# The key to its left puts the monitor to sleep (and asks for it back): rest for
+# The top-right key puts the monitor to sleep (and asks for it back): rest for
 # the OLED on demand. It too stays one of the themes' six keys under its picture.
-MONITOR_KEY = 6
-# The key to its right opens the Time Warp page (warp_menu.KEY), which then has
-# every key until its Back key. It stays one of the six too.
+MONITOR_KEY = 2
+# The right key of the third row opens the Time Warp page (warp_menu.KEY), which then
+# has every key until its Back key. It stays one of the six too.
 WARP_KEY = warp_menu.KEY
 # The top-left key opens the number pad page (numpad.KEY), which then has every
 # key until its Back key. It stays one of anims.DECK_KEYS under its picture, as
-# keys 6 to 8 do.
+# keys 2 and 6 to 8 do.
 PAD_KEY = numpad.KEY
 # The key right of it starts a dictation and opens the dictation page (dictation.KEY),
 # where this PC's config names a dictation service: the page then has the deck's whole
@@ -183,6 +186,14 @@ def screen_icon(scene, missing=None):
     beads' too."""
     icon = f"screen_{scene if scene in theme_menu.NAMES else 'beads'}"
     return 'screen_beads' if missing is not None and missing(icon) else icon
+
+
+def paint_empty_keys(keys):
+    """The empty keys' colours (EMPTY_KEYS): what the scene painted for the keys above
+    them, taken before those keys' own fallback colours go over it. They change when
+    the scene's own keys do, so no oftener than a scene may repaint a key."""
+    for empty, above in EMPTY_KEYS.items():
+        keys[empty] = keys[above]
 
 
 def paint_theme_key(keys, scene, t, themes=theme_menu.THEMES):

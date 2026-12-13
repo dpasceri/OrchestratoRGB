@@ -1,6 +1,6 @@
 """The deck's picture keys, played: the themes' keys (on the theme page, and the
 chosen one on the main page's theme key: theme_page.py), the app shortcut keys
-(the second row) and the screen saver key between them.
+(the second row), the screen saver key and the monitor key.
 
 The pictures themselves are seamless loops drawn by the modules in key_icons,
 one each, and by each theme's own deck_key.py. For the themes:

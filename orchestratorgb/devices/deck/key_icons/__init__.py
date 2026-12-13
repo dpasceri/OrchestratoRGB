@@ -1,7 +1,7 @@
 """Animated pictures for the deck's picture keys, one module each: the themes'
 keys, on the theme page and on the main page's theme key (deck_key.py in each
 theme's folder, themes/<theme>/: THEMES), the app shortcut keys on the second row (claude.py, chatgpt.py,
-terminal.py: NAMES) and, between them, the screen saver key (screensaver_key.py
+terminal.py: NAMES), the screen saver key (screensaver_key.py
 in each theme's folder, all drawn by _screen.py: SCREENS) and the monitor key
 (monitor.py: MONITOR).
 Each module defines LOOP_S (seconds, a whole number of 1/18 s frames) and

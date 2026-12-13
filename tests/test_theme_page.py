@@ -68,11 +68,16 @@ class ListTests(unittest.TestCase):
     def test_the_layout_is_three_keys_over_nine_and_the_theme_key_is_no_other_key(self):
         self.assertEqual((PREV, BACK, NEXT), (0, 1, 2))
         self.assertEqual(theme_menu.SLOTS, tuple(range(3, 12)))
-        taken = set(anims.DECK_KEYS) | set(shortcuts.KEYS) | {controlsmod.MONITOR_KEY, controlsmod.SCREEN_KEY,
-                                                              controlsmod.WARP_KEY, controlsmod.PAD_KEY, controlsmod.TALK_KEY}
+        taken = set(shortcuts.KEYS) | {controlsmod.MONITOR_KEY, controlsmod.SCREEN_KEY, controlsmod.WARP_KEY,
+                                       controlsmod.PAD_KEY, controlsmod.TALK_KEY}
         self.assertNotIn(KEY, taken)
-        self.assertEqual(set(range(12)) - taken - {KEY}, {9, 11}, 'The two keys beside it are empty')
-        self.assertNotEqual(numpad.BACK, KEY, 'Nothing of the main page is under the other pages\' Back')
+        empty = controlsmod.EMPTY_KEYS
+        self.assertEqual(set(range(12)) - taken - {KEY}, set(empty), 'The keys with no picture and no job')
+        self.assertEqual(set(empty), {9, 10, 11}, 'The bottom row')
+        self.assertEqual(empty, {key: key - 3 for key in empty}, 'Each shows the colour of the key above it,')
+        self.assertLessEqual(set(empty.values()), set(anims.DECK_KEYS), 'which is a key a scene colours,')
+        self.assertFalse(set(empty) & set(anims.DECK_KEYS), 'as it does not colour an empty one itself')
+        self.assertIn(numpad.BACK, empty, 'Nothing of the main page is under the other pages\' Back')
 
     def test_nine_themes_a_sheet_in_the_lists_order(self):
         for count, sheets in ((0, 1), (1, 1), (9, 1), (10, 2), (18, 2), (19, 3), (40, 5)):
@@ -283,6 +288,15 @@ class ControlsTests(unittest.TestCase):
         controlsmod.paint_theme_key(keys, 'cycle', 0.0, ())
         self.assertEqual(keys[KEY], tuple(c * controlsmod.THEME_KEY_IDLE for c in theme_menu.THEMES[0][1]))
 
+    def test_the_empty_keys_show_what_the_scene_painted_for_the_keys_above_them(self):
+        keys = [(float(k), 2.0 * k, 3.0 * k) for k in range(12)]       # as a scene left them: each key its own colour
+        before = list(keys)
+        controlsmod.paint_empty_keys(keys)
+        self.assertEqual(keys[9:], before[6:9])
+        self.assertEqual(keys[:9], before[:9], 'No other key is painted')
+        controlsmod.paint_theme_key(keys, 'ember', 0.0)                 # the theme key's own colour goes over it after,
+        self.assertEqual(keys[9], before[6])                            # and the empty key under it keeps the scene's
+
     def test_the_screen_saver_key_wears_beads_for_a_theme_that_brings_no_picture_for_it(self):
         self.assertEqual(controlsmod.screen_icon('ember'), 'screen_ember')
         self.assertEqual(controlsmod.screen_icon('cycle'), 'screen_beads')
@@ -401,8 +415,8 @@ class DeckTests(unittest.TestCase):
         self.settle()
         self.look(KEY, 'aa', False)
         self.assertEqual(self.ctl.main_shown, True)
-        self.assertIn(9, self.fake.colours)
-        self.assertIn(11, self.fake.colours)
+        for key in controlsmod.EMPTY_KEYS:
+            self.assertIn(key, self.fake.colours)
         self.scene = 'ad'                                               # another theme, by any remote
         self.settle()
         self.look(KEY, 'ad', False)
@@ -465,8 +479,8 @@ class DeckTests(unittest.TestCase):
         self.press(BACK)
         self.assertFalse(self.ctl.picker.page)
         sent, colours = self.send()
-        self.assertEqual(sent, [0, 3, 4])                               # the main page, three a pass
-        self.assertEqual(colours, [1, 2, 9, 11])                        # and its keys with no picture, their colours at once
+        self.assertEqual(sent, [0, 2, 3])                               # the main page, three a pass
+        self.assertEqual(colours, [1, 9, 10, 11])                       # and its keys with no picture, their colours at once
         self.settle()
         self.look(KEY, 'aa', False)
 

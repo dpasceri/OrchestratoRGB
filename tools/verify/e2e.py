@@ -103,7 +103,7 @@ MARK = '.rgb-e2e-sandbox'       # in each sandbox folder: the pid of the run tha
 EVIDENCE_PAGE_S = 90            # the one page picture a run takes for a failure: one tab, at most this long
 NAMES = {'fans': 'the fans', 'keyboard': 'the keyboard', 'mouse': 'the mouse', 'mousepad': 'the mouse pad',
          'headset-stand': 'the headset stand', 'deck-keys': "the deck's key colours",
-         'deck-free-keys': "the deck's two keys with no picture (second and third of the top row)",
+         'deck-free-keys': "the deck's keys with no picture (the middle of the top row, and the bottom row)",
          'deck-rings': "the deck's knob rings", 'deck-lcd': "the deck's screen", 'case-strip': "the case's light strip",
          'ram-0': 'the near RAM stick', 'ram-1': 'the far RAM stick', 'board': "the board's three lights",
          'own-hub': "the lights on the PC's own hub", 'plug-fans': "the fans on the board's plug",

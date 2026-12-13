@@ -155,7 +155,7 @@ Events:
   `GET /v1/deck`, read only when a new revision is named: by the engine's frame
   stream the moment the stills change, about 0.6 s after a press, or without
   that stream by `/v1/state`, checked every second): `{"revision":"4f7ede52","present":true,"page":"main","level":1.0,"keys":[null,null,null,"/9j/4AAQ…",…],
-  "names":[null,…,"warp:open",null,"themes:open",null],"dials":{"left":{"sets":"brightness","value":"100 %"}}}`.
+  "names":[null,…,"themes:open",null,"warp:open",null,null,null],"dials":{"left":{"sets":"brightness","value":"100 %"}}}`.
   `keys` are in `deck-keys` order (row-major from the back-left), each a base64
   80 × 80 JPEG of the key's picture at full brightness, upright as the owner
   sees the key (its top toward the dials), or null where the key shows its
@@ -563,13 +563,13 @@ clicks of the real dial, so one request moves either 20 % at most.
 `key` names what the key showed when it was tapped, never a key number. A
 number would do the wrong thing whenever the page's picture is a moment behind
 the deck (the page shows the main page, the deck has already flipped to the
-Time Warp page: "key 10" would freeze the fans cyan where the theme key was
+Time Warp page: "key 6" would freeze the fans yellow where the theme key was
 tapped). The page takes each name from the `deck` event's `names`, which
 the lighting app assigns with its pictures. The names:
 
 | name | does | as on the real deck |
 | --- | --- | --- |
-| `themes:open` | open the theme page (on the real deck too), from the main page alone | the theme key: the bottom row's middle key, which shows the lights' theme |
+| `themes:open` | open the theme page (on the real deck too), from the main page alone | the theme key: the third row's left key, which shows the lights' theme |
 | `themes:back` | leave the theme page | its Back key |
 | `themes:prev`, `themes:next` | turn the theme page to the nine themes before, or the next nine; named only where there is such a sheet | its two arrows |
 | `theme:ember`, `theme:beads`, `theme:firefly`: `theme:` and a theme's name, for each theme of `orchestratorgb/devices/deck/theme_menu.py` THEMES | choose that theme | its key on the theme page |

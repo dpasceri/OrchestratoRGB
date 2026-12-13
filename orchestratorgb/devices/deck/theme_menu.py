@@ -1,6 +1,6 @@
 """The deck's theme page: which key does what, and the themes on it.
 
-The middle key of the main page's bottom row (KEY) shows the theme the lights
+The left key of the main page's third row (KEY) shows the theme the lights
 are on, and opens the page. It then covers all twelve keys until Back:
 
       the nine before | back  | the next nine
@@ -26,7 +26,7 @@ imports that without the engine.
 """
 import re
 
-KEY = 10                        # on the main page: shows the lights' theme, opens this page
+KEY = 6                         # on the main page: shows the lights' theme, opens this page
 PREV, BACK, NEXT = 0, 1, 2      # the page's top row
 SLOTS = (3, 4, 5, 6, 7, 8, 9, 10, 11)       # where a sheet's themes stand, in order
 GUARD_S = 0.35                  # one key pressed twice is one press: for this long after the page opens, the

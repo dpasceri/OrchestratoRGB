@@ -707,7 +707,7 @@ class Drawn:
     the frame cleared and given its show time, render(), every desk light's hook in the
     engine's order, and the deck's theme and shortcut keys painted over its keys (the one
     theme key's colour on a tree with the theme page, the three theme keys' on one from
-    before it). (The `engine` surface runs engine.run itself.)"""
+    before it; first, on a tree that has them, the empty keys' colours). (The `engine` surface runs engine.run itself.)"""
 
     def __init__(self, scene, name, steps):
         engine, controls, shortcuts = app('engine', 'controls', 'shortcuts')
@@ -717,6 +717,7 @@ class Drawn:
         self.order = [(light, slot) for light, slot, _ in engine.DESK_LIGHTS]
         self.knobs = Knobs()
         self.paint = getattr(controls, 'paint_theme_key', None) or controls.paint_theme_keys, paint_launchers(shortcuts)
+        self.empty = getattr(controls, 'paint_empty_keys', None)
         self.label = ''
 
     def step(self, k):
@@ -732,6 +733,8 @@ class Drawn:
             else:
                 self.hooks[light](frame, t, dt)
         theme_keys, shortcut_keys = self.paint
+        if self.empty is not None:
+            self.empty(frame.deck_keys)
         theme_keys(frame.deck_keys, self.name, t)
         shortcut_keys(frame.deck_keys)
         self.label = f'frame {k} (t {t:.3f} s)'
@@ -1150,7 +1153,7 @@ def deck_moment(now):
     scene = ('ember' if now < 1.5 else 'beads' if now < 1.7 else 'firefly' if now < 4.0
              else 'ember' if now < 8.0 else 'cycle')
     level = 1.0 if now < 3.5 else 0.55 if now < 7.0 else 0.3 if now < 9.0 else 1.0
-    presses = [(9, 2.5), (10, 2.62), (3, 3.0), (7, 5.0), (6, 6.0), (11, 9.4)]
+    presses = [(9, 2.5), (10, 2.62), (3, 3.0), (7, 5.0), (6, 6.0), (2, 6.1), (11, 9.4)]
     presses += [(8, at) for at in WARP_OPENS] + [(0, at) for at in PAD_OPENS]
     pressed = {key: at for key, at in sorted(presses, key=lambda press: press[1]) if at <= now}
     return scene, level, pressed, 5.0 <= now < 7.5, not 6.0 <= now < 8.0
