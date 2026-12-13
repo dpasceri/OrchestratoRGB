@@ -144,8 +144,7 @@ radiator is.
   stream. The 3D view places the same fans from a layout of its own
   (`fan-layout.json` in the state folder, set on the fan map's page; their
   mounts on the page are `CASE_MOUNTS` in `case-fans.js`). Those are two
-  copies, kept in step by hand ([AGENTS.md](../AGENTS.md), "The lights and the
-  engine").
+  copies, kept in step by hand ([THEMES.md](THEMES.md)).
 
 ## Known from a reading only: seen by nobody
 
@@ -261,8 +260,7 @@ Cases:
   page has for a mapped PC and the tabs that frame it there. Its places are
   `kinds.py`'s (`CASE_PLAIN_MOUNTS`, `CASE_PLAIN_COOLER`; `tests/test_machine.py`
   holds the two alike). It is drawn for `plain` and for a case name the page
-  does not know ([AGENTS.md](../AGENTS.md), "Anyone's PC: what the app knows for
-  sure, and what a person says").
+  does not know ([VIEWER.md](VIEWER.md), "What a PC's page draws").
 
 Power supplies:
 
@@ -366,7 +364,7 @@ Graphics cards:
   neither is named when only one of them shows. Every DisplayPort opening of
   both models is mapped on real cards (`DISPLAY_PORTS`): ports 3, 2, 1 on an
   ASUS Turbo and 4, 3, 2, 1 on the PowerColor, so on every card port n is the
-  nth DisplayPort from the glass ([AGENTS.md](../AGENTS.md), "The drawn
+  nth DisplayPort from the glass ([VIEWER.md](VIEWER.md), "The drawn
   monitor's glass and socket", has how a port is mapped).
 - **The ASUS Turbo Radeon AI PRO R9700 32GB** (TURBO-AI-PRO-R9700-32G;
   `orchestratorgb/page/case-gpu-turbo.js`), in the cards' frame, traced from ASUS's press
@@ -471,8 +469,8 @@ Fans:
     drawing's (`lights: 'drawn'`): its outer loop at 62.3 to 68.6 and hub ring at
     21.5 to 26.3, where the real fan's are at 62.5 to 66.7 and 19.1 to 21.95, and
     its one bar where the real fan has one on each side. So its cap face stays
-    flat and the rotor's cap reaches out to the drawn ring ([AGENTS.md](../AGENTS.md),
-    "More than one machine", has what holds for moving those lights);
+    flat and the rotor's cap reaches out to the drawn ring ([VIEWER.md](VIEWER.md),
+    "The drawn slave", has what holds for moving those lights);
   - the RX120, laid over Corsair's pictures too: Corsair's word stands on both
     side plates, traced; the plates are notched and sit in a channel; the cap
     face's opening, the blade tips, the corner pockets, the nine arms of the
@@ -625,12 +623,12 @@ On the desk:
   one (a small still, sent when it changes), over the colour `deck-keys`
   carries, which shows where there is no picture; the deck's screen shows the
   app's own picture of it from `deck-screen`, about once a second, and is dark
-  without one ([AGENTS.md](../AGENTS.md), "The drawn deck's pictures", has what
+  without one ([VIEWER.md](VIEWER.md), "The drawn deck's pictures", has what
   may travel and what never may). On its onboard lighting the keyboard is dark,
   like the mouse. The deck's keys are clear, soft caps over its screen, so they
   are drawn as raised, domed, glossy cushions: a little elevated and plush, like
   gel, never flat-topped. It shows the stream's lights and nothing else; the
-  page never listens to typing for it ([AGENTS.md](../AGENTS.md), "How the 3D
+  page never listens to typing for it ([VIEWER.md](VIEWER.md), "How the 3D
   page looks", has the rules for keystrokes). Its card's description
   (`KEYBOARD_INFO`) is factual; the card says whether the PC sees the keyboard's
   own USB hub (`1b1c:2b19`, with the keyboard and the deck behind it) and which
@@ -675,7 +673,7 @@ On the desk:
   Tapping it opens a card with its figures (`MONITOR_INFO.stats`), whether it is
   asleep, on or playing the screen saver, and the card socket it is in
   (`MONITOR_INFO`, `monitorStatus`). What its glass shows has rules of its own:
-  [AGENTS.md](../AGENTS.md), "The drawn monitor's glass and socket".
+  [VIEWER.md](VIEWER.md), "The drawn monitor's glass and socket".
 
 A mapped PC:
 
@@ -690,13 +688,13 @@ A mapped PC:
   slave with what this PC's build names for it (`second-pc` in
   `orchestratorgb/pc/build.py`: the HX1200i SHIFT in its bay, `case-psu-hx1200i.js`, and
   the parts `createSecondPC` builds into it), each by its module above and
-  each in its own guard ([AGENTS.md](../AGENTS.md), "More than one machine");
+  each in its own guard ([VIEWER.md](VIEWER.md), "The drawn slave");
   for this PC the case alone. For any other case name it is the plain box, in the same spot and
   the same way round. Its fans stand where its map puts them
   (`case-second-fans.js`, from the stream's `machines` event), and while that PC
   follows the beat its fans, its cooler and its card are lit as it lights them
   (`case-second-lights.js`); its cooler's screen shows the frame the real one
-  shows (`case-second-screen.js`; [AGENTS.md](../AGENTS.md), "The drawn cooler's
+  shows (`case-second-screen.js`; [VIEWER.md](VIEWER.md), "The drawn cooler's
   screen"). A slave's spot is
   worked out from named numbers, never typed in (`SECOND_PC_POSE`); the numbers
   to nudge are this PC's, in its build: `eyes` and `second-pc` of its
@@ -715,8 +713,7 @@ A mapped PC:
 
 A theme is a name the deck's bottom keys and the API choose: `ember`, `beads` or
 `firefly`. Its looks are the modules that paint each device in it. The rules
-every look keeps, and what each new look is, are in [AGENTS.md](../AGENTS.md),
-"The lights and the engine".
+every look keeps, and what each new look is, are in [THEMES.md](THEMES.md).
 
 - **Ember**, **Beads** and **Firefly**, each with:
   - its kept look: the engine's scene of the theme's name (`anims.SCENES`, from
@@ -768,7 +765,7 @@ four down, numbered from 0 at the top left, two dials and a screen.
   (`orchestratorgb/devices/monitor.py`); key 7 starts and stops the screen saver; key 8 opens
   the Time Warp page; keys 9, 10 and 11 choose ember, beads and firefly. The
   left dial is the main brightness and the right one the fans' speed
-  ([AGENTS.md](../AGENTS.md), "The fans' dial"); each theme paints the dials'
+  ([DECK.md](DECK.md), "The fans' dial"); each theme paints the dials'
   rings. The screen shows the gauges (`orchestratorgb/devices/deck/gauges.py`): the brightness and
   the fans, and under FANS the intake and exhaust air temperatures from the
   fans' own sensors.
@@ -776,7 +773,7 @@ four down, numbered from 0 at the top left, two dials and a screen.
   a number pad's three columns, 7 8 9, 4 5 6, 1 2 3, then Back, 0 and the full
   stop. It types through a helper outside the app, installed by the owner
   (`deploy/numpad/rgb_numpad.py`, `deploy/install-numpad.sh`), which types 0 to
-  9 and the full stop and nothing else ([AGENTS.md](../AGENTS.md), "The deck's
+  9 and the full stop and nothing else ([DECK.md](DECK.md), "The deck's
   number pad", has what holds).
 - **The dictation page** (`orchestratorgb/devices/deck/dictation.py`; its pictures
   `orchestratorgb/devices/deck/dictation_art.py`; how its picture reaches the deck
@@ -784,7 +781,7 @@ four down, numbered from 0 at the top left, two dials and a screen.
   as one picture, moving to the voice for as long as a dictation service of
   the PC's own listens to the microphone; Back, bottom left, stops it. The
   app is told how loud the voice is and nothing else, and nothing outside
-  the deck's glass is told anything ([AGENTS.md](../AGENTS.md), "The deck's
+  the deck's glass is told anything ([DECK.md](DECK.md), "The deck's
   dictation page", has what holds; `python3 tools/talkview.py` draws it off
   the hardware).
 - **The Time Warp page** (`orchestratorgb/devices/deck/warp_page.py`, `orchestratorgb/devices/deck/warp_menu.py`; its
@@ -792,11 +789,10 @@ four down, numbered from 0 at the top left, two dials and a screen.
   the board in the picked colour `orchestratorgb/engine/warp_match.py`): Back, Off and the
   theme's picture down the middle, nine colours round them; every fan is held in
   Time Warp in the colour picked or on the theme's picture
-  ([TIMEWARP.md](TIMEWARP.md); [AGENTS.md](../AGENTS.md), "The lights and the
-  engine").
+  ([TIMEWARP.md](TIMEWARP.md)).
 - **Tornado Mode's show** (`orchestratorgb/devices/deck/tornado.py`, `orchestratorgb/devices/deck/tornado_show.py`): the
   deck's easter egg, its keys, rings and screen while it arms, takes its launch
-  code and blows ([AGENTS.md](../AGENTS.md), "Tornado Mode").
+  code and blows ([DECK.md](DECK.md), "Tornado Mode").
 
 ## The screen saver's scenes
 
@@ -804,7 +800,7 @@ Each is a live picture drawn by the graphics card at the monitor's own pixels
 and rate, in HDR: a theme's in its folder (`orchestratorgb/themes/<theme>/screensaver/`), the others
 under `orchestratorgb/screensaver/scenes`;
 [docs/SCREENSAVER.md](SCREENSAVER.md) says how one is
-written, and [AGENTS.md](../AGENTS.md), "The screen saver", what holds.
+written, and what holds for whoever changes one.
 
 - **`ember`**, **`beads`** and **`firefly`**: the three themes' scenes, made for
   5120 × 2160 at 165 frames a second on a monitor that reports a 604-nit peak.
@@ -822,7 +818,7 @@ written, and [AGENTS.md](../AGENTS.md), "The screen saver", what holds.
 Pictures for a TITAN's round screen (480 by 480; the driver
 `orchestratorgb/devices/coolerscreen.py`), each its theme's own idea: both PCs hold them, by git,
 in `orchestratorgb/themes/<theme>/cooler_pictures/`, and one function picks the frame on both
-(`rig.screen_frame`; [AGENTS.md](../AGENTS.md), "The drawn cooler's screen", has
+(`rig.screen_frame`; [VIEWER.md](VIEWER.md), "The drawn cooler's screen", has
 what holds). Each theme's pictures are drawn by its own tool in `tools/`, and
 its picker is `orchestratorgb/themes/<theme>/cooler_screen.py`.
 

@@ -1,6 +1,6 @@
 """This PC's own settings, standing where a master's listener stands in the keeper.
 
-docs/MULTI_MACHINE.md, "For anyone's PC". Without it a theme reaches a mapped machine's
+docs/ANYONES_PC.md. Without it a theme reaches a mapped machine's
 lights in one way only, on a master's beat (keeper.py, "Following the master"), and a PC
 that is on its own would show the keeper's one still colour for ever. A PC with no other
 beside it is on its own.

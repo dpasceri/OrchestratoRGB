@@ -74,7 +74,7 @@
  * drawing with these parts. For any other name `dress` stands the plain box
  * (case-plain.js) in the same spot, the same way round, and puts the 7000D and
  * its parts away: the `plain` case, and a name this page has never heard of,
- * which must not break the page (AGENTS.md, "New hardware must never break
+ * which must not break the page (docs/VIEWER.md, "New hardware must never break
  * the view"). The fans stand in it where the map puts them, by the same
  * module. The box is built the first time it is wanted, so a page that never
  * needs it builds nothing. With no map, or a map that names no case, what
@@ -307,7 +307,7 @@ export function createMappedPC(T, {anisotropy = 4, pose = MAIN_PLACE, name, devi
   root.userData = {units: 'mm', dimensions: CASE_7000D_DIMENSIONS, device};
   root.position.fromArray(pose.position); root.rotation.y = pose.rotationY * RAD;
   // Each part in its own guard: one that cannot be built is left out and said
-  // once, and the rest stand (AGENTS.md, "New hardware must never break the view").
+  // once, and the rest stand (docs/VIEWER.md, "New hardware must never break the view").
   const part = (what, make) => {
     try {return make();} catch (error) {console.warn(`${name}: its ${what} could not be drawn`, error); return null;}
   };

@@ -3,7 +3,7 @@ for sure without touching one.
 
     python3 -m orchestratorgb.pc.found
 
-AGENTS.md, "Anyone's PC": the app reads what it can know for sure and the person says the
+docs/ANYONES_PC.md: the app reads what it can know for sure and the person says the
 rest. This only looks. No byte goes to any device and none is opened: USB
 ids, the board's name and the graphics cards' own files are read from /sys, the helper's
 door is looked at, and the app's own record of what its hub holds is read (found.json in

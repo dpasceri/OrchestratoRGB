@@ -80,7 +80,7 @@ def check(root, changed=None, base='HEAD'):
     for path, lines in sorted(change.items()):
         if SECRET_NAMES.search(path):           # wherever it is: a key in three.js's folder is a key too
             say('no-keys-in-git', 'stop', path, None, 'a file named like the beat\'s key, PIN or pairing is in the change',
-                "no key or PIN is ever put in a commit (AGENTS.md, 'More than one machine')")
+                "no key or PIN is ever put in a commit (AGENTS.md, 'What holds for every change')")
         if app_files.vendor(path) or path in OWN:
             continue
         added = list(zip(lines.get('at') or [None] * len(lines['added']), lines['added']))
@@ -97,7 +97,7 @@ def check(root, changed=None, base='HEAD'):
             if address:
                 level = 'stop' if path.startswith(CODE) else 'ask'
                 say('no-addresses', level, path, number, f'the address {address}',
-                    "no address is written into the repository (AGENTS.md, 'More than one machine'); "
+                    "no address is written into the repository (AGENTS.md, 'What holds for every change'); "
                     'examples use 192.0.2.x, 198.51.100.x or 203.0.113.x')
             if door(path) and TALKS.search(text) and SECRETISH.search(text):
                 say('keys-never-said', 'ask', path, number, text.strip()[:120],

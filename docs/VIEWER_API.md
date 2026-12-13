@@ -330,7 +330,7 @@ of each topic; historical frames are intentionally not retained.
 
 The answer to `GET /api/topology` says what of the project's
 drawings stands on this PC's page, for a reader that builds what a PC has and
-nothing else ([MULTI_MACHINE.md](MULTI_MACHINE.md), "For anyone's PC"):
+nothing else ([ANYONES_PC.md](ANYONES_PC.md)):
 
     {"fans": [ ...the twelve, as ever... ],
      "desk": {"parts": ["twelve-fans", "galleon-100-sd", "galleon-100-sd-deck", "nightsword-rgb"],
@@ -388,7 +388,7 @@ nothing answers `{"parts": [], "draws": []}`.
   draws nothing and asks again.
 - A light of a part whose drawing does not stand is in `lighting-layout` and
   in every frame all the same, and a reader lists it ("New hardware must
-  never break the view" in [AGENTS.md](../AGENTS.md)).
+  never break the view" in [VIEWER.md](VIEWER.md)).
 
 A page that embeds the viewer needs nothing new for it: `topology` is one of
 the three reads its parent passes through, whole.

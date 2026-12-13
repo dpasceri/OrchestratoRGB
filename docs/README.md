@@ -6,7 +6,7 @@ Every page of the project, grouped by what a reader comes for, with a line on wh
 
 - [README.md](../README.md): the front page. What the project is, how an agent puts it on a PC, the tools it is made of, and the API in short.
 - [SETUP.md](../SETUP.md): for an agent setting the project up on a PC for the first time. Every step in order, and what to ask the person. It is written for Linux, with a short part on Windows at its end.
-- [AGENTS.md](../AGENTS.md): the rules for whoever changes the project, and which page to read before which work.
+- [AGENTS.md](../AGENTS.md): for whoever changes the project. What holds for every change, and which page to read before which work.
 - [CLAUDE.md](../CLAUDE.md): where Claude Code starts. It sends a setup to SETUP.md and a change to AGENTS.md.
 
 ## The parts, and adding one
@@ -21,14 +21,17 @@ Every page of the project, grouped by what a reader comes for, with a line on wh
 ## How the app works
 
 - [ENGINE.md](ENGINE.md): the engine's modules, each with what it does.
-- [MULTI_MACHINE.md](MULTI_MACHINE.md): how more than one PC keeps one show (master and slave, the beat, what may cross the network, the map of the lights), how the project is laid out to run on anyone's PC, and how the repository goes public.
+- [MULTI_MACHINE.md](MULTI_MACHINE.md): how more than one PC keeps one show: master and slave, the beat, what may cross the network, the map of the lights and the mapper.
+- [ANYONES_PC.md](ANYONES_PC.md): how the project is laid out to run on anyone's PC (a PC's own config and build, the shelf of parts, the keeper), the one app with no second program beside it, and what is swept before a repository goes public.
+- [THEMES.md](THEMES.md): for whoever designs a theme or changes one. What a designer is shown first, how a theme is reworked beside the one an owner has, the three looks, and what every look keeps.
+- [DECK.md](DECK.md): the deck's number pad, its dictation page, its fans' dial and Tornado Mode, and what holds for whoever changes one.
 - [TIMEWARP.md](TIMEWARP.md): what the fans' Time Warp can and cannot do, how a scene asks for it, and the deck's Time Warp page.
-- [SCREENSAVER.md](SCREENSAVER.md): the screen saver. How it reaches the screen, how it holds the keyboard, and how a scene is written, measured and reworked.
+- [SCREENSAVER.md](SCREENSAVER.md): the screen saver. What holds for whoever changes it, how it reaches the screen, how it holds the keyboard, and how a scene is written, measured and reworked.
 
 ## The API and the 3D page
 
 - [API.md](API.md): the app's local JSON API. Every route with examples, and how commands and connections behave.
-- [VIEWER.md](VIEWER.md): the viewer's three pages (the fan layout editor, the 3D page and the mapper) and how each is used, with the screen saver in short.
+- [VIEWER.md](VIEWER.md): the viewer's three pages (the fan layout editor, the 3D page and the mapper) and how each is used, then what holds for whoever changes the 3D page: what Home Assistant shows, what the page draws, its tabs and its look.
 - [VIEWER_API.md](VIEWER_API.md): the viewer's API. Its routes, the lighting stream and what other programs may rely on in it, what the page draws, pressing the drawn deck, the mapper, and the page inside Home Assistant.
 - [psu-telemetry/INTEGRATION.md](psu-telemetry/INTEGRATION.md): for a program that reads the power supply's watts. The file and the route, their fields, and how to read them.
 

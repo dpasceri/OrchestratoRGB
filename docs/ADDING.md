@@ -395,7 +395,7 @@ Three themes are there. A person may want one changed, or more of them, and
 nothing limits how many.
 
 - **Whoever designs one sees the whole picture first**, and checks its own
-  work by pictures ([AGENTS.md](../AGENTS.md), "The lights and the engine"):
+  work by pictures ([THEMES.md](THEMES.md), "The designer sees the whole render first"):
   `python3 tools/twin.py map` is the map asked fresh, with where the 3D page
   draws each light, the things on the desk too (it starts a headless browser
   to read the page, as `look` does), and
@@ -513,18 +513,18 @@ checks, as a file of its own, so the next person with that part has it too
      `case-view.js` builds it and gives it its card (`DEVICES`); for a lit one
      `paintLights` and `lightPlaces`, in `orchestratorgb/page/case-lights.js`;
      and the file in `fan_map.ASSETS`, with a `modulepreload` line in
-     `case-view.html` ([AGENTS.md](../AGENTS.md), "The case viewer is what
+     `case-view.html` ([VIEWER.md](VIEWER.md), "The case viewer is what
      Home Assistant shows"). `grep -rln case-stand orchestratorgb tests tools`
      lists every file that names the stand's drawing.
    - For a case, give it a short model name in the camera HUD. The first
      tab for every PC uses the case it shows, in either position on the
      desk. Check both positions and the change to and from the plain
      box (`Case`). Keep the view IDs and direction labels stable. See
-     [AGENTS.md](../AGENTS.md), "The tabs (quick views)".
+     [VIEWER.md](VIEWER.md), "The tabs (quick views)".
    - It is built in a guard of its own, as `part` builds each piece of a
      mapped PC in `createMappedPC` (`orchestratorgb/page/case-second-pc.js`),
      so that one that cannot be built is left out and the rest of the page
-     stands. [AGENTS.md](../AGENTS.md), "New hardware must never break the
+     stands. [VIEWER.md](VIEWER.md), "New hardware must never break the
      view", says where the page does not hold to that yet.
 6. **Where it stands is the person's word, kept in their build.** Ask where
    it stands and which way it faces, in plain words ("the towers stand either
@@ -579,7 +579,7 @@ have said where it stands, it is not done: say what waits.
   the PC's own folder ([SETUP.md](../SETUP.md), step 1), under node 20 or
   newer, on the graphics card a monitor is plugged into, under a memory cap,
   and never while the screen saver shows ([AGENTS.md](../AGENTS.md),
-  "Checking"). A browser of an agent's own may have no WebGL (the Claude
+  "Checking", and the verify skill's page it names). A browser of an agent's own may have no WebGL (the Claude
   app's built-in browser has none): the page then says it could not start
   the 3D view. Read the page's `failed` class before believing any picture.
 - The viewer runs from the checkout, so a saved page file is on the person's
@@ -671,5 +671,5 @@ steps in full.
 8. A lit part, the full way: its drawing and its place on the 3D page, the
    person's check of that picture, then the themes, by rule 3.
 
-[AGENTS.md](../AGENTS.md) holds the project's rules for whoever changes it.
-Read its top, "One project" and "Checking" before a first change.
+[AGENTS.md](../AGENTS.md) holds what holds for every change, and names the page
+with the rules of each part. Read it before a first change.

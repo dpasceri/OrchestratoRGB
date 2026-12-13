@@ -1,6 +1,6 @@
 """The project's shelf of parts: everything it can drive, by name, and what each one brings.
 
-docs/MULTI_MACHINE.md, "For anyone's PC". How a part is spoken to is the same on every PC
+docs/ANYONES_PC.md. How a part is spoken to is the same on every PC
 and is in this folder. Which of them a PC has is that PC's own: the
 `parts` of its config (config.py), a list of the names below. A part that list does not name
 is not that PC's: the app starts no worker for it, opens no device of it, sends it nothing

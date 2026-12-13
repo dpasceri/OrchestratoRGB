@@ -1,7 +1,7 @@
 """The page draws what a PC has: the shelf of drawings (orchestratorgb/page/drawings.py), a build's `drawn`
 (orchestratorgb/pc/build.py), and what the viewer tells the page of it (orchestratorgb/page/fan_map.py, `desk`).
 
-docs/MULTI_MACHINE.md, "For anyone's PC": every drawing ships, and each shows on the page of a
+docs/ANYONES_PC.md: every drawing ships, and each shows on the page of a
 PC that has the thing. A part of the config's `parts` brings its own drawing; a thing the app
 lights nothing of is drawn where the build's `drawn` names it; a drawing that stands in another
 is drawn only where that other stands, with the config's parts as they are when a page asks. A

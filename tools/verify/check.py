@@ -23,7 +23,7 @@ In order, cheapest first:
    A file in which no test ran is broken, never a pass. A node file with no test() and
    no describe() in it is a script, which node:test runs whole as one test.
    Beside them, the PC's own tests: what is true of one PC is tested on that PC and never
-   kept in the repository (AGENTS.md, "Checking"). They are the test files in `tests` in
+   kept in the repository (AGENTS.md, "What goes in the repository, and what stays on the PC"). They are the test files in `tests` in
    the PC's own folder (sandbox.own_tests(): ~/.local/state/rgb/tests on Linux), or in
    --pc-tests DIR; they run in the same sandbox, in a checkout of their own
    (sandbox.Run.mirror_of), and are counted apart. A PC with none runs the repository's

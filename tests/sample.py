@@ -1,7 +1,7 @@
 """A made-up PC's own things, for the tests that need a PC to have them.
 
-What is one PC's own is never in the code (orchestratorgb/pc/config.py; docs/MULTI_MACHINE.md, "For
-anyone's PC"): a test that needs a PC with launcher keys says which, here.
+What is one PC's own is never in the code (orchestratorgb/pc/config.py; docs/ANYONES_PC.md):
+a test that needs a PC with launcher keys says which, here.
 
 The checks' tools make up a PC of their own with the same launchers, parts and drawings
 (SAMPLE_CONFIG and SAMPLE_BUILD in tools/verify/regress.py and tools/verify/fakes.py), written

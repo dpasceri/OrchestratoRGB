@@ -1,0 +1,299 @@
+# Themes and looks
+
+What holds for whoever designs a theme or changes one: what a designer is
+shown before a line is written, how a theme is reworked beside the one an
+owner has, what the three looks are, and what every look keeps. How a theme is
+added, file by file: [ADDING.md](ADDING.md), "A theme". What each theme has:
+[PARTS.md](PARTS.md), "Themes and looks". How a look stays in step on more
+than one machine: [MULTI_MACHINE.md](MULTI_MACHINE.md), "The timetable rule".
+If the code disagrees with a line here, the line is wrong.
+
+## The designer sees the whole render first
+
+- **Whoever designs a theme is shown the whole render first.** On a major
+  rework of a theme and on a new theme, the designer has a real view of the
+  entire render. The digital copy is good enough to give the high-level
+  context; it does not have to be perfect, and the engine dictates the very
+  low-level things. This rule is crucial. What it means for anyone, person
+  or agent, who makes a new theme or reworks one in a large way:
+  - Before a line of the theme is written, the designer knows everything
+    that is lit, on every machine: each device, where it sits in the room,
+    which way it faces and how it is turned, which way its lights run, and
+    what stands beside what. It does not have to be exact. A brief for
+    theme work that leaves an agent without this is a faulty brief.
+  - **The designer is handed the map itself and the 3D copy to paint on,
+    never a description of them.** An x-ray is a copy of the map as a
+    picture and a page is a copy of it in words, and a copy is right only
+    until the map changes: a written page is weak and goes stale. The map
+    is built, so the map is what conveys it:
+    1. **The map itself, asked fresh.** The designer asks the code where
+       every light is and is told what the engine paints with, at that
+       moment. Nothing about where things are is written down for it.
+    2. **The 3D copy as a canvas.** The designer lights whatever it likes
+       on the drawn machines (one fan red, its own theme at second 12) and
+       is given pictures back, from the owner's seat and from wherever
+       else it asks. That is how it learns the setup, the way a person
+       maps a PC's fans with one white light, and how it checks its own
+       work.
+
+    A designer that wants a sketch, a list or notes makes them itself from
+    these two; nobody chooses its view for it. No x-ray is to be built, and
+    no page about where things are is to be written for designers.
+  - **The view is context. It is not an order to make one whole-scene
+    theme.** A designer that is shown the whole picture tends to build one
+    coherent thing every single time, and nothing forces that. The best
+    scenes probably have a mix: single parts beautiful by themselves, and a
+    whole scene as well. So a theme may make single parts beautiful by
+    themselves, tie the whole scene into one, or do both, and which is the
+    designer's to choose for that theme. A brief must not ask for "one
+    coherent scene" as if it were the rule, and whoever judges a theme must
+    not mark it down for parts that go their own way.
+  - **How a theme reaches its lights is the designer's too.** That nobody
+    writes light numbers into a theme by hand is not a rule: it would box a
+    designer in. What holds: the engine can tell a theme where every light
+    is (`linkmap.py` for the twelve fans, `machine.lights` for a mapped
+    machine), so a designer does not have to count lights or know a PC's
+    wiring to make something; and a theme is free to speak to one fan, one
+    ring or one light outright when its idea wants that.
+  - The one thing that does bind comes from keeping machines in step, not
+    from taste: what is meant to happen at the same moment on two machines
+    takes its colours from the show time ("What every look keeps", below).
+    A part that is one machine's own business is not bound by it.
+  - **Things that react to each other stay open to a theme, across the
+    machines too.** A look that only reads the show time has no memory, so
+    "this firefly nudges that one and they fall into step" cannot be
+    written that way directly, and there are two ways round it
+    (docs/MULTI_MACHINE.md, "Things that react to each other"): write how
+    it ends up as a curve of the time, or let the master do the real
+    nudging and put its moments on the beat, which the slaves follow and
+    never answer back. `themes/firefly/kept.py` does the second on one PC already, for
+    its far fireflies, the mouse and the stand. Not built: the beat carries
+    no such moments to another PC yet. A designer may ask for either;
+    neither is a reason to keep a theme plain.
+  - **The monitor is a member that joins when called.** It follows the
+    orchestra when it is there, and the theme works without it. That is
+    how it stands and how a designer is to treat it: its wallpaper (the
+    screen saver) shows only when the owner starts it, follows whichever
+    theme the lights play, and no light waits for it, so every theme must
+    be whole without the screen. Not built: the wallpaper keeps its own
+    time (it reads the theme about once a second and nothing of the show
+    time), so a moment on the screen cannot be made to fall with a moment
+    in the fans yet.
+  - **The Corsair logos on the desk are one voice, inside each theme's own
+    music.** All the Corsair logos in the room are on one string, playing
+    their own game: it shows that they are one, and lets each piece keep
+    its own beauty. So in every theme the four logos that light by
+    themselves (the middle block of the keyboard's bar, `kb_looks.LOGO`;
+    the mouse's palm, `nightsword.LOGO`; the mousepad's hub, `mm700.LOGO`;
+    the stand's post, `st100.LOGO`) show the same colour at the same
+    moment; what they do is the theme's own, taken from its own clocks and
+    moments, never from a clock, timer or schedule of the logos' own (no
+    second mechanism, and no play settled ahead of time); it is bold enough
+    to read among all the room's lights, where nobody picks up a small
+    nuance; and it is found by watching the theme run, not settled on paper
+    first. The fans' logos are left out: a QX fan's is lit only by the ring
+    that lights its blades. It is in the three themes' new looks
+    (`logo_heat` in `themes/ember/look.py`, `logo_bead` in `themes/beads/look.py`,
+    `Scene.logo` in `themes/firefly/look.py`), with every other light shown
+    unchanged; the kept looks do not have it. The four stand at equal
+    brightness (each look's `LOGO_LEVEL`, `LOGO_TRIM` or equal colours at
+    one).
+  - **What of those two stands**, so that nobody takes a plan for a thing
+    built:
+    - A mapped machine's map can be asked: `machine.lights(found, held)`
+      gives every light's place in its case's millimetres, from the map
+      its owner made on the mapper's page (docs/MULTI_MACHINE.md, "The
+      map"). New themes are built on that kind of map.
+    - A PC with `twelve-fans` is not mapped that way. The three kept themes
+      paint on `linkmap.py`, a flat sketch of the twelve fans made by hand,
+      and the 3D view places the same fans from a layout of its own
+      (`fan-layout.json` in the state folder, set on the page). Those are
+      two copies, kept in step by hand. They work and the kept themes stand
+      on them; this rule asks for no change to them.
+    - **The tool for both is `tools/twin.py`** (its top comment is the
+      manual). `python3 tools/twin.py map` prints the map as the code holds
+      it at that moment: this PC's lights, its own map of the devices on its
+      hubs and on the board's light plug (as the app makes it from the PC's
+      own folder), and each slave's written-down map, each map drawn by the
+      code the 3D view uses, every light with its place; and, read off the
+      3D page as it runs, where the page draws each light of this PC (the
+      desk's too) and of each mapped PC, in one frame, the page's own
+      millimetres. For that it stands the page up in a headless browser, as
+      `look` does: run it under a memory cap (AGENTS.md, "Checking").
+      `python3 tools/twin.py look PAINT.json --out DIR` shows a painting on
+      the real 3D page and takes pictures: any colours on any light of this
+      PC, of the devices on its own map and of a slave's devices, one frame
+      or many (a theme at second 0, 0.5, 1, ...), from the page's own views.
+      It stands up a viewer of its own with nothing behind it but the
+      painting: the live page, the app, the PC's devices and the slave are
+      not touched or asked. What it takes is colours, not a theme: how a
+      designer makes them is the designer's. Nothing turns in it, and the
+      monitor stands in the desk view with its glass dark. Both describe
+      this PC as its own config and build have it, whatever it has and
+      however its devices are plugged in, and say in words where nothing
+      of it is mapped yet. The PC that has every part and every drawing
+      stands only when asked for by name (`--every-part`), for work on the
+      project's own themes, never in place of a PC.
+    - This PC keeps its own copy of each slave's map (`leading.Copy`, beside
+      that slave's key; a slave tells nothing), so the map can be asked
+      while that PC is off.
+    - What an owner's eye knows through the real glass (which spot shows
+      its lights best, say) is in neither the map nor the 3D copy. That
+      reaches a designer only as the owner's own words in the brief.
+- Themes are written after every machine and device is set up and mapped:
+  that order matters in the flow. Before a machine's looks are designed, the
+  designer is given a view of the whole render (the rule above).
+
+## A theme is reworked beside the one an owner has
+
+- **A theme is thought again for the whole setup when the setup grows.**
+  When enough devices have been added, a theme is thought semi fresh for the
+  new structure, keeping its essence; the tendency to rebuild on top of what
+  is there, device by device, is to be resisted. So a theme's old code is
+  something to read, not a base to bolt the next device onto. **The themes
+  an owner has stay live and untouched, and each new one is on trial beside
+  its old one** until they have looked. How it is built:
+  - One file a theme, `orchestratorgb/themes/<theme>/look.py`, holds both halves. `Look` is
+    the theme on a mapped machine (a slave, or a PC with a part of
+    `parts.MAPPED`, however its devices are plugged in): handed
+    every light with its place, it gives colours from the show time alone
+    (`orchestratorgb/themes/rig.py` is where it plugs in, and its top is the contract).
+    That machine lights itself through it (`keeper.py`, `see_map`) and a
+    master draws that machine on the page through the same code
+    (`fan_map.py`, `rows_of`), each through a copy of its own. A theme with
+    no Look is the plain picture (`follow.py`), never dark. Every colour of
+    every frame of a Look is checked, and a frame it cannot give is the
+    plain picture for that frame alone, decided by the frame's show time,
+    devices and theme, never by what either copy drew before
+    (`rig.Machine.row`). So with the same code and the same map the page
+    falls back where the real lights do; what can still differ is in
+    docs/MULTI_MACHINE.md ("A Look that fails"). The brightness, the fade
+    between themes, Time Warp's colour and its hold on the theme's picture
+    stay `follow.py`'s for every look.
+  - `Scene` is the theme on a PC with `twelve-fans`, an engine scene like
+    those in `anims.py`. What must fall together with the other machine
+    takes its time from `Frame.show`, the show time of the frame: the app
+    makes one show clock (`beat.ShowClock`) and hands it to the engine and
+    to the beat.
+  - The trial: `python3 -m orchestratorgb.themes.rig` says which themes show their new
+    look here, `... new` and `... kept` (with or without a theme's name)
+    turn them. The running app sees it within a second and fades as between
+    themes; nothing restarts. The choice is a file in the state folder
+    (`looks.json`). A new look that ever fails gives way to the kept theme
+    in that same frame and is written down as failed, so a restart does not
+    try it again (`engine.Guarded`). Failing is any of: raising; drawing what
+    is not a light (a list of the wrong length, a colour not three finite
+    numbers) or a Time Warp no fan can be sent; its palette failing where
+    the deck's screen asks it; its file not loading, or the look not being
+    made; also while a switch fades it out (each of these, unguarded, crashes
+    the app into the same look on every restart). Whoever mends one says
+    `new` again: when the trial turns a theme new, the app reads its file
+    again if it has changed (`rig.scene_class`), so the mended look is tried
+    without a restart. Nothing else loads a changed file into the running
+    app (a theme key does not), and the theme's Look for a slave and its
+    cooler screen's picker wait for a restart. A slave is not asked: it
+    shows a theme's Look whenever its copy of the code has one.
+  - The three looks, each its theme's essence for the whole setup:
+    - Ember (`themes/ember/look.py`): each PC a hearth burning the same fire. By
+      place: low fans the coal bed, stacked fans flames, flat top fans the
+      chimney, the lone rear fan the flue; a mapped PC's card three coals,
+      its cooler the heart, gold at its hottest. Both breathe by one
+      bellows, roar together (the roar's starts are read off the show time
+      with `hashf`, 70 to 140 s apart) and catch together when ember is
+      chosen (`chosen`). Screen: the fire's sparks as one flock that bursts
+      with the roar, 450 frames at 20 a second.
+    - Beads (`themes/beads/look.py`): one rain on everything. Drops gather where
+      a machine's lights hang lowest, fall and splash, and what they land
+      in answers; about every 100 s a heavy drop lands on both PCs at the
+      same instant. On a mapped PC with a cooler the radiator fan gathers
+      the bead, it falls on the cooler and blooms in the card. Screen: a
+      soap film in the cooler's ring that each drop falls into, 398 frames
+      at 15 a second.
+    - Firefly (`themes/firefly/look.py`): one summer night, each tower a grove
+      under its own moon (the rear fan of the twelve; a mapped PC's
+      cooler). Each grove falls into step, the two call and answer half a
+      beat apart, burst together and drift apart, about 100 s a round; the
+      falling into step is written as curves of the show time, nothing on
+      the beat. Screen: the wallpaper's own moon, crossed by the lights'
+      clouds, 263 frames at 10 a second.
+    - **Where the twelve fans' lights are, for a theme: the engine's
+      answer, not the page's drawing.** The twelve fans have no map of the
+      mapped kind, so each of the three works their places out, in its own
+      file: a fan's middle and turn from the page's saved layout
+      (`fan-layout.json`, with a copy to fall back on), a light's angle
+      round its ring from `linkmap.py`, on all twelve fans. The three come
+      to one answer.
+      Mending a theme to the page's drawing instead is wrong on the real
+      fans, because the page has only fan-2, fan-15 and fan-18 set by eye
+      (`fan-layout.js`, `LED_FACE_DATUM`) and draws the other nine with
+      their first light at the top, where `linkmap.py` and every kept theme
+      have it at 120 degrees. **So on the page nine of the twelve fans show
+      every theme turned**, and a theme is judged there on fans 2, 15 and
+      18, on a mapped PC, and then on the real fans. Where a light is, is
+      known when the owner has seen it, and a photo of a test frame settles
+      the nine.
+    - **A change of theme lands in step on both machines.** On a PC with
+      `twelve-fans` a change rolls out from the deck and reaches the fans
+      0.41 to 0.69 s after the key (`engine.FAN_DELAY`), by design. A
+      follower that began at once would be ahead of it, by a quarter to
+      half a second. So a follower begins `follow.ROLL` (0.58 s) after the
+      change was chosen, in the middle of those fans, and fades for the
+      same 1.2 s; a change replaced by the next goes on under it, as on the
+      master's fans (no step however quickly the keys come); the cooler's
+      screen takes each new picture as the lights half turn to it, by the
+      show times alone: keys pressed quickly step it through each theme
+      that began, never one taken back before it began (within
+      `follow.ROLL`) and never back, however late a beat is heard. The wait
+      is the fix and is on purpose.
+    - **No light is blacked out to make a point**: a look gets its point
+      across by dimming, not by blacking LEDs out. Firefly's look never
+      puts a light out (its dimmest single light is 27 of 255); the rule
+      stands for every look, and against making that dark deeper.
+
+## What every look keeps
+
+- A look that must match across machines takes its colours only from the show
+  time and where the light sits: no dice rolled while it runs, no memory
+  between frames. The three `themes/<theme>/look.py` looks keep it (the keyboard's
+  too, drawn from the show time). The kept ember and firefly do not:
+  `kb_looks.py` reads their scene's own state, which rolls its dice at each
+  start, so two engines would show two keyboards. One engine draws the one
+  keyboard, so nothing shows it; a look
+  written for more than one PC must not lean on a kept scene's state.
+- More impressive is welcome; gimmicks are not. A theme gets better inside
+  itself (colour, motion, light and shadow, timing). No light reacts to
+  sound: the one thing in the project that moves to a voice is the deck's
+  dictation page, which is there to show that a microphone is on (docs/DECK.md, "The deck's
+  dictation page"), and no light follows it. Time Warp woven into a theme is a gimmick and is not done; read
+  [TIMEWARP.md](TIMEWARP.md) before touching it. The deck has a
+  Time Warp page, a quick way to turn Time Warp on across all fans in a
+  picked colour: fan-wide, chosen by hand, separate from every theme
+  (`warp_page.py`, `fanhold.py`). [TIMEWARP.md](TIMEWARP.md), "The deck's
+  page", has what the page does to the fans, the left dial, the RAM and the
+  board, and a slave.
+- For a look, never hand the owner a menu of directions. Give each theme its
+  own idea and show a rough version early. Questions about behaviour (what a
+  key does, when a thing starts) are still fine as concrete choices.
+- The keyboard is the themes' own. Each of the three paints it through
+  `render_kb` (`orchestratorgb/themes/kb_looks.py`): ember's coals and sparks, beads' drops
+  off the top bar, firefly's meadow under the bar's sky. Nothing on it
+  reacts to what is typed: the app cannot see keys and must not
+  (docs/HARDWARE.md). Judge a keyboard look off the hardware first, with
+  `python3 tools/kbview.py` (stills, a strip over time, the largest one-frame
+  jump), then on the keyboard.
+- The board's own three lights are the app's, the light `board`
+  (`orchestratorgb/devices/board.py`; docs/HARDWARE.md, "The board's light chip";
+  [PARTS.md](PARTS.md) has its sections, its looks and what has
+  been seen). Its top left section is six lights that nothing found sets one
+  by one: HARDWARE.md has what was tried; read it before trying again. A fade
+  is believed to start over whenever it is sent, so a theme's fades must not
+  change from moment to moment (`tests/test_board.py` holds that), and the
+  worker's once-a-minute re-send of a fade goes as its own cycle starts over
+  (`Board.forget`; a fade sent again mid-cycle starts over there, and one
+  sent only every ten minutes leaves a lost fade lost that long).
+- A theme is more than its lights, and what holds for each of its other things is on
+  that thing's page: its pictures for a cooler's screen ([VIEWER.md](VIEWER.md), "The drawn
+  cooler's screen": one function picks the frame on both PCs, and what a picture
+  must be), its screen saver scene ([SCREENSAVER.md](SCREENSAVER.md)), its keys on the deck's
+  pages ([DECK.md](DECK.md)), and the old-against-new comparison before a look changes
+  ([ENGINE.md](ENGINE.md), "What holds for whoever changes it").

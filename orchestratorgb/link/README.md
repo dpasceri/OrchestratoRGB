@@ -11,4 +11,4 @@ Nothing is added here one at a time. What may travel between PCs is ruled in
 [docs/MULTI_MACHINE.md](../../docs/MULTI_MACHINE.md), "What may cross the network".
 
 Read that page before changing anything here (above all "The beat, as it is built" and "The
-map over the line"), and [AGENTS.md](../../AGENTS.md), "More than one machine".
+map over the line"), and [AGENTS.md](../../AGENTS.md), "What holds for every change", for the rules of the line itself.

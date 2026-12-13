@@ -11,7 +11,7 @@
 // window.__case, case-view.js) and says it on one line, "places" and the page's JSON,
 // once the page has had its lights' layout and two asks a second apart agree, or
 // "places none" when the page has said nothing whole within PLACES_MS. How
-// Chromium is started, and why a blank page is drawn first, is in AGENTS.md, "Checking".
+// Chromium is started, and why a blank page is drawn first, is in .claude/skills/verify/SKILL.md.
 // playwright-core and Chromium are taken from the project's own folder for them
 // (orchestratorgb/pc/pictures.py): tools/twin.py hands their two paths over in TWIN_PLAYWRIGHT (the
 // library's folder) and TWIN_CHROMIUM (the program), and there is nowhere else to look.

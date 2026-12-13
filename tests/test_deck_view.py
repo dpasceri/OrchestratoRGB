@@ -4,7 +4,7 @@ bank whose every frame is a plain colour of its own (so a still can be traced
 to its icon, frame and look) and warp_keys stood in for the same way. A key's
 still is known by what it shows standing, never per frame and never by a press.
 Keys go through a real Controls with its shortcuts, monitor and screen saver
-mocked (AGENTS.md)."""
+mocked (docs/DECK.md)."""
 import base64
 import functools
 import io

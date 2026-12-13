@@ -1,6 +1,6 @@
 """The project's shelf of drawings: every thing the 3D page can stand on a PC's desk, by name.
 
-docs/MULTI_MACHINE.md, "For anyone's PC". Every drawing ships, and each one shows on the
+docs/ANYONES_PC.md. Every drawing ships, and each one shows on the
 page of a PC that has the thing. Which things a PC has is that PC's own, said in its config
 (config.py, `parts`) and its build (build.py, `drawn`):
 

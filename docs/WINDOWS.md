@@ -68,9 +68,9 @@ from Task Scheduler and holds the fans ([windows/keeper.md](windows/keeper.md)).
   driver, no service stopped or removed, no USB port changed. If the cause
   is named and the cure is such a change, write what and why, and stop: it
   is the owner's.
-- Nothing here ever reads, records or sends a key press. The rules in
-  [AGENTS.md](../AGENTS.md) about keystrokes and the number pad hold on every
-  machine.
+- Nothing here ever reads, records or sends a key press. The rules about
+  keystrokes ([AGENTS.md](../AGENTS.md), "Lights and cooling, never keys") and
+  about the number pad ([DECK.md](DECK.md)) hold on every machine.
 - Open no port but the beat's. The beat has one, 27610, from the master's
   address only (MULTI_MACHINE.md, "What may cross the network" and "The
   beat, as it is built"). It is opened by the owner's click on

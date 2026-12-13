@@ -1,8 +1,8 @@
 /**
  * What of the desk stands on this PC's page.
  *
- * The page builds what this PC has and nothing else (docs/MULTI_MACHINE.md, "For
- * anyone's PC"). The viewer says what that is, once, before anything is built: `desk`
+ * The page builds what this PC has and nothing else (docs/ANYONES_PC.md).
+ * The viewer says what that is, once, before anything is built: `desk`
  * in its topology read, {parts: the names of the PC's parts (orchestratorgb/devices/parts.py), draws:
  * the names of the drawings that stand}, worked out from the PC's config and its build by
  * orchestratorgb/page/drawings.py, whose names DRAWS repeats. deskPlan() turns that word into what

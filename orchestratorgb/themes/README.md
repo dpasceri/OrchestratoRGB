@@ -10,5 +10,5 @@ saver scene (`screensaver/`). Beside them is what the themes share: the engine's
 A new theme is a folder of its own here, its look copied from `beads/look.py` and its name in
 `THEMES`: [docs/ADDING.md](../../docs/ADDING.md), "A theme", has the rest.
 
-Read [AGENTS.md](../../AGENTS.md), "The lights and the engine", before designing or changing a
+Read [docs/THEMES.md](../../docs/THEMES.md) before designing or changing a
 theme, and [docs/PARTS.md](../../docs/PARTS.md), "Themes and looks", for what each theme has.

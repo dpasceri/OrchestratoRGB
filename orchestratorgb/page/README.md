@@ -17,5 +17,5 @@ WebGL.
 
 Read [docs/VIEWER.md](../../docs/VIEWER.md) and [docs/VIEWER_API.md](../../docs/VIEWER_API.md),
 and before saving a file here the page's rules in
-[AGENTS.md](../../AGENTS.md), "The case viewer is what Home Assistant shows",
-and the sections after it, to "How the 3D page looks".
+[docs/VIEWER.md](../../docs/VIEWER.md), from "The case viewer is what Home Assistant shows"
+to "How the 3D page looks".

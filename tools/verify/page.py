@@ -95,7 +95,7 @@ taken from the project's own folder for them, as orchestratorgb/pc/pictures.py o
 checks are in says (`python3 -m orchestratorgb.pc.pictures`; `python3 -m orchestratorgb.pc.pictures install` puts
 them there); the tool hands their two paths to page_shot.mjs in PAGE_PLAYWRIGHT and
 PAGE_CHROMIUM (programs). Where one is missing, nothing is drawn and the command says so in
-that module's words. They are drawn on the display card (AGENTS.md, "Checking"), found
+that module's words. They are drawn on the display card (.claude/skills/verify/SKILL.md), found
 each time the tool draws as the PC stands then (display_card: the card a monitor is plugged
 in to, or the one that showed the PC's picture at boot); where no such card can be told,
 nothing is drawn and the command says why. While the screen saver shows, nothing is drawn:
@@ -437,7 +437,7 @@ def wait_for_saver(limit=SAVER_WAIT, showing=saver_showing, wait=time.sleep, say
     waited = 0
     while showing():
         if waited >= limit:
-            raise Trouble(f'the screen saver showed for {waited} s: nothing was drawn (AGENTS.md: never beside it)')
+            raise Trouble(f'the screen saver showed for {waited} s: nothing was drawn (docs/SCREENSAVER.md: never beside it)')
         say('the screen saver shows: waiting for it to end before drawing')
         wait(WAITED)
         waited += WAITED
@@ -451,7 +451,7 @@ def display_card(drm=DRM):
     cards a test may draw on. Where that is one card, it is the display card; where it is more,
     the one a monitor is plugged in to, or of several such the one that showed the picture at
     boot. Trouble when no card, or no one card, is found: the pictures are never drawn on
-    another card instead, whose work may be its own (AGENTS.md: off-screen drawing goes on the
+    another card instead, whose work may be its own (docs/SCREENSAVER.md: off-screen drawing goes on the
     display card)."""
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))

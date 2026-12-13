@@ -8,7 +8,7 @@ whole glass, screen and keys, then shows how loud the voice is, band by band, fo
 long as the microphone is on. One key of the page, Back (BACK), stops it. The page is
 there to be seen: nobody leaves a microphone on that the whole deck is moving to.
 
-What holds, and what every change here must keep (AGENTS.md, "The deck's dictation page"):
+What holds, and what every change here must keep (docs/DECK.md, "The deck's dictation page"):
 
 - The app never opens a microphone and never has a word. The service sends loudness
   numbers and nothing else (Line, FRAME), and the app sends the service one word,

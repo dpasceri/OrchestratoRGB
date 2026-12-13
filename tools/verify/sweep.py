@@ -3,7 +3,7 @@
 
 rules.py holds the lines a change adds to the project's rules. This reads every file git
 tracks in a tree (and each new one it does not ignore), before that tree is ever made
-public (docs/MULTI_MACHINE.md, "The repository, and going public"), for what the rules
+public (docs/ANYONES_PC.md, "The repository, and going public"), for what the rules
 do not hold. A file git keeps out of a release (marked export-ignore: released.py) is in
 no archive of the tree, and is read only for what must never be in git at all, a token;
 the last line says how many such files there are. A push or a clone still carries such a
@@ -65,7 +65,7 @@ TOKEN = re.compile(r'(?<![A-Za-z0-9_-])(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A
                    r'|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{10,})')
 UUID = re.compile(r'(?<![0-9A-Fa-f-])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(?![0-9A-Fa-f-])')
 PNG_NOTES = (b'tEXt', b'zTXt', b'iTXt', b'eXIf', b'tIME')
-PUBLIC = "nothing personal goes public (docs/MULTI_MACHINE.md, 'The repository, and going public')"
+PUBLIC = "nothing personal goes public (docs/ANYONES_PC.md, 'The repository, and going public')"
 
 
 def _docs(path):

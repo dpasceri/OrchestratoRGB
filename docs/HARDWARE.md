@@ -502,7 +502,7 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
     from 24 bands sixty times a second), so the app keeps them in memory for
     the picture and nowhere else, and nothing of a dictation reaches the
     journal beyond on and off, the API, the stream or Home Assistant
-    ([AGENTS.md](../AGENTS.md), "The deck's dictation page").
+    ([DECK.md](DECK.md), "The deck's dictation page").
 
   What this does not do, said plainly: a program running as the owner can
   speak to that socket as the app does, and can open the microphone itself.
@@ -679,7 +679,7 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
   (confirmed); its minimum-PWM floor is a different control. This app exposes GPU
   readings only. A system unit `gpu-fans-always-on.service` stays independent of it;
   its reference unit is in `deploy/host/`.
-- GPU fans in Tornado Mode (AGENTS.md, "Tornado Mode"): that floor is the
+- GPU fans in Tornado Mode (docs/DECK.md, "Tornado Mode"): that floor is the
   one lever, a file for each card
   (`/sys/bus/pci/devices/<place>/gpu_od/fan_ctrl/fan_minimum_pwm`) that only root may
   write: a whole percent inside the range the file itself states, then `c` to take it.
@@ -708,6 +708,13 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
     floors back where they were in the first reading, and the cards' fans coming down
     by themselves, about four minutes back to idle. That wind-down is left to the
     cards. Not looked at: a card that is busy.
+- A cooler's screen and a graphics card's lights: what goes to them is two files' work:
+  `orchestratorgb/devices/coolerscreen.py` (our own pictures on the screen, a JPEG of 480
+  by 480 at a time) and `orchestratorgb/devices/cardlights.py` (a still colour for each
+  lit part of a graphics card; it never tells the card to keep one, so the
+  colour its owner saved in the card stays theirs). A card's numbers
+  (temperature and the rest) are not read, and are not to be built
+  unasked.
 - Do not route mouse hotkeys through this app. A NIGHTSWORD mapping has been found
   to send Power/SysRq; the application adds no input remapping. Of
   the mouse the app opens the lighting interface alone, for writing alone, and never

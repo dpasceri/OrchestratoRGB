@@ -201,7 +201,7 @@ would be). As with the card: never touched while the master is not followed, lef
 colour it last had, nothing ever saved into the board, a fault said once and looked at
 again every LOOK seconds, and no fault of it reaches the fans.
 
-Fans on a plug of the board's light chip (docs/MULTI_MACHINE.md "For anyone's PC")
+Fans on a plug of the board's light chip (docs/ANYONES_PC.md)
 -----------------------------------------------------------------------------------
 However a device is plugged in, it is a device of this PC's map like any other. A keeper
 may be handed the fans chained on the second plug of the board's light chip (`plug`: a
@@ -226,7 +226,7 @@ the chip (plug_fans.Chain.fault) the fans are not lit, and that is seen: the log
 (`look_at_plug`). Where hubs are found, all the rest of this file is as it is without a
 plug.
 
-This PC's own settings (docs/MULTI_MACHINE.md "For anyone's PC")
+This PC's own settings (docs/ANYONES_PC.md)
 ---------------------------------------------------------------
 A PC that follows no master (it is on its own, it is a master, or it is a slave that
 holds no pairing) can play its own settings on its hubs in place of the still colour.
@@ -272,7 +272,7 @@ map, the same plain picture, fade and ease, the same threads.
   run by itself: on Windows, where the two share a folder, stopping that one never stops
   the app's, and the app's never takes that one's stop file away.
 
-The engine's picture (docs/MULTI_MACHINE.md "One app")
+The engine's picture (docs/ANYONES_PC.md "One app")
 ------------------------------------------------------
 On a PC whose twelve fans are the stage the kept themes were written for (the part
 `twelve-fans`, linkmap.py) the engine draws every frame of the fans' lights, and the keeper

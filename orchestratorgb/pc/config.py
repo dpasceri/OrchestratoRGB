@@ -1,6 +1,6 @@
 """This PC's own settings: what is true of this machine and of nobody else's.
 
-docs/MULTI_MACHINE.md, "For anyone's PC": the capability and the instructions are the
+docs/ANYONES_PC.md: the capability and the instructions are the
 app, and the config is the thing that is one PC's own. What every PC shares
 is in git. What is one PC's own is in that PC's own folder (pair.state_dir(), where its
 role, its map and its settings already are), never in git, and this file reads the part

@@ -1,6 +1,6 @@
 """The deck's Time Warp page (orchestratorgb/devices/deck/warp_page.py, warp_menu.py): each key chooses what
 the layout says and only Back closes, and through a real Controls (its shortcuts,
-monitor and screen saver mocked, as AGENTS.md asks) key 8 opens it, no key on it does
+monitor and screen saver mocked, as docs/DECK.md asks) key 8 opens it, no key on it does
 its own job (none reaches the launchers, the monitor or the screen saver), the dials
 work on it and nothing of it is kept but in memory. FakeKeys and FakeDeck stand in for
 the page's pictures (warp_keys.py) and for deck.Deck, for the tests that send the page

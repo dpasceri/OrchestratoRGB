@@ -48,9 +48,9 @@ short note of their own on what they hold.
 | `engine/timewarp.py` | What a scene asks per fan for Corsair's Time Warp (`frame.warp`); no theme uses it, the deck's Time Warp page does ([findings](TIMEWARP.md)) |
 | `devices/deck/warp_menu.py`, `devices/deck/warp_keys.py` | The deck's Time Warp page: which key does what and the nine colours; the keys' pictures |
 | `devices/deck/warp_page.py` | The page's state (`Controls.warp`, in memory only) and its keys played, and the key on the main page that opens it; the left dial's seven places while Time Warp is on, and the full brightness that goes with it |
-| `devices/deck/tornado.py`, `devices/deck/tornado_show.py`, `devices/cardfans.py` | Tornado Mode, the deck's one easter egg (both knobs held, a launch code of ten keys, every fan at its most until both knobs are held again): its stages (`Controls.storm`, in memory only), its show on the keys, the rings and the screen, and the app's one message to the graphics cards' fan helper outside the app (`deploy/cardfans/`: blow and rest, nothing else). Only the real deck's knobs and keys count ([AGENTS.md](../AGENTS.md), "Tornado Mode") |
+| `devices/deck/tornado.py`, `devices/deck/tornado_show.py`, `devices/cardfans.py` | Tornado Mode, the deck's one easter egg (both knobs held, a launch code of ten keys, every fan at its most until both knobs are held again): its stages (`Controls.storm`, in memory only), its show on the keys, the rings and the screen, and the app's one message to the graphics cards' fan helper outside the app (`deploy/cardfans/`: blow and rest, nothing else). Only the real deck's knobs and keys count ([DECK.md](DECK.md), "Tornado Mode") |
 | `devices/deck/numpad.py`, `devices/deck/pad_keys.py` | The deck's number pad page (its top-left key): which key types what, the page's state (`Controls.pad`, in memory only), `Typer`, the app's one message a key to the typist outside the app (`deploy/numpad/`: 0 to 9 and the full stop, nothing else), and the keys played; the pictures, one family a theme (each in its folder, `themes/<theme>/pad_keys.py`). Only the real deck's presses type; nothing typed is said or kept ([HARDWARE.md](HARDWARE.md)) |
-| `devices/deck/dictation.py`, `devices/deck/dictation_art.py`, `devices/deck/panel.py` | The deck's dictation page (the key right of the number pad's, where the PC's config names a dictation service): the page's state (`Controls.talk`, in memory only), `Line`, the app's one connection a dictation to that service (one word said, loudness numbers taken, closing it to stop), and `Meter`, the numbers as the page draws them; the pictures, and nothing but pictures; and the whole glass as one picture, of which only what changed is sent. Only the real deck's presses start and stop one; nothing of it is said, kept or sent anywhere but the deck's glass ([AGENTS.md](../AGENTS.md), "The deck's dictation page") |
+| `devices/deck/dictation.py`, `devices/deck/dictation_art.py`, `devices/deck/panel.py` | The deck's dictation page (the key right of the number pad's, where the PC's config names a dictation service): the page's state (`Controls.talk`, in memory only), `Line`, the app's one connection a dictation to that service (one word said, loudness numbers taken, closing it to stop), and `Meter`, the numbers as the page draws them; the pictures, and nothing but pictures; and the whole glass as one picture, of which only what changed is sent. Only the real deck's presses start and stop one; nothing of it is said, kept or sent anywhere but the deck's glass ([DECK.md](DECK.md), "The deck's dictation page") |
 | `engine/fanhold.py` | The page on the fans: every fan the scene lights held still in a colour or on the theme's picture, asked into Time Warp, and let go |
 | `engine/warp_match.py` | The page's colour on the RAM and the board's three sections: read from what the engine says it plays, laid over each light's own look as a tint that comes and goes with the fans |
 | `engine/sync_probe.py` | Times a fan frame from the engine to the hub (`hub_latency_ms`) |
@@ -59,7 +59,7 @@ short note of their own on what they hold.
 | `pc/usb_ports.py`, `pc/pci_cards.py`, `pc/cpu_sensor.py` | Read-only USB socket, graphics card and processor readings for the viewer |
 | `pc/sysfs.py` | The small sysfs and `/proc` reads those, the kernel sensors (`telemetry.py`) and the mouse's and mousepad's plug check (`nightsword.py`, `mm700.py`) make every second or frame: the same text as `Path.read_text`, from plain system calls |
 | `engine/stretch.py` | `nearest(img, size)`, the deck pictures' nearest-neighbour stretch: the same pixels `resize(..., Image.NEAREST)` gave, without that call, which a Pillow update once broke; `tests/test_stretch.py` fails on any `resize` with `NEAREST` |
-| `page/case-*.js`, `page/case-view.html` | The 3D case page itself (its rules are in [AGENTS.md](../AGENTS.md)). `case-desk.js`: what of the desk stands on this PC's page, from the viewer's word (`desk`), and the tabs it then has |
+| `page/case-*.js`, `page/case-view.html` | The 3D case page itself (its rules are in [VIEWER.md](VIEWER.md)). `case-desk.js`: what of the desk stands on this PC's page, from the viewer's word (`desk`), and the tabs it then has |
 | `page/fan-map.*`, `page/fan-layout.js` | The layout editor's page |
 
 Every file in `orchestratorgb/` loads on any machine, with this PC's hardware or without it,
@@ -178,3 +178,16 @@ hardware retries in its own worker. Shutdown waits for output/opening workers
 before closing devices and restores onboard/default lighting where supported.
 There are no fan profiles: each fan turns at the percent the settings give it, and
 the keeper holds every fan at 70 % or more while the hub's speeds do not come.
+
+## What holds for whoever changes it
+
+What holds for every change holds here first: one engine owns the hardware,
+a test that runs the engine fakes its hub, and no speed-up lowers quality or a
+rate ([AGENTS.md](../AGENTS.md), "What holds for every change").
+
+- Before changing a scene, a look or anything the app draws or sends,
+  `python3 tools/verify/regress.py` proves what was meant to stay the same
+  did (HEAD against the working tree over every surface it has, `--list`
+  saying what each holds, `--expect` naming the ones the change means to
+  change). `tools/regress.py OLD/orchestratorgb
+  NEW/orchestratorgb` is the old command for the scenes alone.

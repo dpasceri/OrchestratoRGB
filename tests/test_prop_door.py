@@ -1,7 +1,7 @@
 """Properties of the door between the PCs and of what may type or launch, tried on
 many made-up inputs (tests/props.py).
 
-What is held, from AGENTS.md ("More than one machine") and docs/MULTI_MACHINE.md
+What is held, from AGENTS.md ("What holds for every change") and docs/MULTI_MACHINE.md
 ("What may cross the network"), beat.py, beatlink.py, map_order.py, deck_press.py,
 numpad.py and controls.py:
 

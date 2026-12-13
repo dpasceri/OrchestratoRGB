@@ -67,7 +67,7 @@ A test writes in its own folders all the same; in a PC of its own /dev/shm is a
 fresh one, empty but for the run's own folders.
 
 A PC's own tests (what is true of one PC is tested on that PC and never kept in the
-repository: AGENTS.md, "Checking") lie in `tests` in the PC's own folder (own_tests()),
+repository: AGENTS.md, "What goes in the repository, and what stays on the PC") lie in `tests` in the PC's own folder (own_tests()),
 which a test never sees: hidden() covers it. A run that is given them makes them a
 checkout of their own in its folder (Run.mirror_of): a copy of them as its tests/, and a
 link to everything else of the checkout. They run there as the checkout's tests do, in the
@@ -170,7 +170,7 @@ def real_places(env=None):
 def display_cards(drm='/sys/class/drm'):
     """The render nodes of the cards that drive a screen: the card the PC booted its
     picture on, and any with a connected socket (as ledlab/screensaver/gl.py reads
-    them). The other cards may be doing work of their own (AGENTS.md: off-screen drawing goes
+    them). The other cards may be doing work of their own (docs/SCREENSAVER.md: off-screen drawing goes
     on the monitor's own card)."""
     found = []
     try:

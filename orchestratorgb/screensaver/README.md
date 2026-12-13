@@ -11,5 +11,5 @@ include. A theme's scene is in its theme's folder (`orchestratorgb/themes/<theme
 A new scene starts as a copy of `scenes/example/`:
 [docs/SCREENSAVER.md](../../docs/SCREENSAVER.md), "Writing a scene".
 
-Read that page before changing anything here, and
-[AGENTS.md](../../AGENTS.md), "The screen saver", before running it.
+Read that page before changing anything here, and its "What holds for whoever
+changes it" before running it.

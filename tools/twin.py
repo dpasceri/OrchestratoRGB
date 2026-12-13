@@ -4,7 +4,7 @@
     python3 tools/twin.py map [--every-part]
     python3 tools/twin.py look PAINT.json --out DIR [--views desk,second,pc] [--every-part]
 
-For whoever designs a theme (AGENTS.md, "The lights and the engine", its first rule: the
+For whoever designs a theme (docs/THEMES.md, its first rule: the
 designer is handed the map itself and the 3D copy to paint on, never a description).
 
 Both describe this PC as its own config and its own build have it, whatever it has and
@@ -45,7 +45,7 @@ the page does not draw, and why; where the page stands the twelve fans, the midd
 and each mapped PC the page stands (this PC's own map's in the main place, the first
 slave's on the desk), where its case stands and its map's lights (`drawn`) moved into the
 same frame. Where the twelve fans' lights sit round each fan for a theme is linkmap.py's,
-the engine's answer, not the page's drawing (AGENTS.md, "The lights and the engine"), so
+the engine's answer, not the page's drawing (docs/THEMES.md), so
 none of those is given there. Standing the page takes some seconds and a browser on the
 display card, as `look` does (run it under a memory cap, AGENTS.md, "Checking"); where the
 page cannot be read (the picture tools are not there, no display card, the screen saver
@@ -82,7 +82,7 @@ taken from the project's own folder for them (orchestratorgb/pc/pictures.py: `py
 orchestratorgb.pc.pictures` says whether they are there, and `python3 -m orchestratorgb.pc.pictures install` puts
 them there); the tool hands their two paths to tools/twin_shot.mjs in TWIN_PLAYWRIGHT and
 TWIN_CHROMIUM. Where one is missing, it says what that command says and draws nothing. They
-are drawn on the display card (AGENTS.md, "Checking"), the card a monitor is plugged into,
+are drawn on the display card (.claude/skills/verify/SKILL.md), the card a monitor is plugged into,
 found when the tool runs (display_card); where no card is one, the tool says so and draws
 nothing. While the screen saver shows, the tool waits for it to end rather than draw beside
 it, and while it draws it looks again about once a second (here and in
@@ -148,7 +148,7 @@ def display_card(drm=DRM):
     reads them from /sys. A card that is not on the PCI bus is not taken. None when no
     card is either, and when several have a monitor and none of them showed that picture,
     so that which is the display card cannot be told: off-screen drawing goes on the
-    display card only (AGENTS.md), so then nothing is drawn."""
+    display card only (.claude/skills/verify/SKILL.md), so then nothing is drawn."""
     connected, booted = [], []
     try:
         nodes = sorted(name for name in os.listdir(drm) if name.startswith('renderD'))
@@ -353,8 +353,7 @@ CASES = ("own, slaves: each mapped PC the page stands, where it stands that PC's
          "t its `turned` in degrees) and the lights of each placed device of `drawn`, ring by ring, moved so")
 NOT_DRAWN = 'the page lists it with its colours and draws none of its lights'
 FANS = ("the twelve fans' middles, where the page stands them (the saved layout); where each one's lights sit round it for a theme "
-        "is linkmap.py's (this, fans as the themes paint on them), the engine's answer, not the page's drawing (AGENTS.md, "
-        "'The lights and the engine')")
+        "is linkmap.py's (this, fans as the themes paint on them), the engine's answer, not the page's drawing (docs/THEMES.md)")
 
 
 def on_page(whole, maps, pc, mine, layout, port=0, run=subprocess.Popen, limit=READ_FOR):

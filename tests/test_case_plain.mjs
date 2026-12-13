@@ -42,7 +42,7 @@ test('it is five parts, each one mesh, and carries no name, mark or print', () =
   for (const mesh of meshes) assert.equal(mesh.material.map ?? null, null, `${mesh.name} has no picture on it`);
   const source = readFileSync(new URL('case-plain.js', assets), 'utf8');
   assert.doesNotMatch(source, /marking\(|CanvasTexture|fillText|document|fetch\(|localStorage/);      // pure geometry: no print, no page, no network
-  // Smooth satin black steel, never textured (AGENTS.md, "How the 3D page looks").
+  // Smooth satin black steel, never textured (docs/VIEWER.md, "How the 3D page looks").
   const steel = byName('Frame').material;
   assert.ok(steel.color.getHex() <= 0x202428 && steel.roughness < .5 && !steel.normalMap && !steel.bumpMap, 'the frame is smooth dark steel');
 });

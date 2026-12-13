@@ -9,7 +9,7 @@ the key. Each line says whether it was seen, measured or told.
 
 - On a PC with no Python, `python` and `python3` are only Windows' own empty
   shortcuts to its Store (0 bytes each). Seen.
-- The `node --test` checks in AGENTS.md ("Checking") need Node.js. Step 0
+- The node tests (`tests/test_*.mjs`, which the cheap checks run) need Node.js. Step 0
   does not ask for them, so nothing is installed for them.
 - git turns line ends into Windows' own as it checks files out when
   `core.autocrlf` is `true` (seen: files that are LF in git are CRLF on the

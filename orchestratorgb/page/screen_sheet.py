@@ -12,7 +12,7 @@ left, so frame n is cell n. A frame is CELL dots across, or less when the theme 
 many that the sheet would be more than SIDE dots a side: then every frame is made
 smaller, and none is left out: a theme that picks its own frames jumps from clip to clip,
 and the frame before a clip's first is a picture of another clip, which the page would
-flash. It is a copy at very low settings, as the drawn monitor's are (AGENTS.md): the
+flash. It is a copy at very low settings, as the drawn monitor's are (docs/VIEWER.md): the
 drawn screen is a few dozen dots across on the page, and it must never load a phone.
 
 Nothing here opens a device or asks another machine: it reads this checkout's files.

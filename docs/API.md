@@ -72,7 +72,7 @@ a rotor has already reached its requested speed. Use RPM to observe mechanical
 response. While the app does not hold the hub (another program has it, it is
 unplugged), `observed.fan_control` is `unavailable` and its `reason` says why; so
 does each fan's `observed.reason` in `/v1/lighting`.
-While the deck's Tornado Mode blows (AGENTS.md, "Tornado Mode"), every case fan is
+While the deck's Tornado Mode blows (docs/DECK.md, "Tornado Mode"), every case fan is
 sent 100 % whatever `desired` says: `observed.fan_control.acknowledged` then shows
 that command and `observed.fan_control.tornado` is `true`. `desired` is not changed
 by it, and fan commands accepted meanwhile take effect when it ends. No endpoint

@@ -384,7 +384,7 @@ class BuildModuleTests(unittest.TestCase):
     def test_the_address_is_one_of_the_pages_modules_and_what_is_answered_is_written(self):
         self.assertIn(self.ADDRESS, ASSETS)
         self.assertIs(ASSETS[self.ADDRESS], fan_map.build_module)
-        # the shape a parent that passes the page through lets by (AGENTS.md, "The case viewer is what Home Assistant shows")
+        # the shape a parent that passes the page through lets by (docs/VIEWER.md, "The case viewer is what Home Assistant shows")
         self.assertRegex(self.ADDRESS, r'\A/assets/[a-z][a-z0-9-]*\.js\Z')
         self.assertEqual([path for path, name in ASSETS.items() if not isinstance(name, str)], [self.ADDRESS], 'the one module that is written')
         self.assertNotIn(self.FILE.name, [name for name in ASSETS.values() if isinstance(name, str)], 'no address is answered with the file')

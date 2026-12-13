@@ -221,7 +221,7 @@ def clear_stale(roots):
 
 
 def saver_showing():
-    """Whether the owner's screen saver shows now: nothing is drawn beside it (AGENTS.md)."""
+    """Whether the owner's screen saver shows now: nothing is drawn beside it (docs/SCREENSAVER.md)."""
     with suppress(OSError, subprocess.SubprocessError):
         return subprocess.run(['systemctl', '--user', 'is-active', '--quiet', 'rgb-screensaver'],
                               capture_output=True, timeout=10).returncode == 0
@@ -939,7 +939,7 @@ class Runner:
         """(ok, saw): tools/verify/page.py shoot against the sandbox viewer, for its
         verdict on the page. No shoot, and a skip that says why ({'skipped': why}),
         while page.py is not there, while the owner's screen saver shows (nothing is
-        drawn beside it, AGENTS.md; page.py would wait up to 15 minutes for it), or
+        drawn beside it, docs/SCREENSAVER.md; page.py would wait up to 15 minutes for it), or
         when page.py could not run at all (its exit 2: no verdict, by its own rule).
         page.py runs in a session of its own, tied to the runner, and is stopped
         with all it started (node, Chromium) when it runs out of time."""

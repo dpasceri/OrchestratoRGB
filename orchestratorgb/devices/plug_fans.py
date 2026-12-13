@@ -1,6 +1,6 @@
 """Fans chained on the second D_LED plug of the board's light chip (IT8297): the part `it8297-fans`.
 
-docs/MULTI_MACHINE.md, "For anyone's PC". However a fan is plugged in, it is a device of this
+docs/ANYONES_PC.md. However a fan is plugged in, it is a device of this
 PC's own map like any other (machine.py): placed, faced and turned on the mapper's page, drawn
 on the 3D page where the map puts it, and lit by the themes' looks. A fan on a hub comes onto
 the map by what the hub says of it. A fan on a plug of the board cannot: a plug carries

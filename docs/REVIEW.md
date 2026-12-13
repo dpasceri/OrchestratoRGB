@@ -8,7 +8,8 @@ rules it is judged by.
 The code drives the lights and fans of the PCs it runs on and their desks, a
 Stream Deck, and the 3D view Home Assistant shows. The owner judges by what
 they see on the rig, the deck and the page, and decides what things do and
-look like. AGENTS.md holds the project's rules; the docs it points to hold the
+look like. AGENTS.md holds what holds for every change and names the page for
+each part of the project; that page holds the part's own rules and its
 devices' limits.
 
 ## What to look for, most serious first
@@ -27,7 +28,8 @@ devices' limits.
    the page) able to type or launch; the mapper's door widened. Work on the
    door is the lead model's own.
 3. **The owner's decisions.** A change that goes against a line of
-   AGENTS.md, without a newer word from the owner, is wrong even if it works.
+   AGENTS.md, or of the page it names for what the change touches, without a
+   newer word from the owner, is wrong even if it works.
    A change that makes a line of AGENTS.md or a doc false without fixing it.
 4. **Identical when meant.** A speedup or tidy-up changes no light, no picture
    and no rate: ask for the old/new comparison (`tools/verify/regress.py`),

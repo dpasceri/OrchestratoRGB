@@ -1,6 +1,6 @@
 """orchestratorgb/pc/config.py: this PC's own settings, read from a file a person or their agent writes.
 
-docs/MULTI_MACHINE.md, "For anyone's PC": the config is checked by the code before it is
+docs/ANYONES_PC.md: the config is checked by the code before it is
 used, a wrong part is said in words and never stops the lights, and a PC with no file runs
 on the usual values.
 """

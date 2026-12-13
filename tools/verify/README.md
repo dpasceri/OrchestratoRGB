@@ -14,7 +14,7 @@ what a release holds, and look in such a file for a key alone. A push or a clone
 carries such a file.
 
 How a missed bug becomes an item in `checklist.toml`, a rule in `rules.py` or a test, and how
-a change to this folder lands: [AGENTS.md](../../AGENTS.md), "Checking". A new device's fake
+a change to this folder lands: [.claude/skills/verify/SKILL.md](../../.claude/skills/verify/SKILL.md). A new device's fake
 goes into `fakes.py` ([docs/ADDING.md](../../docs/ADDING.md), "Where each kind of thing goes").
 
 Read [.claude/skills/verify/SKILL.md](../../.claude/skills/verify/SKILL.md) for how a change is

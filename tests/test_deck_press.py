@@ -2,7 +2,7 @@
 Controls.remote, engine.Deck, POST /v1/deck/press): the contract's body rules,
 every allowed name doing what the same key does on the real deck (a real
 Controls whose shortcuts, monitor and screen saver are mocks, asserted never
-called, AGENTS.md), everything else refused, the answers, the access rules, the
+called, docs/DECK.md), everything else refused, the answers, the access rules, the
 rate limit, and nothing about a press in anything the app shows. engine.run()
 runs with timewarp.Link faked (AGENTS.md)."""
 import contextlib

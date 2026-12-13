@@ -33,7 +33,7 @@ seen = ["81a3e2b"]
 id = "harness-opens-real-devices"
 paths = ["tools/synctest/*", "tools/**/harness*.py", "tools/verify/e2e.py", "tools/verify/fakes.py"]
 check = "A harness that runs the engine fakes every device the engine opens (hub, mouse, deck, case strip, RAM, headset stand, mouse pad, light towers, keyboard, the board's lights) and is never run beside the live app unfaked."
-why = "A harness once faked five devices but not the headset stand and the mouse pad: its runs opened the real ones beside the live app and, on exit, handed the pad to another program (AGENTS.md, 'The lights and the engine')."
+why = "A harness once faked five devices but not the headset stand and the mouse pad: its runs opened the real ones beside the live app and, on exit, handed the pad to another program (AGENTS.md, 'What holds for every change')."
 
 [[item]]
 id = "keyboard-whole-frame"
@@ -61,7 +61,7 @@ why = "The Pillow break and the deck's design: a Python error in picture buildin
 id = "the-door-between-pcs"
 paths = ["ledlab/beat.py", "ledlab/beatlink.py", "ledlab/pair.py", "ledlab/role.py", "ledlab/leading.py", "ledlab/map_order.py", "ledlab/machine.py", "ledlab/follow.py", "ledlab/keeper.py", "ledlab/private.py", "docs/MULTI_MACHINE.md", "ledlab/link/beat.py", "ledlab/link/beatlink.py", "ledlab/link/pair.py", "ledlab/link/role.py", "ledlab/link/leading.py", "ledlab/link/map_order.py", "ledlab/map/machine.py", "ledlab/link/follow.py", "ledlab/engine/keeper.py", "ledlab/link/private.py"]
 check = "The beat's line is the only door between machines and its rules are not loosened: a slave says nothing and the master reads nothing a slave sends; no message carries a key press, a file's name, a command or a place to fetch from; every string in a map message is matched whole; nothing a slave sends is added back without the owner's word. This is the lead model's own work, not an agent's."
-why = "AGENTS.md, 'More than one machine': for security, a slave never calls and never answers, and work on this door is the lead model's own from the start."
+why = "AGENTS.md, 'What holds for every change': for security, a slave never calls and never answers, and work on this door is the lead model's own from the start."
 seen = ["417efcb"]
 
 [[item]]
@@ -69,14 +69,14 @@ id = "keys-and-pins-unread"
 anywhere = true
 added = ["beat-pin", "beat\\.key", "players/", "\\.key['\"]", "read_bytes\\(\\).*key", "PIN"]
 check = "Nothing opens the file that holds the PIN or a key except the program that needs it; a check asks only whether the file is there and private (private.is_private). No key or PIN is printed, logged, put in a message, a commit or the docs, and the owner is never asked for one."
-why = "AGENTS.md, 'More than one machine': the whole point is that the owner never types a PIN or a key into a language model, and no model can ever read one."
+why = "AGENTS.md, 'What holds for every change': the whole point is that the owner never types a PIN or a key into a language model, and no model can ever read one."
 
 [[item]]
 id = "typing-and-launching"
 paths = ["ledlab/numpad.py", "ledlab/deck_press.py", "ledlab/shortcuts.py", "ledlab/controls.py", "ledlab/api.py", "ledlab/fan_map.py", "ledlab/case-*.js", "deploy/*", "ledlab/devices/deck/numpad.py", "ledlab/devices/deck/deck_press.py", "ledlab/devices/deck/shortcuts.py", "ledlab/devices/deck/controls.py", "ledlab/engine/api.py", "ledlab/page/fan_map.py", "ledlab/page/case-*.js"]
 added = ["numpad", "Typer", "typist", "shortcut", "launch", "press", "systemd-run"]
 check = "Only the real deck types (digits and a dot only) or launches; a press on the drawn deck, from Home Assistant or the page, can change a theme, a colour or a dial but never type or launch."
-why = "AGENTS.md, 'The deck's number pad' and 'The drawn deck's pictures': keystroke safety is the lead's to keep."
+why = "docs/DECK.md, 'The deck's number pad', and docs/VIEWER.md, 'The drawn deck's pictures': keystroke safety is the lead's to keep."
 
 [[item]]
 id = "restart-loads-the-folder"
@@ -88,7 +88,7 @@ why = "Another session's restart once loaded half-done edits from this folder, a
 id = "same-lights-when-meant"
 paths = ["ledlab/anims.py", "ledlab/ember2.py", "ledlab/beads2.py", "ledlab/firefly2.py", "ledlab/rig*.py", "ledlab/kb_looks.py", "ledlab/looks.py", "ledlab/follow.py", "ledlab/engine.py", "ledlab/palette*.py", "ledlab/themes/anims.py", "ledlab/themes/*/kept.py", "ledlab/themes/rig.py", "ledlab/themes/*/look.py", "ledlab/themes/*/cooler_screen.py", "ledlab/themes/kb_looks.py", "ledlab/themes/looks.py", "ledlab/link/follow.py", "ledlab/engine/engine.py"]
 check = "A change meant to keep the lights as they are (a speedup, a tidy-up) comes out identical on every surface of the old/new comparison; a change to a look names exactly the looks it changes, and is not called done before the owner has seen it."
-why = "AGENTS.md, 'The lights and the engine': a speedup keeps output and rates identical (no quality or rate cuts)."
+why = "AGENTS.md, 'What holds for every change': a speedup keeps output and rates identical (no quality or rate cuts)."
 
 [[item]]
 id = "no-quality-or-rate-cuts"
@@ -98,45 +98,45 @@ added = ["quality\\s*=", "JPEG", "FPS\\s*=", "_HZ\\s*=", "POLL", "INTERVAL", "ev
 removed = ["quality\\s*=", "FPS\\s*=", "_HZ\\s*=", "sleep\\(", "\\.wait\\(", "\\.poll\\(\\s*[\\d.]",
            "\\bnow\\s*\\+\\s*[\\d.(]", "\\b[A-Z][A-Z0-9_]*_S\\s*=", "(?i)keep.?alive", "\\.ping\\("]
 check = "No lower deck picture quality and no slower polling or frame rate to gain speed. A speedup keeps the output and the rates the same."
-why = "AGENTS.md, 'The lights and the engine': no speed-up lowers the deck's JPEG quality or slows sensor polling."
+why = "AGENTS.md, 'What holds for every change': no speed-up lowers the deck's JPEG quality or slows sensor polling."
 
 [[item]]
 id = "looks-not-gimmicks"
 paths = ["ledlab/anims.py", "ledlab/ember2.py", "ledlab/beads2.py", "ledlab/firefly2.py", "ledlab/rig_*.py", "ledlab/kb_looks.py", "ledlab/key_icons/*", "ledlab/backdrops/*", "ledlab/pad_keys/*", "ledlab/themes/anims.py", "ledlab/themes/*/kept.py", "ledlab/themes/*/look.py", "ledlab/themes/*/cooler_screen.py", "ledlab/themes/kb_looks.py", "ledlab/devices/deck/key_icons/*", "ledlab/themes/*/deck_key.py", "ledlab/themes/*/screensaver_key.py", "ledlab/devices/deck/backdrops.py", "ledlab/themes/*/backdrop.py", "ledlab/devices/deck/pad_keys.py", "ledlab/themes/*/pad_keys.py"]
 check = "More impressive, never a party trick: nothing sound-reactive or similar; deck keys are tools, with no monitoring readouts on them; lights dim, never black out; a theme change turns both PCs together."
-why = "No gimmicky lighting, and lights dim, never black out, across both PCs (AGENTS.md, 'The lights and the engine'); a deck key is a tool, and an empty key beats a gimmicky one."
+why = "No gimmicky lighting, and lights dim, never black out, across both PCs (docs/THEMES.md); a deck key is a tool, and an empty key beats a gimmicky one."
 
 [[item]]
 id = "stateless-looks"
 paths = ["ledlab/kb_looks.py", "ledlab/rig*.py", "ledlab/follow.py", "ledlab/looks.py", "ledlab/beat.py", "ledlab/themes/kb_looks.py", "ledlab/themes/rig.py", "ledlab/themes/*/look.py", "ledlab/themes/*/cooler_screen.py", "ledlab/link/follow.py", "ledlab/themes/looks.py", "ledlab/link/beat.py"]
 added = ["random", "self\\.\\w+\\s*[+\\-*/]?=", "time\\.time\\(", "monotonic"]
 check = "A look that must match across machines takes its colours only from the show time and where the light sits: no dice rolled while it runs, no memory between frames, no wall clock read inside it."
-why = "AGENTS.md, 'More than one machine': both PCs show the same moment from the same numbers."
+why = "docs/THEMES.md, 'What every look keeps': both PCs show the same moment from the same numbers."
 
 [[item]]
 id = "gpu-work-on-the-display-card"
 paths = ["tools/*", "ledlab/screensaver/*", "ledlab/themes/*/screensaver/*", "ledlab/themes/*/screensaver_next/*"]
 added = ["chromium", "playwright", "DRI_PRIME", "--card", "EGL", "vulkan", "swiftshader"]
 check = "Off-screen drawing goes on the display card and waits while the screen saver shows; never round it with --card unasked."
-why = "AGENTS.md, 'The screen saver': the other graphics cards in a PC may carry other work, and drawing runs them hot."
+why = "docs/SCREENSAVER.md, 'What holds for whoever changes it': the other graphics cards in a PC may carry other work, and drawing runs them hot."
 
 [[item]]
 id = "case-is-live-in-home-assistant"
 paths = ["ledlab/*.js", "ledlab/*.html", "ledlab/fan_map.py", "ledlab/vendor/*", "ledlab/page/fan_map.py", "ledlab/page/vendor/*"]
 check = "/case is live in Home Assistant the moment a file is saved: a change to the look was tried on a copy first (`python3 -m orchestratorgb.page.fan_map --port <spare>` from a copy), and the page was seen drawing at desktop and phone width, its `failed` class read."
-why = "AGENTS.md, 'Checking': the page is what Home Assistant shows; a broken save shows there at once."
+why = "docs/VIEWER.md, 'The case viewer is what Home Assistant shows': a broken save shows there at once."
 
 [[item]]
 id = "new-hardware-never-breaks-the-view"
 paths = ["ledlab/case-*.js", "ledlab/page/case-*.js"]
 check = "Each new part is built in its own guard: one that cannot be built is left out, said once on the console, and the rest of the page stands."
-why = "AGENTS.md, 'New hardware must never break the view'."
+why = "docs/VIEWER.md, 'New hardware must never break the view'."
 
 [[item]]
 id = "stream-contract"
 paths = ["ledlab/viewer_stream.py", "ledlab/lighting_layout.py", "ledlab/case-live.js", "ledlab/fan_map.py", "docs/VIEWER_API.md", "ledlab/page/viewer_stream.py", "ledlab/map/lighting_layout.py", "ledlab/page/case-live.js", "ledlab/page/fan_map.py"]
 check = "Every light travels in self-describing rgb8-lights-v1 events; other programs read this stream and the viewer's API: a field renamed or dropped breaks them, and docs/VIEWER_API.md changes in the same commit."
-why = "The stream contract (AGENTS.md); Home Assistant reads it."
+why = "The stream contract (docs/VIEWER_API.md); Home Assistant reads it."
 
 [[item]]
 id = "api-contract"
@@ -225,7 +225,7 @@ why = "AGENTS.md, 'One project: other people's work, and the hub service': refer
 id = "screen-saver-and-pixels"
 paths = ["ledlab/screensaver/*", "ledlab/monitor.py", "ledlab/display_link.py", "deploy/rgb-screensaver*", "ledlab/themes/*/screensaver/*", "ledlab/themes/*/screensaver_next/*", "ledlab/devices/monitor.py", "ledlab/pc/display_link.py"]
 check = "Burnt-in OLED pixels are the biggest worry: nothing bright held still for long, the true black stays black, the saver rests at one frame a second while the monitor sleeps, and nothing tries to wake a monitor that is fully asleep (it cannot)."
-why = "AGENTS.md, 'The screen saver': OLED pixels burn in, and the monitor-off button and the screen saver's rest are there for that."
+why = "docs/SCREENSAVER.md, 'What holds for whoever changes it': OLED pixels burn in, and the monitor-off button and the screen saver's rest are there for that."
 
 [[item]]
 id = "the-checks-themselves"

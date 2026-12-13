@@ -18,6 +18,159 @@ A start turns the screen black at once and fades the scene up when it is built
 (ember bakes its bed for 0.9 s; beads and firefly take about 0.1 s). After 30
 minutes on a lit monitor the RGB app puts the monitor to sleep (`orchestratorgb/devices/monitor.py`).
 
+## What holds for whoever changes it
+
+- It is painted live, never recorded: nothing here is compressed, and a
+  5K 165 Hz film without compression is about 330 GB a minute. Each frame
+  is drawn at the monitor's own size and must hold the budget `bench`
+  checks (a median of 4.5 ms at 5120 × 2160).
+- `python3 -m orchestratorgb.screensaver show` takes over the owner's monitor. Never
+  run it from a test, and say so before running it by hand. With `--hold`, as
+  the deck's key runs it, it takes their keyboard too ("it holds the
+  keyboard", below).
+- `shots`, `strip` and `bench` draw off-screen on the monitor's own card,
+  never on another: on a PC with more than one graphics card the others may
+  be doing work of their own (running AI models, say), and a measuring run
+  there makes a card hot and loud for nothing. While the screen saver is
+  showing they do not draw at all. They look as they start, again once
+  their turn on the card comes (`tools.take_card`), and about once a second
+  while they draw (`tools.Lookout`). If it starts mid-run, `shots` and
+  `strip` wait for it to end and go on (their pictures come out the same),
+  `bench` stops and says so (a timing beside it is spoilt), the scene tests
+  skip, the cooler-screen painters wait, and `tools/twin.py` stops and
+  keeps the frames done. A tool that looks only as it starts is not enough:
+  a measuring run that went on drawing beside the screen saver held it to 5
+  to 41 frames a second for minutes. On its card they would make its
+  picture stutter, and they never move to another card by themselves: an
+  owner turns the screen saver on often and without a word, and each time
+  that would put test pictures on a card that has other work. `--card`
+  still names a card outright; ask the owner first. Look before saying what
+  is running (`systemctl --user is-active rgb-screensaver`), and never from
+  a check made earlier.
+- A start must show at once. The screen goes black before the scene is built,
+  and for three seconds after a start a second press does not stop it: with a
+  scene that takes long to build and a desktop that stands there unchanged,
+  a person presses again and so cancels it. Measure a new scene's build
+  time; over about 0.3 s is felt. Ember builds in 0.9 s: the driver makes a
+  deleted program wait for its background compile (0.6 s of what had been
+  1.6), so the bake's programs are kept until the scene goes.
+- What the three scenes are:
+  - Ember: real moving air that carries smoke up from the logs, sparks
+    riding it, glints along the cracks, ash.
+  - Firefly: about 30,700 stars, and the Milky Way as a broad band of lumpy
+    star clouds parted by broken dust lanes, its bulge rising out of the
+    far wood, with about 200,000 stars of its own that stand where its
+    light is and twinkle in the warm air, the bright ones low down in
+    colours; the meadow from 6 to 31 m drawn blade by blade every
+    frame so each bends to the gusts by itself, a flash lighting the single
+    blades beside it, dew glints, more kinds of plants. Warm light on its
+    sapphire sky reads pink, so the band is silver with only a little gold.
+    The moon is a five-day-old crescent with the moon's real face (seas
+    where the real ones are, crater shadows along the line of light), 121
+    pixels across; a thin band of haze crosses it every four minutes or so,
+    and the high cloud glows round it. **Its unlit side is pixels switched
+    off**, to show an OLED's contrast between the lit moon and its shadow:
+    its disc hides the sky behind it, and only a passing cloud, in front,
+    lifts it. Over the disc the haze is one even veil (fibres drawn across
+    the black side read as a banded planet), and a test holds it. At its
+    lowest the moon keeps 95 pixels of sky above the treetops (a test reads
+    it off the scene's own wood). How dark the night is (`NIGHT`) is the
+    owner's to set at the monitor.
+  - Beads: a room of slow rain, about 115 drips across the width and into
+    the depth, rows of pearls that catch each other and close into one, a
+    pool that mirrors and answers them, and real ray tracing written in
+    GLSL (a bead shows the beads beside it, in it and behind it). No solid
+    line of liquid may stand (a thread is only a neck that snaps; a
+    standing stream looks strange and flickers), nothing bright is drawn
+    thinner than about 2.5 pixels, and single-pixel peaks are capped
+    (uncapped they reach 40 times the screen's limit).
+- **A bright thing must not lie on the same pixels showing after showing**:
+  that wears an OLED. In firefly the sky turns to and fro at an even pace
+  over the same 2.5 degrees each way; every showing starts at a moment the
+  show picks at random (`show.moment`, `kit.showing`), which sets where
+  along its to-and-fro the sky starts and the moon's own place among the
+  stars, up to 0.03 picture heights (65 pixels) to one side of its path;
+  both versions in `--compare` get the same moment; off-screen there is no
+  moment and a scene starts where it always did (`--showing S` draws a
+  given showing). A sine that stands nearly still for minutes at each end
+  of its swing, started at the same point every time, does the opposite. A
+  new start alone buys little: the pace of the swing matters as much.
+- What a scene does half an hour in is measured, not taken from its first
+  minute, which is all a flip shows:
+  - Firefly's motes (`fly.vert`) drift at their own pace for as long as the
+    scene runs: the way across is the pace summed over the time, kept in
+    double precision (the first shader here to use doubles). A pace times
+    the time, over a width that sways, swings them to and fro ever wider:
+    ten minutes in at about three times their pace, half an hour in at
+    eight times, half of them backwards.
+  - Ember's grain and fast shimmer do not ride a clock that wraps: the
+    offsets go to the shader as whole noise cells plus the part of one,
+    exact for about 17 years. On a clock that wraps at 4096, every grain in
+    focus changes at once in the frame across the wrap.
+- The screen saver rests while nobody can see it. The desktop goes on asking
+  for frames when the monitor sleeps (key 6) or the picture is covered, as
+  fast as they come, and without a rest every one is painted in full with
+  none shown. The desktop also says of every frame whether it reached the
+  screen, so after a second without one the window hands out one frame a
+  second (`Window.resting`), and the first frame shown again brings the full
+  rate back. A stop or a theme change while resting happens at once, with
+  no fade.
+- After 30 minutes of screen saver on a lit monitor the app puts the monitor to
+  sleep itself (`monitor.ScreenRest`). The desktop's idle timer is not
+  touched and the screen saver holds nothing awake.
+- It starts and stops only with the deck's middle key of the third row (key 7)
+  and never by itself; the monitor's own sleep is left alone. A test that
+  sends key 7 through a real `Controls` must mock its `screensaver`, or the
+  test run starts the real one.
+- **Started by the key, it holds the keyboard.** It is not a picture behind
+  the windows: the screen is locked to it. So the key's showing is `show
+  --hold`: the desktop's shortcuts (the window switcher, the Super key, all
+  of them) and Esc stop at the picture, and nothing typed reaches a window
+  under it, until the key ends it. The pointer is pinned with the keyboard:
+  while the picture holds, the mouse moves nothing, and the pointer is where
+  it was left when the picture ends. "The hold", below, says how.
+  What holds for anyone changing it:
+  - The desktop asks its owner once whether the picture may (Allow or Deny)
+    and keeps the answer. That answer is the owner's click. Never write it
+    into the desktop's store, and never answer the question on the owner's
+    desktop from a test or a trial.
+  - The stop must never need a key or the mouse: it is systemd stopping the
+    unit. The desktop's own way out, Super+Esc, is not ours to take or to
+    hide, and it must free the mouse with the keys: the pin on the pointer
+    goes when the hold goes.
+  - Try a change with `python3 tools/hold_trial.py` (a hidden desktop, 21
+    checks), not with `show --hold` on the owner's desktop unasked. A
+    `show --hold` by hand is not the key's unit, so the key cannot end it:
+    give it `--seconds`.
+  - Before blinking any window on the owner's screen to learn something, see
+    that there is a screen: `wl.Display().globals.get('wl_output')`. With
+    the monitor away no window can show at all, and a test window that does
+    not show reads, wrongly, as "the desktop does not give a new window the
+    keyboard".
+  - The show's journal says at every start whether the keyboard and the
+    pointer are held. The keyboard's hold is seen on a real desktop; the
+    pin on the pointer is tried on the hidden desktop only.
+- Key 7 stays one of `anims.DECK_KEYS`: the themes still paint it and their
+  looks are the owner's. Its picture covers their colour; do not take the key
+  away from them. Key 8 to its right, the Time Warp key, stays one of them
+  the same way.
+- The desktop picks its card at startup: after moving the monitor's cable to
+  another card, restart, or every frame is drawn on the old card and copied
+  across. A monitor on a card of its own gives the picture that card to
+  itself.
+- HDR: frames go out as BT.2020 with the PQ curve, 1.0 being the desktop's
+  white (203 nits). Highlights go as far as the peak the monitor reports
+  (604 nits on the monitor the scenes were made on, about three times
+  white). Sending more than a screen has flattens the brightest spots and
+  pales their colour, so the monitor's own number is the safe one and
+  stays. `--headroom` and the `hdrcheck` scene are there to try another.
+- The key left of it (key 6, `orchestratorgb/devices/monitor.py`) puts the monitor to sleep,
+  so that an OLED's pixels rest. A second press brings the picture back only
+  while the monitor is still on its socket; once fully asleep it cannot be
+  woken from the PC (docs/HARDWARE.md). A press must ask the desktop for its
+  power mode: deciding by the socket alone sends "off" again and again to a
+  screen that is already dark. Like key 7 it stays one of the themes' six.
+
 ## How it reaches the screen
 
 In `orchestratorgb/screensaver/`:
@@ -35,7 +188,8 @@ In `orchestratorgb/screensaver/`:
 - `tools.py`: stills, motion strips and timing, off-screen.
 
 No extra packages: Python's standard library, Pillow (previews only) and the
-system's own `libEGL` / `libgbm`.
+system's own `libEGL` / `libgbm`. The Wayland protocol tables in `protocols.py` were
+read out of the desktop's libraries (Mutter 50.1, Mesa 26.0).
 
 ## The hold
 
@@ -248,16 +402,14 @@ python3 -m orchestratorgb.screensaver bench ember                               
 - Each shot prints the mean brightness, how much of the picture is above white and
   near the limit, and the brightest value.
 - These never touch the monitor. `show` does: it takes over the screen.
-  They draw on the monitor's own card, beside the desktop (`--card auto`). While the screen
-  saver is showing they wait for it to end and say so (its picture must not
-  stutter); the scene tests skip. They look again once their turn on the card
-  comes (`take_card`), and about once a second while they draw (`Lookout`): if it
-  starts, shots and strip wait for it to end and go on (their pictures come out
-  the same), bench stops and says so (a timing beside it is spoilt), and the scene
-  tests skip. A run that looked only as it began once drew beside the screen saver
-  for minutes, and made it stutter.
+  They draw on the monitor's own card, beside the desktop (`--card auto`), and never
+  beside the screen saver: started while it shows, they wait for it to end and say so,
+  and "What holds for whoever changes it", above, has the rest and why.
 - Hand the card its work in short pieces (`ctx.flush()` between the stages of a
-  bake): the driver resets the card under a job longer than about two seconds.
+  bake): the driver resets the card under a job longer than about two seconds. A
+  three-second bake handed over in one piece on the monitor's card lost its drawing
+  context; a bake hands over each stage by itself (`mark` in ember), which also gives
+  the desktop its turn in between.
 - One tool draws on a card at a time; a second one waits its turn, so a timing is
   never spoilt by another picture being drawn beside it.
 - `--set name=value,name=value` runs a scene with a named switch other than as it
@@ -281,14 +433,22 @@ keeps showing the one in use. `show --compare` builds both and the keys
 **1** (as it runs) and **2** (reworked) flip between them without a restart, and so
 does a **left click** (it needs no keyboard focus, which the desktop does not always
 give a show started from a terminal); the one not showing stands still. That flip, on the real monitor, is the test: the reworked
-scene must be plainly richer from the chair without being told where to look. When
+scene must be plainly richer from the chair without being told where to look: a look
+the owner cannot tell from the old one goes back to the old one. When
 the rework is taken, the `_next` folder replaces the scene's own. The tests draw a
 `_next` scene like any other while it exists. A `_next`
 folder nobody flips is never seen, since the deck's key shows only the scene's own.
+
+When a reworked scene is taken, what is made from it is made again: the drawn
+monitor's copy of it on the 3D page ([VIEWER.md](VIEWER.md), "The drawn monitor's glass and
+socket") and, for firefly, the cooler screen's moon ([VIEWER.md](VIEWER.md), "The drawn
+cooler's screen").
 
 What "better" means here is not cleaner pixels: a round of many samples per pixel and
 finer baked pictures, measured against a slow reference, once gave versions that
 could not be told from the old ones. Every pixel already
 gets its own colour at full size, so there is nothing left to win in sharpness or
 precision. Better is **more in the picture**: more and finer things,
-more real light between them, more movement, until the card's time is used.
+more real light between them, more movement, until the card's time is used. So no
+supersampling or precision work: add things the eye sees from the chair, up to the
+budget `bench` checks.

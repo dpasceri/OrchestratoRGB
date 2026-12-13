@@ -61,8 +61,7 @@ PC.
 So an agent can design a theme or change one, look at what it made and
 change it again, before the person sees anything. Then the theme plays on the
 real PC, the person says what they see, and the agent goes round again.
-[AGENTS.md](AGENTS.md), "The lights and the engine", has the rule this comes
-from: whoever designs a theme is shown the whole render first.
+[docs/THEMES.md](docs/THEMES.md) has the rule this comes from: whoever designs a theme is shown the whole render first.
 
 ## What a person makes of it
 
@@ -140,9 +139,11 @@ journalctl --user -u rgb-app -f
 [Viewer API](docs/VIEWER_API.md) · [Engine internals](docs/ENGINE.md) ·
 [PSU consumer compatibility](docs/psu-telemetry/INTEGRATION.md) ·
 [Time Warp findings](docs/TIMEWARP.md) ·
-[More than one machine, and anyone's PC](docs/MULTI_MACHINE.md) ·
+[Themes and looks](docs/THEMES.md) · [The deck](docs/DECK.md) ·
+[The screen saver](docs/SCREENSAVER.md) ·
+[More than one machine](docs/MULTI_MACHINE.md) · [For anyone's PC](docs/ANYONES_PC.md) ·
 [The modules it has](docs/PARTS.md) ·
-[The viewer's pages and the screen saver](docs/VIEWER.md) ·
+[The viewer's pages](docs/VIEWER.md) ·
 [On Windows](docs/WINDOWS.md) ·
 [Rules for anyone changing this project](AGENTS.md) ·
 [Thanks and licence](THANKS.md)

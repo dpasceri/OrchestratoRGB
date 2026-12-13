@@ -15,4 +15,4 @@ name in `build.py` with its value in `sample-build.json`
 ([docs/ADDING.md](../../docs/ADDING.md), "Where each kind of thing goes" and "A drawing of a part").
 
 Read [SETUP.md](../../SETUP.md), steps 3 and 7, for the config and the build, and
-[docs/MULTI_MACHINE.md](../../docs/MULTI_MACHINE.md), "For anyone's PC".
+[docs/ANYONES_PC.md](../../docs/ANYONES_PC.md).

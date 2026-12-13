@@ -1,0 +1,321 @@
+# The deck
+
+The Stream Deck built into the keyboard: twelve keys, two dials and a screen.
+This page has what holds for whoever changes its pages, its dials or what a
+key may do. What each key and page is, with its files: [PARTS.md](PARTS.md),
+"The deck's pages". The Time Warp page: [TIMEWARP.md](TIMEWARP.md), "The
+deck's page". What the deck drawn on the 3D page may show and press:
+[VIEWER.md](VIEWER.md), "The drawn deck's pictures". The monitor's sleep
+key and the screen saver's key (keys 6 and 7): [SCREENSAVER.md](SCREENSAVER.md),
+"What holds for whoever changes it". If the code disagrees with a line here,
+the line is wrong.
+
+## Tests that press a key
+
+- A test that sends deck key 3, 4 or 5 through a real `Controls` must mock its
+  `shortcuts`, or every test run opens a real app. Key 6 needs its `monitor`
+  mocked (a real press blacks out the monitor) and key 7 its `screensaver`.
+  Key 8 opens the Time Warp page, which then has every key, so a test that
+  presses keys after it mocks all three just the same
+  (`tests/test_warp_page.py` checks the page lets none through). Key 0 opens
+  the number pad page, which has every key too and types: a `Controls` has no
+  typist until it is handed one, so a test cannot type. Never hand a test a
+  real `numpad.Typer` ("The deck's number pad" below). Key 1 starts a
+  dictation where a `Controls` has a line to a dictation service, and it has
+  none until it is handed one, so a test cannot turn a microphone on. Never
+  hand a test a `dictation.Line` to a PC's real service: a test's service is
+  a thread on a socket of its own (`tests/test_dictation.py`).
+
+## The deck's number pad
+
+Read `orchestratorgb/devices/deck/numpad.py`'s header and docs/HARDWARE.md ("The number pad and
+typing") before touching it. It is the one place the app has anything to do
+with typing.
+
+- The deck's top-left key opens a number pad page. The page is a number
+  pad's three columns, 7 8 9, 4 5 6, 1 2 3, then Back, 0 and the full stop:
+  Back stands in the left half of a real pad's wide 0, and there is no
+  Enter. The keys match the theme, and the page types nothing for a third
+  of a second after it opens (a second press of the key that opened it
+  would type the 7 now under it). The pictures are one family a theme
+  (`orchestratorgb/themes/<theme>/pad_keys.py`), and the digits are one size across the families: each
+  keeps its own attributes, and none is scaled smaller or squeezed beside
+  another. The sizes are in `orchestratorgb/devices/deck/pad_keys.py` (`DIGIT_H` for the page,
+  `DOOR_H`, `DOOR_W` and `DOOR_Y` for the 123 key); each family draws to
+  them in its own way, and `tests/test_numpad.py` measures every family's
+  `sign()` against them, so a new or reworked family draws to the same
+  sizes.
+- The app cannot type, and must stay unable to. It hands a key to the typist
+  (`deploy/numpad/rgb_numpad.py`, installed by the owner with
+  `deploy/install-numpad.sh`), which can type 0 to 9 and the full stop and
+  nothing else. Never add a key to its `CODES` without the owner's word (not
+  Enter either: it confirms things). Never give the app's user `/dev/uinput`,
+  never add it to the `input` group (that group reads every keyboard), never
+  run the typist from the checkout, never let the hub service or another program
+  type for the app instead.
+- Only a press on the real deck types. `Controls._pad_key` is the one place
+  that calls the typist, and only `on_event`'s key branch calls it. A press
+  from the case viewer's drawn deck never can: no name stands for the page's
+  key or for a key on it, in `deck_press.KEYS`, in `controls.REMOTE_KEYS` or
+  in the Home Assistant integration's list, and none may be added. The drawn
+  deck shows the page (its pictures and `page: "number-pad"`, every `names`
+  entry null) and a tap on it does nothing.
+- The app says, keeps and sends nothing of what is typed. Never print, count,
+  keep, show or send a pressed digit or anything worked out from one: not in
+  the journal, the API, the stream, the state file, the deck's screen or a
+  light. The page's pictures stand still (a key's `steady` tag is its sign and
+  the theme), so a press changes nothing the case viewer gets; the only trace
+  is the time a key went down, kept while its squeeze shows on the real deck
+  (a fifth of a second): the deck's output thread lets it go at its first pass
+  after that (`Controls.pad_settled`), whether another key comes or not. The
+  page's pictures are kept in the order they were first made and never moved
+  for being used (`numpad._Still`), so their order says nothing of the keys
+  pressed either. An error text must not name a key either: a failed
+  write to the deck says "a page of a key's picture", never which key
+  (`deck._what`), because that text reaches the journal, the API and the
+  stream. `tests/test_numpad.py` holds all of this; keep it passing unchanged.
+  What it cannot do is hide the digits from a program already running as the
+  owner, which can read the deck's own USB node as the app does
+  (docs/HARDWARE.md says so plainly; do not claim more).
+- A key types only once the deck has drawn the page (`Controls.pad_shown`, set
+  by `engine.Deck.send` when all twelve pictures are on the keys, cleared when
+  the page opens and when the deck closes), so a slow or hung deck that still
+  shows the main page types nothing; Back works either way. After Back the
+  main page's keys do nothing until the deck has had no press for a second
+  (`numpad.QUIET_S`), and every press in that time starts the second again:
+  Back is where ember's key is, and it stands in the left half of the wide 0,
+  so a slip onto it while typing must not turn the digits that follow into
+  the main page's app launchers, the monitor's sleep, the screen saver or a
+  theme (a third of a second there lets those digits through).
+- Key 0 stays one of `anims.DECK_KEYS`, like keys 6 to 8: the themes still
+  paint it, its picture covers their colour. Key 2 still shows the themes'
+  colours, and so does key 1 on a PC whose config names no dictation service
+  ("The deck's dictation page", below).
+- Without the typist the page opens with its typing keys asleep (dim and
+  grey) and Back awake, and types nothing.
+
+## The deck's dictation page
+
+Read `orchestratorgb/devices/deck/dictation.py`'s header before touching it. It
+is the one place the app has anything to do with a microphone.
+
+- **What it is.** A dictation service is a program of a PC's own, outside the
+  app, that listens to the microphone and types what it hears. Where a PC's
+  config names one (`dictation`, `orchestratorgb/pc/config.py`), the key right
+  of the number pad's starts a dictation, and the deck's whole glass, the
+  screen and the keys as one picture, then moves to the voice, band by band,
+  until the page's Back key or until the dictation ends by itself. The page
+  is what says that the microphone is on: it has the whole deck so that it
+  is not overlooked, and it is never dimmer than `dictation.LEAST`, however
+  low the lights are turned. On a PC whose config names no service the key
+  is a colour key and the app has no way to a service at all.
+- **The app never opens a microphone and never has a word.** The service
+  sends loudness numbers (frames of 26 bytes: the whole voice and 24 bands of
+  it) and the app says one word to it, `session`. Never add a second word,
+  never have the app take audio, text or anything else from a service, and
+  never have the app start, stop or install one. docs/HARDWARE.md,
+  "Dictation and the microphone", says what a service does to be driven from
+  the deck.
+- **One connection is one dictation.** The service listens while the
+  connection is open. Back closes it, and so does the app stopping, crashing
+  or being restarted, so no microphone is left on that no page shows. A
+  dictation that ends by itself closes the connection, and the page goes with
+  it (`Controls.tick`). A service that sends what is no frame, or nothing for
+  two seconds, has its connection closed. A page of which no picture has
+  reached a deck for `dictation.GONE_S` (the deck unplugged, or dropped and
+  not back, or its picture not coming) shows nothing, so its dictation is
+  stopped too (`engine.run`, `Controls.unseen`); a deck that drops and is
+  back sooner has its page again. And the lights stopping shuts the line:
+  no dictation begins as they stop. Keep it so that a dictation can
+  never go on with the page gone.
+- **Only a press on the real deck starts or stops one.** `Controls._open_talk`
+  and `Controls._talk_key` are the only places, and only `on_event`'s key
+  branch calls them, for a real press. No name stands for the key or for
+  Back in `deck_press.KEYS`, in `controls.REMOTE_KEYS` or in the Home
+  Assistant integration's list, and none may be added; there is no API switch
+  for it, and none is added without the owner's word.
+- **Nothing outside the deck's glass knows of it.** The numbers are as good
+  as the voice: speech can be put together again from 24 bands sixty times a
+  second. So they go from the line to the picture and nowhere else: never
+  printed, counted or kept, never in the API, on the stream, in the state
+  file or in a light. The journal says that a dictation went on or off, and
+  why it ended in fixed words of the app's own (`dictation.ENDED`), never in a
+  service's. The case viewer's drawn deck is told what it would be told if
+  the page did not exist: `engine.Deck.send` goes on working out the page
+  under it (its pictures, its names, `page`), the screen's still is the
+  screen under it, drawn for that alone each time one was asked for
+  (`DeckView.asked`), and a press from
+  there does what it would do without the page, on the page under it (the
+  Time Warp page can be opened and used from there while the real deck shows
+  the dictation). The key's own still is the same whether the service is
+  there or not. `tests/test_dictation.py` holds all of this; keep it passing
+  unchanged.
+- **The pictures are one file's, and only pictures are in it**:
+  `orchestratorgb/devices/deck/dictation_art.py`, three functions whose top
+  says what each is handed and what it hands back. It imports `math`, Pillow's
+  parts that draw and the glass's boxes and nothing else, reads no clock and
+  opens nothing; a picture that fails or is not the size asked is replaced by
+  the plain page (`dictation.Art`), said once by the kind of failure and its
+  line, never in the failure's own words (a drawing is handed the loudness).
+  The fence is a list of what may be used, not of what may not: a module of
+  Pillow's carries the system's own modules inside it, so each is held to the
+  names that draw and is only ever used as `module.name`
+  (`tests/test_dictation_art.py`, `faults`). A name a drawing needs that the
+  list has not is added there by whoever keeps the fence, never worked round. Whoever redraws the page changes that file
+  and no other, and `tests/test_dictation_art.py` holds it to its top: Back
+  plain to see at every height of the bars, the same numbers the same pixels,
+  a picture drawn in time for 30 a second. `python3 tools/talkview.py DIR`
+  draws the page off the hardware from a made-up voice and says how many
+  pictures a second a deck would get of a look: judge a change there before
+  the deck.
+- **The glass is sent as changed parts**
+  (`orchestratorgb/devices/deck/panel.py`). The deck takes about a megabyte
+  of JPEG a second over all its pictures, and a whole panel is some 80
+  kilobytes, so the page's worker (the screen's, at `dictation.HZ`) sends
+  what differs from the last picture, in parts cut on a JPEG's 16 px grid,
+  none across the screen's edge. While the page has the glass the keys'
+  worker sends nothing, no colour and no picture, and when the page closes
+  the screen's worker paints the glass under the screen black before the
+  keys' worker has it back (`engine.Deck.glass_up`). Keep that order: without
+  it a key's picture lands on the page, or the page's on a key.
+- **The keys of the page.** Back is where the number pad's is, and no other
+  key does anything. Both knobs do what they always do, and Tornado Mode is
+  not armed from the page. After Back no key of the page under it acts until
+  the deck has been quiet for a second (`Controls.talk_left`), whichever page
+  that is, and the main page's only once the deck has drawn it again too, as
+  after the number pad page: Back is where ember's key is, and where a colour
+  of the Time Warp page is.
+- Where each key's window is on the glass (`panel.key_box`) is worked out
+  from the sizes, and is not yet seen on a deck.
+
+## The fans' dial
+
+The deck's right knob reaches a slave's fans too.
+docs/MULTI_MACHINE.md, "The fans' dial", has how it crosses the line. What
+holds for anyone touching it:
+
+- **Three ways**: PC 1, PC 2, SYNC (`state.py`: `fan_dial`, kept in
+  `fan-dial.json` beside the settings so that the settings file keeps its
+  shape). PC 1 is the PC the deck is on, the master; PC 2 is its slave. PC 1
+  and PC 2 each keep a number of their own. **SYNC keeps none**: the dial
+  coming into it puts both PCs at 50, every time, and the dial leaving it
+  leaves both PCs' own numbers at what it stood at. (A sync number that
+  stays from one time to the next is the wrong reading of it.) `fan_percent`
+  is still what this PC's fans turn at, for every reader and writer there
+  ever was: the number of the way that stands for them (the sync number in
+  SYNC, PC 1's otherwise).
+- **The knob** (`controls.py`): a double tap is two presses within
+  `DOUBLE_TAP_S`, 0.4 s, the desktop's own double-click time. It is the
+  normal timing for a double tap, on purpose: do not tune it. A single press
+  therefore waits that long before it sets 50. The fans go by a new way
+  `SETTLE_S` after the last double tap; stepping past a way must never touch
+  a fan (`tests/test_fan_dial.py` holds it).
+- **With no slave's fans on the dial, nothing may differ from a PC on its
+  own**: the knob to the letter (a press sets 50 at once), and the screen
+  byte for byte (`GaugeTests` holds that too). The dial is then one single
+  thing.
+- **Nothing comes back for any of it** (a slave says nothing: AGENTS.md, "What holds for every change").
+  The slave keeps its floors, its pump, a rule of its own for a hot coolant
+  and its own curves when the dial goes quiet (`keeper.py`); the master
+  assumes its number landed. The speed the gauge shows for PC 2 is worked
+  out on the master (`fan_speeds.py`) and is a plain number: it is not
+  marked as an estimate. A kind or size of fan nobody measured is left out
+  of it, never guessed.
+- **The picture** (`gauges.WayRow`). At rest the way's word stands where
+  FANS stood, drawn exactly as FANS is. For 1.6 s after a step of the knob
+  the three names stand in a row, the chosen one bright with a short line in
+  the theme's accent under it; on a further step the line slides to the next
+  name; then the row closes back into the one word. `python3
+  tools/gaugeview.py DIR` draws every frame of it off the hardware, on the
+  three themes, and says the most anything moved in one frame: judge a
+  change there before the deck. One thing to know when drawing there:
+  `ImageDraw.bitmap` on the screen's RGB picture takes its fill's colour and
+  not its alpha, so the alphas written in this file's fills do nothing
+  (FANS, IN and OUT have always been full white); a fade goes through the
+  mask (`_dimmed`).
+- Not built: a slave's own percent or way through the API or Home
+  Assistant (the drawn deck's knob works, since it is the real knob's
+  code); turning a slave's drawn fans on the 3D page from the percent told.
+
+## Tornado Mode
+
+The deck's one easter egg, and the one gimmick the project has on purpose.
+Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
+
+- **What it is.** Both knobs are pressed and held at the same time; an
+  animation starts, and the hold is kept up to confirm. Then comes a launch
+  code on the deck's keys: every key is black, one lights up green at
+  random and has to be pressed, then the next one lights, and after ten of
+  them the launch goes. It takes every fan the app turns and pushes it to 100 %:
+  every one, the fans the ordinary fan control leaves alone too (the
+  graphics cards'). Fans on the board's light plug get their lights from the
+  app, not their speed. A press and hold of both knobs ends it. The hold that
+  arms it is four seconds (two proved too short). The other times: six
+  seconds for each key, three of countdown, a second and a half to end.
+- **It changes nothing that is kept.** `state.State.blast` is in memory
+  only: while it is set the hub is sent 100 % for every fan
+  (`fans_wanted`), a slave is told 100 (`second_percent`) and that
+  Tornado Mode blows (`beat.tornado`), and the graphics cards' helper is
+  asked to blow. Cleared, every fan is where it stood; a restart of the app
+  ends it. `tests/test_tornado.py` holds that.
+- **Only the real deck's own knobs and keys** begin it, enter the code or
+  end it. A press from the case viewer's drawn deck does none of these and,
+  while the show has the deck, does nothing at all. Do not add an API
+  switch for it without the owner's word: it is loud, and it is a thing
+  done by hand at the deck.
+- **The two presses of the hold are no presses of their own**: what either
+  did as a press by itself (the lights to 100 %, the fans to 50 %) is
+  taken back as the second knob goes down (`Controls._take_back`). The
+  left knob's press still acts at once, as it always did, so with the
+  lights dimmed they flash up for the instant between the two knobs. That
+  keeps the knob's ordinary press exactly as it was.
+- **The graphics cards' fans** (`orchestratorgb/devices/cardfans.py`,
+  `deploy/cardfans/`): the cards let only root set anything, and only the
+  slowest their fans may turn. The app is not root. It asks a helper the
+  owner installs once (`sudo bash deploy/install-cardfans.sh "$USER"`),
+  built like the number pad's typist: systemd hands it each card's one
+  file and a socket only the app's user may write to, it runs as a user of
+  its own, and a message carries no number, only blow or rest. It can make
+  the cards loud and nothing else; a card refuses less than its own least.
+  The blow must be kept up once a second or the cards let go by themselves
+  after five. Without the helper Tornado Mode is every other fan, and the
+  screen's count leaves the cards out. docs/HARDWARE.md, "GPUs", has the
+  figures. The cards wind down slowly by themselves afterwards, about four
+  minutes, and that is left to them: they come down on their own curve.
+  Nothing is to be added that brings the cards' fans down sooner.
+- **The power supplies' own fans are left out**, on every PC: reaching them
+  may be possible, and there is no benefit in going that far.
+- **A slave**: its hubs' fans follow the dial's 100. On Windows its
+  graphics card's fans go through AMD's own library (`orchestratorgb/devices/amdfans.py`,
+  handed to the keeper's `blow_card`; docs/windows/keeper.md, "The master's
+  Tornado Mode: a slave's graphics card's fans"): every point of the card's fan curve to 100 %, and what
+  stood before put back after, also by the next keeper when one was killed
+  in the middle. **Giving the card back resets all of its tuning in AMD's
+  program**, the only way AMD's library has back to the card's own fan
+  curve. Where the owner of that PC has set an overclock, an undervolt or a
+  power limit there, that has to change first (`amdfans.Fans(reset=False)`).
+  The message is one flag of the master's and is not answered (AGENTS.md, "What holds
+  for every change").
+- **The show** (`orchestratorgb/devices/deck/tornado_show.py`) only draws: the keys as twelve
+  solid colours, the two rings, the screen. It decides nothing, and a show
+  that fails gives the gauges back and takes nothing down. The show is a
+  storm that gathers under the hands and touches down, grey until it does
+  and in the theme's colours after, turning with the fans' measured speed;
+  the code as ten cells; the total of every driven fan's speed as the big
+  number. The gauges and the show cross over 0.3 s
+  (`controls.SHOW_FADE_S`), so neither pops. `python3 tools/tornadoview.py
+  DIR` plays whole launches off the hardware and writes every picture;
+  judge a change there before the deck. The big number is every driven
+  fan's speed added up: this PC's case fans and graphics cards as read that
+  moment; a slave's fans worked out from what it is told, by speeds
+  measured on such fans up to 100 % (`fan_speeds.MEASURED`), and its
+  graphics card's three fans at the speed read for them at their most
+  (`fan_speeds.CARD_MOST`) while that PC is told of Tornado Mode. Nothing of
+  a slave's is read: it says nothing.
+- **The show's keys are paced** (`engine.STORM_KEYS_HZ`, 15 a second, each
+  colour 3 ms after the one before). A key's colour is a feature write, and
+  the deck drops those sent back to back, which the rings' worker has
+  always allowed for: with all twelve keys repainted at the fans' 95 frames
+  a second the deck hung for five seconds at touchdown and had to be
+  reopened. Anything new that repaints many keys quickly needs the same
+  care.

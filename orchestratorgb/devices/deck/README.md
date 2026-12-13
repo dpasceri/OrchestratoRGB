@@ -18,5 +18,5 @@ A picture a launcher key can wear is one module in `key_icons/` and its name in 
 ([docs/ADDING.md](../../../docs/ADDING.md), "A theme").
 
 Read [docs/PARTS.md](../../../docs/PARTS.md), "The deck's pages", for what each key does,
-[docs/ENGINE.md](../../../docs/ENGINE.md) for its workers, and [AGENTS.md](../../../AGENTS.md),
-"The deck's number pad", "The deck's dictation page" and "Tornado Mode", for what holds.
+[docs/ENGINE.md](../../../docs/ENGINE.md) for its workers, and [docs/DECK.md](../../../docs/DECK.md)
+for what holds.

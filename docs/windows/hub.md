@@ -598,7 +598,7 @@ the try**; the keeper sends them when the master's dial is turned.
 Everything below was read or built, and the list at the end says what a
 first real try must see. Such a try has been made on one real hub, on a PC
 running Linux, and the app drives a hub this way
-([MULTI_MACHINE.md](../MULTI_MACHINE.md), "One app", has what each showed).
+([ANYONES_PC.md](../ANYONES_PC.md), "One app", has what each showed).
 
 `linkhub.LinuxDoor` stands beside `WindowsDoor`, for a PC that runs Linux
 (where a hub service runs or is set to start it refuses, below).
@@ -727,7 +727,7 @@ that it then stops before the hub is taken, each with a test:
 
 On a PC with a hub, Linux and no hub service, the rule file in place, and
 someone who can see the fans. (It has been made on one real hub, with no
-rule file of this project's: [MULTI_MACHINE.md](../MULTI_MACHINE.md), "One
+rule file of this project's: [ANYONES_PC.md](../ANYONES_PC.md), "One
 app".) In this order, each only when the one before held.
 
 **Whose list this is.** It is for whoever tests a hub for the project; a
@@ -794,7 +794,7 @@ that thing is given no speed and may be a liquid cooler, so "no hub has a
 cooler" is not known, and the log names its channel.
 
 **One real hub has been driven by it, on Linux**
-([MULTI_MACHINE.md](../MULTI_MACHINE.md), "One app": twelve fans and a power
+([ANYONES_PC.md](../ANYONES_PC.md), "One app": twelve fans and a power
 supply, no liquid cooler). Its tests run on made-up hubs
 (`tests/test_parts.py`, `tests/test_ownshow.py`, and the whole app as a
 process in `tools/verify/e2e.py`), and what is Windows' own in it was run on
@@ -866,7 +866,7 @@ engine paints it (`orchestratorgb/engine/stage.py`, `keeper.Keeper.play`). **Bui
 made-up hubs** (`tests/test_stage.py`, the whole app in
 `tools/verify/e2e.py`) **and run on one real hub**: the engine's frames
 reach it and the power supply answers the app
-([MULTI_MACHINE.md](../MULTI_MACHINE.md), "One app", has the numbers). Of this list, the fans, the dial, Time Warp and Tornado Mode have
+([ANYONES_PC.md](../ANYONES_PC.md), "One app", has the numbers). Of this list, the fans, the dial, Time Warp and Tornado Mode have
 been seen on a real hub; the rest has not been gone down. It is for a PC
 with the hub service stopped and switched off (while one runs or is set to
 start, step 1 below is all that can be seen), the config naming

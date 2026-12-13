@@ -5,7 +5,7 @@ new repository of one commit, with none of the history.
     python3 tools/clean_start.py FOLDER --name "NAME" --address ADDRESS [--message TEXT]
 
 Why: every commit of this repository carries the address of whoever made it, and its
-history holds what was since taken out of the files (docs/MULTI_MACHINE.md, "The
+history holds what was since taken out of the files (docs/ANYONES_PC.md, "The
 repository, and going public"). So a public repository does not get this history. It
 starts from one commit, and this repository stays the private record.
 

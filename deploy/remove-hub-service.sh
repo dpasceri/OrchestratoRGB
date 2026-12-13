@@ -2,7 +2,7 @@
 # Takes a hub service (the program OpenLinkHub) off a PC for good: its system service, its
 # folder, its rule file and its user. It is for a PC that had that program installed from
 # its own package. The app drives the fans' hub, the mouse and the mousepad itself, and
-# takes none of them while that program runs or is set to start (docs/MULTI_MACHINE.md,
+# takes none of them while that program runs or is set to start (docs/ANYONES_PC.md,
 # "One app").
 # Run once: sudo bash deploy/remove-hub-service.sh "$USER"
 # To read what it would do on this PC, as this user, with nothing changed:

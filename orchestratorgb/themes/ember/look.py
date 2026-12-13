@@ -1153,7 +1153,7 @@ def _embers(look, m):
 
 
 # -- this PC ----------------------------------------------------------------------------------
-# This PC is not mapped the way a slave is (AGENTS.md): its themes paint on linkmap.py's
+# This PC is not mapped the way a slave is (docs/THEMES.md): its themes paint on linkmap.py's
 # sketch, and the 3D page stands the same fans from a layout of its own. Its fans are set
 # here in the case's millimetres the way the page sets them (case-fans.js, setCaseFanPose and
 # ledPositions): each fan's middle and its turn as the page's saved layout holds them

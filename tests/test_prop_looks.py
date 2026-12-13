@@ -5,7 +5,7 @@
   of the knobs; the three themes never black a light out; and a scene with a keyboard look
   draws it from the time whenever it is asked.
 - The looks that must match across machines take their colours only from the show time
-  and where a light is (AGENTS.md, "More than one machine"; docs/MULTI_MACHINE.md, "The
+  and where a light is (docs/THEMES.md, "What every look keeps"; docs/MULTI_MACHINE.md, "The
   timetable rule"): the same show time gives the same colours on a fresh look, after any
   other frames, at any frame rate and whichever lights are asked for; and a slave's picture
   is the same bytes for the same settings and show time (follow.py).
@@ -162,7 +162,7 @@ def not_a_light(frame):
 def blacked_out(frame, kb):
     """The first light of a theme's look that is sent dark at full brightness, as (list,
     index, colour), or None: every channel under 1, which engine.pack_colors sends as 0. A
-    look dims and never blacks a light out, a rule for every look (AGENTS.md, "No light is
+    look dims and never blacks a light out, a rule for every look (docs/THEMES.md, "No light is
     blacked out to make a point"); and kb_looks.py: "the legends stay readable, so no key is
     ever left fully dark". The
     lights a scene paints: its fans, the keyboard's keys and its top bar (on frames it was
@@ -437,7 +437,7 @@ for _name, _made in SCENES.items():
 
 
 # The kept ember's and firefly's keyboards read their scene's own state, which rolls its dice at
-# each start, so two engines would show two keyboards. AGENTS.md ("A look that must
+# each start, so two engines would show two keyboards. docs/THEMES.md ("A look that must
 # match across machines ...") records it as known: "One engine draws the one keyboard, so
 # nothing shows it". They are left out of KeyboardEnginesProps.
 KEPT_STATE = ('ember', 'firefly')

@@ -25,7 +25,7 @@
 // listed (pressing the drawn deck would send one). A tab is pressed as a person presses
 // it, by a click (a tap on a phone) at its button's middle, and only when the button is
 // what a tap there reaches. How Chromium is started, and why a WebGL context is made on
-// a blank page a second before the page, is in AGENTS.md, "Checking". playwright-core and
+// a blank page a second before the page, is in .claude/skills/verify/SKILL.md. playwright-core and
 // Chromium are taken from the project's own folder for them (ledlab/pictures.py):
 // tools/verify/page.py hands their two paths over in PAGE_PLAYWRIGHT (the library's folder)
 // and PAGE_CHROMIUM (the program), and there is nowhere else to look. The screen saver is
@@ -45,7 +45,7 @@ const since = () => Date.now() - started;
 const firstLine = error => String(error?.message || error).split('\n')[0];
 let step = 'finding Chromium';
 
-// The page shapes AGENTS.md ("The tabs") checks the tabs at: a desktop window and a phone.
+// The page shapes docs/VIEWER.md ("The tabs") checks the tabs at: a desktop window and a phone.
 const SIZE = asked.phone ? {width: 390, height: 680} : {width: 1600, height: 900};
 const SCALE = asked.scale ?? 1;
 // What the page needs before its first picture is right: the lights' layout and a
@@ -207,7 +207,7 @@ try {
     seen.count++;
   });
 
-  // A WebGL context on a blank page a second before the page (AGENTS.md, "Checking").
+  // A WebGL context on a blank page a second before the page (.claude/skills/verify/SKILL.md).
   step = 'drawing on a blank page';
   await page.goto('about:blank');
   await page.evaluate(() => {const c = document.createElement('canvas'); document.body.append(c); const gl = c.getContext('webgl2'); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.finish();});

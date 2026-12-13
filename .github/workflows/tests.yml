@@ -6,7 +6,7 @@
 #
 # Linux runs what is run before every commit: tools/verify/check.py, which is every
 # Python and node test file in a sandbox of its own, the project's rules
-# (tools/verify/rules.py) and the sweep for the personal (AGENTS.md, "Checking"). It has
+# (tools/verify/rules.py) and the sweep for the personal (.claude/skills/verify/SKILL.md, "Before the tree goes public"). It has
 # passed in a repository of one commit, with an empty home, no device and no graphics
 # card; the tests that want a graphics card or the project's history skip on such a
 # machine, each saying so.

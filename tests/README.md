@@ -12,5 +12,5 @@ A test for one more module is one file named for it: `test_mm700.py` for a drive
 kept on it and not here
 ([AGENTS.md](../AGENTS.md), "What goes in the repository, and what stays on the PC").
 
-How they are run, and what the sandbox lets a test do: [AGENTS.md](../AGENTS.md),
-"Checking", and [.claude/skills/verify/SKILL.md](../.claude/skills/verify/SKILL.md).
+How they are run, and what the sandbox lets a test do:
+[.claude/skills/verify/SKILL.md](../.claude/skills/verify/SKILL.md).

@@ -12,7 +12,7 @@ are, not from a picture scaled down:
   stretch of light about a seventh of the keyboard wide, and it moves
   smoothly when the light is handed from one block to the next.
 
-Rules every look keeps (AGENTS.md):
+Rules every look keeps (docs/THEMES.md):
 nothing reacts to sound or to what is typed (the app cannot see keys and
 must not); a look is worked out from the time handed in and its scene's
 state, never added up from one call to the next, so it can be drawn

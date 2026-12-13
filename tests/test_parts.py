@@ -1,6 +1,6 @@
 """The app drives and lists only the parts this PC's config names (orchestratorgb/devices/parts.py).
 
-docs/MULTI_MACHINE.md, "For anyone's PC": the capability is the same on every PC, and which
+docs/ANYONES_PC.md: the capability is the same on every PC, and which
 of it a PC has is its config's `parts`. A PC that names none starts, serves its API, lights
 nothing and opens nothing; one that names some has exactly those; one that names them all has
 them all, light for light.

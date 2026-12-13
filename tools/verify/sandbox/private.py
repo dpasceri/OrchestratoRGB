@@ -30,7 +30,7 @@ through. On Linux, with user namespaces, the command then runs:
 
 The one window left onto the owner's own folders is the screen saver's lock,
 read-only, where the command's XDG_RUNTIME_DIR expects it: the drawing tests skip
-while the screen saver shows instead of drawing beside it (AGENTS.md, the screen
+while the screen saver shows instead of drawing beside it (docs/SCREENSAVER.md, the screen
 saver). The rest of the file system is as this user has it: /sys and /proc to
 read, and /tmp (where the display card's turn lock lives) and /var/tmp to write.
 
