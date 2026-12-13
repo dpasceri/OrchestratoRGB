@@ -12,7 +12,7 @@ In folders of their own:
   tools that draw each theme's pictures for a cooler's round screen.
 
 Loose here, among others: the 3D copy as a canvas for designing a theme (`twin.py`), looks
-seen off the hardware (`kbview.py`, `gaugeview.py`, `tornadoview.py`), those picture drawers
+seen off the hardware (`kbview.py`, `gaugeview.py`, `tornadoview.py`, `talkview.py`), those picture drawers
 (`cooler_screen_*.py`), trials that touch nothing real (`map_trial.py`, `hold_trial.py`), and
 `moved.py`, which brings a PC's own tests and notes along when the repository's files move.
 

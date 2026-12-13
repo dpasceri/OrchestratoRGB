@@ -1,7 +1,7 @@
 """Stream Deck dials, theme keys, app shortcuts (shortcuts.py), the screen saver
 key (screensaver/control.py), the Time Warp page (warp_page.py), the number pad
-page (numpad.py) and the LCD gauges (gauges.py), backed by the app's shared
-desired state.
+page (numpad.py), the dictation page (dictation.py) and the LCD gauges
+(gauges.py), backed by the app's shared desired state.
 
 The left dial is the main brightness, except while Time Warp is on: then it
 turns the held fans' blades (warp_page.TURNS) and the lights are at full
@@ -39,7 +39,10 @@ deck does; only the names in deck_press.KEYS and the two dials. They can never
 type: only on_event, the real deck's own presses, reaches the number pad's
 typist (_pad_key), and remote() has no way to a key of that page. Nor can they
 begin, enter or end Tornado Mode, and while its show has the keys or the knobs
-they do nothing at all."""
+they do nothing at all. Nor can they start or stop a dictation: only on_event
+opens the dictation page (_open_talk) and presses its Back (_talk_key), and
+remote() has no name for either. While that page has the real deck, a press
+from the drawn deck does what it would do without it, on the page under it."""
 import math
 import threading
 import time
@@ -47,7 +50,7 @@ import traceback
 
 from PIL import Image
 
-from . import numpad, tornado, tornado_show, warp_menu
+from . import dictation, numpad, tornado, tornado_show, warp_menu
 from .deck import KEYS as KEY_COUNT, RING_TURN
 from .gauges import Dashboard
 from ...map.linkmap import FANS
@@ -95,13 +98,20 @@ WARP_KEY = warp_menu.KEY
 # key until its Back key. It stays one of anims.DECK_KEYS under its picture, as
 # keys 6 to 8 do.
 PAD_KEY = numpad.KEY
+# The key right of it starts a dictation and opens the dictation page (dictation.KEY),
+# where this PC's config names a dictation service: the page then has the deck's whole
+# glass until its Back key or until the dictation ends. It stays one of
+# anims.DECK_KEYS under its picture too; on a PC with no such service it is a colour key.
+TALK_KEY = dictation.KEY
 # A press from the case viewer's drawn deck names what its key showed
 # (deck_press.KEYS, the same names). One entry a name: the page its key is on,
 # the key there, and what it does, through the same code as the real key
 # (remote()). The app keys and the monitor and screen saver keys have none:
 # they cannot be pressed from there. The
 # number pad's key and its whole page have none and never get one: a press from
-# there must never type (numpad.py). A
+# there must never type (numpad.py). The dictation key and its page's Back have
+# none and never get one: a microphone is turned on at the real deck alone
+# (dictation.py). A
 # name added here is added to deck_press.KEYS too. Both dials, as their real
 # knobs (on_event): the left the brightness or the blades' way, the right the
 # fans' speed.
@@ -297,6 +307,19 @@ class Controls:
         # until the real app hands its Typer over (engine.run, from app.py), so
         # a test or a tool that presses keys cannot type into the owner's desktop.
         self.typer = numpad.NoTyper()
+        # the dictation page, replaced whole like the two pages above; in memory only.
+        # And the app's way to this PC's dictation service: none (dictation.NoLine, no key
+        # and nothing to start) until the real app hands its Line over (engine.run, from
+        # app.py), so a test or a tool that presses keys cannot turn a microphone on.
+        self.talk = dictation.Talk()
+        self.line = dictation.NoLine()
+        # When a picture of the dictation page last reached the deck (engine.Deck._send_glass;
+        # the page's opening until the first does): a dictation whose page reaches no deck
+        # is stopped (unseen). And when that page last closed, or a press after that was
+        # last held back: the keys of the page under it act only once the deck has had no
+        # press for numpad.QUIET_S, whichever page that is.
+        self.talk_drawn = float('-inf')
+        self.talk_left = float('-inf')
 
     @property
     def brightness(self):
@@ -381,6 +404,10 @@ class Controls:
                 elif now - self.way_at >= SETTLE_S:
                     self._settle()
             self._storm(self.storm.tick(now))                   # Tornado Mode: its holds, its code's wait, its countdown
+            if self.talk.page:                                  # a dictation that ended by itself takes its page with it
+                why = self.line.over()
+                if why is not None:
+                    self._close_talk(time.monotonic(), why)
 
     @property
     def status(self):
@@ -426,6 +453,12 @@ class Controls:
                 # the real deck's own press of the code's lit key does anything
                 if real:
                     self._storm(storm.key(ev[1], self.clock()))
+            elif kind == 'key' and ev[2] and self.talk.page:
+                # the dictation page has every key until Back: none does its own job
+                self._talk_key(ev[1], time.monotonic(), real)
+            elif kind == 'key' and ev[2] and time.monotonic() - self.talk_left < numpad.QUIET_S:
+                self.talk_left = time.monotonic()   # the dictation page just closed and the presses go on: none is the
+                                                    # page's under it, whichever that is, until the deck is quiet
             elif kind == 'key' and ev[2] and self.pad.page:
                 # the number pad page has every key until Back: none does its own job
                 self._pad_key(ev[1], time.monotonic(), real)
@@ -439,6 +472,8 @@ class Controls:
                 self._open_page()
             elif kind == 'key' and ev[2] and ev[1] == PAD_KEY:
                 self._open_pad()
+            elif kind == 'key' and ev[2] and ev[1] == TALK_KEY and self.line.wired:
+                self._open_talk(time.monotonic(), real)
             elif kind == 'key' and ev[2] and ev[1] in self.launchers:
                 self.pressed[ev[1]] = time.monotonic()
                 self.shortcuts.press(ev[1])
@@ -466,7 +501,8 @@ class Controls:
         self.down[enc] = now if down else None
         if not down:
             self._storm(self.storm.let_go(now))
-        elif None not in self.down and (self.storm.stage != 'off' or not (self.pad.page or self.warp.page)):
+        elif None not in self.down and (self.storm.stage != 'off'
+                                        or not (self.pad.page or self.warp.page or self.talk.page)):
             self._take_back()
             self._storm(self.storm.both(now))
 
@@ -613,6 +649,45 @@ class Controls:
         self.pad = pad
         if char is not None:
             self.typer.tap(char)
+
+    def _open_talk(self, now, real):
+        """The dictation key (on_event alone calls this): its squeeze, and where the
+        service's door is there, a dictation begun and its page on the deck's glass. Only
+        for the real deck's own press."""
+        if not real:
+            return
+        self.pressed[TALK_KEY] = now
+        if self.line.there() and self.line.begin():
+            self.talk, self.talk_drawn = dictation.Talk(True, now), now
+            print("deck: dictation on", flush=True)
+
+    def _talk_key(self, key, now, real):
+        """A key of the dictation page (on_event alone calls this): Back stops the
+        dictation and leaves the page, and no other key does anything. Only for the real
+        deck's own press."""
+        if real and key == dictation.BACK:
+            self._close_talk(now)
+
+    def _close_talk(self, now, why=None):
+        """The dictation is over, by Back or by itself (why: a key of dictation.ENDED):
+        the connection is closed, which stops the service listening, and the page leaves
+        the glass. The keys of the page under it act only once the deck has been quiet
+        (talk_left), and the main page's only once the deck has drawn it again too, as
+        after the number pad page: Back is where ember's key is, and where a colour of
+        the Time Warp page is."""
+        self.line.end()
+        self.talk = dictation.Talk()
+        self.talk_left = self.pad_left = now
+        self.main_shown = False
+        print("deck: dictation off" + (f" ({dictation.ENDED[why]})" if why else ""), flush=True)
+
+    def unseen(self):
+        """No picture of the dictation page has reached a deck for dictation.GONE_S
+        (engine.run, the frame thread): the dictation is stopped, since nothing shows
+        that it is going."""
+        with self.state.lock:
+            if self.talk.page:
+                self._close_talk(time.monotonic(), 'unseen')
 
     def _page_key(self, key, now, remote=False):
         """A key of the Time Warp page (warp_menu): the next Warp."""

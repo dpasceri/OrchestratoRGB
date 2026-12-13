@@ -46,6 +46,7 @@ from ..devices.deck import controls as controlsmod
 from ..devices.deck import deck as deckmod
 from ..devices.deck import deck_icons
 from ..devices.deck import deck_view
+from ..devices.deck import dictation
 from . import fanhold
 from ..devices.deck import key_icons
 from ..devices import monitor as monitormod
@@ -55,6 +56,7 @@ from ..devices import lt100
 from ..devices import mm700
 from ..devices import nightsword
 from ..devices.deck import numpad
+from ..devices.deck import panel
 from ..themes import rig
 from ..devices import st100
 from . import timewarp
@@ -997,10 +999,19 @@ class Deck:
         self.pad_icon = numpad.DoorKey()
         self.pad_keys = numpad.PageKeys()
         self.pad_look = None            # the number pad page's family and whether its keys are awake, as last drawn
+        # the dictation key on the main page (where this PC has a dictation service), and the
+        # page it opens: the whole glass, sent by the screen's worker (dictation.py, panel.py)
+        self.talk_art = dictation.Art()
+        self.talk_icon = dictation.DoorKey(self.talk_art)
+        self.glass = panel.Panel()
+        self.glass_up = False           # the dictation page's picture is on the glass (send_lcd's alone to set)
+        self.meter = self.meter_of = None       # the loudness as the page draws it, and the opening it is for
+        self.talk_state = self.talk_state_at = None     # 'starting' or 'listening', and since when
+        self.talk_seen = object()       # the case viewer's asking (DeckView.asked) the screen under the page was last drawn for
         ctl.pad_shown = None            # this deck has drawn no page yet: its keys type nothing (Controls._pad_key)
         ctl.knobs_up()                  # nor is a knob of it held: Tornado Mode's hold begins anew (Controls._knob)
         ctl.typer.wake()                # the typist's keyboard is there long before the first digit
-        self.on_page = 'main'           # the page on the keys: 'main', 'time-warp', 'number-pad' or 'tornado'
+        self.on_page = 'main'           # the page on the keys: 'main', 'time-warp', 'number-pad', 'tornado' or 'dictation'
         self.rolling = False            # a flip from one page to the other is rolling in
         self.waiting = {}               # meanwhile, back on the main page: key -> its newest picture not yet sent
         # the player that draws each key's picture, for the view: the main page's
@@ -1013,6 +1024,8 @@ class Deck:
         main[controlsmod.SCREEN_KEY], main[controlsmod.MONITOR_KEY] = self.screen_icon, self.monitor_icon
         main[self.warp_icon.key] = self.warp_icon
         main[self.pad_icon.key] = self.pad_icon
+        if ctl.line.wired:
+            main[self.talk_icon.key] = self.talk_icon
         self.owners = {'main': tuple(main), 'time-warp': (self.warp_keys,) * deckmod.KEYS,
                        'number-pad': (self.pad_keys,) * deckmod.KEYS, None: (None,) * deckmod.KEYS,
                        'tornado': (None,) * deckmod.KEYS}       # Tornado Mode's show: colours, no pictures
@@ -1093,7 +1106,12 @@ class Deck:
         to another rolls in (_roll). While Tornado Mode's show has the keys
         (tornado.Storm.has_keys) it has all twelve too, as colours alone: the
         frame thread has painted them (run), so no picture goes and every key
-        shows its colour at once; the show's colours are paced (STORM_KEYS_HZ)."""
+        shows its colour at once; the show's colours are paced (STORM_KEYS_HZ).
+        While the dictation page has the glass (Controls.talk, and until send_lcd
+        has given the glass back) nothing goes to the keys from here: the page is
+        one picture over the screen and the keys, and send_lcd sends it. The page
+        under it is worked out all the same, for the case viewer alone, which is
+        told what it would be told if the dictation page did not exist."""
         keys, k, settings, scene, t = payload
         if self.error is not None:
             raise self.error
@@ -1101,11 +1119,13 @@ class Deck:
         now = time.monotonic()
         d.ping()
         main = (self.icons, self.shortcut_icons, self.screen_icon, self.monitor_icon, self.warp_icon,
-                self.pad_icon)
+                self.pad_icon, self.talk_icon)
         ctl.pad_settled(now)            # a press on the number pad page is kept no longer than its squeeze
         warp, pad = ctl.warp, ctl.pad
+        below = 'number-pad' if pad.page else 'time-warp' if warp.page else 'main'
         page = ('tornado' if ctl.storm.has_keys(ctl.clock()) else
-                'number-pad' if pad.page else 'time-warp' if warp.page else 'main')
+                'dictation' if ctl.talk.page or self.glass_up else below)
+        drawn = below if page == 'dictation' else page      # the page worked out below, and the one the case viewer is told
         if page != self.on_page:        # a page opened or closed: the other one rolls in
             self.on_page, self.rolling, self.waiting = page, True, {}
             for player in main + (self.warp_keys, self.pad_keys):
@@ -1115,9 +1135,9 @@ class Deck:
         pictures, covered = {}, set()
         setting = settings['lighting'].get('deck-keys', {'mode': 'scene'})
         level = k * setting.get('brightness_percent', 100) / 100
-        if page == 'tornado':
+        if drawn == 'tornado':
             pass                        # no key has a picture: all twelve are the show's colours
-        elif page == 'number-pad':
+        elif drawn == 'number-pad':
             # the number pad page has every key, overridden keys or not, like the
             # Time Warp page below; its keys sleep while the typist is not there.
             # A change of all twelve (the theme, the typist coming or going) rolls
@@ -1130,7 +1150,7 @@ class Deck:
                                                    warp_page.FLIP_KEYS if self.rolling else None))
             self.rolling = self.rolling and self.pad_keys.behind
             covered.update(range(len(keys)))
-        elif page == 'time-warp':
+        elif drawn == 'time-warp':
             # the Time Warp page has every key, even while the keys are
             # overridden: a page nobody could see would still hold every key.
             # Rolling in, it hands out FLIP_KEYS pictures a pass and draws no more
@@ -1160,15 +1180,20 @@ class Deck:
             # the number pad key, in the theme's own family
             pictures.update(self.pad_icon.pictures(scene, level, now, ctl.pressed))
             covered.update(self.pad_icon.ready_keys())
+            if ctl.line.wired:          # the dictation key: awake while the service's door is there
+                pictures.update(self.talk_icon.pictures(scene, ctl.line.there(now), level, now, ctl.pressed))
+                covered.update(self.talk_icon.ready_keys())
         else:
             for player in main:
                 player.forget()
         if self.view is not None:       # what each key shows, for the case viewer's stills
-            owners = self.owners[page if page != 'main' or setting['mode'] == 'scene' else None]
+            owners = self.owners[drawn if drawn != 'main' or setting['mode'] == 'scene' else None]
             # and what the dials set now: the left the brightness (the blades' way in Time Warp), the right the fans
             dials = (('brightness', settings['brightness_percent']) if warp.choice is None else ('blades', warp.turn),
                      ('fans', ctl.fans_face()[1]))
-            self.view.note(now, deck_view.shown(owners, covered), owners, level, page, self.names[page], dials)
+            self.view.note(now, deck_view.shown(owners, covered), owners, level, drawn, self.names[drawn], dials)
+        if page == 'dictation':
+            return                      # the glass is the page's: no colour and no picture goes from here
         colored = [i for i in range(len(keys)) if i not in covered]
         changed = set()
         paced = page == 'tornado'       # the show repaints every key: no oftener than STORM_KEYS_HZ, a gap after each write
@@ -1228,10 +1253,57 @@ class Deck:
         self.ctl.telemetry.output('deck-rings', True, rings)
 
     def send_lcd(self, payload):
-        """An LCD frame (18 Hz): the theme's screen at t + LCD_LEAD_S under the gauges."""
-        t, pal, k, settings, scene = payload
+        """An LCD frame (18 Hz): the theme's screen at t + LCD_LEAD_S under the gauges.
+        While the dictation page is open (dictation.HZ a second then) it is the whole
+        glass instead, screen and keys as one picture (_send_glass), from the pass
+        after send has stopped sending the keys theirs; and once that page has closed,
+        the glass under the screen is painted black again before send has it back."""
         if self.error is not None:
             raise self.error
+        talk = self.ctl.talk
+        if talk.page and self.on_page == 'dictation':
+            self._send_glass(talk, payload)
+            return
+        if self.glass_up:               # the page closed: its picture comes off the keys, and they are send's again
+            self.d.clear_below_screen()
+            self.glass.forget()
+            self.meter = self.meter_of = self.talk_state = None
+            self.glass_up = False
+        lcd = self._screen(payload)
+        self.d.lcd_image(lcd)
+        if self.view is not None:       # the screen as sent, kept for a still made only when asked
+            self.view.lcd = lcd
+
+    def _send_glass(self, talk, payload):
+        """The dictation page's picture: the loudness the line has had since the last one,
+        drawn by dictation_art over the whole glass, and what changed of it sent
+        (panel.Panel). Never dimmer than dictation.LEAST: it says the microphone is on.
+        The numbers go from the line to the picture and are kept nowhere else. The case
+        viewer's screen is the one under the page, drawn for it alone: once as the page
+        opens, and again each time a still of it was asked for (DeckView.asked), so a
+        reader gets a new one each time and the page pays for none while nobody reads."""
+        _, _, k, _, scene = payload
+        now, line = time.monotonic(), self.ctl.line
+        if self.meter_of != talk.since:
+            self.meter, self.meter_of, self.talk_state = dictation.Meter(), talk.since, None
+        state = 'listening' if line.state == 'listening' else 'starting'
+        if state != self.talk_state:
+            self.talk_state, self.talk_state_at = state, now
+        levels = self.meter.step(line.take(), now) if state == 'listening' else dictation.SILENT
+        img = self.talk_art.panel(dictation.theme_of(scene), levels, state, now - talk.since, now - self.talk_state_at)
+        k = max(k, dictation.LEAST)
+        img = deck_icons._scaled(img, k) if k < 1.0 else img.copy()    # the glass keeps it: never one drawn on again
+        self.glass_up = True            # from the first write on the glass is the page's (send)
+        self.glass.send(self.d, img)
+        self.ctl.talk_drawn = now       # the page is seen: what keeps its dictation going (run)
+        asked = self.view.asked if self.view is not None else self.talk_seen
+        if asked != self.talk_seen:     # the case viewer asked for the screen since the last one drawn for it: its next
+            self.talk_seen = asked      # still is the screen under the page as it stands now, never the same one twice
+            self.view.lcd = self._screen(payload)
+
+    def _screen(self, payload):
+        """The screen's usual picture for a frame: the theme's screen under the gauges."""
+        t, pal, k, settings, scene = payload
         ctl = self.ctl
         t += LCD_LEAD_S
         lcd = self._backdrop(scene, t)               # the theme's animated screen
@@ -1247,9 +1319,7 @@ class Deck:
             lcd = deck_icons._scaled(lcd, setting['brightness_percent'] / 100)
         if setting['mode'] != 'off':
             lcd = ctl.draw_overlay(lcd, scene)
-        self.d.lcd_image(lcd)
-        if self.view is not None:       # the screen as sent, kept for a still made only when asked
-            self.view.lcd = lcd
+        return lcd
 
     def close(self, restore):
         self.ctl.pad_shown = None       # no deck shows the number pad page: nothing is typed
@@ -1447,7 +1517,7 @@ def mouse_every(fps):
 
 
 def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, second=None, second_rpm=None,
-        cards_ready=None, hub=None):
+        cards_ready=None, hub=None, line=None):
     """One owner for every frame output; scene selection changes at a frame boundary.
     fps=None runs PACED_FPS on a PC with the twelve fans, FPS on one with other lights
     of this loop and no fan, and IDLE_FPS on a PC with none of the lights this loop
@@ -1462,7 +1532,9 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     PC's alone. cards_ready: whether the graphics cards' fans can be driven
     (cardfans.Cards.ready), for what Tornado Mode's screen counts. hub: the twelve
     fans' hub as the keeper that holds it is handed it too (a Hub; app.py makes the one
-    for both); without one, nobody holds the hub and no fan is lit.
+    for both); without one, nobody holds the hub and no fan is lit. line: the deck's way
+    to this PC's dictation service (dictation.Line); without one the deck has no
+    dictation key and nothing can start a dictation.
 
     Which devices are this PC's is the state's to say (state.State.lights, from the
     parts its config names): the hub for a fan, the keyboard, the deck, the mouse, the
@@ -1483,6 +1555,8 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     ctl.cards_ready = cards_ready
     if typer is not None:
         ctl.typer = typer
+    if line is not None:
+        ctl.line = line
     # the monitor sleeps by itself once the screen saver has shown for half an hour
     monitormod.ScreenRest(ctl.screensaver, ctl.monitor, stop).start()
     bank = deck_icons.IconBank() if deck else None      # renders the key loops in the background, and keeps them
@@ -1545,6 +1619,11 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
             have_hub = hub.poll(now)
             have_kb = kb.poll(now, settings['lighting'].get('keyboard', {}).get('mode') != 'onboard')
             have_dk = dk.poll(now)
+            # a dictation is shown by its page: one of whose page no picture has reached a deck for
+            # dictation.GONE_S (the deck unplugged, or dropped and not back, or the picture not coming) is stopped
+            talk = ctl.talk
+            if talk.page and now - max(talk.since, ctl.talk_drawn) >= dictation.GONE_S:
+                ctl.unseen()
             have_ms = ms.poll(now, settings['lighting'].get('mouse', {}).get('mode') != 'onboard')
             have_st = st.poll(now, settings['lighting'].get('headset-stand', {}).get('mode') != 'onboard')
             have_pd = pd.poll(now, settings['lighting'].get('mousepad', {}).get('mode') != 'onboard')
@@ -1644,7 +1723,8 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                 elif want_towers:
                     towers_payload = pack_colors(frame.towers, k)
                     tw.submit(towers_payload)
-            want_lcd, next_lcd = rate_tick(now, next_lcd, period, LCD_HZ)
+            # the screen's own clock; the dictation page's whole glass goes by its own, faster one
+            want_lcd, next_lcd = rate_tick(now, next_lcd, period, dictation.HZ if ctl.talk.page else LCD_HZ)
             render_rings(frame, t, dt, knobs)
             if switch is not None:
                 switch.light(frame, 'rings', t, dt, now, knobs)
@@ -1740,6 +1820,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                 next_t = time.monotonic()
                 late += 1
     finally:
+        ctl.line.shut()         # a dictation the deck began ends with the lights, and none begins as they stop
         warp.close()            # no Time Warp is asked any more; the keeper takes every fan out as it lets the hub go
         # Join openers before closing: hot-plug setup must not resurrect a closed device.
         for device in (kb, dk, ms, st, pd, tw, hub):

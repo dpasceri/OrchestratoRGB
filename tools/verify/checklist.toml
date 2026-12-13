@@ -81,7 +81,7 @@ why = "AGENTS.md, 'The deck's number pad' and 'The drawn deck's pictures': keyst
 [[item]]
 id = "restart-loads-the-folder"
 paths = ["ledlab/*.py", "ledlab/*.js", "ledlab/*.html", "ledlab/*.json", "ledlab/*.glsl", "ledlab/*.frag"]
-check = "Before rgb-app or rgb-viewer is restarted to put this live: git status shows only this change or committed work, every uncommitted orchestratorgb .py imports cleanly, the screen saver is not showing, and Time Warp's state (lost on a restart) is said. `python3 tools/verify/live.py --restart` does those first."
+check = "Before rgb-app or rgb-viewer is restarted to put this live: git status shows only this change or committed work, every uncommitted orchestratorgb .py imports cleanly, the screen saver is not showing, no dictation is going from the deck (a restart stops it in the middle of what is being said), and Time Warp's state (lost on a restart) is said. `python3 tools/verify/live.py --restart` does those first."
 why = "Another session's restart once loaded half-done edits from this folder, and the deck showed an in-between version (the verification rules)."
 
 [[item]]

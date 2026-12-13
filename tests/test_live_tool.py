@@ -286,6 +286,26 @@ class RestartTests(Guarded):
         self.assertEqual((self.pc.restarts, self.stamp.calls), ([], []))
         self.assertIn('a restart was asked for and not made', live.words(report))
 
+    def test_it_will_not_restart_through_a_dictation_force_or_not(self):
+        self.pc.app_lines += [(40.0, 'deck: dictation on', False), (55.0, 'deck: dictation off', False),
+                              (90.0, 'deck: dictation on', False)]
+        report = live.restart(self.pc, self.record, force=True)
+        self.assertFalse(report.ok)
+        self.assertEqual(failures(report), ['not restarted: a dictation is going from the deck: a restart would stop it '
+                                            'in the middle of what is being said; restart once it is off'])
+        self.assertEqual((self.pc.restarts, self.stamp.calls), ([], []))
+        self.pc.app_lines.append((120.0, 'deck: dictation off (the service ended it)', False))
+        self.assertNotIn('dictation', ' '.join(failures(live.restart(self.pc, self.record, force=True))))
+        self.assertEqual(len(self.pc.restarts), 1)                      # it is off: the restart goes ahead
+
+    def test_what_the_journal_says_last_of_a_dictation_is_what_stands(self):
+        self.assertFalse(live.dictating([]))
+        self.assertFalse(live.dictating(['deck: theme -> ember', 'deck: number pad on']))
+        self.assertTrue(live.dictating(['deck: dictation on']))
+        self.assertFalse(live.dictating(['deck: dictation on', 'deck: dictation off (its page could not be shown)']))
+        self.assertTrue(live.dictating(['deck: dictation on', 'deck: dictation off', 'deck: time warp -> red', 'deck: dictation on']))
+        self.assertFalse(live.dictating(['a line that says deck: dictation on in its middle']))
+
     def test_a_half_done_edit_is_never_loaded_force_or_not(self):
         root = self.folder / 'RGB'
         (root / 'orchestratorgb').mkdir(parents=True)

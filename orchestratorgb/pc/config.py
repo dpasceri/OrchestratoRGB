@@ -16,6 +16,7 @@ all runs on the usual values):
                    {"picture": "terminal", "run": ["ptyxis", "--new-window"]}],
      "ram": {"kind": "trident-z-rgb-ddr4", "board": "the board's own name", "addresses": ["0x73", "0x74"]},
      "chain": [{"lights": 24, "size": 120}, {"lights": 24, "size": 120}, {"lights": 12, "size": 140}],
+     "dictation": {"socket": "the service's socket"},
      "parts": ["galleon-100-sd", "galleon-100-sd-deck"]}
 
     launchers  what the three keys of the deck's second row open, left to right; null, or
@@ -47,6 +48,16 @@ all runs on the usual values):
                (8297-1 is the one nearest the plug). A chain that is wrong anywhere is no
                word, and the part is then left out: nothing is sent to that plug.
                Read when the app starts.
+    dictation  this PC's dictation service, a program of its own outside the app that
+               listens to the microphone and types what it hears. With it the deck has a
+               key that starts a dictation and a page that shows the microphone is on
+               (dictation.py, which says what the app says to such a service and what it
+               is told); without it the deck has no such key and the app has no way to
+               one. socket: the name of the service's socket in this user's own runtime
+               folder ($XDG_RUNTIME_DIR), a name and never a path, so it is a socket only
+               this user can have made. Read when the app starts. Taken only from a
+               file that is this user's own, as the launchers are: what it names turns a
+               microphone on. Not on Windows.
     parts      which parts of the project's shelf this PC has, by name: each part by its
                product (parts.py; `python3 -m orchestratorgb.pc.found` prints the line for what it
                can see here). The app starts, opens, lights and lists those and nothing
@@ -83,7 +94,7 @@ from ..devices import parts, plug_fans
 from ..link import pair
 from ..map import kinds
 
-USUAL = {'launchers': [], 'ram': None, 'chain': None, 'parts': []}
+USUAL = {'launchers': [], 'ram': None, 'chain': None, 'dictation': None, 'parts': []}
 LAUNCHERS = 3               # the deck's second row has three keys (shortcuts.KEYS)
 WORDS, WORD = 16, 256       # the most words a launcher's program is started with, and the longest word
 LOOK_EVERY = 1.0            # seconds between two looks at the file's time and size
@@ -190,6 +201,30 @@ def _chain(value, faults):
     return tuple(fans)
 
 
+_SOCKET = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
+SOCKET_MOST = 64            # the longest name a dictation service's socket may have (dictation.NAME_MOST)
+
+
+def _dictation(value, faults):
+    """A `dictation` part that is right, as {'socket': the name}. None for no part and for a
+    wrong one: the deck then has no dictation key."""
+    if value is None or value is False:
+        return None
+    nothing = '; the deck has no dictation key'
+    if os.name == 'nt':
+        faults.append('dictation: not on Windows' + nothing)
+        return None
+    if not isinstance(value, dict) or set(value) != {'socket'}:
+        faults.append('dictation: say {"socket": the name of the service\'s socket}, or leave the part out' + nothing)
+        return None
+    name = value['socket']
+    if not isinstance(name, str) or not _SOCKET.fullmatch(name) or len(name) > SOCKET_MOST:
+        faults.append('dictation: "socket" is the name of a socket in this user\'s runtime folder: letters, digits, '
+                      f'".", "_" and "-", {SOCKET_MOST} at most, and no path' + nothing)
+        return None
+    return {'socket': name}
+
+
 def _parts(value, faults):
     """The names of the shelf's parts this PC has, each once, in the shelf's order: check()'s
     'parts'. `twelve-fans` and the parts that bring devices onto this PC's own map
@@ -225,7 +260,8 @@ def check(value):
     """What a config says, part by part: ({'launchers': one for each key of the deck's second
     row, (picture, program and words) or None, 'ram': the word for the memory sticks
     (_ram) or None, 'chain': the fans on the board light chip's second plug (_chain) or
-    None, 'parts': the names of the shelf's parts this PC has}, [what is wrong, in words]).
+    None, 'dictation': this PC's dictation service (_dictation) or None, 'parts': the names
+    of the shelf's parts this PC has}, [what is wrong, in words]).
     A part that is wrong, or missing, has its usual value; `it8297-fans` without a chain
     that is right is left out of the parts."""
     faults = []
@@ -237,6 +273,7 @@ def check(value):
     said = {'launchers': _launchers(value.get('launchers', USUAL['launchers']), faults),
             'ram': _ram(value.get('ram', USUAL['ram']), faults),
             'chain': _chain(value.get('chain', USUAL['chain']), faults),
+            'dictation': _dictation(value.get('dictation', USUAL['dictation']), faults),
             'parts': _parts(value.get('parts', USUAL['parts']), faults)}
     if 'it8297-fans' in said['parts'] and said['chain'] is None:
         faults.append('parts: it8297-fans is named, and the config has no chain that says which fans are on that plug; '
@@ -294,6 +331,10 @@ def read(folder=None):
     if config['ram'] is not None and not own(path):
         config['ram'] = None
         faults.append('ram: nothing is written to the memory bus, because the file or its folder is another user\'s, '
+                      'or others may write it (chmod 600 the file, chmod 700 its folder)')
+    if config['dictation'] is not None and not own(path):
+        config['dictation'] = None
+        faults.append('dictation: the deck has no dictation key, because the file or its folder is another user\'s, '
                       'or others may write it (chmod 600 the file, chmod 700 its folder)')
     return config, faults
 
@@ -365,6 +406,9 @@ def main(argv=None, say=print):
     chain = config['chain']
     say('chain: ' + ('no word: nothing is sent to the second plug of the board\'s light chip' if chain is None else
                      ', '.join(f'{name} {lights} lights, {size} mm' for name, (lights, size) in zip(plug_fans.names(len(chain)), chain))))
+    talk = config['dictation']
+    say('dictation: ' + ('no word: the deck has no dictation key' if talk is None else
+                         f"the service whose socket is {talk['socket']}, in this user's runtime folder"))
     say('parts: ' + (', '.join(config['parts']) or 'none (python3 -m orchestratorgb.pc.found says which are on this PC)'))
     for fault in faults:
         say(f'wrong: {fault}')

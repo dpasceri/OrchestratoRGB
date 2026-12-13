@@ -30,7 +30,9 @@ readings). With no record yet, every light the app lists must work, and a run th
 passes becomes the record. A device taken away on purpose is let go with --forget ID
 (the next good run is written without it).
 
---restart looks first and refuses, saying why: while the screen saver shows; while
+--restart looks first and refuses, saying why: while the screen saver shows; while a
+dictation is going from the deck (a restart closes its connection, which stops it in
+the middle of what is being said; no --force restarts through one); while
 Time Warp is on (it lives only in memory, so a restart turns it off; --force
 restarts anyway); and while an uncommitted .py under ledlab/ does not compile or does
 not load in a fresh Python (the restart would load another session's half-done
@@ -137,6 +139,7 @@ LOG_LINE = re.compile(r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ (DEBUG|INFO|WARNING|E
 DROP = re.compile(r'([\w-]+) dropped: (.*?)(?: — will (?:retry|reconnect))?$', re.S)
 ABSENT = re.compile(r'(\w[\w -]*?): absent \((.*)\) — retrying every')
 WARP = re.compile(r'deck: time warp -> (.+?)(?: \(remote\))?$')
+TALK = re.compile(r'deck: dictation (on|off)\b')
 PACING = re.compile(r'pacing: the hub acknowledged (.+?) of (\d+) frames a second — running the fans at ([\d.]+) fps')
 # An app that takes the fans' hub itself tries no rate: its fans' rate is settled once its keeper holds the hub,
 # which its log says in a line of its own (ledlab/stage.py).
@@ -859,11 +862,26 @@ def warp_state(messages, deck):
     return on, words
 
 
-def refusals(saver, warp_on, warp_words, problems, force):
+def dictating(messages):
+    """Whether a dictation is going from the deck. It lives in the app's memory only, and the app tells
+    nobody but its journal: 'deck: dictation on' as one begins and 'deck: dictation off' as it ends,
+    however it ends (the deck's dictation page). The last of those two is what stands."""
+    going = False
+    for text in messages:
+        found = TALK.match(text)
+        if found:
+            going = found.group(1) == 'on'
+    return going
+
+
+def refusals(saver, warp_on, warp_words, problems, force, talking=False):
     """Why a restart must not go ahead now, in plain words; empty when it may."""
     reasons = []
     if saver:
         reasons.append('the screen saver is showing: restart once it has ended')
+    if talking:
+        reasons.append('a dictation is going from the deck: a restart would stop it in the middle of what is being '
+                       'said; restart once it is off')
     if warp_on and not force:
         reasons.append(f'Time Warp is {warp_words}: it lives only in memory, so a restart turns it off and the fans '
                        'go back to the theme (--force restarts anyway)')
@@ -1126,7 +1144,8 @@ def restart(pc, record_path, force=False, forget=(), seconds=SAMPLE_S):
     warp_on, warp_words = warp_state([text for _, text, _ in lines], deck)
     problems, said = look_at_code(pc, checkout, python, parse_status(pc.git_status(checkout)))
     report.extend(('note', 'checkout', line) for line in said)
-    reasons = refusals(active or held, warp_on, warp_words, problems, force)
+    reasons = refusals(active or held, warp_on, warp_words, problems, force,
+                       dictating([text for _, text, _ in lines]))
     if reasons:
         report.extend(('fail', 'restart', 'not restarted: ' + reason) for reason in reasons)
         report.numbers.update(restarted=False, refused=True)

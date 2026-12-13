@@ -393,8 +393,8 @@ drawings; nothing is read back from the deck.
 `keys` are the twelve keys in `deck-keys` order (row-major from the back-left),
 each a base64 JPEG, 80 × 80 at quality 80, of the key's picture at full
 brightness, or null for a key that shows its colour instead (`deck-keys` has
-it): keys 1 and 2 on the main page, every key while `deck-keys` is overridden, a key
-whose picture is not drawn yet. A key's still is what it shows standing: an
+it): key 2 on the main page, and key 1 too on a PC whose config names no dictation
+service, every key while `deck-keys` is overridden, a key whose picture is not drawn yet. A key's still is what it shows standing: an
 animated picture's poster frame, a sleeping key dimmed and greyed as the deck
 shows it. Never a frame of its loop, a press's squeeze or flash, or the
 brightness: `level` is the brightness the deck scales its pictures by (the main
@@ -402,7 +402,10 @@ brightness times `deck-keys`' own, 0 to 1), for a reader to scale them the same
 way (each value times `level`). `page` is `main`, `time-warp` (the Time Warp
 page: twelve pictures) or `number-pad` (the number pad page: twelve pictures,
 and every one of its `names` null, since nothing on it can be pressed from the
-page; what is typed there is in no answer of this API). A change is published once the deck's look has stood
+page; what is typed there is in no answer of this API). The deck's dictation
+page is never told here: while it has the deck's glass, `page`, the pictures
+and the names are those of the page under it, and nothing in any answer of
+this API says that a dictation is going or has been. A change is published once the deck's look has stood
 for half a second (a theme key ignites, the Time Warp door settles, a page flip
 rolls in), so the stills follow the deck within about a second. `revision` is a
 hash of the content: the same pictures give the same revision, across a restart

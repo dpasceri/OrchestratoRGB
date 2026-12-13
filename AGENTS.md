@@ -799,8 +799,10 @@ in the chat. What holds for anyone changing the project:
       puts a light out (its dimmest single light is 27 of 255); the rule
       stands for every look, and against making that dark deeper.
 - More impressive is welcome; gimmicks are not. A theme gets better inside
-  itself (colour, motion, light and shadow, timing). Nothing reacts to
-  sound. Time Warp woven into a theme is a gimmick and is not done; read
+  itself (colour, motion, light and shadow, timing). No light reacts to
+  sound: the one thing in the project that moves to a voice is the deck's
+  dictation page, which is there to show that a microphone is on ("The deck's
+  dictation page", below), and no light follows it. Time Warp woven into a theme is a gimmick and is not done; read
   [docs/TIMEWARP.md](docs/TIMEWARP.md) before touching it. The deck has a
   Time Warp page, a quick way to turn Time Warp on across all fans in a
   picked colour: fan-wide, chosen by hand, separate from every theme
@@ -858,7 +860,11 @@ in the chat. What holds for anyone changing the project:
   (`tests/test_warp_page.py` checks the page lets none through). Key 0 opens
   the number pad page, which has every key too and types: a `Controls` has no
   typist until it is handed one, so a test cannot type. Never hand a test a
-  real `numpad.Typer` ("The deck's number pad" below).
+  real `numpad.Typer` ("The deck's number pad" below). Key 1 starts a
+  dictation where a `Controls` has a line to a dictation service, and it has
+  none until it is handed one, so a test cannot turn a microphone on. Never
+  hand a test a `dictation.Line` to a PC's real service: a test's service is
+  a thread on a socket of its own (`tests/test_dictation.py`).
 - A test that runs `engine.run()` fakes `engine.Hub` (and `timewarp.Link`).
   Neither sends anything by itself: only a keeper that was handed a hub's
   door does, and a test hands it a made-up one (`tests/test_stage.py`). The
@@ -1269,7 +1275,11 @@ Read [docs/SCREENSAVER.md](docs/SCREENSAVER.md) before touching it.
   (the fans' speed is meant to be set from there). Never pressable: the
   three app keys, the monitor and wallpaper keys, the number pad's key and
   every key of its page (a press from there must never type: "The deck's
-  number pad" below) and anything for the keyboard. No hop and not the page
+  number pad" below), the dictation key and its page's Back (a microphone is
+  turned on at the real deck alone: "The deck's dictation page" below) and
+  anything for the keyboard. The dictation page is never drawn there and
+  never named: while it has the real deck, the drawn one shows the page
+  under it. No hop and not the page
   ever sends a press twice. The
   app's `POST /v1/deck/press` is the gate (`deck_press.py`); the press goes to
   the deck's own input thread and through the same code as a real one
@@ -1345,10 +1355,105 @@ with typing.
   the main page's app launchers, the monitor's sleep, the screen saver or a
   theme (a third of a second there lets those digits through).
 - Key 0 stays one of `anims.DECK_KEYS`, like keys 6 to 8: the themes still
-  paint it, its picture covers their colour. Keys 1 and 2 are the two that
-  still show the themes' colours.
+  paint it, its picture covers their colour. Key 2 still shows the themes'
+  colours, and so does key 1 on a PC whose config names no dictation service
+  ("The deck's dictation page", below).
 - Without the typist the page opens with its typing keys asleep (dim and
   grey) and Back awake, and types nothing.
+
+## The deck's dictation page
+
+Read `orchestratorgb/devices/deck/dictation.py`'s header before touching it. It
+is the one place the app has anything to do with a microphone.
+
+- **What it is.** A dictation service is a program of a PC's own, outside the
+  app, that listens to the microphone and types what it hears. Where a PC's
+  config names one (`dictation`, `orchestratorgb/pc/config.py`), the key right
+  of the number pad's starts a dictation, and the deck's whole glass, the
+  screen and the keys as one picture, then moves to the voice, band by band,
+  until the page's Back key or until the dictation ends by itself. The page
+  is what says that the microphone is on: it has the whole deck so that it
+  is not overlooked, and it is never dimmer than `dictation.LEAST`, however
+  low the lights are turned. On a PC whose config names no service the key
+  is a colour key and the app has no way to a service at all.
+- **The app never opens a microphone and never has a word.** The service
+  sends loudness numbers (frames of 26 bytes: the whole voice and 24 bands of
+  it) and the app says one word to it, `session`. Never add a second word,
+  never have the app take audio, text or anything else from a service, and
+  never have the app start, stop or install one. docs/HARDWARE.md,
+  "Dictation and the microphone", says what a service does to be driven from
+  the deck.
+- **One connection is one dictation.** The service listens while the
+  connection is open. Back closes it, and so does the app stopping, crashing
+  or being restarted, so no microphone is left on that no page shows. A
+  dictation that ends by itself closes the connection, and the page goes with
+  it (`Controls.tick`). A service that sends what is no frame, or nothing for
+  two seconds, has its connection closed. A page of which no picture has
+  reached a deck for `dictation.GONE_S` (the deck unplugged, or dropped and
+  not back, or its picture not coming) shows nothing, so its dictation is
+  stopped too (`engine.run`, `Controls.unseen`); a deck that drops and is
+  back sooner has its page again. And the lights stopping shuts the line:
+  no dictation begins as they stop. Keep it so that a dictation can
+  never go on with the page gone.
+- **Only a press on the real deck starts or stops one.** `Controls._open_talk`
+  and `Controls._talk_key` are the only places, and only `on_event`'s key
+  branch calls them, for a real press. No name stands for the key or for
+  Back in `deck_press.KEYS`, in `controls.REMOTE_KEYS` or in the Home
+  Assistant integration's list, and none may be added; there is no API switch
+  for it, and none is added without the owner's word.
+- **Nothing outside the deck's glass knows of it.** The numbers are as good
+  as the voice: speech can be put together again from 24 bands sixty times a
+  second. So they go from the line to the picture and nowhere else: never
+  printed, counted or kept, never in the API, on the stream, in the state
+  file or in a light. The journal says that a dictation went on or off, and
+  why it ended in fixed words of the app's own (`dictation.ENDED`), never in a
+  service's. The case viewer's drawn deck is told what it would be told if
+  the page did not exist: `engine.Deck.send` goes on working out the page
+  under it (its pictures, its names, `page`), the screen's still is the
+  screen under it, drawn for that alone each time one was asked for
+  (`DeckView.asked`), and a press from
+  there does what it would do without the page, on the page under it (the
+  Time Warp page can be opened and used from there while the real deck shows
+  the dictation). The key's own still is the same whether the service is
+  there or not. `tests/test_dictation.py` holds all of this; keep it passing
+  unchanged.
+- **The pictures are one file's, and only pictures are in it**:
+  `orchestratorgb/devices/deck/dictation_art.py`, three functions whose top
+  says what each is handed and what it hands back. It imports `math`, Pillow's
+  parts that draw and the glass's boxes and nothing else, reads no clock and
+  opens nothing; a picture that fails or is not the size asked is replaced by
+  the plain page (`dictation.Art`), said once by the kind of failure and its
+  line, never in the failure's own words (a drawing is handed the loudness).
+  The fence is a list of what may be used, not of what may not: a module of
+  Pillow's carries the system's own modules inside it, so each is held to the
+  names that draw and is only ever used as `module.name`
+  (`tests/test_dictation_art.py`, `faults`). A name a drawing needs that the
+  list has not is added there by whoever keeps the fence, never worked round. Whoever redraws the page changes that file
+  and no other, and `tests/test_dictation_art.py` holds it to its top: Back
+  plain to see at every height of the bars, the same numbers the same pixels,
+  a picture drawn in time for 30 a second. `python3 tools/talkview.py DIR`
+  draws the page off the hardware from a made-up voice and says how many
+  pictures a second a deck would get of a look: judge a change there before
+  the deck.
+- **The glass is sent as changed parts**
+  (`orchestratorgb/devices/deck/panel.py`). The deck takes about a megabyte
+  of JPEG a second over all its pictures, and a whole panel is some 80
+  kilobytes, so the page's worker (the screen's, at `dictation.HZ`) sends
+  what differs from the last picture, in parts cut on a JPEG's 16 px grid,
+  none across the screen's edge. While the page has the glass the keys'
+  worker sends nothing, no colour and no picture, and when the page closes
+  the screen's worker paints the glass under the screen black before the
+  keys' worker has it back (`engine.Deck.glass_up`). Keep that order: without
+  it a key's picture lands on the page, or the page's on a key.
+- **The keys of the page.** Back is where the number pad's is, and no other
+  key does anything. Both knobs do what they always do, and Tornado Mode is
+  not armed from the page. After Back no key of the page under it acts until
+  the deck has been quiet for a second (`Controls.talk_left`), whichever page
+  that is, and the main page's only once the deck has drawn it again too, as
+  after the number pad page: Back is where ember's key is, and where a colour
+  of the Time Warp page is.
+- Where each key's window is on the glass (`panel.key_box`) is worked out
+  from the sizes, and is not yet seen on a deck.
 
 ## The fans' dial
 

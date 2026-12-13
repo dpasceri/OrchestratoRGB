@@ -760,8 +760,10 @@ The Stream Deck built into the GALLEON 100 SD has twelve keys, three across and
 four down, numbered from 0 at the top left, two dials and a screen.
 
 - **The main page** (`orchestratorgb/devices/deck/controls.py`; its pictures `orchestratorgb/devices/deck/deck_icons.py`
-  and `orchestratorgb/devices/deck/key_icons`): key 0 opens the number pad page; keys 1 and 2 show
-  the theme's colours; keys 3, 4 and 5 open the apps the PC's config names
+  and `orchestratorgb/devices/deck/key_icons`): key 0 opens the number pad page; key 1 starts a
+  dictation and opens the dictation page where the PC's config names a
+  dictation service (`dictation`), and shows the theme's colours where it
+  names none; key 2 shows the theme's colours; keys 3, 4 and 5 open the apps the PC's config names
   (`launchers`, `orchestratorgb/devices/deck/shortcuts.py`); key 6 puts the monitor to sleep
   (`orchestratorgb/devices/monitor.py`); key 7 starts and stops the screen saver; key 8 opens
   the Time Warp page; keys 9, 10 and 11 choose ember, beads and firefly. The
@@ -776,6 +778,15 @@ four down, numbered from 0 at the top left, two dials and a screen.
   (`deploy/numpad/rgb_numpad.py`, `deploy/install-numpad.sh`), which types 0 to
   9 and the full stop and nothing else ([AGENTS.md](../AGENTS.md), "The deck's
   number pad", has what holds).
+- **The dictation page** (`orchestratorgb/devices/deck/dictation.py`; its pictures
+  `orchestratorgb/devices/deck/dictation_art.py`; how its picture reaches the deck
+  `orchestratorgb/devices/deck/panel.py`): the whole glass, the screen and the keys
+  as one picture, moving to the voice for as long as a dictation service of
+  the PC's own listens to the microphone; Back, bottom left, stops it. The
+  app is told how loud the voice is and nothing else, and nothing outside
+  the deck's glass is told anything ([AGENTS.md](../AGENTS.md), "The deck's
+  dictation page", has what holds; `python3 tools/talkview.py` draws it off
+  the hardware).
 - **The Time Warp page** (`orchestratorgb/devices/deck/warp_page.py`, `orchestratorgb/devices/deck/warp_menu.py`; its
   pictures `orchestratorgb/devices/deck/warp_keys.py`; on the fans `orchestratorgb/engine/fanhold.py`; the RAM and
   the board in the picked colour `orchestratorgb/engine/warp_match.py`): Back, Off and the

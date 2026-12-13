@@ -63,8 +63,10 @@ same sandbox, judged the same way: `python3 tools/verify/sandbox/run.py tests/<f
     python3 tools/verify/live.py --restart
 
 Looks first and refuses with the reason when it should not go ahead (the screen
-saver showing; Time Warp on, which a restart turns off; an uncommitted orchestratorgb
-file that does not load, which another session may be in the middle of). Then it
+saver showing; a dictation going from the deck, which a restart stops in the
+middle of what is being said; Time Warp on, which a restart turns off; an
+uncommitted orchestratorgb file that does not load, which another session may be
+in the middle of). Then it
 restarts rgb-app and rgb-viewer, waits, and checks the new start: frame rate,
 stalls, the hub, every device of the last good run, the journal, the page and
 its stream. Restarting to put your own tested work live needs no asking; say

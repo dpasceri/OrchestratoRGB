@@ -105,6 +105,8 @@ class DeckView:
         self._answer = ABSENT
         self._screen = None                     # (made at, answer)
         self.lcd = None                         # the deck's last finished screen picture (send_lcd)
+        self.asked = None                       # when the screen's still was last asked for (screen): what engine.Deck
+                                                # goes by to draw the screen under the dictation page only for a reader
         self.cache = OrderedDict()              # identity -> base64 JPEG still
         self._reset()
 
@@ -199,6 +201,7 @@ class DeckView:
         """GET /v1/deck/screen: the screen's last picture as a small JPEG, made
         now if the last one is SCREEN_EVERY_S old; NO_SCREEN without one."""
         now = time.monotonic() if now is None else now
+        self.asked = now
         with self._screen_lock:
             img = self.lcd
             if img is None:

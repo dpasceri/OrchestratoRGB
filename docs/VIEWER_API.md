@@ -164,7 +164,10 @@ Events:
   colour where its still is null. `page` is `main`, `time-warp`,
   `number-pad` (the deck's number pad page: its twelve pictures, every `names`
   entry null) or `tornado` (Tornado Mode's show has the keys: every still
-  null, so each key is its colour, and every `names` entry null); a reader that does not know a page still draws its stills. A still is
+  null, so each key is its colour, and every `names` entry null); a reader that does not know a page still draws its stills.
+  The deck's dictation page is never one of them: while it has the real
+  deck's glass this event goes on telling the page under it, and a press from
+  the drawn deck does what it would do on that page. A still is
   what the key shows standing (its poster frame, asleep as the deck shows a
   sleeping key), published once the deck's look has stood for half a second:
   never a frame of a loop, the brightness or a press. `names` says what a press

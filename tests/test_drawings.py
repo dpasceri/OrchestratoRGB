@@ -182,8 +182,8 @@ class BuildTests(unittest.TestCase):
 
     def test_a_config_that_still_names_drawn_is_told_it_is_no_part(self):
         said, faults = config.check({'parts': ['nightsword-rgb'], 'drawn': ['monitor']})
-        self.assertEqual(said, {'launchers': (None, None, None), 'ram': None, 'chain': None, 'parts': ('nightsword-rgb',)})
-        self.assertEqual(faults, ['drawn: no such part (the parts: chain, launchers, parts, ram)'])
+        self.assertEqual(said, {'launchers': (None, None, None), 'ram': None, 'chain': None, 'dictation': None, 'parts': ('nightsword-rgb',)})
+        self.assertEqual(faults, ['drawn: no such part (the parts: chain, dictation, launchers, parts, ram)'])
 
     def test_the_command_says_the_drawings(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))

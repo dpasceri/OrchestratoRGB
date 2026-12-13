@@ -19,7 +19,7 @@ from orchestratorgb.pc import config
 from tests.sample import CONFIG_LAUNCHERS, LAUNCHERS
 
 EMPTY = (None, None, None)
-USUAL = {'launchers': EMPTY, 'ram': None, 'chain': None, 'parts': ()}
+USUAL = {'launchers': EMPTY, 'ram': None, 'chain': None, 'dictation': None, 'parts': ()}
 # a config's `parts` as a file says them, and as check() gives them back
 PARTS = ['nightsword-rgb']
 HAS = {**USUAL, 'parts': ('nightsword-rgb',)}
@@ -32,7 +32,7 @@ class CheckTests(unittest.TestCase):
     def test_a_part_nobody_knows_and_a_file_that_is_no_object_are_said(self):
         said, faults = config.check({'launcher': [None]})
         self.assertEqual(said, USUAL)
-        self.assertEqual(faults, ['launcher: no such part (the parts: chain, launchers, parts, ram)'])
+        self.assertEqual(faults, ['launcher: no such part (the parts: chain, dictation, launchers, parts, ram)'])
         for whole in ([], 'parts', 3, None):
             said, faults = config.check(whole)
             self.assertEqual(said, USUAL)
@@ -179,7 +179,7 @@ class FileTests(unittest.TestCase):
         that still names it is told so, as for any name it has not, and the rest of it stands."""
         self.write(json.dumps({'parts': ['galleon-100-sd'], 'drawn': ['monitor', 'palm-rest']}))
         self.assertEqual(config.read(), ({**USUAL, 'parts': ('galleon-100-sd',)},
-                                         ['drawn: no such part (the parts: chain, launchers, parts, ram)']))
+                                         ['drawn: no such part (the parts: chain, dictation, launchers, parts, ram)']))
 
     def test_the_running_app_reads_it_once_and_again_only_when_it_changed(self):
         held, clock, reads = config._Held(), [100.0], []
@@ -221,7 +221,7 @@ class FileTests(unittest.TestCase):
         self.write('{"parts": ["nightsword-rgb"], "part": 1}')
         lines.clear()
         self.assertEqual(config.main(['check'], lines.append), 1)
-        self.assertEqual(lines[0], 'part: no such part (the parts: chain, launchers, parts, ram)')
+        self.assertEqual(lines[0], 'part: no such part (the parts: chain, dictation, launchers, parts, ram)')
         self.assertIn('1 wrong', lines[-1])
         lines.clear()
         self.assertEqual(config.main([], lines.append), 0)

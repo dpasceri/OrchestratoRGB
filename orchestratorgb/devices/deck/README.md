@@ -3,8 +3,9 @@
 The Stream Deck built into the GALLEON 100 SD keyboard: its driver (`deck.py`), what its keys
 and dials do (`controls.py`), the pictures on its keys and screen (`deck_icons.py`,
 `key_icons/`, `gauges.py`, `backdrops.py`), its number pad and Time Warp pages and Tornado
-Mode (`numpad.py`, `warp_page.py`, `tornado.py` and the files beside them), and the 3D page's
-drawn copy of it (`deck_view.py`, `deck_press.py`).
+Mode (`numpad.py`, `warp_page.py`, `tornado.py` and the files beside them), its dictation
+page (`dictation.py`, whose pictures alone are `dictation_art.py`, sent as the whole glass
+by `panel.py`), and the 3D page's drawn copy of it (`deck_view.py`, `deck_press.py`).
 
 A deck is optional: it is one remote among others. What it sets (the theme, the brightness,
 the fans' speed) is one call each to the app's API ([docs/API.md](../../../docs/API.md)), and
@@ -18,4 +19,4 @@ A picture a launcher key can wear is one module in `key_icons/` and its name in 
 
 Read [docs/PARTS.md](../../../docs/PARTS.md), "The deck's pages", for what each key does,
 [docs/ENGINE.md](../../../docs/ENGINE.md) for its workers, and [AGENTS.md](../../../AGENTS.md),
-"The deck's number pad" and "Tornado Mode", for what holds.
+"The deck's number pad", "The deck's dictation page" and "Tornado Mode", for what holds.

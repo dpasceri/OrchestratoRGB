@@ -33,7 +33,7 @@ build.use(named_folder(sys.argv[1:]))
 
 from ..link import beat, leading
 from ..devices import cardfans, case_strip, parts, plug_fans, psu, ram
-from ..devices.deck import deck_press, numpad
+from ..devices.deck import deck_press, dictation, numpad
 from . import engine, ownshow
 from ..pc import config
 from ..map import fan_speeds
@@ -198,7 +198,10 @@ def main():
             cards = cardfans.Cards() if 'card-fans' in have else cardfans.NoCards()
             if 'card-fans' in have:
                 start('card-fans', cardfans.run, stop, state, cards)
-            start('lighting', engine.run, state, telemetry, stop, args.fps, presses, numpad.Typer(), show,
+            # the deck's way to this PC's dictation service, where its config names one (dictation.py): with none,
+            # the deck has no dictation key and the engine no way to a service
+            start('lighting', functools.partial(engine.run, line=dictation.Line.of(config.get()['dictation'])),
+                  state, telemetry, stop, args.fps, presses, numpad.Typer(), show,
                   slaves.dial, fan_speeds.Second(slaves, state_dir / 'fan-sizes.json'), cards.ready, stage)
             if fans:
                 # The twelve fans' hub, taken by the app itself (keeper.py, "The engine's picture"): the keeper

@@ -30,6 +30,7 @@ from orchestratorgb.engine import app, engine, keeper, schema
 from orchestratorgb.page import fan_map
 from orchestratorgb.themes import rig
 from orchestratorgb.devices import board, case_strip, cardfans, it8297, linkhub, parts, plug_fans
+from orchestratorgb.devices.deck import dictation
 from orchestratorgb.pc import config
 from orchestratorgb.link import follow
 from orchestratorgb.map import machine
@@ -699,6 +700,7 @@ class AppTests(unittest.TestCase):
                 self.assertEqual((state.parts, state.lights), ((), {}))
                 self.assertIsInstance(handed['lighting'][-2].__self__, cardfans.NoCards)    # the cards' fans: no helper is asked
                 self.assertIsNone(handed['lighting'][-1])                                   # and no hub of twelve fans to paint
+                self.assertIs(type(self.by_name['lighting']['line']), dictation.NoLine)     # nor a way to a dictation service
                 said = [line for line in log if 'no parts' in line]
                 self.assertEqual(len(said), 1, log)
                 self.assertIn('nothing is lit, opened or written to', said[0])

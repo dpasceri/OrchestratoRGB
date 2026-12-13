@@ -460,6 +460,54 @@ own (`lt100.py`, the part `lt100-starter-kit`, the light `light-towers`):
   If the page's keys stay asleep, look at
   `systemctl status rgb-numpad.socket rgb-numpad.service`; a typist that
   failed to start too often needs the installer run again.
+- The deck's glass: the screen and the keys are one panel of 720 by 1280, the
+  screen its top 384 rows and each key a window onto a 160 px square of the
+  rest, three across and four down, 64 px apart
+  (`orchestratorgb/devices/deck/panel.py`). A region write paints any box of
+  it, under the keys as well. The deck takes about a megabyte of JPEG a
+  second over everything it is sent (measured flat out: whole panels of some
+  80 kilobytes at 13 or 14 a second, small parts adding up to 34 kilobytes at
+  37), so a page that draws on the whole glass sends only the parts that
+  changed. Where exactly the keys' windows are is worked out from those
+  sizes and not yet seen on a deck.
+- Dictation and the microphone: the deck has a dictation page
+  (`orchestratorgb/devices/deck/dictation.py`) for a PC that has a dictation
+  service, a program of its own outside the app that listens to the
+  microphone and types what it hears. The app opens no microphone and types
+  nothing; what crosses between the two is this, and a service that does it
+  can be driven from the deck:
+  - The service has a socket in its user's own runtime folder
+    (`$XDG_RUNTIME_DIR`), a stream socket that is that user's own, and the
+    PC's config names it (`dictation`). The app says nothing to a socket of
+    another user's, and looks at the socket without speaking to it to know
+    whether the key is awake.
+  - A connection on which the app says `session` and a line's end is one
+    dictation. The service answers `listening` and a line's end, and listens
+    from then until the connection closes at either end. While it is still
+    finishing the last dictation it answers `busy`, and the app asks again
+    for a few seconds; at any other answer nothing starts. The app waits
+    three seconds for an answer and then closes the connection, so a service
+    that has begun to listen and finds it cannot say so stops at once: it
+    never listens for a connection it could not answer.
+  - While it listens the service sends frames of 26 bytes: the letter `L`, a
+    byte for the whole voice, and 24 bytes for 24 bands of it from low pitch
+    to high. A byte is 0 to 255 for -100 to 0 dB, 0 dB being a sine as loud
+    as the microphone can say. About sixty frames a second is what the page
+    is drawn for; it takes the most each number was since its last picture.
+  - The app's end closing is how a dictation is stopped: by the page's Back,
+    and by the app stopping in any way. A service must stop listening then,
+    and also when the app's end no longer takes the frames. When a dictation
+    ends by itself the service closes the connection, and the page closes.
+  - Those numbers are as good as the voice (speech can be put together again
+    from 24 bands sixty times a second), so the app keeps them in memory for
+    the picture and nowhere else, and nothing of a dictation reaches the
+    journal beyond on and off, the API, the stream or Home Assistant
+    ([AGENTS.md](../AGENTS.md), "The deck's dictation page").
+
+  What this does not do, said plainly: a program running as the owner can
+  speak to that socket as the app does, and can open the microphone itself.
+  The fences keep a dictation from being started from the network or Home
+  Assistant, and its numbers from leaving the deck.
 - Case strip: IT8297 D_LED1 only, header 7 / data pipe 0x58, GRB. It needs the known
   wake handshake and paced feature packets. The app clocks 64 positions.
   When a trial draws the strip, the register effect keeps running underneath.

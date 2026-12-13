@@ -241,3 +241,8 @@ why = "added 2026-12-09: the picture tools' own folder for their two programs, a
 file = "tests/test_released.py"
 kind = "not-run"
 why = "added 2026-12-12: what git keeps out of a release, asked of git in repositories made for its tests"
+
+[[left_out]]
+file = "tests/test_dictation.py"
+kind = "not-run"
+why = "added 2026-12-12: the deck's line to a dictation service is a Unix socket of the user's own (socket.AF_UNIX, os.getuid), and the config refuses the part on Windows, where no such service is spoken to"
