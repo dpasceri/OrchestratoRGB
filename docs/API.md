@@ -141,13 +141,14 @@ The Stream Deck's second row of keys opens apps: which, is this PC's own, the
 `launchers` of its config (`python3 -m orchestratorgb.pc.config`; with none said the three keys
 are empty). Each
 app runs in its own systemd user unit so it outlives restarts of
-this service; their keys show animated icons. The bottom row of keys picks one of
-three themes, the same as setting `scene`: left `ember` (a wood fire), middle `beads` (the standing look),
-right `firefly` (a night meadow whose fireflies drift in and out of flashing
-together). Each key shows an animated picture of its theme (a flame standing
+this service; their keys show animated icons. The middle key of the bottom row
+shows the theme the lights are on and opens the deck's theme page, where a
+theme's key chooses it, the same as setting `scene`: `ember` (a wood fire), `beads` (the standing look)
+and `firefly` (a night meadow whose fireflies drift in and out of flashing
+together); the two keys beside it are empty. Each theme's key shows an animated picture of its theme (a flame standing
 between two glowing coals, one glossy candy drop holding the whole beads fade
 and letting a pink bead go, a firefly in a meadow): the selected one
-plays at full color, the other two sleep dimmed, and a press squeezes the key.
+plays at full color, the others sleep dimmed, and a press squeezes the key.
 
 The middle key of the row between them turns the full-screen screen saver on and
 off ([orchestratorgb/screensaver](SCREENSAVER.md)): a live picture of the
@@ -179,8 +180,8 @@ Time Warp is off ([Time Warp](TIMEWARP.md)).
 A press of the screen saver key turns the screen black within a quarter of a
 second, before the scene is built (ember takes about a second), and for three seconds after
 a start another press does not stop it.
-With a `deck-keys` override the bottom row shows that color instead (the Time Warp
-page still shows its pictures).
+With a `deck-keys` override the theme key shows that color instead (the theme page
+and the Time Warp page still show their pictures).
 
 The descriptions of `beads` below are for the kept look unless marked as a trial.
 In the trial a drop on the keyboard sends a wave along the mousepad and
@@ -399,7 +400,8 @@ animated picture's poster frame, a sleeping key dimmed and greyed as the deck
 shows it. Never a frame of its loop, a press's squeeze or flash, or the
 brightness: `level` is the brightness the deck scales its pictures by (the main
 brightness times `deck-keys`' own, 0 to 1), for a reader to scale them the same
-way (each value times `level`). `page` is `main`, `time-warp` (the Time Warp
+way (each value times `level`). `page` is `main`, `themes` (the theme page:
+twelve pictures), `time-warp` (the Time Warp
 page: twelve pictures) or `number-pad` (the number pad page: twelve pictures,
 and every one of its `names` null, since nothing on it can be pressed from the
 page; what is typed there is in no answer of this API). The deck's dictation
@@ -410,7 +412,7 @@ which the deck wears while the screen saver shows: `page`, the pictures and the
 names are then those of the page under it, whose screen saver key shows awake;
 and what is set for `deck-keys` and `deck-lcd` does not reach the real deck's
 glass meanwhile, which is that page's one picture at the main brightness. A change is published once the deck's look has stood
-for half a second (a theme key ignites, the Time Warp door settles, a page flip
+for half a second (a theme's key ignites, the Time Warp door settles, a page flip
 rolls in), so the stills follow the deck within about a second. `revision` is a
 hash of the content: the same pictures give the same revision, across a restart
 too. While no deck is open, and under `--no-hardware`, `present` is false, `page`
@@ -446,11 +448,15 @@ curl -s -X POST http://127.0.0.1:27600/v1/deck/press \
 exactly one of
 `{"key": "<name>"}`, `{"dial": "left" | "right", "turn": <-10..10, not 0>}` or
 `{"dial": "left" | "right", "press": true}`, as UTF-8 JSON of at most 256 bytes
-with no name twice. A key is named by what it showed (`theme:ember`, `warp:open`,
+with no name twice. A key is named by what it showed (`themes:open`, `themes:back`,
+`themes:prev`, `themes:next`, `theme:ember` and each other theme of the deck's
+theme page by its own name, `warp:open`,
 `warp:back`, `warp:off`, `warp:theme`, `warp:red` and the other eight colours),
 never by its number. The press does exactly what the same press on the real deck
-does, through the same code, on the deck's own input thread: a theme as the
-theme keys choose it (even while the Time Warp page is on the keys), the Time
+does, through the same code, on the deck's own input thread: the theme key opens
+the theme page (from the main page alone), its Back and its arrows work while it
+is open, a theme is chosen as its key on that page chooses it (with the page open
+or not, even while the Time Warp page is on the keys), the Time
 Warp key and its page's keys through the same Time Warp value (a choice works
 with the page open or not), a dial as a real turn or press of that knob (the
 left: the brightness, or the blades' way while Time Warp is on; the right: the

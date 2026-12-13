@@ -184,15 +184,15 @@ class DeckViewTests(unittest.TestCase):
             self.ctl.on_event(('key', key, True))
             self.ctl.on_event(('key', key, False))
 
-    def test_the_main_page_shows_its_nine_pictures_once_they_have_stood_half_a_second(self):
+    def test_the_main_page_shows_its_pictures_once_they_have_stood_half_a_second(self):
         self.assertFalse(self.view.answer()['present'])                 # open, nothing stood yet
         self.send()
         self.send(wait=deck_view.STAND_S - 0.01)
         self.assertEqual(self.view.answer(), deck_view.ABSENT)
         answer = self.stand()
         self.assertEqual((answer['present'], answer['page'], answer['level']), (True, 'main', 1.0))
-        self.assertEqual([k for k, still in enumerate(answer['keys']) if still], [0, 3, 4, 5, 6, 7, 8, 9, 10, 11])
-        for key, (name, asleep) in {9: ('ember', False), 10: ('beads', True), 11: ('firefly', True),
+        self.assertEqual([k for k, still in enumerate(answer['keys']) if still], [0, 3, 4, 5, 6, 7, 8, 10])
+        for key, (name, asleep) in {10: ('ember', False),               # the theme key: the lights' theme, awake
                                     3: ('claude', False), 4: ('terminal', False), 5: ('chatgpt', False),
                                     6: ('monitor', False), 7: ('screen_ember', True)}.items():
             size, got = colour(answer['keys'][key])
@@ -209,7 +209,7 @@ class DeckViewTests(unittest.TestCase):
         self.assertEqual(self.view.answer(), first)
         for i in (1, 7, 23, 39, 55):                                    # and frames held long enough to count
             self.assertEqual(self.stand(t=i / HZ), first)
-        self.press(9, 3, 4, 5, 6, 7)                                    # squeezes and flashes on the deck
+        self.press(9, 11, 3, 4, 5, 6, 7)                                # squeezes and flashes on the deck; 9 and 11 are empty
         for i in range(30):
             self.send(t=i / HZ, wait=0.02)
         self.ctl.shortcuts.press.assert_called()
@@ -224,7 +224,7 @@ class DeckViewTests(unittest.TestCase):
 
     def test_nothing_about_presses_is_exposed(self):
         self.stand()
-        self.press(9, 10, 3, 6, 7)
+        self.press(9, 11, 3, 6, 7)
         self.stand()
         self.deck.send_lcd((1.0, lambda p: (90, 30, 200), 1.0, self.state.view(), 'beads'))
         answer, summary, screen = self.view.answer(), self.view.summary(), self.view.screen()
@@ -235,7 +235,7 @@ class DeckViewTests(unittest.TestCase):
             self.assertNotIn('press', json.dumps(value).lower())
         # a press alone changes nothing at all: the same answer, byte for byte
         before = json.dumps(self.view.answer())
-        self.press(4, 10, 6)                                            # 10 is the chosen theme already
+        self.press(4, 9, 6, 11)
         for i in range(40):
             self.send(t=i / HZ, wait=0.02)
         self.assertEqual(json.dumps(self.view.answer()), before)

@@ -60,6 +60,7 @@ from ..devices.deck import numpad
 from ..devices.deck import panel
 from ..themes import rig
 from ..devices import st100
+from ..devices.deck import theme_page
 from . import timewarp
 from ..devices.deck import tornado_show
 from ..devices.deck import warp_page
@@ -991,8 +992,12 @@ class Deck:
         deck's input thread between its own, or None. wall_own: the folder of this PC's
         own wallpapers for the glass (wallpaper.Art), or None for the project's alone."""
         self.ctl = ctl
-        self.icons = deck_icons.ThemeKeys(
-            bank, {k: name for k, (name, _) in controlsmod.THEME_KEYS.items()})
+        self.bank = bank
+        # the theme key on the main page, and the page it opens (theme_page.py)
+        self.theme_icon = theme_page.DoorKey(bank)
+        self.theme_keys = theme_page.PageKeys(bank)
+        self.theme_sheet = None         # the theme page's sheet and whether the themes' pictures were ready, as last drawn
+        self.theme_names = {}           # what the case viewer calls its keys, by sheet and list of themes
         self.shortcut_icons = deck_icons.ShortcutKeys(
             bank, {k: name for k, (name, _) in ctl.launchers.items()})
         self.screen_icon = deck_icons.ToggleKey(bank, controlsmod.SCREEN_KEY)
@@ -1022,15 +1027,14 @@ class Deck:
         ctl.pad_shown = None            # this deck has drawn no page yet: its keys type nothing (Controls._pad_key)
         ctl.knobs_up()                  # nor is a knob of it held: Tornado Mode's hold begins anew (Controls._knob)
         ctl.typer.wake()                # the typist's keyboard is there long before the first digit
-        self.on_page = 'main'           # the page on the keys: 'main', 'time-warp', 'number-pad', 'tornado', 'dictation'
-                                        # or 'wallpaper'
+        self.on_page = 'main'           # the page on the keys: 'main', 'themes', 'time-warp', 'number-pad', 'tornado',
+                                        # 'dictation' or 'wallpaper'
         self.rolling = False            # a flip from one page to the other is rolling in
         self.waiting = {}               # meanwhile, back on the main page: key -> its newest picture not yet sent
         # the player that draws each key's picture, for the view: the main page's
         # (None on a colour key), the Time Warp page's, none while overridden
         main = [None] * deckmod.KEYS
-        for key in controlsmod.THEME_KEYS:
-            main[key] = self.icons
+        main[self.theme_icon.key] = self.theme_icon
         for key in ctl.launchers:
             main[key] = self.shortcut_icons
         main[controlsmod.SCREEN_KEY], main[controlsmod.MONITOR_KEY] = self.screen_icon, self.monitor_icon
@@ -1039,14 +1043,17 @@ class Deck:
         if ctl.line.wired:
             main[self.talk_icon.key] = self.talk_icon
         self.owners = {'main': tuple(main), 'time-warp': (self.warp_keys,) * deckmod.KEYS,
+                       'themes': (self.theme_keys,) * deckmod.KEYS,
                        'number-pad': (self.pad_keys,) * deckmod.KEYS, None: (None,) * deckmod.KEYS,
                        'tornado': (None,) * deckmod.KEYS}       # Tornado Mode's show: colours, no pictures
         # and what the case viewer calls each key when it is pressed there, by page
-        # (the number pad's and Tornado Mode's are all None: nothing presses them from there)
+        # (the number pad's and Tornado Mode's are all None: nothing presses them from there;
+        # the theme page's go by its sheet: _theme_names)
         self.names = {page: controlsmod.remote_names(page)
                       for page in ('main', 'time-warp', 'number-pad', 'tornado')}
         self.view, self.presses = view, presses
         warp_page.warm()
+        theme_page.warm()
         numpad.warm()
         storm_warm()
         self.d = deckmod.Deck()
@@ -1113,9 +1120,9 @@ class Deck:
         lets these small writes in between the screen's pages. Only changed key
         colors go, so every KEY_HEAL_S one that did not change this pass goes
         again, in turn, like the rings' heal pixel: a color the deck dropped is
-        put right. While the Time Warp page (Controls.warp) or the number pad
-        page (Controls.pad) is open it has all twelve keys; going from one page
-        to another rolls in (_roll). While Tornado Mode's show has the keys
+        put right. While the Time Warp page (Controls.warp), the theme page
+        (Controls.picker) or the number pad page (Controls.pad) is open it has
+        all twelve keys; going from one page to another rolls in (_roll). While Tornado Mode's show has the keys
         (tornado.Storm.has_keys) it has all twelve too, as colours alone: the
         frame thread has painted them (run), so no picture goes and every key
         shows its colour at once; the show's colours are paced (STORM_KEYS_HZ).
@@ -1131,18 +1138,18 @@ class Deck:
         d, ctl = self.d, self.ctl
         now = time.monotonic()
         d.ping()
-        main = (self.icons, self.shortcut_icons, self.screen_icon, self.monitor_icon, self.warp_icon,
+        main = (self.theme_icon, self.shortcut_icons, self.screen_icon, self.monitor_icon, self.warp_icon,
                 self.pad_icon, self.talk_icon)
         ctl.pad_settled(now)            # a press on the number pad page is kept no longer than its squeeze
-        warp, pad = ctl.warp, ctl.pad
-        below = 'number-pad' if pad.page else 'time-warp' if warp.page else 'main'
+        warp, pad, picker, themes = ctl.warp, ctl.pad, ctl.picker, ctl.themes
+        below = 'number-pad' if pad.page else 'time-warp' if warp.page else 'themes' if picker.page else 'main'
         page = ('tornado' if ctl.storm.has_keys(ctl.clock()) else
                 'dictation' if ctl.talk.page else 'wallpaper' if ctl.wall.page else
                 self.glass_page if self.glass_up else below)
         drawn = below if page in GLASS_PAGES else page      # the page worked out below, and the one the case viewer is told
         if page != self.on_page:        # a page opened or closed: the other one rolls in
             self.on_page, self.rolling, self.waiting = page, True, {}
-            for player in main + (self.warp_keys, self.pad_keys):
+            for player in main + (self.warp_keys, self.pad_keys, self.theme_keys):
                 player.forget()
         # theme and shortcut keys show their animated pictures unless the keys
         # are overridden; a key without a ready picture keeps its solid color
@@ -1172,15 +1179,26 @@ class Deck:
                                                     warp_page.FLIP_KEYS if self.rolling else None))
             self.rolling = self.rolling and self.warp_keys.behind
             covered.update(range(len(keys)))
+        elif drawn == 'themes':
+            # the theme page has every key, overridden keys or not, like the Time Warp page
+            # above. Every key of it has a picture; another sheet is a change of all twelve,
+            # and so is the themes' own pictures coming ready under their stand-ins, so
+            # either rolls in like a flip (_roll, below)
+            sheet = (picker.sheet, self.bank.ready.is_set())
+            if sheet != self.theme_sheet:
+                self.theme_sheet, self.rolling = sheet, True
+            pictures.update(self.theme_keys.pictures(picker, scene, t, level, now, themes))
+            covered.update(range(len(keys)))
         elif setting['mode'] == 'scene':
-            themed = self.icons.pictures(scene, t, level, now, ctl.pressed)
+            # the theme key: the picture of the theme the lights are on, playing
+            themed = self.theme_icon.pictures(scene, t, level, now, ctl.pressed, themes)
             if themed is not None:
                 pictures.update(themed)
-                covered.update(self.icons.ready_keys())
+                covered.update(self.theme_icon.ready_keys())
             pictures.update(self.shortcut_icons.pictures(t, level, now, ctl.pressed))
             covered.update(self.shortcut_icons.ready_keys())
             # the screen saver key: the theme's little monitor, awake while it shows
-            icon = controlsmod.screen_icon(scene)
+            icon = controlsmod.screen_icon(scene, self.bank.missing)
             pictures.update(self.screen_icon.pictures(icon, ctl.screensaver.on, t, level, now, ctl.pressed))
             covered.update(self.screen_icon.ready_keys(icon))
             # the monitor key: awake while the monitor is
@@ -1205,7 +1223,8 @@ class Deck:
             # and what the dials set now: the left the brightness (the blades' way in Time Warp), the right the fans
             dials = (('brightness', settings['brightness_percent']) if warp.choice is None else ('blades', warp.turn),
                      ('fans', ctl.fans_face()[1]))
-            self.view.note(now, deck_view.shown(owners, covered), owners, level, drawn, self.names[drawn], dials)
+            names = self._theme_names(picker.sheet, themes) if drawn == 'themes' else self.names[drawn]
+            self.view.note(now, deck_view.shown(owners, covered), owners, level, drawn, names, dials)
         if page in GLASS_PAGES:
             return                      # the glass is the page's: no colour and no picture goes from here
         colored = [i for i in range(len(keys)) if i not in covered]
@@ -1229,7 +1248,7 @@ class Deck:
             d.key_color(i, r & ~3, g & ~3, b & ~3, force=True)
             if paced:
                 time.sleep(deckmod.RING_GAP_S)
-        if self.rolling and page == 'main':
+        if self.rolling and page in ('main', 'themes'):
             pictures = self._roll(pictures, covered)
         for i, jpeg in pictures.items():
             d.key_jpeg(i, jpeg)
@@ -1238,8 +1257,20 @@ class Deck:
         elif page == 'main' and not self.rolling:
             ctl.main_shown = True       # the main page is on the keys again: they may act (after the quiet second)
 
+    def _theme_names(self, sheet, themes):
+        """What the case viewer calls each key of the theme page on that sheet
+        (controls.remote_names), worked out once a sheet."""
+        names = self.theme_names.get((sheet, themes))
+        if names is None:
+            if len(self.theme_names) >= 64:     # only a backstop: a sheet's names are a dozen words
+                self.theme_names.clear()
+            names = self.theme_names[sheet, themes] = controlsmod.remote_names('themes', sheet, themes)
+        return names
+
     def _roll(self, pictures, covered):
-        """Back to the main page, rolling in like the page did: at most
+        """Back to the main page, or the theme page opening or turning to another sheet
+        (its players, like the main page's, hand out everything at once), rolling in like
+        the other pages do: at most
         FLIP_KEYS pictures a pass, in key order, each key's newest (its players
         hand out everything at once, from pictures made long before), so the
         deck is never handed a whole page at once and the key colours keep
@@ -1824,7 +1855,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                     if isinstance(before, CaseLights):
                         picture = picture.between(before, now - switch.t0)
                 telemetry.case_lights = picture
-            controlsmod.paint_theme_keys(frame.deck_keys, scene_name, t)
+            controlsmod.paint_theme_key(frame.deck_keys, scene_name, t, ctl.themes)
             shortcuts.paint_shortcut_keys(frame.deck_keys, ctl.launchers)
             frame.deck_keys[:] = state.colors('deck-keys', frame.deck_keys, settings)
             storm_keys = storm.has_keys(ctl.clock())

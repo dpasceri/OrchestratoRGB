@@ -569,6 +569,9 @@ THEMES = ('ember', 'beads', 'firefly')
 # tree handed them to a second program, which nothing here stands up (patch_app refuses it).
 OWN_HUB_SINCE, OWN_PAD_SINCE, OWN_MOUSE_SINCE = 'b0ee5fc', '2a0eaf5', 'e21b7ea'
 NAMED_BY_PRODUCT_SINCE = '3bbe6e5'        # the parts named by their products, the 3D list in the build
+# the keys of the deck's main page that have a still for the drawn deck once every picture is drawn: the number
+# pad's, the three launchers', the monitor's, the screen saver's, Time Warp's and the theme key
+MAIN_STILLS = [0, 3, 4, 5, 6, 7, 8, 10]
 # The sandbox PC's own config (config.json in its state folder, ledlab/config.py): the deck's
 # three launcher keys. An older tree has the same three
 # written into shortcuts.py and does not read the file's launchers.
@@ -1004,6 +1007,9 @@ def patch_app(box, tree):
         if theirs:
             raise SystemExit(f"this tree's app does not drive {what} itself: it hands its frames to another program, which the "
                              f'whole-app check no longer stands up. A tree can be run here from {since} on')
+    if not hasattr(controls, 'THEMES_KEY'):
+        raise SystemExit("this tree's deck has three theme keys and no theme page, and the features here choose a theme on "
+                         'that page. A tree can be run here from the one that has the deck\'s theme_page.py on')
     if 'galleon-100-sd' not in mod('parts', tree).SHELF:
         raise SystemExit("this tree names its parts otherwise (before they were named by their products), and the made-up PCs "
                          f'here name them by product. A tree can be run here from {NAMED_BY_PRODUCT_SINCE} on')
@@ -2099,7 +2105,7 @@ class Control:
         if 'galleon-100-sd-deck' in parts:
             answer = box.telemetry.deck.answer()
             stills = [i for i, k in enumerate(answer['keys']) if k]
-            if answer['page'] != 'main' or stills != [0, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
+            if answer['page'] != 'main' or stills != MAIN_STILLS:
                 missing.append(f"the deck's stills (page {answer['page']}, stills on {stills})")
         mine = self.lights()
         for light in ('case-strip', 'ram-0', 'ram-1', 'board', 'keyboard', 'mouse', 'mousepad', 'headset-stand', 'light-towers'):
@@ -2133,6 +2139,7 @@ class Control:
             held = ctl.warp.choice is not None
             ctl.warp = warp_page.Warp()
             ctl.pad, ctl.pad_left = numpad.Pad(), float('-inf')
+            ctl.picker, ctl.picker_left = type(ctl.picker)(), float('-inf')     # the theme page shut, its wait after Back over
             if facts['tornado'] is not None:
                 ctl.storm, ctl.down, ctl.before, ctl.storm_keys = facts['tornado'].OFF, [None, None], [None, None], False
                 state.blow(False)

@@ -711,7 +711,7 @@ A mapped PC:
 
 ## Themes and looks
 
-A theme is a name the deck's bottom keys and the API choose: `ember`, `beads` or
+A theme is a name the deck's theme page and the API choose: `ember`, `beads` or
 `firefly`. Its looks are the modules that paint each device in it. The rules
 every look keeps, and what each new look is, are in [THEMES.md](THEMES.md).
 
@@ -764,12 +764,20 @@ four down, numbered from 0 at the top left, two dials and a screen.
   names none; key 2 shows the theme's colours; keys 3, 4 and 5 open the apps the PC's config names
   (`launchers`, `orchestratorgb/devices/deck/shortcuts.py`); key 6 puts the monitor to sleep
   (`orchestratorgb/devices/monitor.py`); key 7 starts and stops the screen saver, and the deck wears its wallpaper page while that shows; key 8 opens
-  the Time Warp page; keys 9, 10 and 11 choose ember, beads and firefly. The
+  the Time Warp page; key 10 shows the theme the lights are on and opens the
+  theme page, and keys 9 and 11 beside it are empty. The
   left dial is the main brightness and the right one the fans' speed
   ([DECK.md](DECK.md), "The fans' dial"); each theme paints the dials'
   rings. The screen shows the gauges (`orchestratorgb/devices/deck/gauges.py`): the brightness and
   the fans, and under FANS the intake and exhaust air temperatures from the
   fans' own sensors.
+- **The theme page** (`orchestratorgb/devices/deck/theme_page.py`, `orchestratorgb/devices/deck/theme_menu.py`; its
+  plain pictures `orchestratorgb/devices/deck/theme_keys.py`, each theme's own key `orchestratorgb/themes/<theme>/deck_key.py`):
+  Back top middle, nine themes at a time under it, each chosen by its key,
+  and an arrow each way in the top corners where there are more than nine.
+  The themes it offers are `theme_menu.THEMES`: ember, beads and firefly
+  ([DECK.md](DECK.md), "The deck's theme page", has what holds;
+  [ADDING.md](ADDING.md), "A theme", how one is added to it).
 - **The number pad page** (`orchestratorgb/devices/deck/numpad.py`; its pictures `orchestratorgb/devices/deck/pad_keys.py`, each theme's in `orchestratorgb/themes/<theme>/pad_keys.py`):
   a number pad's three columns, 7 8 9, 4 5 6, 1 2 3, then Back, 0 and the full
   stop. It types through a helper outside the app, installed by the owner

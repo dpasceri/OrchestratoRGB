@@ -101,7 +101,7 @@ def lighting_state(layout, lighting):
 # pictures the app drew for its keys and screen, never anything read back from
 # the deck, never a press. Passed on only in this shape, anything else as none.
 DECK_KEYS = 12
-DECK_PAGES = ('main', 'time-warp', 'number-pad')     # the number pad's page is drawn; nothing on it has a name
+DECK_PAGES = ('main', 'themes', 'time-warp', 'number-pad')   # the number pad's page is drawn; nothing on it has a name
 DIAL_SETS = ('brightness', 'blades', 'fans')
 NO_DECK = {'revision': None, 'present': False, 'page': None, 'level': None, 'keys': [None] * DECK_KEYS,
            'names': [None] * DECK_KEYS, 'dials': {}}

@@ -26,7 +26,7 @@ from orchestratorgb.map.linkmap import STRAND_ORDER
 STILL = base64.b64encode(b'\xff\xd8 an 80 px still \xff\xd9').decode()
 DECK = {'revision': '1a2b3c4d', 'present': True, 'page': 'main', 'level': 0.8,
         'keys': [None, None, None] + [base64.b64encode(f'still {k}'.encode()).decode() for k in range(3, 12)],
-        'names': [None] * 8 + ['warp:open', 'theme:ember', 'theme:beads', 'theme:firefly'],
+        'names': [None] * 8 + ['warp:open', None, 'themes:open', None],
         'dials': {'left': {'sets': 'brightness', 'value': '80 %'}}}
 SCREEN = {'revision': '5e6f7a8b', 'jpeg': STILL, 'width': 240, 'height': 128}
 

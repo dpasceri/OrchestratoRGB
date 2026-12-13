@@ -56,7 +56,7 @@ const EVENTS = parts => {
     ['display', {displays: [{connector: 'DP', port: 4, ports: 4, connected: true, width: 5120, height: 2160, card: POWERCOLOR, nth: 1, alike: 1}]}],
     ['display', {displays: [{connector: 'DP', port: 2, ports: 4, connected: false, width: 5120, height: 2160, card: ASUS, nth: 2, alike: 2}]}],
     ['deck', {revision: 'r1', present: true, page: 'main', level: .8, keys: Array.from({length: 12}, (_, key) => key % 2 ? 'AAAA' : null),
-      names: [null, null, null, null, null, null, null, null, 'warp:open', 'theme:ember', 'theme:beads', 'theme:firefly'],
+      names: [null, null, null, null, null, null, null, null, 'warp:open', null, 'themes:open', null],
       dials: {left: {sets: 'brightness', value: '80 %'}, right: {sets: 'fans', value: '50 %'}}}],
     ['deck-screen', {revision: 'r1', jpeg: 'AAAA', width: 240, height: 128}],
     ['machines', {machines: [MACHINE]}],

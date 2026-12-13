@@ -23,7 +23,7 @@ from unittest.mock import Mock, patch
 from PIL import Image, ImageDraw
 
 from orchestratorgb.devices.deck import controls as controlsmod, gauges
-from orchestratorgb.devices.deck import deck_press, deck_view, dictation, key_icons, panel, warp_menu
+from orchestratorgb.devices.deck import deck_press, deck_view, dictation, key_icons, panel, theme_menu, warp_menu
 from orchestratorgb.devices.deck.controls import Controls
 from orchestratorgb.devices.deck.deck_icons import HZ, IconBank
 from orchestratorgb.engine import engine
@@ -488,14 +488,14 @@ class ControlsTests(unittest.TestCase):
         press(ctl, dictation.BACK)
         self.assertIsNotNone(ctl.warp.choice)               # green, as that page's own key
 
-    def test_after_back_a_second_press_there_is_not_embers_key(self):
-        state = State(None)
-        state.controls({'scene': 'beads'})
-        ctl = controls(state, Lined())
+    def test_after_back_a_second_press_there_is_not_the_key_of_the_page_under_it(self):
+        ctl = controls(State(None), Lined())
         press(ctl, controlsmod.TALK_KEY)
+        ctl.remote({'key': 'warp:open'})                    # the Time Warp page, opened under this one from the drawn deck
         press(ctl, dictation.BACK, dictation.BACK)
-        self.assertEqual(state.view()['scene'], 'beads')
-        self.assertEqual(controlsmod.THEME_KEYS[dictation.BACK][0], 'ember')    # which is why
+        self.assertIn(dictation.BACK, warp_menu.COLORS)     # Back is where a colour of that page is, which is why
+        self.assertEqual((ctl.talk.page, ctl.warp.page, ctl.warp.choice), (False, True, None))
+        self.assertIn(dictation.BACK, theme_menu.SLOTS)     # and where a theme of the theme page can be
 
     def test_tornado_mode_is_not_armed_from_the_page(self):
         ctl = controls(line=Lined())
@@ -614,7 +614,7 @@ class DeckTests(unittest.TestCase):
     def test_a_deck_with_no_line_has_a_colour_key_there(self):
         ctl = controls(self.state)
         with patch.object(engine.deckmod, 'Deck', return_value=FakeDeck()):
-            deck = engine.Deck(ctl, self.deck.icons.bank, None, deck_view.DeckView())
+            deck = engine.Deck(ctl, self.deck.bank, None, deck_view.DeckView())
         self.addCleanup(deck.close, restore=False)
         self.assertIsNone(deck.owners['main'][dictation.KEY])
 

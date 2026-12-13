@@ -3,7 +3,9 @@
 The Stream Deck built into the keyboard: twelve keys, two dials and a screen.
 This page has what holds for whoever changes its pages, its dials or what a
 key may do. What each key and page is, with its files: [PARTS.md](PARTS.md),
-"The deck's pages". The Time Warp page: [TIMEWARP.md](TIMEWARP.md), "The
+"The deck's pages". The theme page and the list of themes it offers: "The
+deck's theme page" below; what a new theme brings to be on it:
+[ADDING.md](ADDING.md), "A theme". The Time Warp page: [TIMEWARP.md](TIMEWARP.md), "The
 deck's page". What the deck drawn on the 3D page may show and press:
 [VIEWER.md](VIEWER.md), "The drawn deck's pictures". The monitor's sleep
 key and the screen saver's key (keys 6 and 7): [SCREENSAVER.md](SCREENSAVER.md),
@@ -20,7 +22,8 @@ the line is wrong.
   every key: "The deck's wallpaper page" below).
   Key 8 opens the Time Warp page, which then has every key, so a test that
   presses keys after it mocks all three just the same
-  (`tests/test_warp_page.py` checks the page lets none through). Key 0 opens
+  (`tests/test_warp_page.py` checks the page lets none through). Key 10 opens
+  the theme page, which has every key too (`tests/test_theme_page.py`). Key 0 opens
   the number pad page, which has every key too and types: a `Controls` has no
   typist until it is handed one, so a test cannot type. Never hand a test a
   real `numpad.Typer` ("The deck's number pad" below). Key 1 starts a
@@ -28,6 +31,77 @@ the line is wrong.
   none until it is handed one, so a test cannot turn a microphone on. Never
   hand a test a `dictation.Line` to a PC's real service: a test's service is
   a thread on a socket of its own (`tests/test_dictation.py`).
+
+## The deck's theme page
+
+Read `orchestratorgb/devices/deck/theme_menu.py`'s header before touching it.
+
+- **What it is.** The middle key of the main page's bottom row shows the
+  theme the lights are on, its own picture playing, and opens the theme
+  page. The page has all twelve keys until Back: Back top middle; under it
+  nine themes at a time, a sheet of them, left to right and top to bottom in
+  the order of `theme_menu.THEMES`; and, where there are more than nine, an
+  arrow top right that turns to the next sheet and one top left that turns
+  to the one before. An arrow that leads nowhere is a dark key that does
+  nothing, and so is a place no theme stands in. The page opens on the sheet
+  the lights' theme is on. The two keys beside the theme key on the main
+  page are empty: they have no picture and a press does nothing. The three
+  themes paint six keys of their own (`anims.DECK_KEYS`) and leave these two
+  dark; a scene that washes the whole deck in its palette washes them too.
+- **A theme's key chooses it at once, and the page stays.** Only Back leaves
+  it, and nothing closes it by itself; both knobs do what they always do,
+  and Tornado Mode is not armed from the page. The key of the theme the
+  lights are on plays at full colour and the others sleep; a newly chosen
+  one wakes up (`deck_icons.ThemeKeys` plays them, and the theme key too).
+- **Which themes the page offers is one list**, `theme_menu.THEMES`: a
+  theme's name and its key's colour, in the order the page shows them. The
+  deck's key pictures (`key_icons.THEMES`) and the names a press on the
+  drawn deck may use (`deck_press.THEMES`) are read from it, so a theme is
+  added to the page in one place. A theme added at the end moves no other
+  key. [ADDING.md](ADDING.md), "A theme", says what a name on that list
+  needs.
+- **The page never keeps which theme is chosen.** That is the lights' scene,
+  the app's own setting (`state.py`): the page reads it to show it and sets
+  it as the API does, so a theme chosen through the API or from a home
+  automation system shows on the page and on the theme key just the same.
+  `theme_page.Picker` holds only what the page itself is: open or not, which
+  sheet, its own presses for their squeeze. It is in memory only: after a
+  restart the main page shows.
+- **Every key of the page has a picture.** A theme's is its own
+  (`orchestratorgb/themes/<theme>/deck_key.py`); a theme whose picture is
+  not in the bank (it brings none, it failed, or it is not drawn yet) shows
+  its name under a light of its key's colour (`theme_keys.plain`) and is
+  chosen the same way; Back is the Time Warp page's own arrow; the two
+  arrows are arrowheads with no shaft, so neither is taken for Back. A
+  theme listed before the engine has a scene of its name chooses nothing,
+  and the journal says so.
+- **One key pressed twice is one press** (`theme_menu.GUARD_S`, a third of
+  a second, the number pad's own). Two keys have something else under them
+  as the page turns: for that long after the page opens, the theme standing
+  where the theme key is, is not chosen, and for that long after Back, the
+  main page's key where Back was (the dictation key, where a PC has one)
+  does nothing. Each press held back starts the wait again, so a key
+  pressed three times is still one press. No other key waits: every other
+  theme is chosen at once, and every other key of the main page acts at
+  once after Back. Do not widen either into a quiet second like the number
+  pad's: this page is for a quick tap in and out. What it does not cover:
+  the main page's keys do not wait for the deck to have drawn the main page
+  again, as they do after the number pad page, so on a deck that hangs with
+  the theme page still on its glass they are under the finger (the Time
+  Warp page is the same).
+- **A flip rolls in.** The page opening, a turn to another sheet and the
+  main page coming back each change all twelve keys, so the deck is sent
+  three pictures a pass (`engine.Deck._roll`), never a whole page at once.
+- **The drawn deck.** The page is drawn there (`page: "themes"`), and every
+  key of it that does something has a name: the theme key `themes:open`,
+  Back `themes:back`, an arrow that leads somewhere `themes:prev` or
+  `themes:next`, a theme `theme:<its name>` ([VIEWER_API.md](VIEWER_API.md),
+  "Pressing the drawn deck"). A theme's name works with the page open or
+  not; Back and the arrows only while it is open; the theme key opens it
+  only from the main page. A theme's name is therefore two to twelve small
+  letters (`theme_menu.NAME`), which is what every hop of a press takes.
+- `tests/test_theme_page.py` holds all of this, the sheets and arrows on
+  made-up lists of up to forty themes: the project's own list is one sheet.
 
 ## The deck's number pad
 
@@ -86,10 +160,11 @@ with typing.
   shows the main page types nothing; Back works either way. After Back the
   main page's keys do nothing until the deck has had no press for a second
   (`numpad.QUIET_S`), and every press in that time starts the second again:
-  Back is where ember's key is, and it stands in the left half of the wide 0,
-  so a slip onto it while typing must not turn the digits that follow into
-  the main page's app launchers, the monitor's sleep, the screen saver or a
-  theme (a third of a second there lets those digits through).
+  Back stands in the left half of the wide 0, so a slip onto it while typing
+  must not turn the digits that follow into the main page's app launchers,
+  the monitor's sleep, the screen saver or the theme page (a third of a
+  second there lets those digits through). Back's own place on the main page
+  is an empty key.
 - Key 0 stays one of `anims.DECK_KEYS`, like keys 6 to 8: the themes still
   paint it, its picture covers their colour. Key 2 still shows the themes'
   colours, and so does key 1 on a PC whose config names no dictation service
@@ -186,8 +261,8 @@ is the one place the app has anything to do with a microphone.
   not armed from the page. After Back no key of the page under it acts until
   the deck has been quiet for a second (`Controls.talk_left`), whichever page
   that is, and the main page's only once the deck has drawn it again too, as
-  after the number pad page: Back is where ember's key is, and where a colour
-  of the Time Warp page is.
+  after the number pad page: Back is where a colour of the Time Warp page
+  is, and where a theme of the theme page can be.
 - Where each key's window is on the glass (`panel.key_box`) is worked out
   from the sizes, and is not yet seen on a deck.
 
@@ -212,8 +287,8 @@ Read `orchestratorgb/devices/deck/wallpaper.py`'s header before touching it.
   (`Controls.main_shown`), and a number pad page under it types only once
   the deck has drawn it again (`Controls.pad_shown`). After Back the keys of
   the page under it also wait until the deck has been quiet for a second
-  (`Controls.wall_left`): Back is where ember's key is, and where a colour
-  of the Time Warp page is. After the screen saver's own key there is no
+  (`Controls.wall_left`): Back is where a colour of the Time Warp page is,
+  and where a theme of the theme page can be. After the screen saver's own key there is no
   quiet second: it is the press it always was.
 - **The page goes with the screen saver** (`Controls._wall_tick`). It closes
   when the screen saver that was seen showing shows no longer, however it

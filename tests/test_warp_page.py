@@ -94,7 +94,7 @@ class ControlsTests(unittest.TestCase):
         self.ctl.shortcuts.press.assert_not_called()
         self.ctl.monitor.press.assert_not_called()
         self.ctl.screensaver.press.assert_not_called()
-        self.assertEqual(self.state.snapshot()['scene'], 'beads')        # 9 and 11 chose colours only
+        self.assertEqual(self.state.snapshot()['scene'], 'beads')        # 10 chose a colour, and opened no page
         self.assertTrue(self.ctl.warp.page)
         for k in (3, 4, 5, 6, 7, 9, 10, 11):
             self.assertNotIn(k, self.ctl.pressed)            # their squeeze belongs to the page
@@ -102,9 +102,10 @@ class ControlsTests(unittest.TestCase):
         self.key(1)
         with patch('builtins.print'):
             self.key(4)                                      # the main page again: the terminal key
-            self.key(11)
+            self.key(10)                                     # and the theme key, which opens its page
         self.ctl.shortcuts.press.assert_called_once_with(4)
-        self.assertEqual(self.state.snapshot()['scene'], 'firefly')
+        self.assertTrue(self.ctl.picker.page)
+        self.assertEqual(self.state.snapshot()['scene'], 'beads')
 
     def test_the_choices_follow_the_layout(self):
         said = []

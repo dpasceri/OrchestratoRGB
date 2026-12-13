@@ -705,8 +705,9 @@ class Steps:
 class Drawn:
     """A scene drawn in the order engine.run draws one, frame by frame: the knobs stepped,
     the frame cleared and given its show time, render(), every desk light's hook in the
-    engine's order, and the deck's theme and shortcut keys painted over its keys. (The
-    `engine` surface runs engine.run itself.)"""
+    engine's order, and the deck's theme and shortcut keys painted over its keys (the one
+    theme key's colour on a tree with the theme page, the three theme keys' on one from
+    before it). (The `engine` surface runs engine.run itself.)"""
 
     def __init__(self, scene, name, steps):
         engine, controls, shortcuts = app('engine', 'controls', 'shortcuts')
@@ -715,7 +716,7 @@ class Drawn:
         self.hooks = engine.desk_hooks(scene)
         self.order = [(light, slot) for light, slot, _ in engine.DESK_LIGHTS]
         self.knobs = Knobs()
-        self.paint = controls.paint_theme_keys, paint_launchers(shortcuts)
+        self.paint = getattr(controls, 'paint_theme_key', None) or controls.paint_theme_keys, paint_launchers(shortcuts)
         self.label = ''
 
     def step(self, k):
@@ -1155,21 +1156,34 @@ def deck_moment(now):
     return scene, level, pressed, 5.0 <= now < 7.5, not 6.0 <= now < 8.0
 
 
+def theme_page_script(menu):
+    """The theme page's script: (seconds, a key of the page or 'open'). Opened, turned on two
+    sheets and back one, a theme with no picture pressed, the theme key's own place pressed
+    within the guard after an opening (it chooses nothing), Back."""
+    return ((1.0, 'open'), (1.6, menu.NEXT), (2.2, menu.NEXT), (2.3, menu.NEXT), (2.9, menu.SLOTS[1]), (3.3, menu.PREV),
+            (3.9, menu.BACK), (5.0, 'open'), (5.1, menu.KEY), (5.8, menu.SLOTS[0]), (6.4, menu.BACK))
+
+
 @surface('deck-icons', ('deck_icons', 'deck_view', 'key_icons', 'controls', 'shortcuts'),
          "how the deck plays its picture keys (deck_icons.py): the theme keys waking, sleeping and "
          "squeezed, the shortcut keys, the screen saver and monitor keys, as the JPEGs the deck is "
          "sent; the stills and answers of the case viewer's drawn deck (deck_view.py). Over made-up "
-         "loops, so that only the playing is compared (key-icons compares the loops)", weight=3.0)
+         "loops, so that only the playing is compared (key-icons compares the loops). On a tree with "
+         "the theme page (theme_page.py), the theme keys are its one key on the main page, and the "
+         "page's plain pictures and the page played over 21 made-up themes are held too", weight=3.0)
 def draw_deck_icons(out, shard, frames):
     from PIL import Image
     deck_icons, deck_view, key_icons, controls, shortcuts = app('deck_icons', 'deck_view', 'key_icons',
                                                                 'controls', 'shortcuts')
     bank = made_up_bank(deck_icons, key_icons)
-    theme_keys = {k: name for k, (name, _) in controls.THEME_KEYS.items()}
+    # a tree with the theme page has one theme key, which shows the lights' theme (controls reads
+    # theme_menu and theme_page, so they are asked of it); one from before it has three
+    menu, page = getattr(controls, 'theme_menu', None), getattr(controls, 'theme_page', None)
+    theme_keys = {menu.KEY: None} if menu is not None else {k: name for k, (name, _) in controls.THEME_KEYS.items()}
     shortcut_keys = {k: name for k, (name, _) in launch_keys(shortcuts).items()}
 
     def players():
-        return {'theme keys': deck_icons.ThemeKeys(bank, theme_keys),
+        return {'theme keys': page.DoorKey(bank) if page is not None else deck_icons.ThemeKeys(bank, theme_keys),
                 'shortcut keys': deck_icons.ShortcutKeys(bank, shortcut_keys),
                 'screen key': deck_icons.ToggleKey(bank, controls.SCREEN_KEY),
                 'monitor key': deck_icons.ToggleKey(bank, controls.MONITOR_KEY)}
@@ -1216,10 +1230,40 @@ def draw_deck_icons(out, shard, frames):
         view.lcd = Image.linear_gradient('L').resize((720, 384)).convert('RGB')
         out.value(view.screen(now=50.0), 'the screen')
 
+    def theme_page(out, passes):
+        pictures = page.theme_keys
+        for name, img in (('back', pictures.back()), ('earlier', pictures.earlier()), ('later', pictures.later()),
+                          ('empty', pictures.empty()), ('plain', pictures.plain('ember', (255, 64, 0), False)),
+                          ('plain, chosen', pictures.plain('ember', (255, 64, 0), True)),
+                          ('plain, the longest name', pictures.plain('abcdefghijkl', (20, 200, 255), False))):
+            out.image(img, name)
+        out.value({'key': menu.KEY, 'prev': menu.PREV, 'back': menu.BACK, 'next': menu.NEXT, 'slots': menu.SLOTS,
+                   'themes': menu.THEMES, 'guard_s': menu.GUARD_S}, 'the page')
+        # the project's own themes, whose pictures the bank has, then eighteen nobody drew: three sheets
+        themes = tuple(menu.THEMES) + tuple((f'{chr(97 + n // 26)}{chr(97 + n % 26)}', (10 + 9 * n, 200 - 7 * n, 40 + 11 * n))
+                                             for n in range(18))
+        events, keys, picker = list(theme_page_script(menu)), page.PageKeys(bank), page.Picker()
+        for p in range(passes):
+            now = p / DECK_HZ
+            scene, level, _, _, _ = deck_moment(now)
+            was = picker.page
+            while events and events[0][0] <= now:
+                _, what = events.pop(0)
+                picker = picker.opened(scene, now, themes) if what == 'open' else picker.press(what, now, themes)[0]
+            if picker.page != was:
+                keys.forget()                           # a flip: what the keys showed is forgotten (engine.Deck.send)
+            shown = keys.pictures(picker, scene, now, level, now, themes) if picker.page else {}
+            out.parts([(f'key {key}', jpeg) for key, jpeg in sorted(shown.items())], f'pass {p} ({now:.3f} s)', jpegs=True)
+            out.value((picker.page, picker.sheet, controls.remote_names('themes', picker.sheet, themes) if picker.page else None),
+                      f'pass {p}: the page, its sheet and its names')
+        out.value(keys.steady, 'what each key shows standing')
+
     passes = max(1, frames // 2)
-    for channel in sorted(list(players()) + ['posters', 'viewer stills']):
+    for channel in sorted(list(players()) + ['posters', 'viewer stills'] + (['theme page'] if page is not None else [])):
         out.channel(channel)
-        if channel == 'posters':
+        if channel == 'theme page':
+            theme_page(out, passes)
+        elif channel == 'posters':
             for name in sorted(bank.frames):
                 for asleep in (False, True):
                     out.image(deck_icons.poster(bank, name, asleep), f'{name}{" asleep" if asleep else ""}')
@@ -3122,7 +3166,9 @@ class MadeUpScreen:
 
 
 # What happens while the engine runs, at these shares of its frames: the knobs turned and
-# pressed, theme keys, the Time Warp page (red, the blades turned, the theme's picture, Back,
+# pressed, themes chosen on the deck (a theme's own key on a tree from before the theme page;
+# on one with it the theme key, the theme's key on the page and, a twentieth of the run
+# later, Back: draw_engine's act), the Time Warp page (red, the blades turned, the theme's picture, Back,
 # Off), a theme in its new look on trial, the number pad (a digit, typed by nobody), lights
 # set through the state (their own modes and brightness, one handed to onboard and back),
 # the screen saver's and a shortcut's key (stand-ins), the fans' hub coming back.
@@ -3133,17 +3179,17 @@ ENGINE_SCRIPT = (
                       'deck-lcd': {'mode': 'scene', 'brightness_percent': 50},
                       'deck-rings': {'mode': 'scene', 'brightness_percent': 40}}),
     (0.12, 'turn', (1, 3)),
-    (0.16, 'key', 11),
+    (0.16, 'theme', 'firefly'),
     (0.26, 'key', 8), (0.28, 'key', 0), (0.34, 'turn', (0, 6)), (0.38, 'key', 7), (0.42, 'key', 1),
     (0.46, 'key', 8), (0.48, 'key', 4), (0.50, 'key', 1),
-    (0.52, 'trial', ('beads',)), (0.53, 'key', 10),
+    (0.52, 'trial', ('beads',)), (0.53, 'theme', 'beads'),
     (0.55, 'reconnect', None),
     (0.60, 'key', 0), (0.63, 'key', 4), (0.66, 'key', 9),
     (0.70, 'lights', {'mouse': {'mode': 'off'}, 'mousepad': {'mode': 'onboard'}, 'light-towers': {'mode': 'onboard'},
                       'headset-stand': {'mode': 'solid', 'color': [255, 0, 0], 'brightness_percent': 50}}),
     (0.74, 'key', 7), (0.76, 'key', 3),
     (0.80, 'press', 0), (0.84, 'press', 1),
-    (0.88, 'key', 9),
+    (0.88, 'theme', 'ember'),
     (0.92, 'lights', {'mousepad': {'mode': 'scene'}, 'light-towers': {'mode': 'scene'}}),
 )
 
@@ -3278,6 +3324,7 @@ def draw_engine(out, shard, frames):
     install(backdrops, 'Bank', Screens)
     install(monitor, 'ScreenRest', Resting)
     install(controls, 'Controls', Scripted)
+    menu = getattr(controls, 'theme_menu', None)
 
     count = max(1, frames // 2)
     script = {}
@@ -3287,9 +3334,19 @@ def draw_engine(out, shard, frames):
     lights.controls({'scene': 'ember', 'brightness_percent': 100})
     stop = Stop()
 
-    def act(what, arg):
+    def key(number):
+        held['controls'].on_event(('key', number, True))
+        held['controls'].on_event(('key', number, False))
+
+    def act(what, arg, frame=0):
         ctl = held['controls']
-        if what == 'turn':
+        if what == 'theme' and menu is None:    # a tree from before the theme page: the theme's own key
+            key(next(k for k, (name, _) in controls.THEME_KEYS.items() if name == arg))
+        elif what == 'theme':                   # the theme key, the theme's key on its page, and Back a little later
+            key(menu.KEY)
+            key(next(k for k, (name, _) in menu.on(menu.sheet_of(arg)).items() if name == arg))
+            script.setdefault(min(count - 1, frame + max(1, count // 20)), []).insert(0, ('key', menu.BACK))
+        elif what == 'turn':
             ctl.on_event(('rotate',) + arg)
         elif what == 'press':               # down and up again, as a real knob says it: two knobs
             ctl.on_event(('enc', arg, True))    # left down together would be Tornado Mode's hold
@@ -3323,8 +3380,8 @@ def draw_engine(out, shard, frames):
             out.parts(parts, f'frame {number}')
             if number + 1 >= count:
                 stop.set()
-            for what, arg in script.get(number, ()):
-                act(what, arg)
+            for what, arg in list(script.get(number, ())):
+                act(what, arg, number)
 
     tele = Watched()
     out.channel('frames')

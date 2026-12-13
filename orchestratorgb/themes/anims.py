@@ -35,7 +35,7 @@ from ..devices import st100
 
 TWO_PI = 2 * math.pi
 # the deck keys a scene colours (render_deck); the second row shows the shortcuts'
-# pictures and the bottom row the theme keys' (controls.THEME_KEYS)
+# pictures, and the bottom row the theme key's between two empty keys (controls.THEMES_KEY)
 DECK_KEYS = (0, 1, 2, 6, 7, 8)
 Y_COLOR = [palette(l.y) for l in LEDS]     # the case-height fade, per LED
 
@@ -1673,7 +1673,7 @@ class Beads(ThemeOverlay):
 
     # -- the deck keys: candy tiles the drip comes down (CANDY_KEYS) -----------
     # The six free keys as candy tiles in the fade: the row under the LCD
-    # cyan to royal, the row above the theme keys violet, swaying with the
+    # cyan to royal, the row above the theme key's violet, swaying with the
     # wash's shimmer and breathing a little with the mouse. On the mouse's
     # clock, as its bead swells on the wheel, one key of the top row swells
     # into a glossy bead of the same colour (teal and pink taking turns): it
@@ -1816,8 +1816,8 @@ class Timewarp(ThemeOverlay):
 
 
 # ---------------------------------------------------------------------------
-# The other two themes, on the deck's bottom row either side of
-# beads. Each is drawn from scratch (no standing-theme base) and carries its
+# The other two themes, beside beads on the deck's theme page. Each is drawn
+# from scratch (no standing-theme base) and carries its
 # own palette — the deck, keyboard and case-strip washes follow it — and its
 # own RAM colors (near, far) for ram.py. Their palettes (EMBER_PALETTE,
 # spark_color, FIREFLY_PALETTE, NIGHT_FIELD) are in looks.py.
@@ -3669,7 +3669,7 @@ class Firefly(Painter):
 
     # -- the deck keys: six dark meadow keys with fireflies of their own ---------
     # Near-black meadow: the row under the LCD a touch teal (toward the
-    # trees), the row above the theme keys grass; every channel that is not 0
+    # trees), the row above the theme key's grass; every channel that is not 0
     # is 6 or more, so the deck's &~3 keeps the hue. A faint green sheen of
     # the gust runs across them from the case's side. Three key fireflies
     # watch the case like the stand's (never nudging back); each flash lights
@@ -3683,7 +3683,7 @@ class Firefly(Painter):
     # takes most of that, so a key's soft flash rises a little slower than the
     # case's (KEY_RISE) and no two key flashes start within KEY_STAGGER of
     # each other (a later one waits dark for its turn).
-    KEY_GRASS = ((0.0, 24.0, 14.0), (8.0, 30.0, 6.0))   # by row: under the LCD, above the theme keys
+    KEY_GRASS = ((0.0, 24.0, 14.0), (8.0, 30.0, 6.0))   # by row: under the LCD, above the theme key's
     KEY_SHEEN = (0.0, 15.0, 0.0)  # at a full gust's crest: only green, so no channel turns on below 4
     KEY_PERIODS = (3.30, 3.40, 3.50)   # round the middle of PERIOD: inside the waves
     KEY_START = (0, 7, 2)

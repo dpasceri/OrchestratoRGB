@@ -167,15 +167,18 @@ class ControlsTests(unittest.TestCase):
         self.key(numpad.BACK)                                           # Back works drawn or not
         self.assertFalse(self.ctl.pad.page)
 
-    def test_a_second_press_of_back_does_not_press_the_key_in_its_place(self):
+    def test_a_second_press_of_back_presses_nothing_since_its_place_on_the_main_page_is_empty(self):
         self.state.controls({'scene': 'beads'})
         self.open()
         self.key(numpad.BACK)
-        self.key(numpad.BACK, wait=numpad.GUARD_S / 2)                  # key 9 is ember's on the main page
-        self.assertEqual(self.state.view()['scene'], 'beads')
+        self.key(numpad.BACK, wait=numpad.GUARD_S / 2)                  # key 9 is an empty key on the main page
         self.ctl.main_shown = True                                      # the deck has drawn the main page
         self.key(numpad.BACK, wait=numpad.QUIET_S + 0.01)               # the deck was quiet: the main page's again
-        self.assertEqual(self.state.view()['scene'], 'ember')
+        self.assertEqual(self.state.view()['scene'], 'beads')
+        self.assertFalse(self.ctl.pad.page or self.ctl.warp.page or self.ctl.picker.page)
+        self.assertEqual((self.ctl.shortcuts.press.call_count, self.ctl.monitor.press.call_count,
+                          self.ctl.screensaver.press.call_count), (0, 0, 0))
+        self.assertNotIn(numpad.BACK, controlsmod.REMOTE_KEYS['themes:open'])
 
     def test_after_back_the_main_pages_keys_wait_for_the_deck_to_show_the_main_page(self):
         """A slow or hung deck (it freezes for five seconds several times a day) still shows the pad's digits
@@ -199,7 +202,7 @@ class ControlsTests(unittest.TestCase):
         for key in (6, 10, numpad.BACK) + (3, 4, 5, 6, 7, 8, 9, 10, 11, 0) * 2:     # 1 0, the slip, typing on
             self.key(key, wait=numpad.QUIET_S * 0.9)
         self.assertEqual(self.typer.taps, ['1', '0'])
-        self.assertFalse(self.ctl.pad.page or self.ctl.warp.page)
+        self.assertFalse(self.ctl.pad.page or self.ctl.warp.page or self.ctl.picker.page)
         self.assertEqual((self.ctl.shortcuts.press.call_count, self.ctl.monitor.press.call_count,
                           self.ctl.screensaver.press.call_count), (0, 0, 0))
         self.assertEqual(self.state.view()['scene'], 'beads')
@@ -344,8 +347,10 @@ class RemoteTests(unittest.TestCase):
             for press in self.every_press():
                 self.now[0] += 1.0
                 self.ctl.remote(deck_press.check(press))
-                if self.ctl.warp.page:                                  # leave Time Warp's page for the next press
+                if self.ctl.warp.page:                                  # leave Time Warp's page for the next press,
                     self.ctl.remote({'key': 'warp:back'})
+                if self.ctl.picker.page:                                # and the theme page
+                    self.ctl.remote({'key': 'themes:back'})
             self.assertEqual(self.typer.taps, [], open_first)
         self.assertTrue(self.ctl.pad.page)                              # and none of them closed the page
 
@@ -912,9 +917,9 @@ class DeckPadTests(unittest.TestCase):
         self.now[0] += 1.0
         self.press(numpad.BACK)
         first = self.send()
-        self.assertEqual(sorted(k for kind, k, _ in first if kind == 'color'), [1, 2])
+        self.assertEqual(sorted(k for kind, k, _ in first if kind == 'color'), [1, 2, 9, 11])   # the keys with no picture
         passes = [self.pictures(first)] + self.settle()
-        self.assertEqual([sorted(sent) for sent in passes], [[0, 3, 4], [5, 6, 7], [8, 9, 10], [11]])
+        self.assertEqual([sorted(sent) for sent in passes], [[0, 3, 4], [5, 6, 7], [8, 10]])
         self.assertEqual(passes[0][0][0], ('ember', 'door'))
         self.assertEqual(self.stand()['page'], 'main')
 

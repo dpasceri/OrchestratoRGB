@@ -47,7 +47,7 @@ SCREEN_SLACK_S = 0.05          # less this, so a reader asking once a second (gi
                                # ms) gets a new one each time, and several readers one between them
 STAND_S = 0.5                  # a look stands this long before it is published
 STILLS_PER_PASS = 3            # new stills made in one pass at most (warp_page.FLIP_KEYS)
-CACHE = 96                     # stills kept by identity: both pages, both states, every scene
+CACHE = 96                     # stills kept by identity: every page, both states, every scene
 _FAILED = ''                   # a still that could not be made: the key keeps its colour
 
 
@@ -132,7 +132,7 @@ class DeckView:
     def note(self, now, identities, owners, level, page, names=None, dials=None):
         """One pass of engine.Deck.send: identities, what each key shows
         (shown()); owners, the players that draw them (their still()); level,
-        the keys' brightness 0..1; page, 'main', 'time-warp' or 'number-pad'; names, what a
+        the keys' brightness 0..1; page, 'main', 'themes', 'time-warp' or 'number-pad'; names, what a
         press calls each key of that page (controls.remote_names); dials, what
         the left and right dials set now: (('brightness', percent) or
         ('blades', turn), ('fans', percent))."""

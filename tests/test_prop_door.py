@@ -447,7 +447,7 @@ class DrawnDeck(unittest.TestCase):
         if 'key' in checked:
             self.assertEqual(set(checked), {'key'})
             self.assertIn(checked['key'], deck_press.KEYS)
-            self.assertRegex(checked['key'], r'^(theme|warp):[a-z]+$')
+            self.assertRegex(checked['key'], r'^(theme|themes|warp):[a-z]+$')
         elif 'press' in checked:
             self.assertEqual(checked, {'dial': checked['dial'], 'press': True})
             self.assertIn(checked['dial'], deck_press.DIALS)

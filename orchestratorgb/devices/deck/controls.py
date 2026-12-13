@@ -1,8 +1,8 @@
-"""Stream Deck dials, theme keys, app shortcuts (shortcuts.py), the screen saver
-key (screensaver/control.py) and the wallpaper page it opens (wallpaper.py), the
-Time Warp page (warp_page.py), the number pad page (numpad.py), the dictation page
-(dictation.py) and the LCD gauges (gauges.py), backed by the app's shared desired
-state.
+"""Stream Deck dials, the theme key and the theme page it opens (theme_page.py), app
+shortcuts (shortcuts.py), the screen saver key (screensaver/control.py) and the
+wallpaper page it opens (wallpaper.py), the Time Warp page (warp_page.py), the number
+pad page (numpad.py), the dictation page (dictation.py) and the LCD gauges
+(gauges.py), backed by the app's shared desired state.
 
 The left dial is the main brightness, except while Time Warp is on: then it
 turns the held fans' blades (warp_page.TURNS) and the lights are at full
@@ -34,6 +34,11 @@ From the hold until the fans go, no knob and no key does its own job; while the
 fans blow, the fans' knob does nothing (they are at their most) and the rest of
 the deck is its own again. Only the real deck's knobs and keys count for any of it.
 
+The theme key (theme_menu.KEY) shows the theme the lights are on and opens the theme
+page: Back, an arrow each way where there are more than nine themes, and nine themes
+at a time, each chosen by its key (theme_page.py). The two keys beside the theme key
+are empty.
+
 Presses on the case viewer's drawn deck (deck_press.py) come in through
 remote(), on the deck's input thread, and do what the same press on the real
 deck does; only the names in deck_press.KEYS and the two dials. They can never
@@ -54,7 +59,7 @@ import traceback
 
 from PIL import Image
 
-from . import dictation, numpad, tornado, tornado_show, wallpaper, warp_menu
+from . import dictation, numpad, theme_menu, theme_page, tornado, tornado_show, wallpaper, warp_menu
 from .deck import KEYS as KEY_COUNT, RING_TURN
 from .gauges import Dashboard
 from ...map.linkmap import FANS
@@ -82,11 +87,13 @@ SHOW_FADE_S = 0.3        # the gauges and Tornado Mode's show give way to each o
 # Off would have: True never writes it, False writes 100 as Time Warp goes on.
 BRIGHTNESS_BACK = True
 
-# the bottom row of keys picks the theme: key -> (scene, key color)
-THEME_KEYS = {9: ('ember', (255, 64, 0)),        # left
-              10: ('beads', (138, 34, 224)),     # middle: the standing look
-              11: ('firefly', (150, 255, 10))}   # right
-THEME_KEY_IDLE = 0.22    # level of the two keys not selected
+# The middle key of the bottom row shows the theme the lights are on and opens the theme
+# page (theme_menu.KEY), which then has every key until its Back key. Which themes the
+# page offers is theme_menu.THEMES. The two keys beside it are empty: no picture, and a
+# press does nothing (the three themes paint their own six keys, anims.DECK_KEYS, and
+# leave these two dark).
+THEMES_KEY = theme_menu.KEY
+THEME_KEY_IDLE = 0.22    # the key's colour while the lights are on a scene the page does not offer
 # The middle key of the row between the shortcuts and the themes turns the
 # full-screen screen saver on and off. The themes still paint this key (it is one
 # of anims.DECK_KEYS, and their looks are left as they are): its picture covers their
@@ -123,7 +130,12 @@ TALK_KEY = dictation.KEY
 # knobs (on_event): the left the brightness or the blades' way, the right the
 # fans' speed.
 REMOTE_KEYS = {
-    **{f'theme:{name}': ('main', key, 'theme') for key, (name, _) in THEME_KEYS.items()},
+    'themes:open': ('main', THEMES_KEY, 'themes'),
+    'themes:back': ('themes', theme_menu.BACK, 'leave'),
+    'themes:prev': ('themes', theme_menu.PREV, 'turn'),
+    'themes:next': ('themes', theme_menu.NEXT, 'turn'),
+    # a theme's key is where its sheet puts it (remote_names): no one key here
+    **{f'theme:{name}': ('themes', None, 'theme') for name in theme_menu.NAMES},
     'warp:open': ('main', WARP_KEY, 'open'),
     'warp:back': ('time-warp', warp_menu.BACK, 'back'),
     'warp:off': ('time-warp', warp_menu.OFF, 'choose'),
@@ -133,16 +145,26 @@ REMOTE_KEYS = {
 REMOTE_DIALS = {'left': 0, 'right': 1}
 
 
-def remote_names(page):
-    """What the case viewer calls each key of `page` ('main', 'time-warp' or
-    'number-pad') when it is pressed there: the names remote() takes, None for
+def remote_names(page, sheet=0, themes=theme_menu.THEMES):
+    """What the case viewer calls each key of `page` ('main', 'themes', 'time-warp'
+    or 'number-pad') when it is pressed there: the names remote() takes, None for
     a key that cannot be pressed from there (every key of the number pad). The
     drawn deck is handed these with its pictures (deck_view), so it never works
-    a name out by itself."""
+    a name out by itself. sheet, themes: for the theme page, which nine of which
+    themes it shows; a theme's key is named for its theme, an arrow only where it
+    leads to a sheet, and a theme no press may name (deck_press.KEYS) has none."""
     names = [None] * KEY_COUNT
     for name, (on, key, _) in REMOTE_KEYS.items():
-        if on == page:
+        if on == page and key is not None:
             names[key] = name
+    if page == 'themes':
+        before, after = theme_menu.arrows(sheet, themes)
+        if not before:
+            names[theme_menu.PREV] = None
+        if not after:
+            names[theme_menu.NEXT] = None
+        for key, (name, _) in theme_menu.on(sheet, themes).items():
+            names[key] = f'theme:{name}' if f'theme:{name}' in REMOTE_KEYS else None
     return tuple(names)
 
 
@@ -152,18 +174,29 @@ def _smooth(share):
     return share * share * (3.0 - 2.0 * share)
 
 
-def screen_icon(scene):
-    """The screen saver key's picture for the lights' scene (beads for a scene
-    that has no screen saver of its own, as the screen saver itself shows)."""
-    themes = {name for name, _ in THEME_KEYS.values()}
-    return f"screen_{scene if scene in themes else 'beads'}"
+def screen_icon(scene, missing=None):
+    """The screen saver key's picture for the lights' scene: the theme's own
+    (themes/<theme>/screensaver_key.py), and beads' for a scene that is no theme of
+    the deck's, as the screen saver itself shows beads' for a scene with none of its
+    own. missing(name): that picture was looked for and is not there
+    (deck_icons.IconBank.missing); with it, a theme that brings no such picture gets
+    beads' too."""
+    icon = f"screen_{scene if scene in theme_menu.NAMES else 'beads'}"
+    return 'screen_beads' if missing is not None and missing(icon) else icon
 
 
-def paint_theme_keys(keys, scene, t):
-    """Light the theme keys: the selected one breathes at full, the others dim."""
-    for k, (name, (r, g, b)) in THEME_KEYS.items():
-        v = 0.88 + 0.12 * math.cos(t * 1.6) if name == scene else THEME_KEY_IDLE
-        keys[k] = (r * v, g * v, b * v)
+def paint_theme_key(keys, scene, t, themes=theme_menu.THEMES):
+    """The theme key's colour under its picture (the picture covers it once it is
+    drawn): the colour of the theme the lights are on, breathing; the first theme's,
+    dim, while they are on a scene the page does not offer."""
+    rgb = theme_menu.color(scene, themes)
+    if rgb is not None:
+        v = 0.88 + 0.12 * math.cos(t * 1.6)
+    elif themes:
+        rgb, v = themes[0][1], THEME_KEY_IDLE
+    else:
+        return
+    keys[THEMES_KEY] = (rgb[0] * v, rgb[1] * v, rgb[2] * v)
 
 
 # how the dials' light rings feel a turn (Dials)
@@ -299,10 +332,9 @@ class Controls:
         # once the owner can see them, never while a slow or hung deck still
         # shows the main page under their finger. And when the page last closed,
         # or a press after that was last held back: the main page's keys act
-        # only once the deck has had no press for numpad.QUIET_S, so a second
-        # press of Back does not press ember's key in its place, and a slip onto
+        # only once the deck has had no press for numpad.QUIET_S, so a slip onto
         # Back while typing does not turn the next digits into the main page's
-        # launchers, the monitor's sleep or a theme.
+        # launchers, the monitor's sleep, the screen saver or the theme page.
         self.pad_shown = None
         self.pad_left = float('-inf')
         # And whether the deck has drawn the main page again since the number pad page
@@ -340,6 +372,16 @@ class Controls:
         self.wall_left = float('-inf')
         self.wall_held = False
         self.wall_closed = float('-inf')
+        # the theme page, replaced whole on each press like the pages above; in memory only
+        # (which theme is chosen is the state's scene, never the page's). themes: the list
+        # the page offers, theme_menu.THEMES unless a test or a tool hands in its own.
+        # picker_left: when the page's Back last closed it, or a press where Back was has
+        # last been held back since: the main page's key in that place (the dictation key,
+        # where this PC has one) does nothing for theme_menu.GUARD_S after, so Back pressed
+        # twice, or three times, is not that key.
+        self.picker = theme_page.Picker()
+        self.themes = theme_menu.THEMES
+        self.picker_left = float('-inf')
 
     @property
     def brightness(self):
@@ -492,9 +534,17 @@ class Controls:
             elif kind == 'key' and ev[2] and self.warp.page:
                 # the Time Warp page has every key until Back: none does its own job
                 self._page_key(ev[1], time.monotonic())
+            elif kind == 'key' and ev[2] and self.picker.page:
+                # the theme page has every key until Back: none does its own job
+                self._picker_key(ev[1], time.monotonic())
             elif kind == 'key' and ev[2] and (not self.main_shown or time.monotonic() - self.pad_left < numpad.QUIET_S):
                 self.pad_left = time.monotonic()    # the page just closed and the presses go on:
                                                     # none is the main page's until the deck is quiet
+            elif (kind == 'key' and ev[2] and ev[1] == theme_menu.BACK
+                  and time.monotonic() - self.picker_left < theme_menu.GUARD_S):
+                self.picker_left = time.monotonic()     # the theme page's Back, pressed again: not the key now under it
+            elif kind == 'key' and ev[2] and ev[1] == THEMES_KEY:
+                self._open_picker()
             elif kind == 'key' and ev[2] and ev[1] == WARP_KEY:
                 self._open_page()
             elif kind == 'key' and ev[2] and ev[1] == PAD_KEY:
@@ -511,8 +561,6 @@ class Controls:
                 self.pressed[ev[1]] = time.monotonic()
                 if self.screensaver.press() == 'start' and real:
                     self._open_wall(time.monotonic())           # the deck wears its wallpaper with the monitor
-            elif kind == 'key' and ev[2] and ev[1] in THEME_KEYS:
-                self._theme(ev[1])
             if kind == 'enc' and real:
                 self._knob(ev[1], ev[2], self.clock())
 
@@ -530,7 +578,8 @@ class Controls:
         if not down:
             self._storm(self.storm.let_go(now))
         elif None not in self.down and (self.storm.stage != 'off'
-                                        or not (self.pad.page or self.warp.page or self.talk.page or self.wall.page)):
+                                        or not (self.pad.page or self.warp.page or self.picker.page or self.talk.page
+                                                or self.wall.page)):
             self._take_back()
             self._storm(self.storm.both(now))
 
@@ -610,8 +659,10 @@ class Controls:
         the same press on the real deck does, through the same code. A key comes
         by what it showed, never its number, so it is found here by its meaning:
         the page's picture may be a moment behind the deck, whose key in that
-        place may do something else by now. A Time Warp choice works with the
-        page open or not; the dials go through on_event as the real knobs' turns
+        place may do something else by now. A theme's key and a Time Warp choice
+        work with their page open or not; the theme page's Back and its arrows
+        only while it is open, and the theme key opens it only from the main
+        page; the dials go through on_event as the real knobs' turns
         and presses do: the left the brightness, or the blades' way while Time
         Warp is on, the right the fans' speed (its steps, its 10 to 100 %, its
         press back to 50 %), and their rings ride. Nothing here types: no
@@ -626,10 +677,20 @@ class Controls:
                 self.on_event(('enc', enc, True) if press.get('press') else ('rotate', enc, press['turn']), real=False)
                 return
             _, key, does = REMOTE_KEYS[press['key']]
-            if does == 'theme':
-                self._theme(key, remote=True)
+            if does == 'theme':                 # a theme's key, the theme page open or not
+                name = press['key'].partition(':')[2]
+                on_key = self.picker.key_of(name, self.themes)
+                if on_key is not None:          # its squeeze on the deck, as a real press, where the page shows it
+                    self.picker = self.picker.squeezed(on_key, time.monotonic())
+                self._theme(name, remote=True)
+            elif does == 'themes':              # the theme key: the page, from the main page alone
+                if not (self.picker.page or self.warp.page or self.pad.page):
+                    self._open_picker()
+            elif does in ('leave', 'turn'):     # the theme page's Back and its arrows: only while it is open
+                if self.picker.page:
+                    self._picker_key(key, time.monotonic(), remote=True)
             elif does == 'open':                # the Time Warp key: the page, unless it is open
-                if not self.warp.page and not self.pad.page:
+                if not (self.warp.page or self.pad.page or self.picker.page):
                     self._open_page()
             elif does == 'back':                # its Back key: only while the page is open
                 if self.warp.page:
@@ -701,8 +762,8 @@ class Controls:
         the connection is closed, which stops the service listening, and the page leaves
         the glass. The keys of the page under it act only once the deck has been quiet
         (talk_left), and the main page's only once the deck has drawn it again too, as
-        after the number pad page: Back is where ember's key is, and where a colour of
-        the Time Warp page is."""
+        after the number pad page: Back is where a colour of the Time Warp page is, and
+        where a theme of the theme page can be."""
         self.line.end()
         self.talk = dictation.Talk()
         self.talk_left = self.pad_left = now
@@ -745,8 +806,9 @@ class Controls:
         the main page's keys act only once the deck has drawn it again (main_shown), and
         a number pad page under it types only once the deck has drawn that again
         (pad_shown), as after the number pad page. quiet: Back closed it, and Back is
-        where ember's key is and where a colour of the Time Warp page is, so the keys of
-        the page under it also wait until the deck has been quiet (wall_left)."""
+        where a colour of the Time Warp page is and where a theme of the theme page can
+        be, so the keys of the page under it also wait until the deck has been quiet
+        (wall_left)."""
         self.wall = wallpaper.Wall()
         self.main_shown, self.pad_shown = False, None
         if why is None:
@@ -788,13 +850,33 @@ class Controls:
                 self.state.controls({'brightness_percent': 100})
         self.warp = warp
 
-    def _theme(self, key, remote=False):
-        """A theme key of the main page: its squeeze, and its scene chosen."""
-        self.pressed[key] = time.monotonic()
-        name = THEME_KEYS[key][0]
-        if self.state.data['scene'] != name:
+    def _open_picker(self):
+        """The theme key: its squeeze, and the theme page on the keys, on the sheet the
+        lights' theme is on."""
+        now = time.monotonic()
+        self.pressed[THEMES_KEY] = now
+        self.picker = self.picker.opened(self.state.data['scene'], now, self.themes)
+
+    def _picker_key(self, key, now, remote=False):
+        """A key of the theme page (theme_menu): the next Picker, and the theme it chose."""
+        picker, name = self.picker.press(key, now, self.themes)
+        if self.picker.page and not picker.page and not remote:
+            self.picker_left = now
+        self.picker = picker
+        if name is not None:
+            self._theme(name, remote)
+
+    def _theme(self, name, remote=False):
+        """A theme chosen on the theme page: the lights' scene. A name the engine has no
+        scene for (a theme listed before it was written) is said and chooses nothing."""
+        if self.state.data['scene'] == name:
+            return
+        try:
             self.state.controls({'scene': name})
-            print(f"deck: theme -> {name}{' (remote)' if remote else ''}", flush=True)
+        except ValueError:
+            print(f"deck: theme {name} is on the theme page and the engine has no scene of that name", flush=True)
+            return
+        print(f"deck: theme -> {name}{' (remote)' if remote else ''}", flush=True)
 
     def _blades(self, warp):
         """The left dial moved the held fans' blades (warp_page.Warp.turned, stood)."""

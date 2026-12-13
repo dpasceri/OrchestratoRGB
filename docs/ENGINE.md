@@ -22,7 +22,7 @@ short note of their own on what they hold.
 | `engine/engine.py` | 95/36 FPS rendering (auto-paced), hot-plug and latest-frame output workers |
 | `themes/anims.py`, `map/linkmap.py` | Existing scenes, fan layout and LED geometry |
 | `themes/looks.py` | What the looks share and no device: a moment's shape over time (`flash`, `swell`, `smoothstep`), `hashf`, colour blends and the themes' palettes, the desk in case millimetres (`travel`), where the dial rings' lights sit (`RING_ANGLE`). `anims.py`, `linkmap.py` and `deck.py` give every one of these names too |
-| `devices/deck/controls.py` | Stream Deck dial events (the left dial the brightness, or the blades' way while Time Warp is on), the knobs' motion for the dial rings, theme keys (bottom row) and the Time Warp page's keys; the drawn deck's presses (`remote`) |
+| `devices/deck/controls.py` | Stream Deck dial events (the left dial the brightness, or the blades' way while Time Warp is on), the knobs' motion for the dial rings, the theme key and its page's keys (`devices/deck/theme_page.py`, whose themes are `devices/deck/theme_menu.py`'s list) and the Time Warp page's keys; the drawn deck's presses (`remote`) |
 | `devices/deck/gauges.py` | The LCD's animated brightness and fan gauges, in the theme's colors; while Time Warp is on the left one shows the blades' way; while a slave's fans are on the fans' dial the right one names the dial's way (PC 1, PC 2, SYNC), in a row of three for a moment after a double tap |
 | `devices/deck/backdrops.py` | Each theme's animated LCD background behind the gauges; each theme's own is in its folder (`themes/<theme>/backdrop.py`) |
 | `devices/deck/shortcuts.py` | Second-row deck keys that open apps: which, is this PC's own (its config's `launchers`) |

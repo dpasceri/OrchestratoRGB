@@ -584,12 +584,12 @@ step 6).
   deck's mirror, since both come from the same place: what is on the real
   deck matches one to one what is on the page in Home Assistant, and a press
   on the drawn one does exactly what the same press on the real deck does,
-  the Time Warp key and its whole page included (opened from Home Assistant,
-  the real deck flips to it too). No app is started from the drawn deck.
+  the theme key and the Time Warp key with their whole pages included (opened
+  from Home Assistant, the real deck flips to the page too). No app is started from the drawn deck.
 - The contract every hop checks is docs/VIEWER_API.md, "Pressing the drawn
   deck"; change it there and in every hop at once (the Home Assistant
   integration builds to it). A press names what the key showed
-  (`theme:ember`, `warp:red`, ...), as the app names it in the `deck` event,
+  (`themes:open`, `theme:ember`, `warp:red`, ...), as the app names it in the `deck` event,
   never a key number. Both knobs turn, each through the real knob's code
   (the fans' speed is meant to be set from there). Never pressable: the
   three app keys, the monitor and wallpaper keys, the number pad's key and

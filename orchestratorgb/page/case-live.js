@@ -74,8 +74,8 @@ export class FramePlayout {
 const DECK_KEYS = 12, STILL = /^[A-Za-z0-9+/]+={0,2}$/, STILL_MAX = 65536, SCREEN_MAX = 262144;
 const still = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max && STILL.test(value) ? value : null;
 // What a press calls a key, as the app names it with its pictures (its kind and a
-// word: `theme:ember`, `warp:red`); the page sends that name back and never works one out.
-const PRESS_NAME = /^(theme|warp):[a-z]{2,12}$/, DIAL_SETS = new Set(['brightness', 'blades', 'fans']);
+// word: `theme:ember`, `themes:open`, `warp:red`); the page sends that name back and never works one out.
+const PRESS_NAME = /^(theme|themes|warp):[a-z]{2,12}$/, DIAL_SETS = new Set(['brightness', 'blades', 'fans']);
 const pressName = value => typeof value === 'string' && PRESS_NAME.test(value) ? value : null;
 // The dials a press may turn, as the app lists them, with what each sets now in words.
 function dialReadings(value) {

@@ -1,8 +1,9 @@
-"""The deck's picture keys, played: the theme keys (the bottom row), the app
-shortcut keys (the second row) and the screen saver key between them.
+"""The deck's picture keys, played: the themes' keys (on the theme page, and the
+chosen one on the main page's theme key: theme_page.py), the app shortcut keys
+(the second row) and the screen saver key between them.
 
 The pictures themselves are seamless loops drawn by the modules in key_icons,
-one each. For the themes:
+one each, and by each theme's own deck_key.py. For the themes:
   ember    two live coals leaning together, a three-tongued flame standing up
            out of the gap between them, the bellows breathing once a loop
   beads    one glossy candy drop holding the theme's whole fade (teal tip ->
@@ -13,8 +14,8 @@ The loops are rendered once on a helper thread (IconBank) and kept on disk
 (CACHE_DIR) under a hash of everything that draws them, so a start whose
 pictures' code, fonts and libraries are unchanged reads them back instead of
 drawing them again; ThemeKeys turns
-them into the key pictures: the selected theme plays at full color, the other
-two sleep (a dim, desaturated still), a newly selected key ignites, and a
+them into the key pictures: the selected theme plays at full color, the
+others sleep (a dim, desaturated still), a newly selected key ignites, and a
 press squeezes the key like a real button. ShortcutKeys plays the shortcuts'.
 ToggleKey plays the screen saver's and the monitor's: awake while on, asleep while off.
 Each player also keeps `steady`: key -> what the key shows when it stands still,
@@ -79,6 +80,7 @@ class IconBank:
 
     def __init__(self, start=True, cache=None):
         self.frames = {}
+        self.looked = set()                 # the icons looked for, drawn or not (missing)
         self.ready = threading.Event()
         self.cache = Path(cache) if cache is not None else (CACHE_DIR if start else None)
         self._lock = threading.Lock()
@@ -95,6 +97,12 @@ class IconBank:
             self._add(name)
 
     def _add(self, name):
+        try:
+            self._draw(name)
+        finally:
+            self.looked.add(name)
+
+    def _draw(self, name):
         source = key_icons.load(name)
         if source is None:
             return
@@ -131,6 +139,11 @@ class IconBank:
 
     def has(self, name):
         return name in self.frames
+
+    def missing(self, name):
+        """That icon was looked for and there is none: its theme brings no such picture, or
+        it failed. False while it is still to be drawn."""
+        return name in self.looked and name not in self.frames
 
     def count(self, name):
         return len(self.frames[name])

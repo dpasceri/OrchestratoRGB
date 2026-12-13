@@ -278,8 +278,8 @@ class ControlsTests(Quiet):
         self.assertEqual((self.ctl.wall.page, self.saver.showing, self.saver.ends), (False, False, 0))
         self.assertIs(self.ctl.main_shown, False)               # the glass still shows the picture: the main page's keys
         self.ctl.main_shown = True                              # wait for the deck to draw it again (engine.Deck.send),
-        press(self.ctl, 11)                                     # and for no quiet second after that: it is the press it
-        self.assertEqual(self.state.data['scene'], 'firefly')   # always was
+        press(self.ctl, controlsmod.THEMES_KEY)                 # and for no quiet second after that: it is the press it
+        self.assertTrue(self.ctl.picker.page)                   # always was
 
     def test_a_key_under_the_picture_does_nothing_until_the_deck_has_drawn_the_main_page_again(self):
         for close in ('the key', 'by itself'):
@@ -340,19 +340,21 @@ class ControlsTests(Quiet):
         self.ctl.on_event(('enc', 1, True))
         self.assertEqual(self.ctl.storm.stage, 'off')
 
-    def test_after_back_a_second_press_there_is_not_embers_key(self):
+    def test_after_back_the_main_pages_keys_wait_until_the_deck_has_been_quiet(self):
         self.open()
         press(self.ctl, BACK)
         self.now[0] += 0.3
-        press(self.ctl, BACK)                                   # the same finger again: ember's key is under it now
-        self.assertEqual(self.state.data['scene'], 'beads')
+        press(self.ctl, controlsmod.THEMES_KEY)                 # a key of the main page, at once: not yet
+        self.assertFalse(self.ctl.picker.page)
         self.now[0] += numpad.QUIET_S - 0.1                     # and each press in the quiet second starts it again
-        press(self.ctl, BACK)
-        self.assertEqual(self.state.data['scene'], 'beads')
+        press(self.ctl, controlsmod.THEMES_KEY)
+        self.assertFalse(self.ctl.picker.page)
         self.ctl.main_shown = True                              # the deck has drawn the main page again (engine.Deck.send),
         self.now[0] += numpad.QUIET_S + 0.1                     # and has been quiet
-        press(self.ctl, BACK)
-        self.assertEqual(self.state.data['scene'], 'ember')
+        press(self.ctl, BACK)                                   # Back's own place is an empty key there
+        self.assertEqual((self.state.data['scene'], self.ctl.picker.page), ('beads', False))
+        press(self.ctl, controlsmod.THEMES_KEY)
+        self.assertTrue(self.ctl.picker.page)
 
     def test_after_back_a_second_press_there_is_no_key_of_the_time_warp_page_under_it(self):
         self.ctl.remote({'key': 'warp:open'})
@@ -375,8 +377,8 @@ class ControlsTests(Quiet):
         self.assertTrue(self.said.getvalue().endswith('deck: wallpaper off (the screen saver ended)\n'))
         self.assertEqual(self.saver.ends, 0)
         self.ctl.main_shown = True                              # no key closed it: once the deck has drawn the main page
-        press(self.ctl, 11)                                     # its keys act, with no quiet second
-        self.assertEqual(self.state.data['scene'], 'firefly')
+        press(self.ctl, controlsmod.THEMES_KEY)                 # its keys act, with no quiet second
+        self.assertTrue(self.ctl.picker.page)
 
     def test_the_page_goes_when_no_screen_saver_shows_after_the_key(self):
         self.saver.slow = True                                  # the key asked for one, and none comes
@@ -778,7 +780,7 @@ class DeckTests(Quiet):
     def test_the_app_looks_for_them_in_the_pcs_own_folder_beside_its_settings(self):
         with patch.object(engine.deckmod, 'Deck', return_value=FakeDeck()), \
                 patch.object(wallpaper, 'shared', Mock(return_value=wallpaper.Art(self.looks))) as shared:
-            deck = engine.Deck(self.ctl, self.deck.icons.bank, None, None, None, Path('/a/pc/themes'))
+            deck = engine.Deck(self.ctl, self.deck.bank, None, None, None, Path('/a/pc/themes'))
         self.addCleanup(deck.close, restore=False)
         shared.assert_called_once_with(Path('/a/pc/themes'))
         self.assertIn("state.path.parent / wallpaper.OWN", inspect.getsource(engine.run))

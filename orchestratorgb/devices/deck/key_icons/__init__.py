@@ -1,6 +1,6 @@
-"""Animated pictures for the deck's picture keys, one module each: the theme
-keys on the bottom row (deck_key.py in each theme's folder, themes/<theme>/:
-THEMES), the app shortcut keys on the second row (claude.py, chatgpt.py,
+"""Animated pictures for the deck's picture keys, one module each: the themes'
+keys, on the theme page and on the main page's theme key (deck_key.py in each
+theme's folder, themes/<theme>/: THEMES), the app shortcut keys on the second row (claude.py, chatgpt.py,
 terminal.py: NAMES) and, between them, the screen saver key (screensaver_key.py
 in each theme's folder, all drawn by _screen.py: SCREENS) and the monitor key
 (monitor.py: MONITOR).
@@ -15,7 +15,9 @@ key when it is pressed."""
 import importlib
 import traceback
 
-THEMES = ('ember', 'beads', 'firefly')      # the scenes on controls.THEME_KEYS
+from .. import theme_menu
+
+THEMES = theme_menu.NAMES                   # the themes the deck's theme page offers
 NAMES = ('claude', 'chatgpt', 'terminal')
 SCREENS = tuple(f'screen_{theme}' for theme in THEMES)
 MONITOR = 'monitor'

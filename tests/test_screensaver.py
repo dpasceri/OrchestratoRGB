@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-from orchestratorgb.devices.deck import controls as controlsmod
+from orchestratorgb.devices.deck import controls as controlsmod, theme_menu
 from orchestratorgb.screensaver import control, show, wl
 
 
@@ -269,9 +269,9 @@ class SceneTests(unittest.TestCase):
             self.assertEqual(min(raw[3::4]), 1.)
             self.assertEqual(max(max(raw[c::4]) for c in range(3)), 0.)
 
-    def test_every_theme_has_a_scene_that_draws(self):
+    def test_every_scene_is_a_theme_of_the_decks_and_draws(self):
         from orchestratorgb.screensaver.engine import NAMES
-        self.assertEqual(set(NAMES), {name for name, _ in controlsmod.THEME_KEYS.values()})
+        self.assertLessEqual(set(NAMES), set(theme_menu.NAMES))         # each is a theme the deck can choose
         for name in self.scenes() + ('example',):
             with self.subTest(name=name):
                 rig = self.rig(name)

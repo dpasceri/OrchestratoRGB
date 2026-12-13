@@ -7,8 +7,11 @@ its cooler screen's pictures and their picker, and its screen saver scene (`scre
 (`anims.py`, `SCENES`), where a look plugs in (`rig.py`, `THEMES`), what the looks share
 (`looks.py`) and the keyboard's picture in each theme (`kb_looks.py`).
 
-A new theme is a folder of its own here, its look copied from `beads/look.py` and its name in
-`THEMES`: [docs/ADDING.md](../../docs/ADDING.md), "A theme", has the rest.
+A new theme is a folder of its own here, its scene in `SCENES`, and its name and its key's
+colour in the deck's list (`orchestratorgb/devices/deck/theme_menu.py`, `THEMES`), which puts it on
+the deck's theme page; its look for a mapped PC is copied from `beads/look.py`, its name in
+`rig.THEMES`. [docs/ADDING.md](../../docs/ADDING.md), "A theme", has every file a theme may
+bring, where each goes and what shows until it is there.
 
 Read [docs/THEMES.md](../../docs/THEMES.md) before designing or changing a
 theme, and [docs/PARTS.md](../../docs/PARTS.md), "Themes and looks", for what each theme has.

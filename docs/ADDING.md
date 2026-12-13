@@ -392,7 +392,8 @@ the plain case's two alike; a new case gets the same short test).
 ## A theme
 
 Three themes are there. A person may want one changed, or more of them, and
-nothing limits how many.
+nothing limits how many: the deck's theme page shows nine at a time and turns
+to the next nine ([DECK.md](DECK.md), "The deck's theme page").
 
 - **Whoever designs one sees the whole picture first**, and checks its own
   work by pictures ([THEMES.md](THEMES.md), "The designer sees the whole render first"):
@@ -402,23 +403,91 @@ nothing limits how many.
   `python3 tools/twin.py look` is the drawn PC to paint on, which gives
   pictures back and changes no real light. Then the person sees it on the
   real PC and says what they see.
+- **What a theme is made of, at the least.** Three things, and it can be
+  chosen and lights the PC:
+  1. **Its folder**, `orchestratorgb/themes/<theme>/`, named for the theme:
+     two to twelve small letters and nothing else (`theme_menu.NAME`; the
+     name travels in a press from the drawn deck). It holds what is the
+     theme's alone, each file named for its job as in the three that are
+     there; it has an empty `__init__.py`, and `pyproject.toml` names it
+     among the packages and its pictures as its data
+     (`tests/test_packaging.py` says what is missing).
+  2. **Its scene for the lights the engine paints itself**: a class in
+     `SCENES` in `orchestratorgb/themes/anims.py`, under the theme's name,
+     which the API picks by that name ([ENGINE.md](ENGINE.md) says what a
+     scene paints and what it is handed). The three themes' are each in
+     their folder's `kept.py`, which `anims.py` loads by the short list at
+     its foot: a new theme's file is loaded the same way, its name added
+     there.
+  3. **Its place on the deck's theme page**: one line in `THEMES` in
+     `orchestratorgb/devices/deck/theme_menu.py`, the theme's name and the
+     colour of its key. That list is the page, in its order: add a theme at
+     the end and it takes the next free place, and the tenth starts a second
+     sheet by itself, with the arrows that turn to it. Nothing else in the
+     project lists the deck's themes: the key pictures made ready and the
+     names a press on the drawn deck may use are read from that list. (A
+     page that shows the 3D view inside a home automation system has a
+     server of its own, which checks a press's names again: where that
+     keeps a list, the theme's name goes on it too, [VIEWER_API.md](VIEWER_API.md),
+     "Pressing the drawn deck".) **Its key's picture**
+     is `deck_key.py` in its folder: `LOOP_S` (seconds, a whole number of
+     1/18 s frames), `render(t)` giving a 160 × 160 RGB picture for loop
+     time `t`, a pure function of `t` that runs from its end back into its
+     start without a seam, and `POSTER_S`, the moment of the loop a sleeping
+     key shows (`orchestratorgb/devices/deck/key_icons/__init__.py` is the
+     agreement; copy `orchestratorgb/themes/beads/deck_key.py`). The same
+     picture plays on the main page's theme key while the lights are on the
+     theme. Until a theme has one, its key shows its name under a light of
+     its colour, and chooses it all the same.
 - **Its look for a mapped PC** is `orchestratorgb/themes/<theme>/look.py`: a class `Look`,
-  handed every light with its place in that PC's map (the table below; the
-  top of `orchestratorgb/themes/rig.py` is the whole agreement). Its name goes into `THEMES`
+  handed every light with its place in that PC's map (the top of
+  `orchestratorgb/themes/rig.py` is the whole agreement). Its name goes into `THEMES`
   in `orchestratorgb/themes/rig.py`: only a name in that table is ever loaded. Where PCs
-  keep time together, each PC's checkout has the file and the name.
-- **Its scene for the lights the engine paints itself** is a class in
-  `SCENES` in `orchestratorgb/themes/anims.py`, which the API picks by name.
-- **Its folder**, `orchestratorgb/themes/<theme>/`, holds what is the theme's alone, each
-  file named for its job as in the three that are there; it has an empty
-  `__init__.py`, and `pyproject.toml` names it among the packages and its
-  pictures as its data (`tests/test_packaging.py` says what is missing).
-- **What else shows a theme** keeps the theme's name in a list of its own:
-  the deck's key pictures, the deck's wallpaper page (`wallpaper.THEMES`),
-  the keyboard's looks, the backdrops, the screen saver's scenes, a cooler
-  screen's pictures ([PARTS.md](PARTS.md), "Themes
-  and looks"). A new theme is in as many of them as the person wants it
-  shown on.
+  keep time together, each PC's checkout has the file and the name. Until a
+  theme has one, a mapped PC shows the plain picture in the theme's colours
+  where `follow.PLAIN` has them, and in beads' where it has not.
+- **What else shows a theme** is each a file in the theme's folder and the
+  theme's name in that thing's own list, and each has something to show for
+  a theme that brings no file: a new theme is in as many of them as the
+  person wants it shown on, and the rest wait.
+
+  | Where | The theme's own | Its name also goes in | Until then it shows |
+  | --- | --- | --- | --- |
+  | The keyboard, the mouse, the pad, the stand, the towers, the deck's free keys and its dials' rings | its scene's `render_kb`, `render_mouse`, `render_pad`, `render_stand`, `render_towers`, `render_deck`, `render_rings` ([ENGINE.md](ENGINE.md)) | nothing | a wash in the scene's `palette` |
+  | The board's three sections | a row in `LOOKS` in `orchestratorgb/devices/board.py` | nothing | three places of its palette, swaying slowly |
+  | The deck's screen behind the gauges | `backdrop.py` | `NAMES` in `orchestratorgb/devices/deck/backdrops.py` | a wash in its palette |
+  | The gauges on that screen | its tube, accent and glass in `orchestratorgb/devices/deck/gauges.py` | `NAMES` there, for the word on the screen | beads' gauges in its palette, its name in capitals |
+  | The screen saver key | `screensaver_key.py`, with its painter in `orchestratorgb/devices/deck/key_icons/_screen.py` | nothing | beads' |
+  | The number pad page | `pad_keys.py`, a family of thirteen signs | `STYLES` in `orchestratorgb/devices/deck/pad_keys.py` | beads' family |
+  | The Time Warp page's theme key | a branch in `_theme_light` in `orchestratorgb/devices/deck/warp_keys.py` | nothing | a fan lit plain |
+  | The dictation page | its two colours in `dictation_art.COLORS` | `THEMES` in `orchestratorgb/devices/deck/dictation.py` | beads' |
+  | The deck's wallpaper page | `deck_wallpaper.py` ([DECK.md](DECK.md), "The deck's wallpaper page") | `THEMES` in `orchestratorgb/devices/deck/wallpaper.py` | beads' |
+  | Tornado Mode's show | its sky in `orchestratorgb/devices/deck/tornado_show.py` | nothing | a sky from its palette |
+  | The screen saver on the monitor | `screensaver/` ([SCREENSAVER.md](SCREENSAVER.md)) | `NAMES` in `orchestratorgb/screensaver/engine.py`, `SCENES` in `orchestratorgb/pc/display_link.py` | beads' |
+  | The drawn monitor on the 3D page | `orchestratorgb/page/case-screen-<theme>.js` | where `case-view.js` hands the scenes to `createScreen`, `fan_map.ASSETS`, a `modulepreload` line in `case-view.html` | beads' |
+  | A cooler's screen | `cooler_screen.py`, `cooler_pictures/`, `cooler_still.jpg` ([PARTS.md](PARTS.md), "The cooler screen's pictures") | `THEMES` in `orchestratorgb/themes/rig.py` | the screen's own picture |
+
+  [PARTS.md](PARTS.md), "Themes and looks", says what each of the three
+  themes has.
+- **A picture made for one desk is that PC's own.** What a person had drawn
+  to their taste (a wallpaper, a key) is kept in their PC's folder and shown
+  in place of the project's, wherever the app can load a PC's own, and the
+  repository keeps a plain one that works for anyone ([AGENTS.md](../AGENTS.md),
+  "What goes in the repository, and what stays on the PC").
+- **Its tests.** One short test for each file the theme brings, that it
+  does its one job, as the three themes' have (`tests/test_rig_beads.py`,
+  `tests/test_deck_wallpaper_beads.py`, `tests/test_cooler_screen_beads.py`);
+  `tests/test_theme_page.py` holds every name on the deck's list to what a
+  name there needs, and `tests/test_packaging.py` its folder to what a
+  release carries. What a theme shows on one PC's lights is that PC's own
+  test.
+- **Done** is: the checks pass (`python3 tools/verify/check.py --jobs 6`,
+  under the memory cap in [AGENTS.md](../AGENTS.md)); `python3 -m
+  orchestratorgb.modules` lists the theme's scene, and its look where it has
+  one; the app restarted, the theme's key is on the deck's theme page and
+  choosing it turns the lights; [PARTS.md](PARTS.md), "Themes and looks",
+  says what the theme has; and the person has seen it on their PC and said
+  what they see ([THEMES.md](THEMES.md)).
 
 ## A drawing of a part
 

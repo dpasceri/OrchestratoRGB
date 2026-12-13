@@ -14,10 +14,10 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from orchestratorgb.devices.deck import deck_press, warp_menu
+from orchestratorgb.devices.deck import deck_press, theme_menu, warp_menu
 from orchestratorgb.engine import engine
 from orchestratorgb.engine.api import AppAPI, Server
-from orchestratorgb.devices.deck.controls import REMOTE_KEYS, THEME_KEYS, Controls, remote_names
+from orchestratorgb.devices.deck.controls import REMOTE_KEYS, Controls, remote_names
 from orchestratorgb.devices.deck.deck_icons import IconBank
 from orchestratorgb.engine.state import State
 from orchestratorgb.engine.telemetry import Telemetry
@@ -41,14 +41,17 @@ def untouched(test, ctl):
 
 
 def look(ctl):
-    """What a press may change: the scene, the dials' settings, the Time Warp value but its press times."""
-    w, s = ctl.warp, ctl.state.snapshot()
-    return (s['scene'], s['brightness_percent'], s['fan_percent'], w.page, w.choice, w.takes, w.turn, w.clicks, w.since, w.start)
+    """What a press may change: the scene, the dials' settings, the Time Warp value but its press times,
+    and the theme page: whether it is open, on which sheet and since when."""
+    w, s, p = ctl.warp, ctl.state.snapshot(), ctl.picker
+    return (s['scene'], s['brightness_percent'], s['fan_percent'], w.page, w.choice, w.takes, w.turn, w.clicks, w.since, w.start,
+            p.page, p.sheet, p.since)
 
 
 class RulesTests(unittest.TestCase):
     def test_exactly_the_contracts_names_and_shapes_pass(self):
-        self.assertEqual(deck_press.KEYS, {'theme:ember', 'theme:beads', 'theme:firefly', 'warp:open', 'warp:back', 'warp:off',
+        self.assertEqual(deck_press.KEYS, {'theme:ember', 'theme:beads', 'theme:firefly', 'themes:open', 'themes:back',
+                                           'themes:prev', 'themes:next', 'warp:open', 'warp:back', 'warp:off',
                                            'warp:theme', 'warp:red', 'warp:orange', 'warp:yellow', 'warp:green', 'warp:cyan',
                                            'warp:blue', 'warp:purple', 'warp:pink', 'warp:white'})
         for name in ALLOWED:
@@ -94,13 +97,22 @@ class RulesTests(unittest.TestCase):
 
     def test_the_names_and_what_they_do_are_one_table(self):
         self.assertEqual(set(REMOTE_KEYS), deck_press.KEYS, 'A name added in one place is added in the other')
-        self.assertEqual(deck_press.THEMES, tuple(name for _, (name, _) in sorted(THEME_KEYS.items())))
-        main, page = remote_names('main'), remote_names('time-warp')
-        self.assertEqual(main, (None,) * 8 + ('warp:open', 'theme:ember', 'theme:beads', 'theme:firefly'))
+        self.assertEqual(deck_press.THEMES, theme_menu.NAMES)
+        main, page, themes = remote_names('main'), remote_names('time-warp'), remote_names('themes')
+        self.assertEqual(main, (None,) * 8 + ('warp:open', None, 'themes:open', None))
         self.assertEqual(page[warp_menu.BACK], 'warp:back')
         self.assertEqual((page[warp_menu.OFF], page[warp_menu.THEME]), ('warp:off', 'warp:theme'))
         self.assertEqual({page[key] for key in warp_menu.COLORS}, {f'warp:{name}' for name in COLOURS})
-        self.assertEqual(set(filter(None, main + page)), deck_press.KEYS)
+        # the theme page: Back, each theme where its sheet puts it, and an arrow only where it leads somewhere
+        self.assertEqual(themes[theme_menu.BACK], 'themes:back')
+        self.assertEqual({themes[key] for key in theme_menu.on(0)}, {f'theme:{name}' for name in theme_menu.NAMES[:9]})
+        many = theme_menu.THEMES * 7                                    # 21 on the list: three sheets
+        ends = [(remote_names('themes', sheet, many)[theme_menu.PREV], remote_names('themes', sheet, many)[theme_menu.NEXT])
+                for sheet in range(3)]
+        self.assertEqual(ends, [(None, 'themes:next'), ('themes:prev', 'themes:next'), ('themes:prev', None)])
+        self.assertEqual(set(filter(None, main + page + themes)) | {'themes:prev', 'themes:next'}, deck_press.KEYS)
+        unknown = remote_names('themes', 0, (('stranger', (1, 2, 3)),))
+        self.assertEqual(unknown, (None, 'themes:back') + (None,) * 10, 'A theme no press may name has no name')
         for key in (3, 4, 5, 6, 7):                                     # the app keys, the monitor, the screen saver
             self.assertIsNone(main[key])
         self.assertEqual(remote_names('settings'), (None,) * 12)
@@ -130,12 +142,48 @@ class RemoteTests(unittest.TestCase):
     def open_both(self):
         self.both({'key': 'warp:open'}, ('key', warp_menu.KEY, True))
 
-    def test_a_theme_is_what_its_key_on_the_main_page_does(self):
-        for name, key in (('ember', 9), ('firefly', 11), ('beads', 10)):
+    def test_the_theme_page_is_its_keys(self):
+        self.both({'key': 'themes:open'}, ('key', theme_menu.KEY, True))
+        self.assertTrue(self.remote.picker.page)
+        self.both({'key': 'themes:open'})                               # open already: nothing more
+        where = {name: key for key, (name, _) in theme_menu.on(0).items()}
+        for name in ('ember', 'firefly', 'beads'):
             self.clock[0] += 1
-            self.both({'key': f'theme:{name}'}, ('key', key, True))
-            self.assertEqual(self.remote.pressed, self.real.pressed)    # its squeeze on the deck, as a real press
-        self.assertIn('deck: theme -> ember (remote)', [c.args[0] for c in self.said.call_args_list])
+            self.both({'key': f'theme:{name}'}, ('key', where[name], True))
+            self.assertEqual(self.remote.picker.pressed, self.real.picker.pressed)   # its squeeze on the deck, as a real press
+        self.assertEqual(self.remote.pressed, self.real.pressed)        # and the theme key's own, as it opened the page
+        self.both({'key': 'themes:prev'}, ('key', theme_menu.PREV, True))            # one sheet: no arrow leads anywhere
+        self.both({'key': 'themes:next'}, ('key', theme_menu.NEXT, True))
+        self.assertEqual(self.remote.picker.sheet, 0)
+        self.clock[0] += 1
+        self.both({'key': 'themes:back'}, ('key', theme_menu.BACK, True))
+        self.assertFalse(self.remote.picker.page)
+        self.both({'key': 'themes:back'})                               # closed already: nothing
+        self.both({'key': 'themes:next'})
+        lines = [c.args[0] for c in self.said.call_args_list]
+        self.assertIn('deck: theme -> ember (remote)', lines)
+        self.assertIn('deck: theme -> ember', lines)                    # the real key's line, unmarked
+
+    def test_the_arrows_turn_the_sheet_as_the_real_ones_do(self):
+        many = tuple((f'{name}{letter}', rgb) for letter in 'abcdefg' for name, rgb in theme_menu.THEMES)
+        self.remote.themes = self.real.themes = many                    # 21 made-up themes: three sheets
+        self.both({'key': 'themes:open'}, ('key', theme_menu.KEY, True))
+        for name, key, sheet in (('next', theme_menu.NEXT, 1), ('next', theme_menu.NEXT, 2), ('next', theme_menu.NEXT, 2),
+                                 ('prev', theme_menu.PREV, 1), ('prev', theme_menu.PREV, 0), ('prev', theme_menu.PREV, 0)):
+            self.both({'key': f'themes:{name}'}, ('key', key, True))
+            self.assertEqual(self.remote.picker.sheet, sheet)
+
+    def test_a_theme_works_with_the_page_closed_and_the_theme_key_opens_it_from_the_main_page_alone(self):
+        self.remote.remote({'key': 'theme:ember'})
+        self.assertEqual((self.remote.state.snapshot()['scene'], self.remote.picker.page), ('ember', False))
+        self.real.state.controls({'scene': 'ember'})                    # on the deck that takes the page: here, set outright
+        self.open_both()                                                # the Time Warp page has the keys
+        self.both({'key': 'themes:open'})
+        self.assertEqual((self.remote.picker.page, self.remote.warp.page), (False, True))
+        self.both({'key': 'warp:back'}, ('key', warp_menu.BACK, True))
+        self.both({'key': 'themes:open'}, ('key', theme_menu.KEY, True))
+        self.both({'key': 'warp:open'})                                 # nor the Time Warp page from the theme page
+        self.assertEqual((self.remote.picker.page, self.remote.warp.page), (True, False))
 
     def test_a_theme_is_the_theme_even_while_the_deck_shows_the_page(self):
         """The contract's race: the page drew the main page, the deck already flipped."""
@@ -338,13 +386,14 @@ class HTTPTests(unittest.TestCase):
         for name in ALLOWED:
             self.clock[0] += 1
             self.assertEqual(self.post({'key': name}), (200, {'ok': True}))
+            self.assertEqual(self.presses.take(), [{'key': name}])
         self.clock[0] += 1
         self.assertEqual(self.post({'dial': 'left', 'turn': -4}), (200, {'ok': True}))
         self.assertEqual(self.post({'dial': 'left', 'press': True}), (200, {'ok': True}))
         self.clock[0] += 1
         self.assertEqual(self.post({'dial': 'right', 'turn': 10}), (200, {'ok': True}))
         self.assertEqual(self.post({'dial': 'right', 'press': True}), (200, {'ok': True}))
-        self.assertEqual(self.presses.take(), [{'key': name} for name in ALLOWED] + [
+        self.assertEqual(self.presses.take(), [
             {'dial': 'left', 'turn': -4}, {'dial': 'left', 'press': True}, {'dial': 'right', 'turn': 10}, {'dial': 'right', 'press': True}])
 
     def test_everything_else_is_refused_before_it_goes_anywhere(self):

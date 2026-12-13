@@ -24,7 +24,7 @@ The existing hardware API remains separate on port 27600.
 
 Hardware access is observational through the existing API but for three routes:
 `POST /api/press` presses the drawn Stream Deck, only as "Pressing the drawn
-deck" below allows (a theme, the Time Warp page's keys, the two dials);
+deck" below allows (the theme page's keys, the Time Warp page's keys, the two dials);
 `POST /api/map` hands the mapper's orders to the app, only
 from this viewer's own page ("The mapper" below: a test picture on a slave
 or on this PC's own mapped devices, a device's entry or its air), and keeps a fan's size
@@ -155,13 +155,15 @@ Events:
   `GET /v1/deck`, read only when a new revision is named: by the engine's frame
   stream the moment the stills change, about 0.6 s after a press, or without
   that stream by `/v1/state`, checked every second): `{"revision":"4f7ede52","present":true,"page":"main","level":1.0,"keys":[null,null,null,"/9j/4AAQ…",…],
-  "names":[null,…,"warp:open","theme:ember","theme:beads","theme:firefly"],"dials":{"left":{"sets":"brightness","value":"100 %"}}}`.
+  "names":[null,…,"warp:open",null,"themes:open",null],"dials":{"left":{"sets":"brightness","value":"100 %"}}}`.
   `keys` are in `deck-keys` order (row-major from the back-left), each a base64
   80 × 80 JPEG of the key's picture at full brightness, upright as the owner
   sees the key (its top toward the dials), or null where the key shows its
   colour (`deck-keys` has it). A reader draws each still scaled by `level` as
   the deck scales its pictures (each value times `level`, 0 to 1), and the key's
-  colour where its still is null. `page` is `main`, `time-warp`,
+  colour where its still is null. `page` is `main`, `themes` (the deck's
+  theme page: its twelve pictures, and a name for Back, for each theme and
+  for an arrow that leads to more themes), `time-warp`,
   `number-pad` (the deck's number pad page: its twelve pictures, every `names`
   entry null) or `tornado` (Tornado Mode's show has the keys: every still
   null, so each key is its colour, and every `names` entry null); a reader that does not know a page still draws its stills.
@@ -561,20 +563,26 @@ clicks of the real dial, so one request moves either 20 % at most.
 `key` names what the key showed when it was tapped, never a key number. A
 number would do the wrong thing whenever the page's picture is a moment behind
 the deck (the page shows the main page, the deck has already flipped to the
-Time Warp page: "key 9" would freeze the fans green where the ember theme was
+Time Warp page: "key 10" would freeze the fans cyan where the theme key was
 tapped). The page takes each name from the `deck` event's `names`, which
 the lighting app assigns with its pictures. The names:
 
 | name | does | as on the real deck |
 | --- | --- | --- |
-| `theme:ember`, `theme:beads`, `theme:firefly` | choose that theme | bottom row of the main page |
+| `themes:open` | open the theme page (on the real deck too), from the main page alone | the theme key: the bottom row's middle key, which shows the lights' theme |
+| `themes:back` | leave the theme page | its Back key |
+| `themes:prev`, `themes:next` | turn the theme page to the nine themes before, or the next nine; named only where there is such a sheet | its two arrows |
+| `theme:ember`, `theme:beads`, `theme:firefly`: `theme:` and a theme's name, for each theme of `orchestratorgb/devices/deck/theme_menu.py` THEMES | choose that theme | its key on the theme page |
 | `warp:open` | open the Time Warp page (on the real deck too) | the Time Warp key |
 | `warp:back` | leave the Time Warp page | its Back key |
 | `warp:off` | Time Warp off | its Off key |
 | `warp:theme` | Time Warp on the theme's picture (again: a new picture) | its Theme key |
 | `warp:red`, `warp:orange`, `warp:yellow`, `warp:green`, `warp:cyan`, `warp:blue`, `warp:purple`, `warp:pink`, `warp:white` | Time Warp in that colour | its nine colour keys (`orchestratorgb/devices/deck/warp_menu.py` COLORS) |
 
-A `warp:` choice works whether or not the page is open. A remote turn or press
+A `theme:` name and a `warp:` choice work whether or not their page is open;
+`themes:back` and the two arrows only while the theme page is. A name is two to
+twelve small letters after its kind (`theme`, `themes` or `warp`) and a colon,
+and a theme's name is held to that. A remote turn or press
 of either dial goes through the same code as the real knob's, by the app's own
 rules, and its ring rides as for a real turn.
 
@@ -645,7 +653,7 @@ answer came. Nobody has seen it; the cure would be a press id in this contract.
 a request with no declared length or one over 256 bytes without reading it; no
 hop refuses for the content type alone. In an embedding page the parent gets the
 page's object, not its bytes: it checks the shape (a key's name by its form,
-`theme:<word>` or `warp:<word>`) and builds the press anew; which names exist,
+`theme:<word>`, `themes:<word>` or `warp:<word>`) and builds the press anew; which names exist,
 and the byte rules (size, UTF-8, no name twice, 2.0 is not a whole number), are
 checked by the parent's server, this viewer and the lighting app. This viewer's
 `POST /api/press` accepts a request with no `Origin` header (a server sends

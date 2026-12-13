@@ -177,7 +177,7 @@ console.log('Deck stills: shapes, decoding only what changed, colours back on nu
 // Pressing: a tap presses only what the app names in the deck event, only while the deck is shown.
 {
   const b64=s=>Buffer.from(s).toString('base64');
-  const names=[null,null,null,null,null,null,null,null,'warp:open','theme:ember','theme:beads','theme:firefly'];
+  const names=[null,null,null,null,null,null,null,null,'warp:open',null,'themes:open',null];
   const keys=Array.from({length:12},(_,k)=>k<3?null:b64(`still ${k}`));
   const event={revision:'a',present:true,page:'main',level:1,keys,names,dials:{left:{sets:'brightness',value:'80 %'},right:{sets:'fans',value:'50 %'}}};
   const read=deckReading(event);
@@ -189,7 +189,7 @@ console.log('Deck stills: shapes, decoding only what changed, colours back on nu
     'A dial is pressable only as the app lists it');
   const pictures=new DeckPictures({decode:url=>Promise.resolve({url})});
   pictures.onDeck(event);
-  assert.equal(pictures.pressName(9),null,'Not while the deck\'s light is not live');
+  assert.equal(pictures.pressName(10),null,'Not while the deck\'s light is not live');
   pictures.setLive(true);
   assert.deepEqual(Array.from({length:12},(_,k)=>pictures.pressName(k)),names);
   assert.equal(pictures.pressName(4),null,'The terminal key presses nothing');
@@ -202,6 +202,10 @@ console.log('Deck stills: shapes, decoding only what changed, colours back on nu
   pictures.onDeck({...event,revision:'b',page:'time-warp',names:page,dials:{left:{sets:'blades',value:'standing still'}}});
   assert.equal(pictures.pressName(9),'warp:green','A flip changes the names with the pictures');
   assert.equal(pictures.dialInfo('left').sets,'blades');
+  const sheet=[null,'themes:back','themes:next','theme:ember','theme:beads','theme:firefly'].concat(Array(6).fill(null));
+  pictures.onDeck({...event,revision:'c',page:'themes',names:sheet});
+  assert.deepEqual(Array.from({length:12},(_,k)=>pictures.pressName(k)),sheet,'The theme page: Back, an arrow, and each theme by its own name');
+  assert.equal(deckReading({...event,names:['themes:Open','themes:','themes:a','theme:averyveryverylongname'].concat(Array(8).fill(null))}).names.every(name=>name===null),true);
   pictures.offline();assert.equal(pictures.pressName(9),null,'Offline: nothing pressable');
   pictures.onDeck({...event,revision:'b',page:'time-warp',names:page});pictures.setLive(false);assert.equal(pictures.pressName(1),null,'A stale stream: nothing pressable');
   pictures.setLive(true);pictures.onDeck({present:false});assert.equal(pictures.pressName(1),null);assert.equal(pictures.dialInfo('left'),null);

@@ -119,48 +119,61 @@ ram = ["ram-0", "ram-1"]
 # strip: firefly's palette begins in a deep blue beads has too, and over a few seconds a
 # healthy strip can look like either (e2e.BEADS_FIREFLY says how far)
 beads-firefly-apart = ["board", "mousepad", "ram-0", "ram-1"]
-main-names = ["", "", "", "", "", "", "", "", "warp:open", "theme:ember", "theme:beads", "theme:firefly"]
+main-names = ["", "", "", "", "", "", "", "", "warp:open", "", "themes:open", ""]
 
-# -- the three theme keys ------------------------------------------------------------
+# -- the theme key and the theme page ----------------------------------------------------
+# The bottom row's middle key shows the lights' theme and opens the theme page: Back top
+# middle, and the themes from the second row on (ember, beads, firefly: its left, middle and
+# right keys). A theme's key chooses it at once; each feature first sees the page on the drawn
+# deck, which is told of it once it has stood half a second.
 
 [[feature]]
 id = "theme-ember"
-name = "The bottom row's left deck key (ember)"
-how = "from beads, press the bottom row's left key on the deck"
+name = "The theme page's ember key"
+how = "from beads, press the theme key (bottom row, middle), then ember's key on the page (second row, left), then Back (top middle)"
 steps = [
-  { do = "press", key = 9, says = "press the bottom row's left key" },
+  { do = "press", key = 10, says = "press the theme key" },
+  { expect = "deck", page = "themes", names = ["", "themes:back", "", "theme:ember", "theme:beads", "theme:firefly", "", "", "", "", "", ""], within_s = 3, fail = "the theme page did not open, or the drawn deck names its keys otherwise: {saw}" },
+  { do = "press", key = 3, says = "press ember's key on the page" },
   { expect = "state", path = "scene", equals = "ember", within_s = 2, fail = "the theme stayed {saw}: the ember key did nothing" },
   { expect = "journal", has = "deck: theme -> ember", fail = "the journal does not say the theme changed" },
+  { expect = "deck", page = "themes", after_s = 0.5, fail = "choosing a theme closed the page: {saw}" },
+  { do = "press", key = 1, says = "press Back" },
   { expect = "theme", theme = "ember", from = "beads", lights = "every-light", after_s = 3.2, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
   { expect = "theme", theme = "ember", from = "beads", lights = "ram", after_s = 4.0, within_s = 6, window_s = 1.2, fail = "{light} did not turn from beads to ember ({saw})" },
-  { expect = "deck", theme = "ember", within_s = 3, fail = "the drawn deck's pictures did not turn to ember's: {saw}" },
+  { expect = "deck", theme = "ember", within_s = 3, fail = "back on the main page, the drawn deck's pictures are not ember's: {saw}" },
   { do = "mark", name = "settled" },
-  { expect = "pictures", since = "settled", keys = [9], least = 8, quiet = [10, 11], most = 0, after_s = 1.0, within_s = 1, fail = "on the deck, the ember key does not play while the other two sleep: {saw}" },
+  { expect = "pictures", since = "settled", keys = [10], least = 8, quiet = [9, 11], most = 0, after_s = 1.0, within_s = 1, fail = "on the deck, the theme key does not play ember's picture, or a key beside it was sent one: {saw}" },
 ]
 
 [[feature]]
 id = "theme-firefly"
-name = "The bottom row's right deck key (firefly)"
-how = "from ember (set through the API), press the bottom row's right key on the deck"
+name = "The theme page's firefly key"
+how = "from ember (set through the API), press the theme key, then firefly's key on the page (second row, right), then Back"
 steps = [
   { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, says = "start from ember, set through the API" },
   { expect = "theme", theme = "ember", from = "beads", light = "fans", after_s = 3.2, within_s = 4, window_s = 1.0 },
-  { do = "press", key = 11, says = "press the bottom row's right key" },
+  { do = "press", key = 10, says = "press the theme key" },
+  { expect = "deck", page = "themes", within_s = 3 },
+  { do = "mark", name = "open" },
+  { expect = "pictures", since = "open", keys = [3], least = 8, quiet = [4, 5], most = 0, after_s = 1.0, within_s = 1, fail = "on the page, ember's key does not play while the other two sleep: {saw}" },
+  { do = "press", key = 5, says = "press firefly's key on the page" },
   { expect = "state", path = "scene", equals = "firefly", within_s = 2, fail = "the theme stayed {saw}: the firefly key did nothing" },
   { expect = "journal", has = "deck: theme -> firefly" },
+  { do = "press", key = 1, says = "press Back" },
   { expect = "theme", theme = "firefly", from = "ember", lights = "every-light", after_s = 3.2, within_s = 4, window_s = 1.2, fail = "{light} did not turn from ember to firefly ({saw})" },
   { expect = "theme", theme = "firefly", from = "ember", lights = "ram", after_s = 4.0, within_s = 6, window_s = 1.2, fail = "{light} did not turn from ember to firefly ({saw})" },
-  { expect = "deck", theme = "firefly", within_s = 3, fail = "the drawn deck's pictures did not turn to firefly's: {saw}" },
-  { do = "mark", name = "settled" },
-  { expect = "pictures", since = "settled", keys = [11], least = 8, quiet = [9, 10], most = 0, after_s = 1.0, within_s = 1, fail = "on the deck, the firefly key does not play while the other two sleep: {saw}" },
+  { expect = "deck", theme = "firefly", within_s = 3, fail = "back on the main page, the drawn deck's pictures are not firefly's: {saw}" },
 ]
 
 [[feature]]
 id = "theme-firefly-from-beads"
-name = "The bottom row's right deck key (firefly), from beads"
-how = "from beads (the known state), press the bottom row's right key on the deck, and look at the lights where the two share no colour: the board, the mouse pad and the RAM"
+name = "The theme page's firefly key, from beads"
+how = "from beads (the known state), press the theme key and then firefly's key on the page, and look at the lights where the two share no colour: the board, the mouse pad and the RAM"
 steps = [
-  { do = "press", key = 11, says = "press the bottom row's right key" },
+  { do = "press", key = 10, says = "press the theme key" },
+  { expect = "deck", page = "themes", within_s = 3 },
+  { do = "press", key = 5, says = "press firefly's key on the page" },
   { expect = "state", path = "scene", equals = "firefly", within_s = 2, fail = "the theme stayed {saw}: the firefly key did nothing" },
   { expect = "theme", theme = "firefly", from = "beads", lights = ["board", "mousepad"], after_s = 3.2, within_s = 4, window_s = 1.2, fail = "{light} did not turn from beads to firefly: it shows beads' look in firefly ({saw})" },
   { expect = "theme", theme = "firefly", from = "beads", lights = ["ram-0", "ram-1"], after_s = 4.0, within_s = 6, window_s = 1.2, fail = "{light} did not turn from beads to firefly: it shows beads' look in firefly ({saw})" },
@@ -168,30 +181,56 @@ steps = [
 
 [[feature]]
 id = "theme-beads"
-name = "The bottom row's middle deck key (beads)"
-how = "from ember (set through the API), press the bottom row's middle key on the deck"
+name = "The theme page's beads key"
+how = "from ember (set through the API), press the theme key, then beads' key on the page (second row, middle), then Back"
 steps = [
   { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, says = "start from ember, set through the API" },
   { expect = "theme", theme = "ember", from = "beads", light = "fans", after_s = 3.2, within_s = 4, window_s = 1.0 },
-  { do = "press", key = 10, says = "press the bottom row's middle key" },
+  { do = "press", key = 10, says = "press the theme key" },
+  { expect = "deck", page = "themes", within_s = 3 },
+  { do = "press", key = 4, says = "press beads' key on the page" },
   { expect = "state", path = "scene", equals = "beads", within_s = 2, fail = "the theme stayed {saw}: the beads key did nothing" },
   { expect = "journal", has = "deck: theme -> beads" },
+  { do = "press", key = 1, says = "press Back" },
   { expect = "theme", theme = "beads", from = "ember", lights = "every-light", after_s = 3.2, within_s = 4, window_s = 1.2, fail = "{light} did not turn from ember to beads ({saw})" },
   { expect = "theme", theme = "beads", from = "ember", lights = "ram", after_s = 4.0, within_s = 6, window_s = 1.2, fail = "{light} did not turn from ember to beads ({saw})" },
-  { expect = "deck", theme = "beads", within_s = 3, fail = "the drawn deck's pictures did not turn to beads': {saw}" },
+  { expect = "deck", theme = "beads", within_s = 3, fail = "back on the main page, the drawn deck's pictures are not beads': {saw}" },
   { do = "mark", name = "settled" },
-  { expect = "pictures", since = "settled", keys = [10], least = 8, quiet = [9, 11], most = 0, after_s = 1.0, within_s = 1, fail = "on the deck, the beads key does not play while the other two sleep: {saw}" },
+  { expect = "pictures", since = "settled", keys = [10], least = 8, quiet = [9, 11], most = 0, after_s = 1.0, within_s = 1, fail = "on the deck, the theme key does not play beads' picture, or a key beside it was sent one: {saw}" },
+]
+
+[[feature]]
+id = "theme-page-has-every-key"
+name = "The theme page has every key, and the keys beside the theme key are empty"
+how = "press the two keys beside the theme key, then the theme key and at once again; on the page press where the app keys' row ends, the monitor's key, the screen saver's and Time Warp's; then Back and at once the same key again"
+steps = [
+  { do = "presses", keys = [9, 11], says = "press the keys left and right of the theme key" },
+  { expect = "deck", page = "main", after_s = 0.5, fail = "an empty key opened a page: {saw}" },
+  { do = "press", key = 10, times = 2, says = "press the theme key, and at once the same key again" },
+  { expect = "deck", page = "themes", within_s = 3 },
+  { do = "presses", keys = [0, 2, 6, 7, 8, 9, 10, 11], says = "press the two corners of the top row and every place no theme stands in" },
+  { expect = "state", path = "scene", equals = "beads", after_s = 0.5, fail = "a key with no theme on it changed the theme to {saw}" },
+  { expect = "saver", running = false, calls = 0, since = "feature", fail = "the screen saver's place on the page started it: {saw}" },
+  { expect = "deck", page = "themes", fail = "a key other than Back closed the page, or opened another: {saw}" },
+  { do = "press", key = 1, times = 2, says = "press Back, and at once the same key again" },
+  { expect = "deck", page = "main", within_s = 3, fail = "Back did not bring the main page: {saw}" },
+  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "", "themes:open", ""], fail = "the main page's names are not the theme key's and Time Warp's alone: {saw}" },
 ]
 
 [[feature]]
 id = "theme-drawn-deck"
-name = "A theme key on the drawn deck (Home Assistant's 3D view)"
-how = "tap the ember key on the drawn deck: the viewer forwards it to the app, which does what the real key does"
+name = "The theme page on the drawn deck (Home Assistant's 3D view)"
+how = "tap the theme key on the drawn deck, then ember's key and Back: the viewer forwards each to the app, which does what the real key does"
 steps = [
-  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "theme:ember", "theme:beads", "theme:firefly"], within_s = 2, says = "the drawn deck names the theme keys and the Time Warp key, and nothing else" },
-  { do = "tap", name = "theme:ember", status = 200, says = "tap the ember key on the drawn deck" },
+  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "", "themes:open", ""], within_s = 2, says = "the drawn deck names the theme key and the Time Warp key, and nothing else" },
+  { do = "tap", name = "themes:open", status = 200, says = "tap the theme key on the drawn deck" },
+  { expect = "deck", page = "themes", names = ["", "themes:back", "", "theme:ember", "theme:beads", "theme:firefly", "", "", "", "", "", ""], within_s = 3, fail = "the tap did not open the theme page: {saw}" },
+  { do = "tap", name = "themes:next", status = 200, says = "tap an arrow's name, though one sheet of themes has no arrow" },
+  { do = "tap", name = "theme:ember", status = 200, says = "tap ember's key on the drawn deck" },
   { expect = "state", path = "scene", equals = "ember", within_s = 2, fail = "the drawn deck's tap did not change the theme ({saw})" },
   { expect = "journal", has = "deck: theme -> ember (remote)", fail = "the journal does not mark the press as remote" },
+  { do = "tap", name = "themes:back", status = 200, says = "tap Back on the drawn deck" },
+  { expect = "deck", page = "main", within_s = 3, fail = "the tap on Back did not bring the main page: {saw}" },
   { expect = "theme", theme = "ember", from = "beads", lights = ["fans", "keyboard", "headset-stand", "case-strip"], after_s = 3.2, within_s = 4, window_s = 1.2 },
   { expect = "theme", theme = "ember", from = "beads", light = "ram-0", after_s = 4.0, within_s = 6, window_s = 1.2 },
   { expect = "deck", theme = "ember", within_s = 3 },
@@ -459,7 +498,7 @@ steps = [
   { do = "press", key = 9, times = 2, says = "press Back, and at once the same key again" },
   { expect = "deck", page = "main", within_s = 3 },
   { expect = "journal", has = "deck: number pad off" },
-  { expect = "state", path = "scene", equals = "beads", after_s = 0.5, fail = "the second press of Back reached the ember key under it: the theme is {saw}" },
+  { expect = "state", path = "scene", equals = "beads", after_s = 0.5, fail = "the second press of Back changed the theme: it is {saw}" },
   { expect = "events", source = "typist", equals = ["7", "5", "0", "."], since = "before-digits", fail = "the typist was handed more than the four keys: {saw}" },
 ]
 
@@ -496,7 +535,7 @@ steps = [
   { do = "press", key = 7, says = "press the screen saver key again" },
   { expect = "saver", running = false, calls = 1, within_s = 2, fail = "the screen saver was not stopped: {saw}" },
   { do = "tap", name = "screen", status = 422, says = "tap a made-up name on the drawn deck: the screen saver key has none" },
-  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "theme:ember", "theme:beads", "theme:firefly"] },
+  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "", "themes:open", ""] },
 ]
 
 [[feature]]
@@ -547,7 +586,7 @@ id = "app-keys-drawn-deck"
 name = "The drawn deck can never launch an app"
 how = "tap the app keys' would-be names on the drawn deck, then the three Time Warp keys that stand where the app keys are, with the page closed"
 steps = [
-  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "theme:ember", "theme:beads", "theme:firefly"], fail = "the drawn deck names an app key: {saw}" },
+  { expect = "deck", names = ["", "", "", "", "", "", "", "", "warp:open", "", "themes:open", ""], fail = "the drawn deck names an app key: {saw}" },
   { do = "tap", name = "app:claude", status = 422 },
   { do = "tap", name = "claude", status = 422 },
   { do = "tap", name = "terminal", status = 422 },
@@ -570,7 +609,7 @@ steps = [
   { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "ember" }, status = 202 },
   { expect = "state", path = "scene", equals = "ember", within_s = 1 },
   { expect = "theme", theme = "ember", from = "beads", lights = ["fans", "keyboard", "mouse", "headset-stand", "case-strip", "board"], after_s = 3.2, within_s = 4, window_s = 1.2 },
-  { expect = "deck", theme = "ember", within_s = 3, fail = "the deck's theme keys did not follow the API: {saw}" },
+  { expect = "deck", theme = "ember", within_s = 3, fail = "the deck's theme key did not follow the API: {saw}" },
   { do = "api", method = "PUT", path = "/v1/controls", body = { scene = "nowhere" }, status = 422, says = "an unknown scene is refused" },
   { expect = "state", path = "scene", equals = "ember" },
 ]
@@ -629,7 +668,9 @@ how = "set one fan solid, change the theme with the deck"
 steps = [
   { do = "api", method = "PUT", path = "/v1/lighting/fan-13", body = { mode = "solid", color = [255, 255, 255], brightness_percent = 40 }, status = 202 },
   { expect = "solid", light = "fan-13", color = [102, 102, 102], within_s = 2, fail = "the side bottom fan is not white at 40 %: {saw}" },
-  { do = "press", key = 9, says = "press the ember key" },
+  { do = "press", key = 10, says = "press the theme key" },
+  { expect = "deck", page = "themes", within_s = 3 },
+  { do = "press", key = 3, says = "press ember's key on the page" },
   { expect = "theme", theme = "ember", from = "beads", light = "fan-1", after_s = 3.2, within_s = 4, window_s = 1.0 },
   { expect = "solid", light = "fan-13", color = [102, 102, 102], fail = "the theme change took the API's colour away: {saw}" },
 ]
@@ -696,8 +737,8 @@ id = "drawn-deck-pictures"
 name = "The drawn deck shows the real deck's pictures"
 how = "read GET /v1/deck and /v1/deck/screen as the viewer does"
 steps = [
-  { expect = "deck", page = "main", stills = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11], dials = { left = "100 %", right = "50 %" }, fail = "the drawn deck's stills are not the main page's ten: {saw}" },
-  { expect = "pictures", keys = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11], ever = true, fail = "the real deck was not sent a picture for every key the drawn deck shows: {saw}" },
+  { expect = "deck", page = "main", stills = [0, 3, 4, 5, 6, 7, 8, 10], dials = { left = "100 %", right = "50 %" }, fail = "the drawn deck's stills are not the main page's eight: {saw}" },
+  { expect = "pictures", keys = [0, 3, 4, 5, 6, 7, 8, 10], ever = true, fail = "the real deck was not sent a picture for every key the drawn deck shows: {saw}" },
   { expect = "api", path = "/v1/deck/screen", field = "width", equals = 240 },
   { expect = "api", path = "/v1/state", field = "observed.deck.page", equals = "main" },
   { expect = "stream", source = "app", event = "deck", within_s = 3 },

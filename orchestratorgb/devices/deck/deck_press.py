@@ -35,12 +35,14 @@ import json
 import threading
 import time
 
-from . import warp_menu
+from . import theme_menu, warp_menu
 
-THEMES = ('ember', 'beads', 'firefly')             # controls.THEME_KEYS, left to right (a test ties them)
+THEMES = theme_menu.NAMES                          # the themes the deck's theme page offers, each by its key
+PAGE = ('open', 'back', 'prev', 'next')            # the theme key, and the theme page's Back and its two arrows
 WARP = ('open', 'back', 'off', 'theme') + tuple(name for name, _ in warp_menu.COLORS.values())
 # Every name a key may be pressed by: controls.REMOTE_KEYS says what each does (a test ties them).
-KEYS = frozenset([f'theme:{name}' for name in THEMES] + [f'warp:{name}' for name in WARP])
+KEYS = frozenset([f'theme:{name}' for name in THEMES] + [f'themes:{name}' for name in PAGE]
+                 + [f'warp:{name}' for name in WARP])
 DIALS = ('left', 'right')                          # the brightness (or the blades' way), the fans' speed
 TURN = 10                                          # clicks one press may turn, either way
 MAX_BODY = 256                                     # bytes; a press is about 30

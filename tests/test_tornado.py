@@ -11,7 +11,7 @@ import zlib
 
 from PIL import Image
 
-from orchestratorgb.devices.deck import controls, deck_view, key_icons, tornado
+from orchestratorgb.devices.deck import controls, deck_view, key_icons, theme_menu, tornado
 from orchestratorgb.engine import engine
 from orchestratorgb.devices.deck.deck import KEYS
 from orchestratorgb.devices.deck.deck_icons import HZ, IconBank
@@ -119,7 +119,7 @@ class LaunchTests(Deck):
         target, scene = self.ctl.storm.target, self.state.data['scene']
         self.key(target, real=False)
         self.assertEqual(self.ctl.storm.done, 0)
-        other = next(name for key, (name, _) in controls.THEME_KEYS.items() if name != scene)
+        other = next(name for name in theme_menu.NAMES if name != scene)
         self.ctl.remote({'key': f'theme:{other}'})
         self.ctl.remote({'dial': 'left', 'turn': -5})
         self.assertEqual((self.state.data['scene'], self.state.data['brightness_percent']), (scene, 100))
