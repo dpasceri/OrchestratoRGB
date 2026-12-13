@@ -246,10 +246,13 @@ Read `orchestratorgb/devices/deck/wallpaper.py`'s header before touching it.
   there before the deck.
 - **What a picture may cost.** The glass is sent as changed parts, as the
   dictation page's is (`orchestratorgb/devices/deck/panel.py`), 30 times a
-  second, for as long as the screen saver shows, which is hours. So a
-  theme's picture is held to `wallpaper.MOST_KB_S`, 600 KB sent a second,
-  about what the deck's usual screen costs it; to 16 ms of work a picture;
-  and to keeping nothing but what it makes once, 48 MB of pictures at most.
+  second, for as long as the screen saver shows, which is hours. A theme's
+  picture may fill the deck's line and no more: it is held to
+  `wallpaper.MOST_KB_S`, 1,000 KB sent a second, which is about all a deck
+  takes (its usual screen costs it 250 to 780), and what changes more than
+  that reaches the deck as fewer pictures a second. It is also held to 16 ms
+  of work a picture, and to keeping nothing but what it makes once, in 5 s of
+  work and 96 MB of pictures at most.
   A picture is as bright as the main brightness, but for Back's key,
   whatever is set for `deck-keys` and `deck-lcd`: the page is one picture
   over both. A change of theme under the page fades from a still of what

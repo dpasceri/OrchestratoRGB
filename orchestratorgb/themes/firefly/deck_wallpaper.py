@@ -23,14 +23,14 @@ What holds for every picture here:
   opens the test measures the sign against the rest of its key, at many moments.
 - The same t gives the same picture, to the pixel: no clock is read and no dice are
   rolled here. Motion comes from t alone.
-- Only what changes between two frames is sent to the deck, for as long as the page
-  shows, in parts cut on a 48 px grid, each at least 1 KB. A picture of which a little
-  moves costs the deck little; one that changes everywhere each frame fills its line for
-  hours. The test adds up what a deck would be sent and fails over 600 KB a second, about
-  what its usual screen costs it; `python3 tools/wallview.py` says the number.
+- Only what changes between two frames is sent to the deck, in parts cut on a 48 px
+  grid, each at least 1 KB. The deck's line takes about 1,000 KB a second, and a picture
+  may use all of it: the test adds up what a deck would be sent and fails over 1,000 KB a
+  second. What changes more than the line takes reaches the deck as fewer pictures a
+  second; `python3 tools/wallview.py` says both numbers.
 - panel() is drawn 30 times a second beside the lights' own loop: the test fails where
   the quickest of twelve takes 16 ms. What is made once (on the first call) may take
-  longer: the test fails at 2.5 s of work.
+  longer: the test fails at 5 s of work.
 - A picture handed over is the caller's: each call makes its own, and a picture kept
   here is never the one handed over.
 - This file has `import math`, `from PIL import` Pillow's parts that draw (Image,
@@ -43,7 +43,7 @@ What holds for every picture here:
   or global, and no attribute that begins with an underscore.
 - Nothing is kept between calls but pictures made once, on the first call: never a
   picture a frame or a moment. The test draws hundreds of frames and counts what this
-  file holds, and what is kept may come to 48 MB of pictures at most.
+  file holds, and what is kept may come to 96 MB of pictures at most.
 
 The look that stands here is a plain one, to be drawn over: a night sky over a dark meadow, and a few
 fireflies that glow and fade where they are.

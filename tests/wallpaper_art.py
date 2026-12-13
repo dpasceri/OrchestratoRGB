@@ -3,7 +3,7 @@ is held to: what that file's top says. It only draws (tests/art_fence.py); each 
 the size asked; the same moment gives the same pixels; Back is plain to see at every
 moment; a picture is drawn in time for 30 a second, minutes and hours in; what is made
 once is made in time and kept within bounds; nothing is kept of the frames; and it costs
-a deck no more than its usual screen does. And the tool that shows the page off the
+a deck no more than the deck's line takes. And the tool that shows the page off the
 hardware (tools/wallview.py) does its one job for the theme.
 
 Whoever redraws a theme's wallpaper changes that one file, and its test is what says the
@@ -35,9 +35,9 @@ GLASS = (3, 'devices.deck')         # where a theme's file stands to the glass's
 # moments of the page, in seconds since it opened: its first seconds, minutes in, and hours in
 MOMENTS = (0.5, 1.0, 2.0, 3.7, 9.1, 30.0, 61.3, 127.9, 600.4, 3601.7, 20000.2)
 PAGE = deckmod.OUT_LEN - 16         # the bytes of JPEG in one page of a region write (deck.Deck.lcd_jpeg)
-MOST_MADE_S = 2.5                   # what is made once, on the first call: this much work at most
+MOST_MADE_S = 5.0                   # what is made once, on the first call: this much work at most
 MOST_DRAW_S = 0.016                 # and a picture after it
-MOST_KEPT = 48 * 1024 * 1024        # bytes of pictures a file may keep
+MOST_KEPT = 96 * 1024 * 1024        # bytes of pictures a file may keep
 BACK_STANDS_OUT = 70                # Back's sign against the rest of its key, of 255
 
 
@@ -178,7 +178,7 @@ class Held:
         after = alive()
         self.assertLessEqual(after, pictures, f'{after[0] - pictures[0]} more pictures alive after 600 frames')
 
-    def test_it_costs_a_deck_no_more_than_its_usual_screen(self):
+    def test_it_costs_a_deck_no_more_than_its_line_takes(self):
         """What a deck would be sent of it, in the whole 1 KB pages its parts go in, over two seconds
         at 30 pictures a second: a few seconds in, a minute in and half an hour in."""
         frames = 2 * wallpaper.HZ

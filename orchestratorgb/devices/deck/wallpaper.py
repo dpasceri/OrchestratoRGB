@@ -22,8 +22,8 @@ What holds, and what every change here must keep (docs/DECK.md, "The deck's wall
   (screensaver/window.py), so the deck is where the way out is.
 - The case viewer's drawn deck is told what it would be told if this page did not exist:
   the page under it, whose screen saver key shows awake (engine.Deck.send).
-- The glass is sent as changed parts (panel.py): a picture of which a little moves each
-  frame costs the deck little, for as long as the screen saver shows.
+- The glass is sent as changed parts (panel.py), and a theme's picture may fill the
+  deck's line with them (MOST_KB_S) for as long as the screen saver shows, and no more.
 
 The pictures are the themes' own files, orchestratorgb/themes/<theme>/deck_wallpaper.py,
 and only pictures are in them: tests/art_fence.py holds each to that. A picture that
@@ -53,9 +53,10 @@ FADE_S = 1.2                    # one theme's picture gives way to the next over
 BACK_LEAST = 0.35               # Back's own key is never dimmer than this share, however low the lights are turned:
                                 # with the screen saver up it is the way out
 THEMES = ('ember', 'beads', 'firefly')      # the themes that have a picture; another scene's is beads'
-MOST_KB_S = 600                 # what a theme's picture may cost a deck, in KB sent a second: about what the deck's
-                                # usual screen costs it (250 to 780), of the 1,000 or so a deck takes. The page shows
-                                # for hours; tests/wallpaper_art.py holds each theme's file to it
+MOST_KB_S = 1000                # what a theme's picture may cost a deck, in KB sent a second: all a deck takes (about
+                                # 1,070 at the slowest it was seen to; its usual screen costs it 250 to 780). A picture
+                                # may fill the line and no more: what is over it reaches the deck as fewer pictures a
+                                # second. tests/wallpaper_art.py holds each theme's file to it
 
 # what closed a page that no key closed, in the journal's words
 ENDED = {'ended': 'the screen saver ended', 'absent': 'the screen saver did not show'}

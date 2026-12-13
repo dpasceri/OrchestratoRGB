@@ -21,8 +21,8 @@ a frame and how many kilobytes a second a deck would be sent, and how many pictu
 second the deck would get of it. The last two are worked out on the careful side: every
 part is counted in the whole 1 KB pages it is sent in, at the slowest rate a deck was seen
 to take pages (about 1,070 a second), and the time to draw and pack each picture is added.
-The page asks for 30 pictures a second and must cost a deck no more than 600 KB a second
-(wallpaper.MOST_KB_S; tests/wallpaper_art.py holds a theme's file to that).
+The page asks for 30 pictures a second and may cost a deck up to 1,000 KB a second, all
+its line takes (wallpaper.MOST_KB_S; tests/wallpaper_art.py holds a theme's file to that).
 
 Opens nothing: no deck, no screen saver, no app."""
 import argparse
@@ -116,9 +116,9 @@ def play(theme, start, seconds, out, film):
     said = (f'{theme}: the first picture takes {first * 1000:.0f} ms; a picture takes {draws[len(draws) // 2] * 1000:.1f} ms '
             f'to draw (the slowest {draws[-1] * 1000:.1f}); '
             f'{100 * sum(shares) / max(1, len(shares)):.0f} % of the glass changes a frame, {kb_s:.0f} KB a second '
-            f'of {MOST_KB_S} at most; the deck would get {rate:.0f} pictures a second of {wallpaper.HZ}')
+            f'of the {MOST_KB_S} a deck takes; the deck would get {rate:.0f} pictures a second of {wallpaper.HZ}')
     if kb_s > MOST_KB_S:
-        said += '; TOO MUCH for a deck to be sent for hours'
+        said += "; TOO MUCH: more than a deck's line takes"
     if art.failed:
         said += f"; FAILED and shown plain: {', '.join(sorted(art.failed))}"
     return said
