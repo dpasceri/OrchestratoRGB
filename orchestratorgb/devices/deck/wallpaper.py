@@ -52,6 +52,7 @@ import traceback
 from PIL import Image, ImageDraw
 
 from . import panel
+from ...themes import own
 
 KEY = 7                         # on the main page: the screen saver's key, which opens this page with it
 BACK = 9                        # on the page: stops the screen saver and leaves
@@ -61,7 +62,8 @@ START_S = 6.0                   # a screen saver that has not shown this long af
 FADE_S = 1.2                    # one theme's picture gives way to the next over this long, as the lights do (engine.FADE_S)
 BACK_LEAST = 0.35               # Back's own key is never dimmer than this share, however low the lights are turned:
                                 # with the screen saver up it is the way out
-THEMES = ('ember', 'beads', 'firefly')      # the themes that have a picture; another scene's is beads'
+# the themes that have a picture (the project's, and this PC's own themes that bring one: themes/own.py); another scene's is beads'
+THEMES = ('ember', 'beads', 'firefly') + own.having('deck_wallpaper.py')
 OWN = 'themes'                  # in a PC's own folder: OWN/<theme>/deck_wallpaper.py is that PC's own picture of the
                                 # theme, shown in place of the project's
 MOST_KB_S = 1000                # what a theme's picture may cost a deck, in KB sent a second: all a deck takes (about

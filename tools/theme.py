@@ -1,0 +1,726 @@
+#!/usr/bin/env python3
+"""A PC's own theme: make its folder, check it, see it, all off the hardware.
+
+    python3 tools/theme.py new NAME --key R,G,B [--place N]
+    python3 tools/theme.py check NAME [PART ...]
+    python3 tools/theme.py view NAME PART --out DIR [--at 0,2,4] [--views pc,desk,second]
+    python3 tools/theme.py map --out DIR
+    python3 tools/theme.py list
+
+A theme of a PC's own is a folder in the PC's own folder (orchestratorgb/themes/own.py says
+what it is and what takes it): <state folder>/themes/NAME/. This tool works on that folder
+and on nothing else: it opens no device, asks the running app nothing, and changes no file
+but the ones `new` makes. A theme need not be live to be checked or seen.
+
+`new` makes the folder from the starter (tools/theme_starter/): a plain theme that keeps
+every rule, to be drawn over. NAME is two to twelve small letters; --key is the colour of
+its key on the deck; --place is where it stands among this PC's own themes on the deck's
+theme page, lowest first. It is made with live = false.
+
+The parts of a theme, each a file of its folder, each checked and seen by itself:
+
+    lights      look.py         the lights: Scene (the twelve fans and the desk) and Look (a mapped PC)
+    key         deck_key.py     its key's picture on the deck
+    wallpaper   screensaver/    its wallpaper on the monitor
+    glass       deck_wallpaper.py   its picture on the deck's whole glass
+    screen      backdrop.py     the deck's screen behind the gauges
+
+`check` holds each part that is there to what its starter file's top says, and the theme's
+theme.toml; with no PART, every part. It says what is wrong in words and ends with one
+line a part: PASS, FAIL, or "not there". Exit 0 when nothing failed.
+
+`view` gives pictures of one part in DIR, which must be outside the project:
+    lights      the theme painted on the 3D copy of the room at each moment of --at (show
+                seconds), from the page's own views (tools/twin.py look; f000-pc.png ...),
+                and strips: every light of a device as a row, time running to the right
+                (strip-*.png), with the largest step any light takes from one frame to the next
+    key         every frame of the loop on one sheet (key-sheet.png), its sleeping picture, the seam
+    wallpaper   stills of the scene off-screen (python3 -m orchestratorgb.screensaver shots)
+    glass       the deck's whole glass at twelve moments, as seen on a deck (tools/wallview.py)
+    screen      the deck's screen at twelve moments, with the gauges over it (screen-sheet.png)
+
+`map` writes DIR/map.json: every light of this PC and of the other PC as the code holds it
+right now, with where each is (tools/twin.py map, whose top says what is in it).
+
+The heavy pictures (the 3D copy, the wallpaper, the map) are drawn one at a time on this PC,
+whoever asks: a second asking waits its turn. Each is run under a memory cap where the PC has one
+to give (systemd-run)."""
+import argparse
+import ast
+import contextlib
+import fcntl
+import importlib
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+STARTER = Path(__file__).resolve().parent / 'theme_starter'
+PARTS = {'lights': 'look.py', 'key': 'deck_key.py', 'wallpaper': 'screensaver', 'glass': 'deck_wallpaper.py',
+         'screen': 'backdrop.py'}
+LOCK = Path(tempfile.gettempdir()) / 'orchestratorgb-theme-heavy.lock'
+CAP = ('systemd-run', '--user', '--scope', '-q', '-p', 'MemoryMax=6G', '-p', 'MemorySwapMax=0', '--')
+
+HZ = 95.0                   # the engine's frames a second on a PC with the twelve fans
+DT = 1.0 / HZ
+# show seconds a theme is asked at: its first seconds, minutes in, hours in, and where the show's clock stands
+# after most of a year (the clock every PC shares counts from the first day of the year: link/beat.py)
+MOMENTS = (0.0, 1.3, 7.7, 61.9, 600.4, 3601.7, 86400.3, 30000000.6)
+RUN = 48                    # consecutive frames looked at from each moment (half a second)
+FLOOR = 10.0                # no light's brightest colour falls under this (of 255): dim, never out
+STEP = 40.0                 # the largest step a light may take from one frame to the next (of 255, at 95 a second)
+LOGOS = 4.0                 # how far the four logos may stand apart (of 255)
+MOST_MS = 1.5               # a frame's painting, the mean, on this PC ...
+MOST_TIMES = 2.2            # ... or this many times the costliest of the project's themes measured beside it
+LOOK_MS = 4.0               # a mapped PC's whole frame
+# what a theme's file never loads: the app's own doing, another clock, dice, the net, another process
+NEVER = ('os', 'sys', 'subprocess', 'socket', 'shutil', 'threading', 'multiprocessing', 'ctypes', 'time', 'datetime',
+         'random', 'secrets', 'urllib', 'http', 'requests', 'importlib', 'signal', 'asyncio', 'pickle', 'tempfile',
+         'glob', 'builtins', 'gc', 'inspect')
+NEVER_CALLED = ('exec', 'eval', 'compile', '__import__', 'input', 'breakpoint', 'exit', 'quit', 'print')
+SCENE_MAY = ('ctypes', 'os', 'random', 'time')      # a wallpaper scene's module works a graphics card: the kit's own tools
+
+
+class Fault(Exception):
+    """One thing wrong with a part, in words."""
+
+
+def project():
+    """Load the project with this PC's own themes folder named, every theme in it taken (own.FOLDER)."""
+    sys.path.insert(0, str(ROOT))
+    from orchestratorgb.themes import own
+    folder = own.state_dir() / own.OWN
+    os.environ.setdefault(own.FOLDER, str(folder.resolve() if folder.exists() else folder))
+    return own, Path(os.environ[own.FOLDER])
+
+
+def theme_of(own, folder, name):
+    try:
+        return own.read(folder / name)
+    except own.Wrong as wrong:
+        raise SystemExit(f'{wrong}\n(themes are in {folder})') from None
+
+
+# -- new -----------------------------------------------------------------------------------------
+
+def new(args):
+    own, folder = project()
+    name = args.name
+    if not own.NAME.fullmatch(name) or own.taken(name):
+        raise SystemExit(f'{name!r}: a theme\'s name is two to twelve small letters and nothing else, and not a name the project has')
+    try:
+        key = [int(n) for n in args.key.split(',')]
+        assert len(key) == 3 and all(0 <= n <= 255 for n in key) and max(key) >= 60
+    except (ValueError, AssertionError):
+        raise SystemExit('--key is three numbers from 0 to 255, like 237,28,36, the brightest 60 or more') from None
+    home = folder / name
+    if home.exists():
+        raise SystemExit(f'{home} is there already')
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(STARTER, home, ignore=shutil.ignore_patterns('__pycache__'))
+    colour = f'({key[0]}, {key[1]}, {key[2]})'
+    for path in sorted(home.rglob('*')):
+        if path.suffix not in ('.py', '.toml'):
+            continue
+        text = path.read_text(encoding='utf-8')
+        text = text.replace('THEME', name).replace('MAIN = (0.0, 200.0, 255.0)', f'MAIN = ({key[0]:.1f}, {key[1]:.1f}, {key[2]:.1f})')
+        text = text.replace('MAIN = (0, 200, 255)', f'MAIN = {colour}').replace('key = [0, 200, 255]', f'key = [{key[0]}, {key[1]}, {key[2]}]')
+        text = text.replace('place = 1000 ', f'place = {args.place}'.ljust(13))
+        path.write_text(text, encoding='utf-8')
+    print(f'{home}: made from the starter, key {colour}, place {args.place}, not live')
+    return 0
+
+
+def listing(args):
+    own, folder = project()
+    themes = own.found(folder, say=lambda words: print(f'  not a theme: {words}'))
+    print(f'this PC\'s own themes, in {folder}, in the deck\'s order:')
+    for theme in themes:
+        has = [part for part, file in PARTS.items() if (theme.folder / file).exists()]
+        print(f'  {theme.place:>4}  {theme.name:<12}  key {theme.key}  {"live" if theme.live else "not live"}  has: {", ".join(has) or "nothing"}')
+    if not themes:
+        print('  none')
+    return 0
+
+
+# -- the fence: what a theme's files may load ---------------------------------------------------
+
+def fence(path, may=()):
+    """What `path` loads or calls that a theme's file never does, as words."""
+    try:
+        tree = ast.parse(path.read_text(encoding='utf-8'), str(path))
+    except SyntaxError as error:
+        return [f'{path.name}: it is not Python ({error.msg}, line {error.lineno})']
+    wrong = []
+    for node in ast.walk(tree):
+        names = []
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]      # (a relative import is the theme's own folder or the project)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            names = [node.module or '']
+        for name in names:
+            top = name.split('.')[0]
+            if top in NEVER and top not in may:
+                wrong.append(f'{path.name} line {node.lineno}: it loads `{name}`, which a theme\'s file never does '
+                             f'(no clock but the one it is handed, no dice, nothing of the PC)')
+            elif top not in sys.stdlib_module_names and top not in ('PIL', 'orchestratorgb'):
+                wrong.append(f'{path.name} line {node.lineno}: it loads `{name}`, which the app does not come with: a theme\'s '
+                             f'file loads Python\'s own library, Pillow (PIL), the project\'s modules and its own folder\'s')
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in NEVER_CALLED:
+                wrong.append(f'{path.name} line {node.lineno}: it calls {node.func.id}()')
+            if node.func.id == 'open':
+                mode = node.args[1] if len(node.args) > 1 else next((k.value for k in node.keywords if k.arg == 'mode'), None)
+                if not (mode is None or (isinstance(mode, ast.Constant) and mode.value in ('r', 'rb'))):
+                    wrong.append(f'{path.name} line {node.lineno}: it opens a file to write')
+    return wrong
+
+
+def fenced(theme, files, may=()):
+    wrong = []
+    for path in files:
+        wrong += fence(path, may)
+    if wrong:
+        raise Fault('\n'.join(wrong))
+
+
+# -- lights --------------------------------------------------------------------------------------
+
+def sound(lights, count, what):
+    """Fault unless `lights` is `count` colours of three finite numbers from 0 to 255."""
+    from orchestratorgb.engine import engine
+    if not engine.lights_sound(lights, count):
+        raise Fault(f'{what}: it drew what is not a light: {engine._unsound(lights, count)}')
+    for i, colour in enumerate(lights):
+        if min(colour) < -0.5 or max(colour) > 255.5:
+            raise Fault(f'{what}: light {i} is {tuple(round(c, 1) for c in colour)}: a colour is three numbers from 0 to 255')
+
+
+class Player:
+    """One Scene, asked as the engine asks it."""
+    SLOTS = ('buf', 'kb', 'mouse', 'stand', 'pad', 'rings', 'deck_keys')
+
+    def __init__(self, cls):
+        from orchestratorgb.engine import engine
+        self.engine = engine
+        self.scene = cls()
+        self.hooks = engine.desk_hooks(self.scene)
+        self.frame = engine.Frame()
+        self.case = getattr(self.scene, 'render_case', None)
+
+    def at(self, s):
+        """Every light at show time s: {slot: [colours]}, and the case's picture where the scene has one."""
+        engine, frame = self.engine, self.frame
+        frame.clear()
+        frame.show, frame.dials = s, ()
+        self.scene.render(frame, s, DT)
+        for light, slot, _ in engine.DESK_LIGHTS:
+            if light == 'rings':
+                self.hooks[light](frame, s, DT, ())
+            else:
+                self.hooks[light](frame, s, DT)
+        out = {slot: list(getattr(frame, slot)) for slot in self.SLOTS}
+        if self.case is not None:
+            picture = engine.CaseLights.picture(self.case(s))
+            out['strip'], out['ram-0'], out['ram-1'], out['board'] = (
+                list(picture.strip), list(picture.ram[0]), list(picture.ram[1]), list(picture.board))
+        return out
+
+
+def apart(a, b):
+    return max((abs(x - y) for p, q in zip(a, b) for x, y in zip(p, q)), default=0.0)
+
+
+def check_lights(theme, own):
+    from orchestratorgb.devices import mm700, nightsword, st100
+    from orchestratorgb.engine import engine
+    from orchestratorgb.themes import anims, kb_looks, rig
+    fenced(theme, sorted(theme.folder.glob('*.py')))
+    look = own.load(theme, 'look')
+    if not isinstance(getattr(look, 'Scene', None), type):
+        raise Fault('look.py has no class Scene')
+    said = []
+    player = Player(look.Scene)
+    wash = getattr(player.scene, 'palette', None)
+    if not callable(wash):
+        raise Fault('Scene has no palette: `palette = staticmethod(palette)`, a function from 0..1 to a colour')
+    sound([tuple(wash(k / 20.0)) for k in range(21)], 21, 'Scene.palette')
+    if player.case is None:
+        said.append('Scene has no render_case: the strip, the memory sticks and the board will show their usual colours, not the theme\'s')
+    counts = {'buf': engine.STRAND_LEN, **{slot: engine._DESK_COUNT[light] for light, slot, _ in engine.DESK_LIGHTS}}
+    shown = {'buf': range(engine.STRAND_LEN), 'kb': [slot for slot, _, _ in kb_looks.KEYS] + [slot for slot, _ in kb_looks.BAR],
+             'mouse': range(4), 'stand': range(9), 'pad': range(3), 'rings': range(8), 'deck_keys': anims.DECK_KEYS,
+             'strip': range(15), 'ram-0': range(5), 'ram-1': range(5), 'board': range(3)}
+    names = {'buf': 'the fans', 'kb': 'the keyboard', 'mouse': 'the mouse', 'stand': 'the headset stand', 'pad': 'the mousepad',
+             'rings': 'the dial rings', 'deck_keys': 'the deck\'s keys', 'strip': 'the case\'s strip', 'ram-0': 'a memory stick',
+             'ram-1': 'a memory stick', 'board': 'the board'}
+    darkest, steepest = (255.0, ''), (0.0, '')
+    for moment in MOMENTS:
+        before = None
+        for n in range(RUN):
+            s = moment + n * DT
+            try:
+                now = player.at(s)
+            except Fault:
+                raise
+            except Exception as error:
+                raise Fault(f'at show second {s:.3f} it raised {error!r}') from error
+            for slot, lights in now.items():
+                if slot in counts:
+                    sound(lights, counts[slot], f'{names[slot]} at show second {s:.3f}')
+                for i in shown[slot]:
+                    top = max(lights[i])
+                    if top < darkest[0]:
+                        darkest = (top, f'{names[slot]}, light {i}, at show second {s:.3f}')
+                if before is not None and slot != 'board':
+                    for i in shown[slot]:
+                        step = max(abs(x - y) for x, y in zip(lights[i], before[slot][i]))
+                        if step > steepest[0]:
+                            steepest = (step, f'{names[slot]}, light {i}, at show second {s:.3f}')
+            logos = (now['kb'][kb_looks.LOGO], now['mouse'][nightsword.LOGO], now['pad'][mm700.LOGO], now['stand'][st100.LOGO])
+            if apart(logos[:1] * 3, logos[1:]) > LOGOS:
+                raise Fault(f'the four Corsair logos are not one voice at show second {s:.3f}: the keyboard\'s, the mouse\'s, the pad\'s and '
+                            f'the stand\'s show {[tuple(round(c) for c in logo) for logo in logos]}; they show the same colour at the same moment')
+            before = now
+        # the show time is the only clock: a Scene made new and asked for this moment gives what this one gives
+        fresh = Player(look.Scene).at(s)
+        for slot in now:
+            if apart(now[slot], fresh[slot]) > 0.51:
+                worst = max(range(len(now[slot])), key=lambda i: max(abs(x - y) for x, y in zip(now[slot][i], fresh[slot][i])))
+                raise Fault(f'{names[slot]}: a Scene that ran up to show second {s:.3f} and one made new and asked for that second differ '
+                            f'(light {worst}: {tuple(round(c) for c in now[slot][worst])} and {tuple(round(c) for c in fresh[slot][worst])}). '
+                            'The show time is the only clock: nothing is remembered from frame to frame and no dice are rolled (hashf gives chance)')
+    said.append(f'the darkest any light goes: {darkest[0]:.0f} of 255 ({darkest[1]})')
+    said.append(f'the largest step from one frame to the next: {steepest[0]:.0f} of 255 ({steepest[1]})')
+    if darkest[0] < FLOOR:
+        raise Fault(f'a light is put out: {darkest[1]} shows {darkest[0]:.1f} of 255 at its brightest colour. Dim, never black: {FLOOR:.0f} at least')
+    if steepest[0] > STEP:
+        raise Fault(f'a light jumps: {steepest[1]} steps {steepest[0]:.0f} of 255 in one frame ({HZ:.0f} a second). Nothing appears, goes or '
+                    f'moves on in one frame: ramp it over a fifth of a second; {STEP:.0f} a frame at most')
+    # what a frame costs, beside the costliest of the project's themes measured the same way, now
+    def cost(make, frames=300):
+        one = Player(make)
+        one.case = None
+        one.at(100.0)
+        began = time.perf_counter()
+        for k in range(frames):
+            one.at(100.0 + k * DT)
+        return (time.perf_counter() - began) / frames * 1000.0
+    mine = min(cost(look.Scene) for _ in range(3))
+    theirs = max(min(cost(make) for _ in range(2)) for make in (rig.scene_class(name) for name in rig.THEMES) if make is not None)
+    said.append(f'a frame\'s painting takes {mine:.2f} ms (the costliest of the project\'s themes: {theirs:.2f} ms)')
+    if mine > max(MOST_MS, MOST_TIMES * theirs):
+        raise Fault(f'it is too slow: a frame\'s painting takes {mine:.2f} ms, and it is asked {HZ:.0f} times a second beside everything else. '
+                    f'{max(MOST_MS, MOST_TIMES * theirs):.2f} ms at most: work out in __init__ whatever does not change with the time')
+    # the other half
+    if not isinstance(getattr(look, 'Look', None), type):
+        said.append('look.py has no class Look: a mapped PC (the other PC) will show a plain picture, not the theme')
+        return said
+    lights = other_lights(rig)
+    one, two = look.Look(lights), look.Look(lights)
+    devices = sorted({light.device for light in lights})
+    darkest, steepest = (255.0, ''), (0.0, '')
+    for moment in MOMENTS:
+        before = None
+        for n in range(12):
+            s = moment + n * DT
+            try:
+                row = one.frame(s)
+            except Exception as error:
+                raise Fault(f'Look.frame raised {error!r} at show second {s:.3f}') from error
+            sound(row, len(lights), f'Look at show second {s:.3f}')
+            if apart(row, two.frame(s)) > 0.51:
+                raise Fault('Look: two made from the same lights differ at the same show second. A colour comes only from the time and the place')
+            for i, colour in enumerate(row):
+                if max(colour) < darkest[0]:
+                    darkest = (max(colour), f'{lights[i].device} ({lights[i].kind}), at show second {s:.3f}')
+                if before is not None:
+                    step = max(abs(x - y) for x, y in zip(colour, before[i]))
+                    if step > steepest[0]:
+                        steepest = (step, f'{lights[i].device} ({lights[i].kind}), at show second {s:.3f}')
+            before = row
+        for device in devices[::3]:
+            part = one.frame(s, {device})
+            want = [colour for light, colour in zip(lights, row) if light.device == device]
+            if not isinstance(part, list) or len(part) != len(want) or apart(part, want) > 0.51:
+                raise Fault(f'Look.frame(t, {{{device!r}}}) does not give that device\'s lights as frame(t) gives them, in the order of `lights`')
+    said.append(f'Look, on the other PC\'s {len(lights)} lights: the darkest {darkest[0]:.0f} of 255 ({darkest[1]}), '
+                f'the largest step {steepest[0]:.0f} ({steepest[1]})')
+    if darkest[0] < FLOOR:
+        raise Fault(f'Look puts a light out: {darkest[1]} shows {darkest[0]:.1f} of 255. Dim, never black: {FLOOR:.0f} at least')
+    if steepest[0] > STEP:
+        raise Fault(f'Look: a light jumps: {steepest[1]} steps {steepest[0]:.0f} of 255 in one frame; {STEP:.0f} at most')
+    began = time.perf_counter()
+    for k in range(100):
+        one.frame(100.0 + k * DT)
+    took = (time.perf_counter() - began) * 10.0
+    said.append(f'Look: a whole frame takes {took:.2f} ms')
+    if took > LOOK_MS:
+        raise Fault(f'Look is too slow: a whole frame takes {took:.2f} ms; {LOOK_MS:.0f} ms at most')
+    return said
+
+
+def other_lights(rig):
+    """The other PC's lights as this PC holds its map; a small made-up PC where there is none."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import twin
+    maps = twin.slave_maps()
+    if maps:
+        return rig.told_lights(maps[0]['map'])
+    made = []
+    for d, (kind, at) in enumerate((('qx', (200.0, 300.0, 0.0)), ('lx', (0.0, 450.0, 0.0)), ('titan', (0.0, 250.0, 50.0)))):
+        for ring, count, radius in ((0, 12, 60.0), (1, 6, 22.0)):
+            for index in range(count):
+                a = 2.0 * math.pi * index / count
+                made.append(rig.Light(f'MADE-{d + 1}', kind, ring, index, (at[0], at[1] + radius * math.cos(a), at[2] + radius * math.sin(a)), 1))
+    made.append(rig.Light('MADE-9', 'aorus', 0, 0, None, 1))
+    return tuple(made)
+
+
+# -- key -----------------------------------------------------------------------------------------
+
+def key_frames(theme, own):
+    icon = own.load(theme, 'deck_key')
+    loop = float(icon.LOOP_S)
+    count = loop * 18.0
+    if loop <= 0 or abs(count - round(count)) > 1e-6:
+        raise Fault(f'deck_key.LOOP_S is {icon.LOOP_S!r}: a whole number of 1/18 s frames')
+    return icon, loop, [icon.render(k / 18.0) for k in range(round(count))]
+
+
+def check_key(theme, own):
+    from PIL import ImageChops, ImageStat
+    fenced(theme, [theme.folder / 'deck_key.py'])
+    began = time.perf_counter()
+    icon, loop, frames = key_frames(theme, own)
+    took = time.perf_counter() - began
+    for k, img in enumerate(frames):
+        if getattr(img, 'size', None) != (160, 160) or img.mode != 'RGB':
+            raise Fault(f'deck_key.render({k / 18.0:.3f}) gave {getattr(img, "mode", type(img).__name__)} {getattr(img, "size", "")}: a 160 x 160 RGB picture')
+    poster = float(getattr(icon, 'POSTER_S', 0.0))
+    if not 0.0 <= poster < loop:
+        raise Fault(f'deck_key.POSTER_S is {poster}: a moment of the loop, from 0 to under {loop}')
+    for k in (0, len(frames) // 3, len(frames) - 1):
+        if icon.render(k / 18.0).tobytes() != frames[k].tobytes():
+            raise Fault(f'deck_key.render({k / 18.0:.3f}) gives another picture the second time: the same t is the same picture')
+    if max(ImageStat.Stat(icon.render(poster)).mean) < 12:
+        raise Fault('the sleeping picture (POSTER_S) is all but black')
+
+    def far(a, b):
+        return ImageStat.Stat(ImageChops.difference(a, b)).mean
+    steps = [max(far(a, b)) for a, b in zip(frames, frames[1:])]
+    seam = max(far(frames[-1], frames[0]))
+    said = [f'{len(frames)} frames, drawn in {took:.1f} s; a frame changes by {max(steps, default=0):.1f} of 255 at most, the seam by {seam:.1f}']
+    if seam > 2.0 * max(steps, default=0.0) + 4.0:
+        raise Fault(f'the loop has a seam: from its last frame to its first the picture changes by {seam:.1f} of 255, and by '
+                    f'{max(steps, default=0):.1f} at most between any two frames inside it')
+    if took > 60.0:
+        raise Fault(f'the loop takes {took:.0f} s to draw: under a minute (it is drawn once as the app starts)')
+    return said
+
+
+# -- glass, screen, wallpaper --------------------------------------------------------------------
+
+def check_glass(theme, own):
+    import unittest
+    from tests import wallpaper_art
+
+    class Own(wallpaper_art.Held, unittest.TestCase):
+        THEME, OWN = theme.name, theme.folder.parent
+
+        def test_the_file_only_draws(self):
+            wrong = fence(theme.folder / 'deck_wallpaper.py')
+            self.assertEqual(wrong, [], '\n'.join(wrong))
+
+    result = unittest.TextTestRunner(stream=open(os.devnull, 'w'), verbosity=0).run(unittest.defaultTestLoader.loadTestsFromTestCase(Own))
+    if not result.wasSuccessful():
+        raise Fault('\n\n'.join(f'{test.id().rsplit(".", 1)[-1]}:\n{trace}' for test, trace in result.failures + result.errors))
+    return [f'{result.testsRun} checks of the deck\'s glass passed (tests/wallpaper_art.py)']
+
+
+def screens(theme, own, moments):
+    made = time.perf_counter()
+    backdrop = own.load(theme, 'backdrop').Backdrop()
+    made = time.perf_counter() - made
+    return backdrop, made, [backdrop.render(t) for t in moments]
+
+
+def check_screen(theme, own):
+    from PIL import ImageStat
+    fenced(theme, [theme.folder / 'backdrop.py'])
+    moments = (0.0, 0.5, 3.3, 61.7, 4000.2, 0.5)
+    backdrop, made, frames = screens(theme, own, moments)
+    for t, img in zip(moments, frames):
+        if getattr(img, 'size', None) != (720, 384) or img.mode != 'RGB':
+            raise Fault(f'Backdrop.render({t}) gave {getattr(img, "mode", type(img).__name__)} {getattr(img, "size", "")}: a 720 x 384 RGB picture')
+    if frames[1] is frames[5] or frames[1].tobytes() != frames[5].tobytes():
+        raise Fault('Backdrop.render(0.5) gave another picture the second time, or the very same one twice: the same t is the same '
+                    'picture, and each call makes its own (the deck draws the gauges on it)')
+    if max(ImageStat.Stat(frames[2]).mean) < 4:
+        raise Fault('the screen is all but black')
+    began = time.perf_counter()
+    for k in range(60):
+        backdrop.render(10.0 + k / 18.0)
+    took = (time.perf_counter() - began) / 60.0 * 1000.0
+    said = [f'made in {made:.2f} s, a frame in {took:.1f} ms']
+    if made > 5.0:
+        raise Fault(f'Backdrop() takes {made:.1f} s to make: 5 s at most')
+    if took > 14.0:
+        raise Fault(f'a frame takes {took:.1f} ms: it is drawn 18 times a second on the deck\'s own thread, 14 ms at most')
+    return said
+
+
+def heavy(command, wait='its turn on this PC'):
+    """Run one heavy command: one at a time on this PC (a lock), under a memory cap where there is one to give."""
+    capped = list(CAP) if shutil.which('systemd-run') and subprocess.run(
+        [*CAP, 'true'], capture_output=True).returncode == 0 else []
+    with open(LOCK, 'w') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print(f'(waiting for {wait}: another heavy picture is being drawn)', flush=True)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        return subprocess.run([*capped, *command], cwd=ROOT, capture_output=True, text=True)
+
+
+def check_wallpaper(theme, own):
+    scene = theme.folder / 'screensaver'
+    if not (scene / '__init__.py').is_file():
+        raise Fault('screensaver/ has no __init__.py that names its class SCENE')
+    fenced(theme, sorted(scene.glob('*.py')), may=SCENE_MAY)
+    said = []
+    with tempfile.TemporaryDirectory() as out:
+        shots = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', 'shots', theme.name, '--at', '2,30', '--out', out])
+        if shots.returncode != 0:
+            raise Fault(f'the scene does not draw:\n{(shots.stdout + shots.stderr)[-3000:]}')
+        said += [line for line in shots.stdout.splitlines() if 'mean' in line or 'bright' in line][:4]
+    bench = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', 'bench', theme.name])
+    said += bench.stdout.strip().splitlines()[-3:]
+    if bench.returncode != 0 or 'TOO SLOW' in bench.stdout or ' OK' not in bench.stdout + ' ':
+        raise Fault(f'the scene does not hold the monitor\'s rate at 5120 x 2160 (python3 -m orchestratorgb.screensaver bench {theme.name}):\n'
+                    f'{(bench.stdout + bench.stderr)[-2000:]}')
+    return said
+
+
+CHECKS = {'lights': check_lights, 'key': check_key, 'wallpaper': check_wallpaper, 'glass': check_glass, 'screen': check_screen}
+
+
+def check(args):
+    own, folder = project()
+    theme = theme_of(own, folder, args.name)
+    parts = args.parts or list(PARTS)
+    for part in parts:
+        if part not in PARTS:
+            raise SystemExit(f'{part!r} is no part of a theme: {", ".join(PARTS)}')
+    lines, failed = [], False
+    for part in parts:
+        if not (theme.folder / PARTS[part]).exists():
+            lines.append(f'{part:<10} not there ({PARTS[part]})')
+            continue
+        print(f'-- {part} ({PARTS[part]})', flush=True)
+        try:
+            for word in CHECKS[part](theme, own):
+                print(f'   {word}')
+            lines.append(f'{part:<10} PASS')
+        except Fault as fault:
+            failed = True
+            print('   ' + str(fault).replace('\n', '\n   '))
+            lines.append(f'{part:<10} FAIL')
+        except Exception as error:
+            failed = True
+            import traceback
+            print('   it could not be loaded or run:\n   ' + traceback.format_exc().replace('\n', '\n   '))
+            lines.append(f'{part:<10} FAIL ({type(error).__name__})')
+    print(f'\n{theme.name} (place {theme.place}, {"live" if theme.live else "not live"}, key {theme.key}):')
+    print('\n'.join(lines))
+    return 1 if failed else 0
+
+
+# -- view ----------------------------------------------------------------------------------------
+
+def out_folder(path):
+    out = Path(path).resolve()
+    if out == ROOT or ROOT in out.parents:
+        raise SystemExit(f'--out must be outside the project ({ROOT}): /tmp/theme-NAME, say')
+    out.mkdir(parents=True, exist_ok=True)
+    return out
+
+
+def whole(colours):
+    return [[max(0, min(255, round(c))) for c in colour] for colour in colours]
+
+
+def view_lights(theme, own, args, out):
+    from PIL import Image
+    from orchestratorgb.engine.stretch import nearest
+    from orchestratorgb.map import linkmap
+    from orchestratorgb.themes import rig
+    look = own.load(theme, 'look')
+    player = Player(look.Scene)
+    lights = other_lights(rig) if isinstance(getattr(look, 'Look', None), type) else ()
+    other = look.Look(lights) if lights else None
+    real = bool(lights) and not lights[0].device.startswith('MADE-')
+    moments = [float(word) for word in args.at.split(',')]
+    frames = []
+    for s in moments:
+        now = player.at(s)
+        this = {f'fan-{ch}': whole(now['buf'][leds[0].i:leds[0].i + len(leds)]) for ch, leds in linkmap.FAN_LEDS.items()}
+        this.update({'keyboard': whole(now['kb']), 'deck-keys': whole(now['deck_keys']), 'deck-rings': whole(now['rings']),
+                     'mouse': whole(now['mouse']), 'headset-stand': whole(now['stand']), 'mousepad': whole(now['pad'])})
+        if 'strip' in now:
+            this.update({'case-strip': whole(now['strip']), 'ram-0': whole(now['ram-0']), 'ram-1': whole(now['ram-1']),
+                         'board': whole(now['board'])})
+        frame = {'this': this}
+        if other is not None and real:
+            row, second = other.frame(s), {}
+            for light, colour in zip(lights, row):
+                second.setdefault(light.device, []).append(colour)
+            frame['second'] = {device: whole(colours) for device, colours in second.items()}
+        frames.append(frame)
+    paint = out / 'paint.json'
+    paint.write_text(json.dumps({'frames': frames}))
+    # strips: a device's lights as rows, three seconds from the first moment, time running to the right
+    span, first = 3.0, moments[0]
+    rows = {}
+    steepest = (0.0, '')
+    before = None
+    for k in range(int(span * HZ)):
+        now = player.at(first + k * DT)
+        for slot, colours in now.items():
+            rows.setdefault(slot, []).append(colours)
+            if before is not None and slot != 'board':
+                step = apart(colours, before[slot])
+                if step > steepest[0]:
+                    steepest = (step, f'{slot} at show second {first + k * DT:.3f}')
+        before = now
+    for slot, columns in rows.items():
+        img = Image.new('RGB', (len(columns), len(columns[0])))
+        img.putdata([tuple(whole([columns[x][y]])[0]) for y in range(len(columns[0])) for x in range(len(columns))])
+        tall = max(2, 240 // len(columns[0]))
+        nearest(img, (img.width * 3, img.height * tall)).save(out / f'strip-{slot}.png')
+    print(f'strips of {span:.0f} s from show second {first}: {out}/strip-*.png (a row a light, time to the right); '
+          f'the largest step a light takes in one frame: {steepest[0]:.0f} of 255 ({steepest[1]})')
+    views = args.views or ('pc,desk,second' if 'second' in frames[0] else 'pc,desk')
+    done = heavy([sys.executable, str(ROOT / 'tools' / 'twin.py'), 'look', str(paint), '--out', str(out), '--views', views],
+                 wait='the 3D copy')
+    print((done.stdout + done.stderr).strip()[-2500:])
+    if done.returncode == 0:
+        print(f'the 3D copy at show seconds {args.at}: {out}/f000-*.png ... (views: {views}). On the 3D copy nine of the twelve fans '
+              'are drawn with their rings turned (only fans 2, 15 and 18 are set by eye): judge which fan lights and where in the '
+              'room there, and a pattern round one ring on fans 2, 15 and 18')
+    return done.returncode
+
+
+def view_key(theme, own, args, out):
+    from PIL import Image
+    icon, loop, frames = key_frames(theme, own)
+    across = 9
+    sheet = Image.new('RGB', (across * 164, -(-len(frames) // across) * 164), (24, 24, 24))
+    for k, img in enumerate(frames):
+        sheet.paste(img, (164 * (k % across) + 2, 164 * (k // across) + 2))
+    sheet.save(out / 'key-sheet.png')
+    icon.render(float(getattr(icon, 'POSTER_S', 0.0))).save(out / 'key-poster.png')
+    seam = Image.new('RGB', (4 * 164, 164), (24, 24, 24))
+    for n, img in enumerate((frames[-2], frames[-1], frames[0], frames[1])):
+        seam.paste(img, (164 * n + 2, 2))
+    seam.save(out / 'key-seam.png')
+    frames[0].save(out / 'key-film.png', save_all=True, append_images=frames[1:], duration=round(1000 / 18), loop=0)
+    print(f'{out}/key-sheet.png (all {len(frames)} frames), key-poster.png (the sleeping picture), key-seam.png (the last two frames '
+          'and the first two), key-film.png (the loop, a moving picture)')
+    return 0
+
+
+def view_screen(theme, own, args, out):
+    from PIL import Image
+    moments = [float(word) for word in args.at.split(',')] if args.at != '0,2,4' else [0.0, 0.7, 1.9, 3.3, 5.1, 8.4, 13.0, 21.7, 34.2, 61.9, 127.3, 3601.5]
+    backdrop, made, frames = screens(theme, own, moments)
+    sheet = Image.new('RGB', (2 * 724, -(-len(frames) // 2) * 388), (24, 24, 24))
+    for k, img in enumerate(frames):
+        img.save(out / f'screen-{k:02d}.png')
+        sheet.paste(img, (724 * (k % 2) + 2, 388 * (k // 2) + 2))
+    sheet.save(out / 'screen-sheet.png')
+    print(f'{out}/screen-sheet.png and screen-NN.png: the bare picture at seconds {moments}')
+    done = subprocess.run([sys.executable, str(ROOT / 'tools' / 'gaugeview.py'), str(out), '--themes', theme.name, '--start', 'pc1'],
+                          cwd=ROOT, capture_output=True, text=True)
+    print((done.stdout + done.stderr).strip()[-1500:])
+    print(f'{out}/still-{theme.name}-*.png: the screen with the two gauges over it, as on the deck')
+    return done.returncode
+
+
+def view_glass(theme, own, args, out):
+    done = subprocess.run([sys.executable, str(ROOT / 'tools' / 'wallview.py'), str(out), '--themes', theme.name, '--film',
+                           '--own', str(theme.folder.parent)], cwd=ROOT, capture_output=True, text=True)
+    print((done.stdout + done.stderr).strip()[-3000:])
+    return done.returncode
+
+
+def view_wallpaper(theme, own, args, out):
+    at = '2,10,30' if args.at == '0,2,4' else args.at
+    code = 0
+    for extra in (['shots', theme.name, '--at', at, '--view', 'sdr,zones'],
+                  ['shots', theme.name, '--at', at.split(',')[-1], '--size', 'full', '--crop', '1920,720,1280,720'],
+                  ['strip', theme.name, '--at', at.split(',')[-1]]):
+        done = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', *extra, '--out', str(out)], wait='the monitor\'s card')
+        print((done.stdout + done.stderr).strip()[-2500:])
+        code = code or done.returncode
+    print(f'{out}: stills at seconds {at} (as an SDR screen shows them, and the brightness zones), a piece of the picture at its real '
+          'pixels, and a strip of consecutive frames. python3 -m orchestratorgb.screensaver --help has every switch (docs/SCREENSAVER.md, '
+          '"Looking and measuring")')
+    return code
+
+
+VIEWS = {'lights': view_lights, 'key': view_key, 'wallpaper': view_wallpaper, 'glass': view_glass, 'screen': view_screen}
+
+
+def view(args):
+    own, folder = project()
+    theme = theme_of(own, folder, args.name)
+    if not (theme.folder / PARTS[args.part]).exists():
+        raise SystemExit(f'{theme.name} has no {PARTS[args.part]}')
+    return VIEWS[args.part](theme, own, args, out_folder(args.out))
+
+
+def room(args):
+    out = out_folder(args.out)
+    done = heavy([sys.executable, str(ROOT / 'tools' / 'twin.py'), 'map'], wait='the 3D copy')
+    if done.returncode != 0:
+        print((done.stdout + done.stderr).strip()[-2000:])
+        return done.returncode
+    (out / 'map.json').write_text(done.stdout)
+    print(f'{out}/map.json: every light of this PC and of the other PC, with where each is ({len(done.stdout) // 1024} KB; '
+          'the top of tools/twin.py says what is in it)')
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    commands = parser.add_subparsers(dest='command', required=True)
+    make = commands.add_parser('new', help='make a theme\'s folder from the starter')
+    make.add_argument('name')
+    make.add_argument('--key', required=True, help='its key\'s colour: R,G,B')
+    make.add_argument('--place', type=int, default=1000, help='its place among this PC\'s own themes on the deck: lowest first')
+    held = commands.add_parser('check', help='hold a theme\'s parts to their rules')
+    held.add_argument('name')
+    held.add_argument('parts', nargs='*', help=f'of: {", ".join(PARTS)} (all, without one)')
+    seen = commands.add_parser('view', help='pictures of one part of a theme')
+    seen.add_argument('name')
+    seen.add_argument('part', choices=list(PARTS))
+    seen.add_argument('--out', required=True, help='a folder outside the project')
+    seen.add_argument('--at', default='0,2,4', help='seconds, comma separated')
+    seen.add_argument('--views', help='lights: the 3D page\'s views (pc, front, back, desk, keyboard, mouse, second, second-front)')
+    where = commands.add_parser('map', help='every light of both PCs with where it is, as the code holds it now')
+    where.add_argument('--out', required=True, help='a folder outside the project')
+    commands.add_parser('list', help='this PC\'s own themes')
+    args = parser.parse_args(argv)
+    with contextlib.suppress(BrokenPipeError):
+        return {'new': new, 'check': check, 'view': view, 'list': listing, 'map': room}[args.command](args)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

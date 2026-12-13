@@ -26,6 +26,7 @@ from .pci_cards import HEX, IDS
 from ..screensaver import control
 from ..engine.state import atomic_json
 from .sysfs import read_text
+from ..themes import own
 
 DRM_ROOT = Path('/sys/class/drm')
 KIND = r'[A-Za-z]+(?:-[A-Za-z]+)*'                  # DP, HDMI-A, DVI-D, eDP
@@ -36,7 +37,7 @@ FIELDS = ('connector', 'port', 'ports', 'connected', 'width', 'height', 'card', 
 # The screen saver's scenes, and the one it stands in with while the lights are on
 # a theme it has none for: NAMES in screensaver/engine.py, STANDING in show.py.
 # Copied, not imported: those modules load libEGL and libgbm. A test ties them.
-SCENES = ('ember', 'beads', 'firefly')
+SCENES = ('ember', 'beads', 'firefly') + own.having('screensaver')
 STANDING = 'beads'
 
 

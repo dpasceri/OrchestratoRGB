@@ -3,7 +3,8 @@
 What holds for whoever designs a theme or changes one: what a designer is
 shown before a line is written, how a theme is reworked beside the one an
 owner has, what the three looks are, and what every look keeps. How a theme is
-added, file by file: [ADDING.md](ADDING.md), "A theme". What each theme has:
+added, file by file, and how a theme made for one desk is kept as a folder of
+that PC's own: [ADDING.md](ADDING.md), "A theme". What each theme has:
 [PARTS.md](PARTS.md), "Themes and looks". How a look stays in step on more
 than one machine: [MULTI_MACHINE.md](MULTI_MACHINE.md), "The timetable rule".
 If the code disagrees with a line here, the line is wrong.

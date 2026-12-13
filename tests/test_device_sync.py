@@ -17,6 +17,7 @@ class FakeDeck(deckmod.Deck):
         self.page_s = page_s
         self.log = []
         self._sent = {}
+        self.last_ping = time.monotonic()       # the keep-alive just went: what a test writes is all that goes
 
     def _ioctl(self, request, buf):
         self.log.append(('feature', buf[1]))

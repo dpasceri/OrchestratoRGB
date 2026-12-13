@@ -11,7 +11,11 @@ In folders of their own:
 - `cooler_screen_ember/`, `cooler_screen_beads/`, `cooler_screen_firefly/`: the shaders of the
   tools that draw each theme's pictures for a cooler's round screen.
 
-Loose here, among others: the 3D copy as a canvas for designing a theme (`twin.py`), looks
+- `theme_starter/`: the plain theme a PC's own theme is made from (`theme.py new`): a file
+  for each part, each one's top its agreement.
+
+Loose here, among others: a PC's own theme made, checked and seen off the hardware
+(`theme.py`), the 3D copy as a canvas for designing a theme (`twin.py`), looks
 seen off the hardware (`kbview.py`, `gaugeview.py`, `tornadoview.py`, `talkview.py`, `wallview.py`), those picture drawers
 (`cooler_screen_*.py`), trials that touch nothing real (`map_trial.py`, `hold_trial.py`), and
 `moved.py`, which brings a PC's own tests and notes along when the repository's files move.

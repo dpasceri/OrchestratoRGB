@@ -1031,6 +1031,7 @@ class Deck:
                                         # 'dictation' or 'wallpaper'
         self.rolling = False            # a flip from one page to the other is rolling in
         self.waiting = {}               # meanwhile, back on the main page: key -> its newest picture not yet sent
+        self.rolled = set()             # and the keys that have had their first picture of this flip (_roll)
         # the player that draws each key's picture, for the view: the main page's
         # (None on a colour key), the Time Warp page's, none while overridden
         main = [None] * deckmod.KEYS
@@ -1148,7 +1149,7 @@ class Deck:
                 self.glass_page if self.glass_up else below)
         drawn = below if page in GLASS_PAGES else page      # the page worked out below, and the one the case viewer is told
         if page != self.on_page:        # a page opened or closed: the other one rolls in
-            self.on_page, self.rolling, self.waiting = page, True, {}
+            self.on_page, self.rolling, self.waiting, self.rolled = page, True, {}, set()
             for player in main + (self.warp_keys, self.pad_keys, self.theme_keys):
                 player.forget()
         # theme and shortcut keys show their animated pictures unless the keys
@@ -1186,7 +1187,7 @@ class Deck:
             # either rolls in like a flip (_roll, below)
             sheet = (picker.sheet, self.bank.ready.is_set())
             if sheet != self.theme_sheet:
-                self.theme_sheet, self.rolling = sheet, True
+                self.theme_sheet, self.rolling, self.rolled = sheet, True, set()
             pictures.update(self.theme_keys.pictures(picker, scene, t, level, now, themes))
             covered.update(range(len(keys)))
         elif setting['mode'] == 'scene':
@@ -1248,7 +1249,7 @@ class Deck:
             d.key_color(i, r & ~3, g & ~3, b & ~3, force=True)
             if paced:
                 time.sleep(deckmod.RING_GAP_S)
-        if self.rolling and page in ('main', 'themes'):
+        if page in ('main', 'themes') and (self.rolling or self.waiting):
             pictures = self._roll(pictures, covered)
         for i, jpeg in pictures.items():
             d.key_jpeg(i, jpeg)
@@ -1271,18 +1272,29 @@ class Deck:
         """Back to the main page, or the theme page opening or turning to another sheet
         (its players, like the main page's, hand out everything at once), rolling in like
         the other pages do: at most
-        FLIP_KEYS pictures a pass, in key order, each key's newest (its players
+        FLIP_KEYS pictures a pass, each key's newest (its players
         hand out everything at once, from pictures made long before), so the
         deck is never handed a whole page at once and the key colours keep
-        going between them. A key without a picture shows its colour again
-        (sent above): a fill after a picture always goes (deck.Deck.key_jpeg)."""
-        waiting = self.waiting
+        going between them. Every key has its first picture, in key order,
+        before any key has a second: a key whose picture plays has a new one
+        every pass, and going by key order alone it kept the keys after it
+        waiting for as long as it played. The page is rolled in once each key
+        has had one; what changed again meanwhile and found no room goes on
+        the pass after, as it would have gone by itself. A key without a
+        picture shows its colour again (sent above): a fill after a picture
+        always goes (deck.Deck.key_jpeg)."""
+        waiting, rolled = self.waiting, self.rolled
         waiting.update(pictures)
         for i in [i for i in waiting if i not in covered]:
             del waiting[i]
-        out = {i: waiting.pop(i) for i in sorted(waiting)[:warp_page.FLIP_KEYS]}
-        self.rolling = bool(waiting)    # rolled in: every picture goes as it changes again
-        return out
+        if not self.rolling:            # rolled in on the pass before: what is left, each key's newest
+            self.waiting = {}
+            return waiting
+        first = sorted(i for i in waiting if i not in rolled)[:warp_page.FLIP_KEYS]
+        again = sorted(i for i in waiting if i in rolled)[:warp_page.FLIP_KEYS - len(first)]
+        rolled.update(first)
+        self.rolling = any(i not in rolled for i in waiting)    # rolled in: every picture goes as it changes again
+        return {i: waiting.pop(i) for i in first + again}
 
     def send_rings(self, rings):
         """Both dial rings (RING_HZ): the changed pixels, 3 ms apart, and one more

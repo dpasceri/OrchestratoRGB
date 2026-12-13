@@ -484,6 +484,27 @@ class DeckTests(unittest.TestCase):
         self.settle()
         self.look(KEY, 'aa', False)
 
+    def test_a_key_whose_picture_plays_keeps_no_other_key_waiting_for_its_first(self):
+        """The main page rolling in while five of its keys play (the monitor's, the three app
+        keys and the theme key have a new picture every pass): every key has its first picture
+        before any has a second, so the page is in after three passes of three, and what played
+        meanwhile and found no room goes on the pass after."""
+        self.settle()
+        self.press(KEY)
+        self.settle()
+        self.press(BACK)
+        self.ctl.main_shown = False                                     # as after a page whose closing makes the main page's keys wait
+        passes = [self.send(t=(10 * n + 0.5) / HZ)[0] for n in range(3)]        # each pass ten frames of every loop on
+        self.assertEqual(passes[:2], [[0, 2, 3], [4, 5, 6]])
+        self.assertEqual(passes[2], [2, 7, 8], 'The last two firsts, and the room left for the lowest key that played on')
+        self.assertFalse(self.deck.rolling)
+        self.assertTrue(self.ctl.main_shown, 'The main page is on the keys: they may act')
+        rest = self.send(t=20.5 / HZ)[0]                                # no loop has moved on: only what waited goes
+        self.assertEqual(rest, [3, 4, 5, 6])
+        for key in (2, 3, 4, 5, 6):                                     # each its newest: frame 20 of its loop
+            self.assertTrue(abs(middle(self.fake.shown[key])[2] - 3 * 20) <= 4, (key, middle(self.fake.shown[key])))
+        self.assertEqual(self.send(t=20.5 / HZ)[0], [])
+
     def test_the_drawn_deck_is_told_the_page_its_names_and_a_still_for_every_key(self):
         self.settle()
         main = self.view.answer()

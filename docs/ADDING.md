@@ -469,11 +469,44 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
 
   [PARTS.md](PARTS.md), "Themes and looks", says what each of the three
   themes has.
-- **A picture made for one desk is that PC's own.** What a person had drawn
-  to their taste (a wallpaper, a key) is kept in their PC's folder and shown
-  in place of the project's, wherever the app can load a PC's own, and the
-  repository keeps a plain one that works for anyone ([AGENTS.md](../AGENTS.md),
-  "What goes in the repository, and what stays on the PC").
+- **A theme made for one desk is that PC's own, and it is a folder.** What
+  a person had made to their taste for their desk (a picture, a look, a
+  whole theme) is kept in their PC's own folder and never in the
+  repository, which keeps plain ones that work for anyone
+  ([AGENTS.md](../AGENTS.md), "What goes in the repository, and what stays
+  on the PC"). A whole theme of a PC's own is one folder,
+  `themes/<name>/` in the PC's state folder, and nothing else is edited:
+  the app finds it there (`orchestratorgb/themes/own.py` says what such a
+  theme is and what takes it).
+  - `python3 tools/theme.py new NAME --key R,G,B --place N` makes the
+    folder from the starter (`tools/theme_starter/`): a plain theme that
+    keeps every rule, each file's top its agreement, to be drawn over.
+    The name is the theme's everywhere (two to twelve small letters, and
+    not a name the project has).
+  - Its files, each taken where it is there: `look.py` (its lights:
+    `Scene` for the twelve fans and the desk, `Look` for a mapped PC),
+    `deck_key.py` (its key), `screensaver/` (the monitor's wallpaper),
+    `deck_wallpaper.py` (the deck's whole glass), `backdrop.py` (the
+    deck's screen). What it brings no file for shows as the table above
+    says for any theme without one.
+  - `theme.toml` says its key's colour, its place among the PC's own
+    themes on the deck's theme page (they stand after the project's,
+    lowest place first) and whether it is live. Only a live theme is
+    taken, when the app and the viewer next start.
+  - Its scene plays behind the engine's guard: the first time anything of
+    it fails, a plain picture in its key's colour shows in that same frame
+    and the reason is printed, so a faulty theme of a PC's own never stops
+    the app and never leaves a light dark.
+  - `python3 tools/theme.py check NAME` holds each part to its rules (the
+    show time the only clock, no light put out, no light jumping, the four
+    logos one voice, what a frame may cost, each picture's size and cost),
+    and `python3 tools/theme.py view NAME PART --out DIR` shows a part off
+    the hardware: the lights painted on the 3D copy of the room, the key's
+    loop, the wallpaper's stills, the deck's glass and screen. A theme
+    need not be live for either.
+  - A PC's own picture for one of the project's themes is a file in the
+    same folder under that theme's name, where the app can load one
+    (the deck's wallpaper: [DECK.md](DECK.md), "The deck's wallpaper page").
 - **Its tests.** One short test for each file the theme brings, that it
   does its one job, as the three themes' have (`tests/test_rig_beads.py`,
   `tests/test_deck_wallpaper_beads.py`, `tests/test_cooler_screen_beads.py`);

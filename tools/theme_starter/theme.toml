@@ -1,0 +1,4 @@
+# What the app needs of this theme before it loads a line of it (orchestratorgb/themes/own.py).
+key = [0, 200, 255]     # its key's colour on the deck while its picture is not ready, and its plain picture's
+place = 1000            # where it stands among this PC's own themes on the deck's theme page: lowest first
+live = false            # true puts the theme on the deck's theme page when the app next starts

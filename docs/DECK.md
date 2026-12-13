@@ -67,7 +67,11 @@ Read `orchestratorgb/devices/deck/theme_menu.py`'s header before touching it.
   drawn deck may use (`deck_press.THEMES`) are read from it, so a theme is
   added to the page in one place. A theme added at the end moves no other
   key. [ADDING.md](ADDING.md), "A theme", says what a name on that list
-  needs.
+  needs. A PC's own themes stand on the list after the project's
+  (`theme_menu.OURS`), each in the place its own folder gives it: the list
+  takes them from the PC's own folder as it is loaded
+  (`orchestratorgb/themes/own.py`), so the page, the key pictures and the
+  names a press may use all have them.
 - **The page never keeps which theme is chosen.** That is the lights' scene,
   the app's own setting (`state.py`): the page reads it to show it and sets
   it as the API does, so a theme chosen through the API or from a home
@@ -100,6 +104,10 @@ Read `orchestratorgb/devices/deck/theme_menu.py`'s header before touching it.
 - **A flip rolls in.** The page opening, a turn to another sheet and the
   main page coming back each change all twelve keys, so the deck is sent
   three pictures a pass (`engine.Deck._roll`), never a whole page at once.
+  Every key has its first picture before any key has a second: a key that
+  plays has a new picture every pass, and it must not keep the keys after it
+  waiting. The page is in once each key has had one, and that is when the
+  main page's keys act again after a page that makes them wait.
 - **The drawn deck.** The page is drawn there (`page: "themes"`), and every
   key of it that does something has a name: the theme key `themes:open`,
   Back `themes:back`, an arrow that leads somewhere `themes:prev` or

@@ -98,12 +98,15 @@ class Deck:
                                  # only changed pixels are re-sent
 
     def _locks(self):
-        """Three writers share the deck: the frame worker (key colors, key pictures,
-        ping), the LCD worker and the rings' worker. `io` is held for one USB write,
+        """Three writers share the deck: the frame worker (key colors, key pictures),
+        the LCD worker and the rings' worker. `io` is held for one USB write,
         so a key color can go between two pages of a screen; `image` for a whole
-        picture, so two pictures' pages never interleave."""
+        picture, so two pictures' pages never interleave; `alive` while the
+        keep-alive is looked at and sent, so two writers that find it due at once
+        send one (ping)."""
         self.io = threading.Lock()
         self.image = threading.Lock()
+        self.alive = threading.Lock()
 
     def _ioctl(self, request, buf):
         fcntl.ioctl(self.fd, request, buf)
@@ -112,6 +115,7 @@ class Deck:
         os.write(self.fd, packet)
 
     _last = None    # the transfer before this one: (when it ended, kind, first bytes, thread)
+    last_ping = 0.0     # when the keep-alive last went (ping): every page asks, so it is there before the first
 
     def _io(self, kind, head, call, *args):
         """One USB transfer, under `io`. A write the deck never answers comes
@@ -154,10 +158,18 @@ class Deck:
         self._io('feature', bytes(buf[:3]), self._ioctl, HIDIOCSFEATURE(FEATURE_LEN), buf)
 
     def ping(self, force=False):
+        """The keep-alive, once PING_S has passed since the last (force: now). It is the
+        connection's own, not one worker's: engine.Deck asks on every pass of the keys'
+        worker, and every page of a picture asks too (_send_pages), whichever worker
+        writes it. So it goes on time while a pass is long (a page of keys rolling in,
+        each write waiting its turn behind a screen's pages), where asking once a pass
+        sent it as late as the pass was long."""
         now = time.monotonic()
         if force or now - self.last_ping >= PING_S:
-            self.set_feature(bytes((0x03, 0x27)))
-            self.last_ping = now
+            with self.alive:
+                if force or now - self.last_ping >= PING_S:
+                    self.set_feature(bytes((0x03, 0x27)))
+                    self.last_ping = now
 
     def brightness(self, pct):
         self.set_feature(bytes((0x03, 0x08, max(0, min(100, int(pct))))))
@@ -199,7 +211,9 @@ class Deck:
     def _send_pages(self, header_fn, data, header_len):
         """data in OUT_LEN pages: each its header_len-byte header (header_fn:
         page number, last?, bytes of data in it) and its share of data, the last
-        page filled up with zeros. One join a page, not a zeroed page copied twice."""
+        page filled up with zeros. One join a page, not a zeroed page copied twice.
+        The keep-alive goes ahead of a page when it is due (ping): a feature write
+        between two pages of a picture, as the key colors and the ring pixels are."""
         payload = OUT_LEN - header_len
         size = len(data)
         with self.image:
@@ -208,6 +222,7 @@ class Deck:
                 pkt = header_fn(part, off + len(chunk) >= size, len(chunk)) + chunk
                 if len(pkt) < OUT_LEN:
                     pkt += bytes(OUT_LEN - len(pkt))
+                self.ping()
                 self._io('page', pkt[:3], self._write, pkt)
 
     def lcd_jpeg(self, jpeg, x=0, y=0, w=LCD_W, h=LCD_H):

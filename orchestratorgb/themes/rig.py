@@ -48,8 +48,10 @@ not show is the plain picture for that row alone. Which it is comes from that on
 from what was asked before: the machine and the master's page each ask their own copy at
 moments of their own, and with the same code and the same map the two fall alike.
 
-Which themes may have one is the table THEMES below, and nothing else: a theme's name
-arrives over the line, and no file is ever loaded by a name from there.
+Which themes may have one is the table THEMES below, with the themes of this PC's own
+that bring one (OWN: found in the PC's own folder as this file is loaded, own.py), and
+nothing else: a theme's name arrives over the line, and no file is ever loaded by a name
+from there.
 
 This PC's own lights
 --------------------
@@ -84,6 +86,7 @@ import os
 from pathlib import Path
 import sys
 
+from . import own
 from ..link import follow
 from ..map import kinds, machine
 
@@ -96,6 +99,9 @@ from ..map import kinds, machine
 Light = namedtuple('Light', 'device kind ring index at face')
 
 THEMES = ('ember', 'beads', 'firefly')      # the themes that may have a look: orchestratorgb/themes/<theme>/look.py
+# ... and this PC's own themes that have one (own.py): found in its own folder as this file is loaded, never by a name
+# from the line. They have a Look for a mapped machine and nothing of the trial below, which is the project's themes'.
+OWN = own.having('look.py')
 
 
 def lights_of(found, held):
@@ -125,8 +131,8 @@ def told_lights(told):
 
 
 def _class(theme):
-    """A theme's Look, or None when it has none. Only a name in THEMES is ever loaded."""
-    if theme not in THEMES:
+    """A theme's Look, or None when it has none. Only a name in THEMES or OWN is ever loaded."""
+    if theme not in THEMES and theme not in OWN:
         return None
     try:
         return importlib.import_module(f'{__package__}.{theme}.look').Look

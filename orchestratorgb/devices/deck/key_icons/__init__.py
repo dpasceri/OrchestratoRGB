@@ -16,8 +16,10 @@ import importlib
 import traceback
 
 from .. import theme_menu
+from ....themes import own
 
 THEMES = theme_menu.NAMES                   # the themes the deck's theme page offers
+own.packages()                              # a PC's own theme's folder stands as themes/<theme>/ (own.py), so module_of finds its files
 NAMES = ('claude', 'chatgpt', 'terminal')
 SCREENS = tuple(f'screen_{theme}' for theme in THEMES)
 MONITOR = 'monitor'

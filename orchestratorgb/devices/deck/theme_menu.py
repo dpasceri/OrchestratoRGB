@@ -23,8 +23,14 @@ from its place in the list alone, so a theme added at the end moves no other.
 What a name here needs, and what else a theme may bring: docs/ADDING.md, "A
 theme". Standard library only: deck_press.py reads the names, and the viewer
 imports that without the engine.
+
+A PC's own themes are on the page too, after the project's (OURS), each in the
+place its own folder gives it: themes/own.py finds them in the PC's own folder
+as this file is loaded, and says what such a theme is.
 """
 import re
+
+from ...themes import own
 
 KEY = 6                         # on the main page: shows the lights' theme, opens this page
 PREV, BACK, NEXT = 0, 1, 2      # the page's top row
@@ -38,9 +44,10 @@ GUARD_S = 0.35                  # one key pressed twice is one press: for this l
 # The name is the scene the engine shows (anims.SCENES) and the theme's folder
 # (orchestratorgb/themes/<name>/, whose deck_key.py is the key's picture). The colour is what
 # the key shows until that picture is drawn, and for good where the theme brings none.
-THEMES = (('ember', (255, 64, 0)),
-          ('beads', (138, 34, 224)),
-          ('firefly', (150, 255, 10)))
+OURS = (('ember', (255, 64, 0)),
+        ('beads', (138, 34, 224)),
+        ('firefly', (150, 255, 10)))
+THEMES = OURS + tuple((theme.name, theme.key) for theme in own.live())      # ... and this PC's own, each in its place
 NAMES = tuple(name for name, _ in THEMES)
 # What a theme's name may be: a press on the case viewer's drawn deck names a theme's key
 # `theme:<name>`, and every hop of that takes two to twelve small letters and nothing else.

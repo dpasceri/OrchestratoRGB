@@ -8,7 +8,9 @@ import importlib
 import threading
 import traceback
 
-NAMES = ('ember', 'beads', 'firefly')
+from ...themes import own
+
+NAMES = ('ember', 'beads', 'firefly') + own.having('backdrop.py')     # ... and this PC's own themes that bring one
 
 
 class Bank:

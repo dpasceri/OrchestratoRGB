@@ -33,6 +33,8 @@ short note of their own on what they hold.
 | `devices/deck/deck_view.py` | Small stills of what the deck's keys and screen show, for the case viewer's drawn deck (`GET /v1/deck`, `/v1/deck/screen`): a key's once per picture, the screen's only when asked; no presses |
 | `devices/deck/deck_press.py` | Presses on the case viewer's drawn deck: the contract's names and body rules (checked by the API and again by the viewer) and the queue to the deck's input thread, where `Controls.remote` does what the same press on the real deck does |
 | `themes/ember/kept.py`, `themes/beads/kept.py`, `themes/firefly/kept.py` | The ember, beads and firefly scenes: each a rework standing on its class in `anims.py` |
+| `themes/own.py`, `themes/own_scene.py` | A PC's own themes: whole themes kept as folders in the PC's own folder, found by their `theme.toml` and put on the deck's list when live (`own.py`, which loads nothing else of the project); each one's scene among the engine's, behind `engine.Guarded` with a plain picture to fall to (`own_scene.py`) ([ADDING.md](ADDING.md), "A theme") |
+| `themes/stage.py` | Where the twelve fans' lights are, for a theme's scene: each light of `frame.buf` with its fan, its ring, its angle and its place in the case's millimetres (`fan_lights`) |
 | `themes/kb_looks.py` | The keyboard geometry, shared drawing tools and kept pictures (the trials paint their own in `render_kb`) |
 | `engine/stage.py` | The twelve fans' hub between the engine that paints it and the keeper that holds it: the newest frame with the Time Warp it asks, whether the hub is held and why not, what the hub answered (`engine.Hub` is this) |
 | `devices/psu.py` | What the fans' hub said, checked and told once a second: the power supply's watts from its volts and amps, the fans' RPM and the hub's temperatures; the power supply's readings and their file only where the PC has `icue-link-psu` |
@@ -140,7 +142,13 @@ deck keys turn first, then the rings, the keyboard the deck is built into, the m
 the pad, the fans from the rear to the front, and the headset stand last, about 1.9 s in
 all. A key pressed while a
 switch still fades leaves that switch running under the scene it leaves, so every light
-goes on from what it shows. At 36 FPS the six free keys step up to about 48/255 a
+goes on from what it shows. However many presses still fade, each scene that still shows
+is drawn once a frame, and a light is each scene's share of it: a frame costs what the
+scenes on the lights cost, not what the presses were. A theme chosen again while its scene
+still fades out under a switch comes back as that scene, where it stands, and no second one
+is made beside it; so what a scene does when it is made, or on its first frame, does not
+happen again then. Once a switch is over the scene it left is gone, and its theme chosen
+after that is made new. At 36 FPS the six free keys step up to about 48/255 a
 frame through a switch (two keys a frame, each catching up every third frame); at 95,
 about 30. On a PC with the twelve fans the engine runs at
 95 FPS, just under the hub's own limit of about 100; the keeper that holds the hub

@@ -3807,3 +3807,10 @@ for _name in ('ember', 'beads', 'firefly'):
         importlib.import_module(f'{__package__}.{_name}.kept' if __package__ else f'{_name}.kept')
     except Exception:
         traceback.print_exc()
+
+# This PC's own themes (own.py, own_scene.py): each live one's scene under its name, made behind the
+# engine's guard when it is first chosen. Nothing of a theme's own code is loaded here.
+try:
+    importlib.import_module(f'{__package__}.own_scene' if __package__ else 'own_scene').register(SCENES)
+except Exception:
+    traceback.print_exc()

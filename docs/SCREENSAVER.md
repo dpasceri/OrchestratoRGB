@@ -274,6 +274,9 @@ keys, which are the desktop's shortcuts too and should stop at the picture like 
 A scene is a folder with an `__init__.py` that names its class `SCENE`, and its
 shader files beside it: a theme's is in its theme's folder,
 `orchestratorgb/themes/<name>/screensaver/`, any other is `orchestratorgb/screensaver/scenes/<name>/`.
+A theme of a PC's own brings its scene the same way, as `screensaver/` in the theme's
+folder in the PC's own folder ([ADDING.md](ADDING.md), "A theme"), and every tool below
+takes it by the theme's name.
 `orchestratorgb/screensaver/scenes/example/` is a small complete one.
 
 ```python

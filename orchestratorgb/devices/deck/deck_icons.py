@@ -42,6 +42,7 @@ from PIL import Image, ImageChops, ImageEnhance, features
 
 from . import key_icons
 from .deck import Deck, KEY_PX as KEY
+from ...themes import own
 
 HZ = 18                    # icon frames per second (= the LCD rate)
 # the loops as drawn at an earlier start, one file per icon named by fingerprint()
@@ -189,7 +190,8 @@ def fingerprint(name):
     """A hash of everything an icon's loop is made from: the source of its module and of
     every orchestratorgb module it imports (with the packages they sit in), the files their
     source names by path (the fonts), any other file in key_icons/ (one a picture there
-    might read; the files beside a theme's own key, in its theme's folder, are not), this module (how a loop is drawn and packed) and the
+    might read; the files beside a theme's own key, in its theme's folder, are not), the artwork of a theme of this PC's own (every file
+    in its folder's art/: own.py), this module (how a loop is drawn and packed) and the
     versions of Python, Pillow, FreeType, Raqm (text layout), zlib and the C library.
     Any change to one of them, and the loop is drawn again."""
     h = hashlib.sha256()
@@ -208,6 +210,10 @@ def fingerprint(name):
         for file in named:
             with open(file, 'rb') as data:
                 h.update(file.encode() + b'\0' + hashlib.sha256(data.read()).digest())
+    mine = own.named(name[len('screen_'):] if name.startswith('screen_') else name)
+    if mine is not None:                # a picture a theme of this PC's own draws from is kept in its art/
+        for path in sorted(p for p in (mine.folder / 'art').rglob('*') if p.is_file()):
+            h.update(str(path).encode() + b'\0' + hashlib.sha256(path.read_bytes()).digest())
     return h.hexdigest()[:32]
 
 

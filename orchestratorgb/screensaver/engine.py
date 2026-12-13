@@ -14,9 +14,10 @@ import random
 import struct
 
 from . import gl as G
+from ..themes import own
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAMES = ('ember', 'beads', 'firefly')
+NAMES = ('ember', 'beads', 'firefly') + own.having('screensaver')     # ... and this PC's own themes that bring a scene (themes/own.py)
 REFERENCE_NITS = 203.0            # the desktop's white: what 1.0 means
 PREVIEW_HEADROOM = 3.0            # the previews' limit over that white: a 604-nit monitor's
 
@@ -172,13 +173,15 @@ class Scene:
 
 def scene_place(name):
     """Where the scene `name` is: (its module, its folder). A theme's scene (NAMES) is in its
-    theme's folder, themes/<name>/screensaver/, and a reworked version of it beside it
+    theme's folder, themes/<name>/screensaver/ (for a theme of this PC's own, that theme's
+    folder in the PC's own folder: themes/own.py), and a reworked version of it beside it
     (<name>_next: themes/<name>/screensaver_next/); any other scene is a folder under scenes/."""
     theme = name[:-len('_next')] if name.endswith('_next') else name
     if theme in NAMES:
         folder = 'screensaver' + name[len(theme):]
-        return (f"{__package__.rpartition('.')[0]}.themes.{theme}.{folder}",
-                os.path.join(os.path.dirname(HERE), 'themes', theme, folder))
+        mine = own.named(theme)                 # a theme of this PC's own is in the PC's folder
+        home = str(mine.folder) if mine is not None else os.path.join(os.path.dirname(HERE), 'themes', theme)
+        return f"{__package__.rpartition('.')[0]}.themes.{theme}.{folder}", os.path.join(home, folder)
     return f'{__package__}.scenes.{name}', os.path.join(HERE, 'scenes', name)
 
 
