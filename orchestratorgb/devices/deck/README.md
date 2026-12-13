@@ -5,7 +5,9 @@ and dials do (`controls.py`), the pictures on its keys and screen (`deck_icons.p
 `key_icons/`, `gauges.py`, `backdrops.py`), its number pad and Time Warp pages and Tornado
 Mode (`numpad.py`, `warp_page.py`, `tornado.py` and the files beside them), its dictation
 page (`dictation.py`, whose pictures alone are `dictation_art.py`, sent as the whole glass
-by `panel.py`), and the 3D page's drawn copy of it (`deck_view.py`, `deck_press.py`).
+by `panel.py`), its wallpaper page (`wallpaper.py`, the whole glass too, each theme's
+picture in that theme's folder), and the 3D page's drawn copy of it (`deck_view.py`,
+`deck_press.py`).
 
 A deck is optional: it is one remote among others. What it sets (the theme, the brightness,
 the fans' speed) is one call each to the app's API ([docs/API.md](../../../docs/API.md)), and

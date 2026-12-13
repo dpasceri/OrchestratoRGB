@@ -13,7 +13,9 @@ python3 -m orchestratorgb.screensaver show --hold --seconds 20   # as the deck's
 
 The deck's middle key of the third row starts and stops it (`rgb-screensaver.service`).
 Started by the key it holds the keyboard and the pointer: no key leads out of the picture
-and the mouse moves nothing until the key ends it ("The hold", below).
+and the mouse moves nothing until the key ends it ("The hold", below). While it shows,
+the deck's whole glass is a wallpaper of the theme too, with a Back key that ends both
+([DECK.md](DECK.md), "The deck's wallpaper page").
 A start turns the screen black at once and fades the scene up when it is built
 (ember bakes its bed for 0.9 s; beads and firefly take about 0.1 s). After 30
 minutes on a lit monitor the RGB app puts the monitor to sleep (`orchestratorgb/devices/monitor.py`).
@@ -118,15 +120,18 @@ minutes on a lit monitor the RGB app puts the monitor to sleep (`orchestratorgb/
 - After 30 minutes of screen saver on a lit monitor the app puts the monitor to
   sleep itself (`monitor.ScreenRest`). The desktop's idle timer is not
   touched and the screen saver holds nothing awake.
-- It starts and stops only with the deck's middle key of the third row (key 7)
-  and never by itself; the monitor's own sleep is left alone. A test that
-  sends key 7 through a real `Controls` must mock its `screensaver`, or the
-  test run starts the real one.
+- It starts only with the deck's middle key of the third row (key 7) and
+  never by itself, and that key ends it, or the Back key of the wallpaper
+  page the deck wears while it shows ([DECK.md](DECK.md), "The deck's
+  wallpaper page"); the monitor's own sleep is left alone. A test that sends
+  key 7 through a real `Controls` must mock its `screensaver`, or the test
+  run starts the real one.
 - **Started by the key, it holds the keyboard.** It is not a picture behind
   the windows: the screen is locked to it. So the key's showing is `show
   --hold`: the desktop's shortcuts (the window switcher, the Super key, all
   of them) and Esc stop at the picture, and nothing typed reaches a window
-  under it, until the key ends it. The pointer is pinned with the keyboard:
+  under it, until the key or the deck's Back ends it. The pointer is pinned
+  with the keyboard:
   while the picture holds, the mouse moves nothing, and the pointer is where
   it was left when the picture ends. "The hold", below, says how.
   What holds for anyone changing it:
@@ -140,8 +145,9 @@ minutes on a lit monitor the RGB app puts the monitor to sleep (`orchestratorgb/
     goes when the hold goes.
   - Try a change with `python3 tools/hold_trial.py` (a hidden desktop, 21
     checks), not with `show --hold` on the owner's desktop unasked. A
-    `show --hold` by hand is not the key's unit, so the key cannot end it:
-    give it `--seconds`.
+    `show --hold` by hand is not the key's unit, so neither the key nor the
+    deck's Back can end it: give it `--seconds`. While any `show` runs the
+    deck wears its wallpaper page, until a key of the deck closes it.
   - Before blinking any window on the owner's screen to learn something, see
     that there is a screen: `wl.Display().globals.get('wl_output')`. With
     the monitor away no window can show at all, and a test window that does
@@ -229,8 +235,8 @@ take a shell add-on.)
   ```bash
   gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore --object-path /org/freedesktop/impl/portal/PermissionStore --method org.freedesktop.impl.portal.PermissionStore.DeletePermission gnome shortcuts-inhibitor rgb-screensaver.desktop
   ```
-- **The ways out.** The deck's key: its stop is systemd stopping the unit, which needs no
-  key. And the desktop's own, which no window can take: **Super+Esc** gives the shortcuts
+- **The ways out.** The deck's key, or the Back key of the wallpaper page the deck wears
+  meanwhile: the stop is systemd stopping the unit, which needs no key of the keyboard's. And the desktop's own, which no window can take: **Super+Esc** gives the shortcuts
   back; after it Esc ends the picture and the window switcher works. That is the way out
   if the deck or the RGB app is down.
 - **It needs the keyboard first.** The hold only acts while the picture has the keyboard,
@@ -247,8 +253,8 @@ take a shell add-on.)
 - **Another window can still open over it** (a deck key that starts a program): it takes
   the keyboard, and the hold is the picture's again when the keyboard comes back to it.
   The picture does not push itself forward a second time.
-- **By hand** a `show --hold` from a terminal is not the key's unit, so the key cannot end
-  it: give it `--seconds`, or leave by Super+Esc and then Esc.
+- **By hand** a `show --hold` from a terminal is not the key's unit, so neither the key
+  nor the deck's Back can end it: give it `--seconds`, or leave by Super+Esc and then Esc.
 
 `python3 tools/hold_trial.py` tries all of it on a hidden desktop (a second gnome-shell
 with no monitor, its settings and its store of answers in a folder that is thrown away)

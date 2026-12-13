@@ -167,7 +167,9 @@ Events:
   null, so each key is its colour, and every `names` entry null); a reader that does not know a page still draws its stills.
   The deck's dictation page is never one of them: while it has the real
   deck's glass this event goes on telling the page under it, and a press from
-  the drawn deck does what it would do on that page. A still is
+  the drawn deck does what it would do on that page. Nor is the deck's
+  wallpaper page, which the real deck wears while the screen saver shows:
+  this event then tells the page under it, its screen saver key awake. A still is
   what the key shows standing (its poster frame, asleep as the deck shows a
   sleeping key), published once the deck's look has stood for half a second:
   never a frame of a loop, the brightness or a press. `names` says what a press

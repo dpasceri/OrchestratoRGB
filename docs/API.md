@@ -405,7 +405,11 @@ and every one of its `names` null, since nothing on it can be pressed from the
 page; what is typed there is in no answer of this API). The deck's dictation
 page is never told here: while it has the deck's glass, `page`, the pictures
 and the names are those of the page under it, and nothing in any answer of
-this API says that a dictation is going or has been. A change is published once the deck's look has stood
+this API says that a dictation is going or has been. Nor is its wallpaper page,
+which the deck wears while the screen saver shows: `page`, the pictures and the
+names are then those of the page under it, whose screen saver key shows awake;
+and what is set for `deck-keys` and `deck-lcd` does not reach the real deck's
+glass meanwhile, which is that page's one picture at the main brightness. A change is published once the deck's look has stood
 for half a second (a theme key ignites, the Time Warp door settles, a page flip
 rolls in), so the stills follow the deck within about a second. `revision` is a
 hash of the content: the same pictures give the same revision, across a restart

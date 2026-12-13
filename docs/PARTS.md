@@ -728,7 +728,8 @@ every look keeps, and what each new look is, are in [THEMES.md](THEMES.md).
     fails gives way to the kept one in that same frame (`engine.Guarded`);
   - its keyboard (geometry in `orchestratorgb/themes/kb_looks.py`, each scene paints through its
     `render_kb`), the board's three fades (`board.LOOKS` or a trial's own colours), its
-    picture on its deck key (`orchestratorgb/themes/<theme>/deck_key.py`), its screen saver scene and its cooler
+    picture on its deck key (`orchestratorgb/themes/<theme>/deck_key.py`), its wallpaper for the deck's whole
+    glass (`orchestratorgb/themes/<theme>/deck_wallpaper.py`), its screen saver scene and its cooler
     screen's pictures (below).
   - On Firefly's trial the keyboard holds the near meadow, with the sky
     along the bar and the crescent at the logo. The two light towers wash
@@ -762,7 +763,7 @@ four down, numbered from 0 at the top left, two dials and a screen.
   dictation service (`dictation`), and shows the theme's colours where it
   names none; key 2 shows the theme's colours; keys 3, 4 and 5 open the apps the PC's config names
   (`launchers`, `orchestratorgb/devices/deck/shortcuts.py`); key 6 puts the monitor to sleep
-  (`orchestratorgb/devices/monitor.py`); key 7 starts and stops the screen saver; key 8 opens
+  (`orchestratorgb/devices/monitor.py`); key 7 starts and stops the screen saver, and the deck wears its wallpaper page while that shows; key 8 opens
   the Time Warp page; keys 9, 10 and 11 choose ember, beads and firefly. The
   left dial is the main brightness and the right one the fans' speed
   ([DECK.md](DECK.md), "The fans' dial"); each theme paints the dials'
@@ -784,6 +785,13 @@ four down, numbered from 0 at the top left, two dials and a screen.
   the deck's glass is told anything ([DECK.md](DECK.md), "The deck's
   dictation page", has what holds; `python3 tools/talkview.py` draws it off
   the hardware).
+- **The wallpaper page** (`orchestratorgb/devices/deck/wallpaper.py`; its pictures each
+  theme's own, `orchestratorgb/themes/<theme>/deck_wallpaper.py`): the whole glass,
+  the screen and the keys as one picture of the theme, for as long as the
+  screen saver shows on the monitor. Back, bottom left, ends both, and so
+  does a press where the screen saver's key is under the picture
+  ([DECK.md](DECK.md), "The deck's wallpaper page", has what holds;
+  `python3 tools/wallview.py` draws it off the hardware).
 - **The Time Warp page** (`orchestratorgb/devices/deck/warp_page.py`, `orchestratorgb/devices/deck/warp_menu.py`; its
   pictures `orchestratorgb/devices/deck/warp_keys.py`; on the fans `orchestratorgb/engine/fanhold.py`; the RAM and
   the board in the picked colour `orchestratorgb/engine/warp_match.py`): Back, Off and the

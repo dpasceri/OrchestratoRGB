@@ -47,6 +47,7 @@ from ..devices.deck import deck as deckmod
 from ..devices.deck import deck_icons
 from ..devices.deck import deck_view
 from ..devices.deck import dictation
+from ..devices.deck import wallpaper
 from . import fanhold
 from ..devices.deck import key_icons
 from ..devices import monitor as monitormod
@@ -976,6 +977,9 @@ class Keyboard:
         self.kb.close(restore=restore)      # restore = back to onboard profile
 
 
+GLASS_PAGES = ('dictation', 'wallpaper')        # the pages that are one picture over the deck's whole glass
+
+
 class Deck:
     def __init__(self, ctl, bank, screens=None, view=None, presses=None):
         """bank: the keys' pictures (deck_icons.IconBank); screens: the themes'
@@ -1004,14 +1008,21 @@ class Deck:
         self.talk_art = dictation.Art()
         self.talk_icon = dictation.DoorKey(self.talk_art)
         self.glass = panel.Panel()
-        self.glass_up = False           # the dictation page's picture is on the glass (send_lcd's alone to set)
+        self.glass_up = False           # a page's picture is on the whole glass, the dictation page's or the
+        self.glass_page = 'dictation'   # wallpaper page's (send_lcd's alone to set), and which of the two it was
         self.meter = self.meter_of = None       # the loudness as the page draws it, and the opening it is for
         self.talk_state = self.talk_state_at = None     # 'starting' or 'listening', and since when
         self.talk_seen = object()       # the case viewer's asking (DeckView.asked) the screen under the page was last drawn for
+        # the wallpaper page (wallpaper.py): the themes' pictures (the app's one Art, made ready once), the
+        # theme whose picture shows, the picture as it was last made at full brightness, and the still a
+        # change of theme is fading from and since when (None: no fade)
+        self.wall_art = wallpaper.shared()
+        self.wall_theme = self.wall_last = self.wall_from = self.wall_turned = None
         ctl.pad_shown = None            # this deck has drawn no page yet: its keys type nothing (Controls._pad_key)
         ctl.knobs_up()                  # nor is a knob of it held: Tornado Mode's hold begins anew (Controls._knob)
         ctl.typer.wake()                # the typist's keyboard is there long before the first digit
-        self.on_page = 'main'           # the page on the keys: 'main', 'time-warp', 'number-pad', 'tornado' or 'dictation'
+        self.on_page = 'main'           # the page on the keys: 'main', 'time-warp', 'number-pad', 'tornado', 'dictation'
+                                        # or 'wallpaper'
         self.rolling = False            # a flip from one page to the other is rolling in
         self.waiting = {}               # meanwhile, back on the main page: key -> its newest picture not yet sent
         # the player that draws each key's picture, for the view: the main page's
@@ -1107,11 +1118,12 @@ class Deck:
         (tornado.Storm.has_keys) it has all twelve too, as colours alone: the
         frame thread has painted them (run), so no picture goes and every key
         shows its colour at once; the show's colours are paced (STORM_KEYS_HZ).
-        While the dictation page has the glass (Controls.talk, and until send_lcd
-        has given the glass back) nothing goes to the keys from here: the page is
-        one picture over the screen and the keys, and send_lcd sends it. The page
-        under it is worked out all the same, for the case viewer alone, which is
-        told what it would be told if the dictation page did not exist."""
+        While the dictation page or the wallpaper page has the glass (Controls.talk,
+        Controls.wall, and until send_lcd has given the glass back) nothing goes to
+        the keys from here: the page is one picture over the screen and the keys,
+        and send_lcd sends it. The page under it is worked out all the same, for the
+        case viewer alone, which is told what it would be told if that page did not
+        exist."""
         keys, k, settings, scene, t = payload
         if self.error is not None:
             raise self.error
@@ -1124,8 +1136,9 @@ class Deck:
         warp, pad = ctl.warp, ctl.pad
         below = 'number-pad' if pad.page else 'time-warp' if warp.page else 'main'
         page = ('tornado' if ctl.storm.has_keys(ctl.clock()) else
-                'dictation' if ctl.talk.page or self.glass_up else below)
-        drawn = below if page == 'dictation' else page      # the page worked out below, and the one the case viewer is told
+                'dictation' if ctl.talk.page else 'wallpaper' if ctl.wall.page else
+                self.glass_page if self.glass_up else below)
+        drawn = below if page in GLASS_PAGES else page      # the page worked out below, and the one the case viewer is told
         if page != self.on_page:        # a page opened or closed: the other one rolls in
             self.on_page, self.rolling, self.waiting = page, True, {}
             for player in main + (self.warp_keys, self.pad_keys):
@@ -1192,7 +1205,7 @@ class Deck:
             dials = (('brightness', settings['brightness_percent']) if warp.choice is None else ('blades', warp.turn),
                      ('fans', ctl.fans_face()[1]))
             self.view.note(now, deck_view.shown(owners, covered), owners, level, drawn, self.names[drawn], dials)
-        if page == 'dictation':
+        if page in GLASS_PAGES:
             return                      # the glass is the page's: no colour and no picture goes from here
         colored = [i for i in range(len(keys)) if i not in covered]
         changed = set()
@@ -1256,18 +1269,24 @@ class Deck:
         """An LCD frame (18 Hz): the theme's screen at t + LCD_LEAD_S under the gauges.
         While the dictation page is open (dictation.HZ a second then) it is the whole
         glass instead, screen and keys as one picture (_send_glass), from the pass
-        after send has stopped sending the keys theirs; and once that page has closed,
-        the glass under the screen is painted black again before send has it back."""
+        after send has stopped sending the keys theirs; so it is while the wallpaper
+        page is open (_send_wall, wallpaper.HZ a second); and once such a page has
+        closed, the glass under the screen is painted black again before send has it
+        back."""
         if self.error is not None:
             raise self.error
-        talk = self.ctl.talk
+        talk, wall = self.ctl.talk, self.ctl.wall
         if talk.page and self.on_page == 'dictation':
             self._send_glass(talk, payload)
             return
+        self.meter = self.meter_of = self.talk_state = None     # no dictation's page shows: nothing of a voice is kept
+        if wall.page and self.on_page == 'wallpaper':
+            self._send_wall(wall, payload)
+            return
+        self.wall_theme = self.wall_last = self.wall_from = None
         if self.glass_up:               # the page closed: its picture comes off the keys, and they are send's again
             self.d.clear_below_screen()
             self.glass.forget()
-            self.meter = self.meter_of = self.talk_state = None
             self.glass_up = False
         lcd = self._screen(payload)
         self.d.lcd_image(lcd)
@@ -1293,13 +1312,53 @@ class Deck:
         img = self.talk_art.panel(dictation.theme_of(scene), levels, state, now - talk.since, now - self.talk_state_at)
         k = max(k, dictation.LEAST)
         img = deck_icons._scaled(img, k) if k < 1.0 else img.copy()    # the glass keeps it: never one drawn on again
-        self.glass_up = True            # from the first write on the glass is the page's (send)
+        self.glass_page, self.glass_up = 'dictation', True      # from the first write on the glass is the page's (send)
         self.glass.send(self.d, img)
         self.ctl.talk_drawn = now       # the page is seen: what keeps its dictation going (run)
+        self._under(payload)
+
+    def _under(self, payload):
+        """The case viewer's screen while a page has the whole glass: the screen under that
+        page, drawn for the viewer alone, each time a still of it was asked for."""
         asked = self.view.asked if self.view is not None else self.talk_seen
         if asked != self.talk_seen:     # the case viewer asked for the screen since the last one drawn for it: its next
             self.talk_seen = asked      # still is the screen under the page as it stands now, never the same one twice
             self.view.lcd = self._screen(payload)
+
+    def _send_wall(self, wall, payload):
+        """The wallpaper page's picture: the theme's own, drawn by that theme's file over the
+        whole glass for the time the page has been open, and what changed of it sent
+        (panel.Panel). As bright as the lights are set, like every picture of the deck's,
+        but for Back's own key, which is never dimmer than wallpaper.BACK_LEAST: it is the
+        way out. When the lights' theme changes under it, what the glass showed gives way
+        to the new theme's picture over wallpaper.FADE_S: from a still of it, so a second
+        change in the middle of a fade goes on from what shows and nothing pops. The case
+        viewer's screen is the one under the page (_under)."""
+        _, _, k, _, scene = payload
+        now = time.monotonic()
+        theme, t = wallpaper.theme_of(scene), now - wall.since
+        if theme != self.wall_theme:
+            fading = self.wall_theme is not None and self.glass_up
+            self.wall_from, self.wall_theme, self.wall_turned = self.wall_last if fading else None, theme, now
+        img = self.wall_art.panel(theme, t)
+        if self.wall_from is not None:
+            share = (now - self.wall_turned) / wallpaper.FADE_S
+            if share < 1.0 and self.wall_from.size == img.size:
+                img = Image.blend(self.wall_from, img, wallpaper.smooth(share))
+            else:
+                self.wall_from = None
+        self.wall_last = img            # as made, at full brightness: what a change of theme fades from; never drawn on
+        if k < 1.0:
+            shown = deck_icons._scaled(img, k)
+            if k < wallpaper.BACK_LEAST:
+                box = panel.key_box(wallpaper.BACK)
+                shown.paste(deck_icons._scaled(img.crop(box), wallpaper.BACK_LEAST), box[:2])
+        else:
+            shown = img.copy()          # the glass keeps what it is sent: never the one kept here
+        img = shown
+        self.glass_page, self.glass_up = 'wallpaper', True      # from the first write on the glass is the page's (send)
+        self.glass.send(self.d, img)
+        self._under(payload)
 
     def _screen(self, payload):
         """The screen's usual picture for a frame: the theme's screen under the gauges."""
@@ -1517,7 +1576,7 @@ def mouse_every(fps):
 
 
 def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, second=None, second_rpm=None,
-        cards_ready=None, hub=None, line=None):
+        cards_ready=None, hub=None, line=None, follows=False):
     """One owner for every frame output; scene selection changes at a frame boundary.
     fps=None runs PACED_FPS on a PC with the twelve fans, FPS on one with other lights
     of this loop and no fan, and IDLE_FPS on a PC with none of the lights this loop
@@ -1534,7 +1593,9 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     fans' hub as the keeper that holds it is handed it too (a Hub; app.py makes the one
     for both); without one, nobody holds the hub and no fan is lit. line: the deck's way
     to this PC's dictation service (dictation.Line); without one the deck has no
-    dictation key and nothing can start a dictation.
+    dictation key and nothing can start a dictation. follows: the deck's wallpaper page
+    opens by itself whenever a screen saver shows (controls.Controls.follows); the app
+    itself says so, and nothing else does.
 
     Which devices are this PC's is the state's to say (state.State.lights, from the
     parts its config names): the hub for a fan, the keyboard, the deck, the mouse, the
@@ -1557,6 +1618,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
         ctl.typer = typer
     if line is not None:
         ctl.line = line
+    ctl.follows = bool(follows)
     # the monitor sleeps by itself once the screen saver has shown for half an hour
     monitormod.ScreenRest(ctl.screensaver, ctl.monitor, stop).start()
     bank = deck_icons.IconBank() if deck else None      # renders the key loops in the background, and keeps them
@@ -1723,8 +1785,10 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                 elif want_towers:
                     towers_payload = pack_colors(frame.towers, k)
                     tw.submit(towers_payload)
-            # the screen's own clock; the dictation page's whole glass goes by its own, faster one
-            want_lcd, next_lcd = rate_tick(now, next_lcd, period, dictation.HZ if ctl.talk.page else LCD_HZ)
+            # the screen's own clock; the dictation page's whole glass goes by its own, faster one, and so does
+            # the wallpaper page's
+            want_lcd, next_lcd = rate_tick(now, next_lcd, period, dictation.HZ if ctl.talk.page else
+                                           wallpaper.HZ if ctl.wall.page else LCD_HZ)
             render_rings(frame, t, dt, knobs)
             if switch is not None:
                 switch.light(frame, 'rings', t, dt, now, knobs)

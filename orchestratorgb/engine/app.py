@@ -199,8 +199,10 @@ def main():
             if 'card-fans' in have:
                 start('card-fans', cardfans.run, stop, state, cards)
             # the deck's way to this PC's dictation service, where its config names one (dictation.py): with none,
-            # the deck has no dictation key and the engine no way to a service
-            start('lighting', functools.partial(engine.run, line=dictation.Line.of(config.get()['dictation'])),
+            # the deck has no dictation key and the engine no way to a service. And the deck's wallpaper page
+            # follows the screen saver by itself (wallpaper.py): only here, in the app itself
+            start('lighting', functools.partial(engine.run, line=dictation.Line.of(config.get()['dictation']),
+                                                follows=True),
                   state, telemetry, stop, args.fps, presses, numpad.Typer(), show,
                   slaves.dial, fan_speeds.Second(slaves, state_dir / 'fan-sizes.json'), cards.ready, stage)
             if fans:

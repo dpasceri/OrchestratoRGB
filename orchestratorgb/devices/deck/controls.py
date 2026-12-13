@@ -1,7 +1,8 @@
 """Stream Deck dials, theme keys, app shortcuts (shortcuts.py), the screen saver
-key (screensaver/control.py), the Time Warp page (warp_page.py), the number pad
-page (numpad.py), the dictation page (dictation.py) and the LCD gauges
-(gauges.py), backed by the app's shared desired state.
+key (screensaver/control.py) and the wallpaper page it opens (wallpaper.py), the
+Time Warp page (warp_page.py), the number pad page (numpad.py), the dictation page
+(dictation.py) and the LCD gauges (gauges.py), backed by the app's shared desired
+state.
 
 The left dial is the main brightness, except while Time Warp is on: then it
 turns the held fans' blades (warp_page.TURNS) and the lights are at full
@@ -42,7 +43,10 @@ begin, enter or end Tornado Mode, and while its show has the keys or the knobs
 they do nothing at all. Nor can they start or stop a dictation: only on_event
 opens the dictation page (_open_talk) and presses its Back (_talk_key), and
 remote() has no name for either. While that page has the real deck, a press
-from the drawn deck does what it would do without it, on the page under it."""
+from the drawn deck does what it would do without it, on the page under it. The
+same holds for the wallpaper page: only on_event opens it (_open_wall, with the
+screen saver's key) and presses its keys (_wall_key), and a press from the drawn
+deck goes to the page under it."""
 import math
 import threading
 import time
@@ -50,7 +54,7 @@ import traceback
 
 from PIL import Image
 
-from . import dictation, numpad, tornado, tornado_show, warp_menu
+from . import dictation, numpad, tornado, tornado_show, wallpaper, warp_menu
 from .deck import KEYS as KEY_COUNT, RING_TURN
 from .gauges import Dashboard
 from ...map.linkmap import FANS
@@ -87,7 +91,10 @@ THEME_KEY_IDLE = 0.22    # level of the two keys not selected
 # full-screen screen saver on and off. The themes still paint this key (it is one
 # of anims.DECK_KEYS, and their looks are left as they are): its picture covers their
 # colour once it is drawn, and until then the key shows the theme's own colour.
-SCREEN_KEY = 7
+# As it starts the screen saver the wallpaper page takes the deck's whole glass
+# (wallpaper.py), until that page's Back key, a press where this key is under the
+# picture, or the screen saver ending any other way.
+SCREEN_KEY = wallpaper.KEY
 # The key to its left puts the monitor to sleep (and asks for it back): rest for
 # the OLED on demand. It too stays one of the themes' six keys under its picture.
 MONITOR_KEY = 6
@@ -320,6 +327,19 @@ class Controls:
         # press for numpad.QUIET_S, whichever page that is.
         self.talk_drawn = float('-inf')
         self.talk_left = float('-inf')
+        # the wallpaper page, replaced whole like the pages above; in memory only. It goes
+        # with the screen saver (_wall_tick). follows: the page also opens by itself whenever
+        # a screen saver shows; only the app itself says so (engine.run), so a test or a tool
+        # with a Controls never has its page opened by the owner's own screen saver. wall_left:
+        # when Back last closed the page, or a press after that was last held back, for the
+        # quiet second as after the dictation page. wall_held: a key closed the page and the
+        # screen saver may still show (it is stopping, or it is one Back cannot stop): the
+        # page is not opened again by itself until that one is gone; wall_closed is when.
+        self.wall = wallpaper.Wall()
+        self.follows = False
+        self.wall_left = float('-inf')
+        self.wall_held = False
+        self.wall_closed = float('-inf')
 
     @property
     def brightness(self):
@@ -408,6 +428,7 @@ class Controls:
                 why = self.line.over()
                 if why is not None:
                     self._close_talk(time.monotonic(), why)
+            self._wall_tick(time.monotonic())                   # the wallpaper page goes with the screen saver
 
     @property
     def status(self):
@@ -459,6 +480,12 @@ class Controls:
             elif kind == 'key' and ev[2] and time.monotonic() - self.talk_left < numpad.QUIET_S:
                 self.talk_left = time.monotonic()   # the dictation page just closed and the presses go on: none is the
                                                     # page's under it, whichever that is, until the deck is quiet
+            elif kind == 'key' and ev[2] and self.wall.page:
+                # the wallpaper page has every key: Back and the screen saver's own end it, no other does anything
+                self._wall_key(ev[1], time.monotonic(), real)
+            elif kind == 'key' and ev[2] and time.monotonic() - self.wall_left < numpad.QUIET_S:
+                self.wall_left = time.monotonic()   # Back just closed the wallpaper page and the presses go on: none is
+                                                    # the page's under it until the deck is quiet
             elif kind == 'key' and ev[2] and self.pad.page:
                 # the number pad page has every key until Back: none does its own job
                 self._pad_key(ev[1], time.monotonic(), real)
@@ -482,7 +509,8 @@ class Controls:
                 self.monitor.press()
             elif kind == 'key' and ev[2] and ev[1] == SCREEN_KEY:
                 self.pressed[ev[1]] = time.monotonic()
-                self.screensaver.press()
+                if self.screensaver.press() == 'start' and real:
+                    self._open_wall(time.monotonic())           # the deck wears its wallpaper with the monitor
             elif kind == 'key' and ev[2] and ev[1] in THEME_KEYS:
                 self._theme(ev[1])
             if kind == 'enc' and real:
@@ -502,7 +530,7 @@ class Controls:
         if not down:
             self._storm(self.storm.let_go(now))
         elif None not in self.down and (self.storm.stage != 'off'
-                                        or not (self.pad.page or self.warp.page or self.talk.page)):
+                                        or not (self.pad.page or self.warp.page or self.talk.page or self.wall.page)):
             self._take_back()
             self._storm(self.storm.both(now))
 
@@ -688,6 +716,68 @@ class Controls:
         with self.state.lock:
             if self.talk.page:
                 self._close_talk(time.monotonic(), 'unseen')
+
+    def _open_wall(self, now, seen=False):
+        """The wallpaper page takes the deck's glass (on_event, as the screen saver's key
+        starts one; _wall_tick, for one that shows already: seen)."""
+        self.wall, self.wall_held = wallpaper.Wall(True, now, seen), False
+        self.pad_shown = None           # a number pad page under it is not on the keys now: it types nothing
+        print("deck: wallpaper on", flush=True)
+
+    def _wall_key(self, key, now, real):
+        """A key of the wallpaper page (on_event alone calls this): Back stops the screen
+        saver and leaves the page; the place of the screen saver's own key does what that
+        key always does, and where that is a stop the page leaves with it; no other key
+        does anything. Only for the real deck's own press."""
+        if not real:
+            return
+        if key == wallpaper.BACK:
+            self.screensaver.end()
+            self._close_wall(now, quiet=True)
+        elif key == SCREEN_KEY and self.screensaver.press() == 'stop':
+            self._close_wall(now)
+
+    def _close_wall(self, now, why=None, quiet=False):
+        """The wallpaper page leaves the glass: by a key, or by itself (why: a key of
+        wallpaper.ENDED). After a key the page is not opened again by itself until the
+        screen saver it was closed on is gone (wall_held). However it closed, the glass
+        shows the picture a moment longer (for as long as a slow or hung deck takes), so
+        the main page's keys act only once the deck has drawn it again (main_shown), and
+        a number pad page under it types only once the deck has drawn that again
+        (pad_shown), as after the number pad page. quiet: Back closed it, and Back is
+        where ember's key is and where a colour of the Time Warp page is, so the keys of
+        the page under it also wait until the deck has been quiet (wall_left)."""
+        self.wall = wallpaper.Wall()
+        self.main_shown, self.pad_shown = False, None
+        if why is None:
+            self.wall_held, self.wall_closed = True, now
+        if quiet:
+            self.wall_left = self.pad_left = now
+        print("deck: wallpaper off" + (f" ({wallpaper.ENDED[why]})" if why else ""), flush=True)
+
+    def _wall_tick(self, now):
+        """The wallpaper page goes with the screen saver (tick): it closes when the one
+        that was seen showing shows no longer, or when none has shown wallpaper.START_S
+        after the key; and where the app itself says so (follows) it opens for a screen
+        saver that shows without it, unless a key just closed it on that one. The screen
+        saver's lock is looked at only where one of those can come of it."""
+        wall = self.wall
+        if not (wall.page or self.wall_held or self.follows):
+            return
+        on = bool(self.screensaver.on)
+        if wall.page:
+            if on:
+                if not wall.seen:
+                    self.wall = wall._replace(seen=True)
+            elif wall.seen:
+                self._close_wall(now, 'ended')
+            elif now - wall.since >= wallpaper.START_S:
+                self._close_wall(now, 'absent')
+        elif self.wall_held:
+            if not on and now - self.wall_closed >= wallpaper.START_S:
+                self.wall_held = False
+        elif on and self.follows:
+            self._open_wall(now, seen=True)
 
     def _page_key(self, key, now, remote=False):
         """A key of the Time Warp page (warp_menu): the next Warp."""

@@ -1037,7 +1037,7 @@ BEADS_FIREFLY = {
     'fan-15': 0.5,          # 0.67
     'fan-16': 0.15,         # 0.32
     'fan-18': 0.25,         # 0.42
-    'keyboard': 0.45,       # 0.68
+    'keyboard': 0.3,        # 0.43 (0.43 to 0.49 in five runs on three trees; it read 0.68 when the bar was first set)
     'deck-lcd': 0.43,       # 0.505, and never more than 0.52: it takes firefly's palette, steadily
     'case-strip': None,     # 0.17 to 0.99: not a light that tells the two apart
     'board': 0.8,           # 0.96

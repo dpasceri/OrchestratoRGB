@@ -598,7 +598,9 @@ step 6).
   turned on at the real deck alone: docs/DECK.md, "The deck's dictation page") and
   anything for the keyboard. The dictation page is never drawn there and
   never named: while it has the real deck, the drawn one shows the page
-  under it. No hop and not the page
+  under it. The wallpaper page is not drawn there either: the drawn deck
+  shows the page under it, its screen saver key awake (docs/DECK.md, "The
+  deck's wallpaper page"). No hop and not the page
   ever sends a press twice. The
   app's `POST /v1/deck/press` is the gate (`deck_press.py`); the press goes to
   the deck's own input thread and through the same code as a real one

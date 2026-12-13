@@ -42,8 +42,8 @@ What holds for every picture here:
   ImageDraw, ImageFilter, ImageChops, ImageOps, ImageEnhance, ImageColor, ImageStat),
   and `from . import panel as glass` for the boxes, all at its top, and nothing else.
   A module is only ever used as `module.name`, and of each only the names that draw:
-  the test's MAY lists them, and a name a drawing needs that is not there is added
-  there by whoever keeps the test, never reached another way. No words are drawn. No
+  tests/art_fence.py's MAY lists them, and a name a drawing needs that is not there
+  is added there by whoever keeps the fence, never reached another way. No words are drawn. No
   file is opened, nothing is started, there is no class, try, with, while or global,
   and no name or attribute that begins with an underscore but this file's own.
 - Nothing is kept between calls but pictures made once (the bars at full height, a

@@ -414,8 +414,9 @@ nothing limits how many.
   `__init__.py`, and `pyproject.toml` names it among the packages and its
   pictures as its data (`tests/test_packaging.py` says what is missing).
 - **What else shows a theme** keeps the theme's name in a list of its own:
-  the deck's key pictures, the keyboard's looks, the backdrops, the screen
-  saver's scenes, a cooler screen's pictures ([PARTS.md](PARTS.md), "Themes
+  the deck's key pictures, the deck's wallpaper page (`wallpaper.THEMES`),
+  the keyboard's looks, the backdrops, the screen saver's scenes, a cooler
+  screen's pictures ([PARTS.md](PARTS.md), "Themes
   and looks"). A new theme is in as many of them as the person wants it
   shown on.
 

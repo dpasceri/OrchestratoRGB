@@ -24,7 +24,7 @@ Every page of the project, grouped by what a reader comes for, with a line on wh
 - [MULTI_MACHINE.md](MULTI_MACHINE.md): how more than one PC keeps one show: master and slave, the beat, what may cross the network, the map of the lights and the mapper.
 - [ANYONES_PC.md](ANYONES_PC.md): how the project is laid out to run on anyone's PC (a PC's own config and build, the shelf of parts, the keeper), the one app with no second program beside it, and what is swept before a repository goes public.
 - [THEMES.md](THEMES.md): for whoever designs a theme or changes one. What a designer is shown first, how a theme is reworked beside the one an owner has, the three looks, and what every look keeps.
-- [DECK.md](DECK.md): the deck's number pad, its dictation page, its fans' dial and Tornado Mode, and what holds for whoever changes one.
+- [DECK.md](DECK.md): the deck's number pad, its dictation page, its wallpaper page, its fans' dial and Tornado Mode, and what holds for whoever changes one.
 - [TIMEWARP.md](TIMEWARP.md): what the fans' Time Warp can and cannot do, how a scene asks for it, and the deck's Time Warp page.
 - [SCREENSAVER.md](SCREENSAVER.md): the screen saver. What holds for whoever changes it, how it reaches the screen, how it holds the keyboard, and how a scene is written, measured and reworked.
 

@@ -7,14 +7,17 @@ key may do. What each key and page is, with its files: [PARTS.md](PARTS.md),
 deck's page". What the deck drawn on the 3D page may show and press:
 [VIEWER.md](VIEWER.md), "The drawn deck's pictures". The monitor's sleep
 key and the screen saver's key (keys 6 and 7): [SCREENSAVER.md](SCREENSAVER.md),
-"What holds for whoever changes it". If the code disagrees with a line here,
+"What holds for whoever changes it"; the wallpaper page the deck wears while
+the screen saver shows is here. If the code disagrees with a line here,
 the line is wrong.
 
 ## Tests that press a key
 
 - A test that sends deck key 3, 4 or 5 through a real `Controls` must mock its
   `shortcuts`, or every test run opens a real app. Key 6 needs its `monitor`
-  mocked (a real press blacks out the monitor) and key 7 its `screensaver`.
+  mocked (a real press blacks out the monitor) and key 7 its `screensaver`
+  (where that says a press started one, the wallpaper page opens and has
+  every key: "The deck's wallpaper page" below).
   Key 8 opens the Time Warp page, which then has every key, so a test that
   presses keys after it mocks all three just the same
   (`tests/test_warp_page.py` checks the page lets none through). Key 0 opens
@@ -160,7 +163,7 @@ is the one place the app has anything to do with a microphone.
   The fence is a list of what may be used, not of what may not: a module of
   Pillow's carries the system's own modules inside it, so each is held to the
   names that draw and is only ever used as `module.name`
-  (`tests/test_dictation_art.py`, `faults`). A name a drawing needs that the
+  (`tests/art_fence.py`, `faults`). A name a drawing needs that the
   list has not is added there by whoever keeps the fence, never worked round. Whoever redraws the page changes that file
   and no other, and `tests/test_dictation_art.py` holds it to its top: Back
   plain to see at every height of the bars, the same numbers the same pixels,
@@ -187,6 +190,79 @@ is the one place the app has anything to do with a microphone.
   of the Time Warp page is.
 - Where each key's window is on the glass (`panel.key_box`) is worked out
   from the sizes, and is not yet seen on a deck.
+
+## The deck's wallpaper page
+
+Read `orchestratorgb/devices/deck/wallpaper.py`'s header before touching it.
+
+- **What it is.** While the screen saver shows on the monitor, the deck's
+  whole glass, the screen and the keys as one picture, is a wallpaper of the
+  theme too: the screen saver's key opens the page as it starts one. The
+  picture is the theme's own. It is there to go with that theme's lights and
+  its screen saver, not to copy either.
+- **The keys of the page.** Back, where the number pad's and the dictation
+  page's is, stops the screen saver and leaves (`Switch.end`: not held back
+  by the wait after a start, which is for a second press of the key that
+  started it). The place the screen saver's key has under the picture does
+  what that key always does, so a press there ends both too. No other key
+  does anything; both knobs do what they always do, and Tornado Mode is not
+  armed from the page. However the page closed, the glass shows its picture
+  a moment longer (for as long as a slow or hung deck takes), so the main
+  page's keys act only once the deck has drawn that page again
+  (`Controls.main_shown`), and a number pad page under it types only once
+  the deck has drawn it again (`Controls.pad_shown`). After Back the keys of
+  the page under it also wait until the deck has been quiet for a second
+  (`Controls.wall_left`): Back is where ember's key is, and where a colour
+  of the Time Warp page is. After the screen saver's own key there is no
+  quiet second: it is the press it always was.
+- **The page goes with the screen saver** (`Controls._wall_tick`). It closes
+  when the screen saver that was seen showing shows no longer, however it
+  ended, and when none has shown `wallpaper.START_S` after the key. In the
+  app itself (`Controls.follows`, which `app.py` alone turns on, through
+  `engine.run`) it also opens for a screen saver that shows without it: when
+  the app is restarted under one, and for a `show` started by hand. A page
+  a key closed is not opened again by itself on that screen saver
+  (`Controls.wall_held`). A test or a tool with a `Controls` has no
+  `follows`: the screen saver of the PC it runs on never opens its page.
+- **With the screen saver up, the deck is where the way out is**: the
+  keyboard is held and the pointer pinned ([SCREENSAVER.md](SCREENSAVER.md),
+  "What holds for whoever changes it"). So
+  Back is always on the page and always plain to see: each theme's test
+  measures its sign against the rest of its key at many moments, the plain
+  page that stands in for a picture that fails has it too, and Back's own
+  key is never dimmer than `wallpaper.BACK_LEAST`, however low the lights
+  are turned. Keep it so.
+- **The pictures are the themes' own files, and only pictures are in them**:
+  `orchestratorgb/themes/<theme>/deck_wallpaper.py`, two functions whose top
+  says what each is handed and hands back (`panel(t)`, `back_sign()`). The
+  fence is the dictation page's (`tests/art_fence.py`); each theme's file has
+  a test of its own (`tests/test_deck_wallpaper_ember.py` and the two beside
+  it, by `tests/wallpaper_art.py`); and a picture that fails, a file that
+  does not load or a picture of the wrong size is the plain page for that
+  theme (`wallpaper.Art`; the app has one, `wallpaper.shared`, whose pictures
+  are made ready once), said once. Whoever redraws a theme's wallpaper
+  changes that one file and no other. `python3 tools/wallview.py DIR` draws
+  the page off the hardware and says what a look costs: judge a change
+  there before the deck.
+- **What a picture may cost.** The glass is sent as changed parts, as the
+  dictation page's is (`orchestratorgb/devices/deck/panel.py`), 30 times a
+  second, for as long as the screen saver shows, which is hours. So a
+  theme's picture is held to `wallpaper.MOST_KB_S`, 600 KB sent a second,
+  about what the deck's usual screen costs it; to 16 ms of work a picture;
+  and to keeping nothing but what it makes once, 48 MB of pictures at most.
+  A picture is as bright as the main brightness, but for Back's key,
+  whatever is set for `deck-keys` and `deck-lcd`: the page is one picture
+  over both. A change of theme under the page fades from a still of what
+  the glass showed to the new theme's picture (`wallpaper.FADE_S`).
+- **The case viewer's drawn deck is told the page under it**, its screen
+  saver key awake, as it would be told if this page did not exist
+  (`engine.Deck.send`), and a press from there goes to that page. The
+  wallpaper page is not drawn there, and no name stands for its Back or for
+  the screen saver's key in `deck_press.KEYS` or `controls.REMOTE_KEYS`.
+- A test that sends key 7 through a real `Controls` still mocks its
+  `screensaver` ("Tests that press a key", above). The page opens only
+  where that says a press started one (`'start'`), which a plain `Mock`
+  never says.
 
 ## The fans' dial
 

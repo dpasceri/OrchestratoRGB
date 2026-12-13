@@ -246,3 +246,23 @@ why = "added 2026-12-12: what git keeps out of a release, asked of git in reposi
 file = "tests/test_dictation.py"
 kind = "not-run"
 why = "added 2026-12-12: the deck's line to a dictation service is a Unix socket of the user's own (socket.AF_UNIX, os.getuid), and the config refuses the part on Windows, where no such service is spoken to"
+
+[[left_out]]
+file = "tests/test_deck_wallpaper.py"
+kind = "not-run"
+why = "added 2026-12-12: the deck's wallpaper page; its deck tests draw the screen's gauges, whose fonts are named by their Linux paths (as tests/test_deck_view.py)"
+
+[[left_out]]
+file = "tests/test_deck_wallpaper_ember.py"
+kind = "not-run"
+why = "added 2026-12-12: ember's wallpaper for the deck's glass, held to its fence; nobody has run it on Windows"
+
+[[left_out]]
+file = "tests/test_deck_wallpaper_beads.py"
+kind = "not-run"
+why = "added 2026-12-12: beads' wallpaper for the deck's glass, held to its fence; nobody has run it on Windows"
+
+[[left_out]]
+file = "tests/test_deck_wallpaper_firefly.py"
+kind = "not-run"
+why = "added 2026-12-12: firefly's wallpaper for the deck's glass, held to its fence; nobody has run it on Windows"
