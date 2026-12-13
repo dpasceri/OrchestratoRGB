@@ -13,7 +13,11 @@ The pictures are the themes' own files, each held by its own test
 (tests/test_deck_wallpaper_ember.py and the two beside it, by tests/wallpaper_art.py).
 """
 import contextlib
+import inspect
 import io
+from pathlib import Path
+import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -725,6 +729,84 @@ class DeckTests(Quiet):
         self.assertEqual((sorted(art.arts), art.failed), (sorted(wallpaper.THEMES), set()))
         self.assertEqual(wallpaper.theme_of('vortex'), 'beads')
 
+    OWN_FILE = ('from PIL import Image\n\nfrom ...devices.deck import panel as glass\n\n\n'
+                'def panel(t):\n    return Image.new("RGB", (glass.W, glass.H), (1, 2, 3))\n\n\n'
+                'def back_sign():\n    return Image.new("L", (160, 160), 255)\n')
+
+    def own_folder(self, **files):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for theme, text in files.items():
+            (folder / theme).mkdir()
+            (folder / theme / 'deck_wallpaper.py').write_text(text)
+        return folder
+
+    def test_a_pcs_own_picture_of_a_theme_shows_in_place_of_the_projects(self):
+        """A picture drawn for one desk is that PC's own: it is in the PC's folder, never in
+        the repository, and the app shows it where it is there."""
+        own = self.own_folder(ember=self.OWN_FILE)
+        art = wallpaper.Art(own=own)
+        self.assertEqual(art.panel('ember', 1.0).getpixel((300, 300)), (1, 2, 3))       # this PC's own,
+        self.assertEqual(art.arts['beads' if art.panel('beads', 1.0) else ''].__name__,
+                         'orchestratorgb.themes.beads.deck_wallpaper')                  # the project's where it has none,
+        self.assertEqual((art.mine, art.failed, 'wallpaper' in self.said.getvalue()), ({'ember'}, set(), False))
+        art._warm()                                                                     # and the app says so as it starts
+        self.assertIn("deck: this PC's own wallpaper shows for ember\n", self.said.getvalue())
+        mine = wallpaper.own_art(own, 'ember')
+        self.assertEqual((mine.__package__, mine.glass), ('orchestratorgb.themes.ember', panel))     # a file of the theme,
+        self.assertIsNot(mine, art.arts['ember'])                                       # loaded anew for whoever asks,
+        self.assertNotIn(mine.__name__, sys.modules)                                    # and found by nobody by a name
+        self.assertEqual(wallpaper.Art().panel('ember', 1.0).tobytes(),                 # with no folder named: the project's
+                         __import__('orchestratorgb.themes.ember.deck_wallpaper', fromlist=['x']).panel(1.0).tobytes())
+
+    def test_a_pcs_own_picture_that_does_not_load_is_said_once_and_the_projects_shows(self):
+        own = self.own_folder(ember='def panel(t:\n', beads='import nothing_of_the_kind\n', vortex=self.OWN_FILE)
+        art = wallpaper.Art(own=own)
+        for theme in ('ember', 'beads', 'ember', 'firefly'):
+            self.assertEqual(art.panel(theme, 1.0).size, (panel.W, panel.H))
+            self.assertEqual(art.arts[theme].__name__, f'orchestratorgb.themes.{theme}.deck_wallpaper')
+        said = self.said.getvalue()
+        self.assertEqual((art.mine, art.failed, said.count('did not load')), (set(), set(), 2))
+        self.assertIn("deck: this PC's own ember wallpaper did not load (SyntaxError at line 1); the project's shows", said)
+        self.assertIn("this PC's own beads wallpaper did not load (ModuleNotFoundError at line 1)", said)
+        self.assertIsNone(wallpaper.own_art(own, 'vortex'))         # only the themes that have a picture are looked for,
+        self.assertIsNone(wallpaper.own_art(own / 'nowhere', 'ember'))                  # and a folder not there is none
+        raising = self.own_folder(ember=self.OWN_FILE.replace('return Image.new("RGB"', 'return 1 / 0 or Image.new("RGB"'))
+        art = wallpaper.Art(own=raising)
+        self.assertEqual(art.panel('ember', 1.0).tobytes(), wallpaper.plain_panel().tobytes())     # one that fails as it
+        self.assertEqual((art.mine, art.failed), ({'ember'}, {'ember'}))                # draws is the plain page, as any
+
+    def test_the_app_looks_for_them_in_the_pcs_own_folder_beside_its_settings(self):
+        with patch.object(engine.deckmod, 'Deck', return_value=FakeDeck()), \
+                patch.object(wallpaper, 'shared', Mock(return_value=wallpaper.Art(self.looks))) as shared:
+            deck = engine.Deck(self.ctl, self.deck.icons.bank, None, None, None, Path('/a/pc/themes'))
+        self.addCleanup(deck.close, restore=False)
+        shared.assert_called_once_with(Path('/a/pc/themes'))
+        self.assertIn("state.path.parent / wallpaper.OWN", inspect.getsource(engine.run))
+        self.assertIn('presses, wall_own)', inspect.getsource(engine.run))
+        with patch.object(wallpaper, '_SHARED', []), patch.object(wallpaper.Art, 'warm', autospec=True):
+            self.assertEqual(wallpaper.shared(Path('/a/pc/themes')).own, Path('/a/pc/themes'))
+
+    def test_while_the_pictures_are_made_the_interpreters_turns_are_short_and_then_as_they_were(self):
+        """Making a theme's picture is seconds of Python: at the interpreter's usual turns the
+        lights' loop beside it lost three frames in ten."""
+        def turn():
+            return round(sys.getswitchinterval() * 1e6)             # the interpreter keeps whole microseconds
+        usual, short, seen = turn(), round(wallpaper.WARM_TURN_S * 1e6), []
+        slow, broken = Mock(), Mock()
+        slow.panel.side_effect = lambda t: seen.append(turn()) or Image.new('RGB', (panel.W, panel.H))
+        broken.panel.side_effect = lambda t: seen.append(turn()) or 1 / 0
+        self.addCleanup(sys.setswitchinterval, sys.getswitchinterval() + 5e-7)
+        self.assertLess(short, usual / 10)
+        for arts in ({theme: slow for theme in wallpaper.THEMES}, {theme: broken for theme in wallpaper.THEMES}):
+            del seen[:]
+            wallpaper.Art(arts)._warm()
+            self.assertEqual(seen, [short] * len(wallpaper.THEMES))
+            self.assertEqual(turn(), usual)                         # and back, whatever a picture did
+        for mine in (short // 2, 7919):                             # turns already shorter are left alone, and an
+            sys.setswitchinterval((mine + .5) / 1e6)                # odd number comes back as it was, to the microsecond
+            wallpaper.Art({theme: slow for theme in wallpaper.THEMES})._warm()
+            self.assertEqual((seen[-1], turn()), (min(mine, short), mine))
+
     def test_a_dictation_page_over_it_has_the_glass_first_and_gives_it_back_to_the_wallpaper(self):
         self.ctl.line = Listening()
         self.open()
@@ -813,7 +895,6 @@ class LoopTests(unittest.TestCase):
     def test_the_page_follows_the_screen_saver_only_where_the_loop_is_told_to(self):
         self.assertIs(self.run_for(0.5, page=False)[0].follows, False)      # a tool's or a test's loop,
         self.assertIs(self.run_for(0.5, page=False, follows=True)[0].follows, True)     # and the app's own:
-        import inspect
         self.assertIn('follows=True', inspect.getsource(__import__('orchestratorgb.engine.app', fromlist=['app'])))
 
 

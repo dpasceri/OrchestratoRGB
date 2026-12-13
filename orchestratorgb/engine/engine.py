@@ -981,14 +981,15 @@ GLASS_PAGES = ('dictation', 'wallpaper')        # the pages that are one picture
 
 
 class Deck:
-    def __init__(self, ctl, bank, screens=None, view=None, presses=None):
+    def __init__(self, ctl, bank, screens=None, view=None, presses=None, wall_own=None):
         """bank: the keys' pictures (deck_icons.IconBank); screens: the themes'
         animated screens (backdrops.Bank), or None for the wash alone. Both
         outlive the deck, so one that drops and is reopened draws at once.
         view: the stills of what the keys and the screen show, for the case
         viewer (deck_view.DeckView, Telemetry.deck), or None. presses: the case
         viewer's presses on its drawn deck (deck_press.Presses), taken on this
-        deck's input thread between its own, or None."""
+        deck's input thread between its own, or None. wall_own: the folder of this PC's
+        own wallpapers for the glass (wallpaper.Art), or None for the project's alone."""
         self.ctl = ctl
         self.icons = deck_icons.ThemeKeys(
             bank, {k: name for k, (name, _) in controlsmod.THEME_KEYS.items()})
@@ -1016,7 +1017,7 @@ class Deck:
         # the wallpaper page (wallpaper.py): the themes' pictures (the app's one Art, made ready once), the
         # theme whose picture shows, the picture as it was last made at full brightness, and the still a
         # change of theme is fading from and since when (None: no fade)
-        self.wall_art = wallpaper.shared()
+        self.wall_art = wallpaper.shared(wall_own)
         self.wall_theme = self.wall_last = self.wall_from = self.wall_turned = None
         ctl.pad_shown = None            # this deck has drawn no page yet: its keys type nothing (Controls._pad_key)
         ctl.knobs_up()                  # nor is a knob of it held: Tornado Mode's hold begins anew (Controls._knob)
@@ -1628,7 +1629,9 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     hub.warp = warp                         # whoever holds the hub sets it there, behind the frame that asked it
     hold = fanhold.Hold()                   # the deck's Time Warp page on the scene's fans
     kb = Peripheral("keyboard", Keyboard) if 'keyboard' in have else NotHere()
-    dk = Peripheral("deck", lambda: Deck(ctl, bank, screens, telemetry.deck, presses)) if deck else NotHere()
+    # this PC's own wallpapers for the deck's glass are in its own folder, beside its settings (wallpaper.OWN)
+    wall_own = None if getattr(state, 'path', None) is None else state.path.parent / wallpaper.OWN
+    dk = Peripheral("deck", lambda: Deck(ctl, bank, screens, telemetry.deck, presses, wall_own)) if deck else NotHere()
     ms = Peripheral("mouse", nightsword.Nightsword) if 'mouse' in have else NotHere()
     st = Peripheral("headset-stand", st100.Stand) if 'headset-stand' in have else NotHere()
     pd = Peripheral("mousepad", mm700.MM700) if 'mousepad' in have else NotHere()

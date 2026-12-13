@@ -58,6 +58,13 @@ stands in the slave it leads (`orchestratorgb/pc/build.py` says what it holds, a
 is true of one PC does not go into the code: it goes into that PC's build or its config,
 and the code reads it from there.
 
+What a PC's owner had made for their own desk is split the same way: a picture drawn to
+their taste is theirs, as their words are. The repository keeps a plain one that works for
+anyone, and the PC's own is kept in its folder and shown in its place, wherever the app
+can load a PC's own (the deck's wallpaper can: docs/DECK.md, "The deck's wallpaper page").
+Where the app cannot yet, teach it to before the picture is written, and do not put the
+picture in the repository meanwhile.
+
 Tests are split the same way. A test is a rule, and the repository keeps only the rules
 that are true for almost anyone who has the project: what keeps a PC safe (writing to the
 memory sticks' light chip, a fan hub taken over and handed back, the pump's and the fans'

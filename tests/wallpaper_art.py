@@ -12,6 +12,10 @@ rest of the app can go on trusting it. A theme's test is this, under the theme's
 
     class EmberWallpaperTests(wallpaper_art.Held, unittest.TestCase):
         THEME = 'ember'
+
+A PC's own picture of a theme (wallpaper.OWN in its own folder) is held to the same, by a
+test of the PC's own that names the folder too (OWN): the file is then loaded from there
+as the app loads it (wallpaper.own_art), and a picture that is not there fails the test.
 """
 import ast
 import contextlib
@@ -77,11 +81,17 @@ def alive():
 class Held:
     """The checks of one theme's file; a TestCase beside it names the theme."""
     THEME = None
+    OWN = None          # for a PC's own picture: the folder it is in (wallpaper.OWN in the PC's own folder)
 
     @classmethod
     def setUpClass(cls):
         began = time.thread_time()
-        cls.art = importlib.import_module(f'orchestratorgb.themes.{cls.THEME}.deck_wallpaper')
+        if cls.OWN is None:
+            cls.art = importlib.import_module(f'orchestratorgb.themes.{cls.THEME}.deck_wallpaper')
+        else:
+            cls.art = wallpaper.own_art(cls.OWN, cls.THEME)
+            if cls.art is None:
+                raise AssertionError(f'this PC has no picture of its own for {cls.THEME} in {cls.OWN}')
         cls.art.panel(0.0)                      # what is made once is made, here
         cls.made_s = time.thread_time() - began
         cls.source = Path(cls.art.__file__).read_text()
@@ -193,17 +203,21 @@ class Held:
             self.assertLessEqual(kb_s, wallpaper.MOST_KB_S, f'from {start:.0f} s: {kb_s:.0f} KB a second')
 
     def test_the_page_takes_it_as_it_is(self):
-        art = wallpaper.Art()
+        art = wallpaper.Art(own=self.OWN)
         with contextlib.redirect_stdout(io.StringIO()) as said:
             img = art.panel(self.THEME, 1.0)
         self.assertEqual((said.getvalue(), art.failed), ('', set()))
+        self.assertEqual(art.mine, set() if self.OWN is None else {self.THEME})
         self.assertEqual(img.tobytes(), self.art.panel(1.0).tobytes())
 
     def test_the_viewer_draws_it_and_says_what_it_costs(self):
         with tempfile.TemporaryDirectory() as out:
+            own = [] if self.OWN is None else ['--own', str(self.OWN)]
             done = subprocess.run([sys.executable, str(ROOT / 'tools/wallview.py'), out, '--themes', self.THEME,
-                                   '--seconds', '1.5', '--from', '2', '--film'], capture_output=True, text=True, timeout=180)
+                                   '--seconds', '1.5', '--from', '2', '--film', *own],
+                                  capture_output=True, text=True, timeout=180)
             self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual("this PC's own picture" in done.stdout, self.OWN is not None)
             self.assertIn(f'{self.THEME}: the first picture takes', done.stdout)
             self.assertIn('KB a second', done.stdout)
             self.assertNotIn('FAILED', done.stdout)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """See the deck's wallpaper page off the hardware, and what it costs.
 
-    python3 tools/wallview.py OUT_DIR [--themes ember,beads,firefly] [--seconds 8] [--from 0] [--film]
+    python3 tools/wallview.py OUT_DIR [--themes ember,beads,firefly] [--seconds 8] [--from 0] [--film] [--own [DIR]]
 
 Draws each theme's wallpaper (orchestratorgb/themes/<theme>/deck_wallpaper.py) through the
 page's own code, wallpaper.Art's guard and panel.Panel's parts as they would go to a deck,
@@ -24,6 +24,10 @@ to take pages (about 1,070 a second), and the time to draw and pack each picture
 The page asks for 30 pictures a second and may cost a deck up to 1,000 KB a second, all
 its line takes (wallpaper.MOST_KB_S; tests/wallpaper_art.py holds a theme's file to that).
 
+With --own a theme this PC has a picture of its own for is drawn from that (wallpaper.OWN in
+the PC's own folder, or DIR), as the app shows it, and the line says which it was. Without it
+the project's are drawn, whatever the PC has.
+
 Opens nothing: no deck, no screen saver, no app."""
 import argparse
 import math
@@ -35,6 +39,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from orchestratorgb.devices.deck import deck as deckmod, deck_icons, panel, wallpaper      # noqa: E402
+from orchestratorgb.engine.state import state_dir       # noqa: E402
 
 PAGE = deckmod.OUT_LEN - 16 # the bytes of JPEG in one page of a region write (deck.Deck.lcd_jpeg)
 DECK_PAGES_S = 1070.0       # what a deck takes: the slowest it was seen to, in pages a second
@@ -62,8 +67,8 @@ def cost(glass, img):
     return parts, pages
 
 
-def play(theme, start, seconds, out, film):
-    art, glass = wallpaper.Art(), panel.Panel()
+def play(theme, start, seconds, out, film, own=None):
+    art, glass = wallpaper.Art(own=own), panel.Panel()
     began = time.perf_counter()
     art.panel(theme, start)                     # what is made once is made
     first = time.perf_counter() - began
@@ -119,6 +124,8 @@ def play(theme, start, seconds, out, film):
             f'of the {MOST_KB_S} a deck takes; the deck would get {rate:.0f} pictures a second of {wallpaper.HZ}')
     if kb_s > MOST_KB_S:
         said += "; TOO MUCH: more than a deck's line takes"
+    if theme in art.mine:
+        said += "; this PC's own picture"
     if art.failed:
         said += f"; FAILED and shown plain: {', '.join(sorted(art.failed))}"
     return said
@@ -131,14 +138,17 @@ def main(argv=None):
     ap.add_argument('--seconds', type=float, default=8.0)
     ap.add_argument('--from', dest='start', type=float, default=0.0, help='the second of the page the play starts at')
     ap.add_argument('--film', action='store_true', help='also write the play as a moving picture (film-THEME.png)')
+    ap.add_argument('--own', nargs='?', type=Path, const=True, default=None, metavar='DIR',
+                    help="draw this PC's own pictures where it has them (from its own folder, or from DIR)")
     args = ap.parse_args(argv)
     if args.seconds <= 0:
         ap.error('--seconds must be more than 0')
     args.out.mkdir(parents=True, exist_ok=True)
+    own = state_dir() / wallpaper.OWN if args.own is True else args.own
     for theme in args.themes.split(','):
         if theme not in wallpaper.THEMES:
             ap.error(f'no theme {theme}: one of {", ".join(wallpaper.THEMES)}')
-        print(play(theme, args.start, args.seconds, args.out, args.film), flush=True)
+        print(play(theme, args.start, args.seconds, args.out, args.film, own), flush=True)
     print(f'pictures in {args.out}')
     return 0
 

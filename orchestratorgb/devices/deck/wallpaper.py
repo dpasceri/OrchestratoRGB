@@ -30,13 +30,22 @@ and only pictures are in them: tests/art_fence.py holds each to that. A picture 
 fails, or a file that does not load, is replaced by the plain page here (Art), so a
 broken drawing never takes the page or the deck down.
 
+A PC may have a picture of its own for a theme, drawn for its owner's desk: the file
+themes/<theme>/deck_wallpaper.py in the PC's own folder (OWN in the state folder, never in
+the repository), with the same two functions under the same contract. Where it is there
+it shows in place of the project's (own_art, Art); one that does not load is said once,
+and the project's shows. Only the themes of THEMES are looked for, by those names alone.
+
 Wall is the page as one value, never changed once made, like warp_page.Warp: Controls
 (the deck's input thread) replaces it whole, the deck's output threads read whole ones.
 It lives in memory only.
 """
 from collections import namedtuple
 import importlib
+import importlib.util
 import os
+from pathlib import Path
+import sys
 import threading
 import traceback
 
@@ -53,10 +62,16 @@ FADE_S = 1.2                    # one theme's picture gives way to the next over
 BACK_LEAST = 0.35               # Back's own key is never dimmer than this share, however low the lights are turned:
                                 # with the screen saver up it is the way out
 THEMES = ('ember', 'beads', 'firefly')      # the themes that have a picture; another scene's is beads'
+OWN = 'themes'                  # in a PC's own folder: OWN/<theme>/deck_wallpaper.py is that PC's own picture of the
+                                # theme, shown in place of the project's
 MOST_KB_S = 1000                # what a theme's picture may cost a deck, in KB sent a second: all a deck takes (about
                                 # 1,070 at the slowest it was seen to; its usual screen costs it 250 to 780). A picture
                                 # may fill the line and no more: what is over it reaches the deck as fewer pictures a
                                 # second. tests/wallpaper_art.py holds each theme's file to it
+WARM_TURN_S = 0.0002            # while the pictures are made, a thread that wants the interpreter waits this long
+                                # for it, not the usual 5 ms: the making is seconds of Python of its own, and at
+                                # 5 ms a loop of 95 frames a second beside it made 594 frames of 842 and was a
+                                # frame late 96 times; at this, 849 of 857 and 5 (one PC, 2026-12-13)
 
 # what closed a page that no key closed, in the journal's words
 ENDED = {'ended': 'the screen saver ended', 'absent': 'the screen saver did not show'}
@@ -97,21 +112,60 @@ def plain_panel():
     return _PLAIN[0].copy()
 
 
+def own_art(folder, theme):
+    """This PC's own picture of `theme`: what folder/<theme>/deck_wallpaper.py holds, loaded
+    as a file of the theme (so it reaches the glass's boxes as the project's does, by
+    `from ...devices.deck import panel as glass`), or None where the PC has none. Each call
+    loads it anew, and it is nobody else's: no other module finds it by a name."""
+    path = Path(folder) / theme / 'deck_wallpaper.py'
+    if theme not in THEMES or not path.is_file():
+        return None
+    home = importlib.import_module(f'...themes.{theme}', __package__)        # the theme the file is one of
+    spec = importlib.util.spec_from_file_location(f'{home.__name__}.deck_wallpaper_own', path)
+    art = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(art)
+    return art
+
+
 class Art:
     """The themes' pictures, each checked, with the plain page in its place for a theme
     whose picture fails, whose file does not load or whose picture is not the size asked:
     said once a theme, and the page goes on. One picture is drawn at a time (the screen's
-    worker draws, and warm() once at the start). The app has one (shared())."""
+    worker draws, and warm() once at the start). The app has one (shared()).
 
-    def __init__(self, arts=None):
+    own: the folder of this PC's own pictures (OWN in its state folder), or None for the
+    project's alone. A theme that has one there shows it (`mine` names those themes)."""
+
+    def __init__(self, arts=None, own=None):
         self.arts = dict(arts or {})    # theme -> what draws it (a theme's deck_wallpaper; a test hands its own)
+        self.own = own
+        self.mine = set()
         self.failed = set()
         self._lock = threading.Lock()
 
     def _art(self, theme):
         art = self.arts.get(theme)
         if art is None:
-            art = self.arts[theme] = importlib.import_module(f'...themes.{theme}.deck_wallpaper', __package__)
+            art = self.arts[theme] = self._own(theme) or importlib.import_module(f'...themes.{theme}.deck_wallpaper',
+                                                                                 __package__)
+        return art
+
+    def _own(self, theme):
+        """This PC's own picture of the theme, or None: it has none, or its file did not load
+        (said, and the project's shows)."""
+        if self.own is None:
+            return None
+        try:
+            art = own_art(self.own, theme)
+        except Exception as error:
+            last = traceback.extract_tb(error.__traceback__)[-1:]
+            line = error.lineno if isinstance(error, SyntaxError) else last[0].lineno if last else None
+            where = '' if line is None else f' at line {line}'
+            print(f"deck: this PC's own {theme} wallpaper did not load ({type(error).__name__}{where}); "
+                  "the project's shows", flush=True)
+            return None
+        if art is not None:
+            self.mine.add(theme)
         return art
 
     def _failed(self, theme, error):
@@ -143,21 +197,36 @@ class Art:
         threading.Thread(target=self._warm, name='deck-wallpaper', daemon=True).start()
 
     def _warm(self):
-        for theme in THEMES:
-            self.panel(theme, 0.0)
+        """Every theme's picture drawn once, with the interpreter's turns short for as long as
+        that takes (WARM_TURN_S), so the lights' loop is not kept waiting, and as they were
+        after it, whatever a picture did. Then it says which themes show this PC's own."""
+        turn = sys.getswitchinterval()
+        short = turn > WARM_TURN_S              # turns already this short are left as they are
+        if short:
+            sys.setswitchinterval(WARM_TURN_S)
+        try:
+            for theme in THEMES:
+                self.panel(theme, 0.0)
+        finally:
+            if short:
+                sys.setswitchinterval(turn + 5e-7)      # kept in whole microseconds, cut off: half of one more
+                                                        # hands back the very number that was read
+        if self.mine:
+            print(f"deck: this PC's own wallpaper shows for {', '.join(sorted(self.mine))}", flush=True)
 
 
 _SHARED = []
 
 
-def shared():
+def shared(own=None):
     """The app's one Art, for every deck it opens: made as the first deck asks, its
-    pictures made ready then, once (a deck that drops and is opened again finds them)."""
+    pictures made ready then, once (a deck that drops and is opened again finds them).
+    own: the folder of this PC's own pictures, as the first to ask names it (Art)."""
     if not _SHARED:
-        _SHARED.append(Art())
+        _SHARED.append(Art(own=own))
         _SHARED[0].warm()
     return _SHARED[0]
 
 
-__all__ = ['Art', 'BACK', 'BACK_LEAST', 'ENDED', 'FADE_S', 'HZ', 'KEY', 'MOST_KB_S', 'START_S', 'THEMES', 'Wall',
-           'plain_panel', 'shared', 'smooth', 'theme_of']
+__all__ = ['Art', 'BACK', 'BACK_LEAST', 'ENDED', 'FADE_S', 'HZ', 'KEY', 'MOST_KB_S', 'OWN', 'START_S', 'THEMES',
+           'WARM_TURN_S', 'Wall', 'own_art', 'plain_panel', 'shared', 'smooth', 'theme_of']

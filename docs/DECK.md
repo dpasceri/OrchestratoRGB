@@ -240,10 +240,26 @@ Read `orchestratorgb/devices/deck/wallpaper.py`'s header before touching it.
   it, by `tests/wallpaper_art.py`); and a picture that fails, a file that
   does not load or a picture of the wrong size is the plain page for that
   theme (`wallpaper.Art`; the app has one, `wallpaper.shared`, whose pictures
-  are made ready once), said once. Whoever redraws a theme's wallpaper
+  are made ready once, as the app starts, with the interpreter's turns kept
+  short while that goes on so the lights' loop is not held up:
+  `wallpaper.WARM_TURN_S`), said once. Whoever redraws a theme's wallpaper
   changes that one file and no other. `python3 tools/wallview.py DIR` draws
   the page off the hardware and says what a look costs: judge a change
   there before the deck.
+- **A PC may have a picture of its own, and that one is never in the
+  repository.** The pictures here are plain ones that work for anyone. A
+  picture drawn for one desk, to its owner's taste, is that PC's own
+  (AGENTS.md, "What goes in the repository, and what stays on the PC"): it
+  is the file `themes/<theme>/deck_wallpaper.py` in the PC's own folder,
+  with the same two functions under the same contract, and where it is
+  there the app shows it in place of the project's (`wallpaper.own_art`;
+  the engine names the folder beside the PC's settings, `wallpaper.OWN`).
+  One that does not load is said once and the project's shows; one that
+  fails as it draws is the plain page, as any. It is held to everything
+  the project's are by a test of the PC's own, one file a theme
+  (`tests/wallpaper_art.py`, `Held.OWN`), and `python3 tools/wallview.py DIR
+  --own` draws it. Whoever is asked for a wallpaper for someone's own desk
+  writes that file, and leaves the repository's alone.
 - **What a picture may cost.** The glass is sent as changed parts, as the
   dictation page's is (`orchestratorgb/devices/deck/panel.py`), 30 times a
   second, for as long as the screen saver shows, which is hours. A theme's

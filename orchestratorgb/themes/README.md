@@ -2,7 +2,7 @@
 
 The themes. A folder for each (`ember/`, `beads/`, `firefly/`) holds what is that theme's
 alone: its look for a mapped PC (`look.py`), its scene on the engine (`kept.py`), its pictures
-for the deck's keys and screen, its wallpaper for the deck's whole glass (`deck_wallpaper.py`),
+for the deck's keys and screen, its wallpaper for the deck's whole glass (`deck_wallpaper.py`: a plain one, in whose place a PC shows its own where it has one in its own folder),
 its cooler screen's pictures and their picker, and its screen saver scene (`screensaver/`). Beside them is what the themes share: the engine's scenes
 (`anims.py`, `SCENES`), where a look plugs in (`rig.py`, `THEMES`), what the looks share
 (`looks.py`) and the keyboard's picture in each theme (`kb_looks.py`).
