@@ -14,12 +14,16 @@ from . import own
 from .own import _say_once
 
 
-def wash_of(key):
-    """A palette from a key's colour: its deep shade, the colour, a lighter tint. What shows a
-    theme by a wash takes this for a theme of a PC's own that gives no palette."""
+def wash_of(key, accent=None):
+    """A palette from a theme's two colours: its key's deep shade, the key's colour, then its
+    second colour (`accent`; a lighter tint of the key's where none is given). What shows a
+    theme by a wash takes this for a theme of a PC's own: the gauges on the deck's screen,
+    the strip, the sticks and the board where the theme paints none of them, and its plain
+    picture. A tint toward white is another colour (a red's is pink), which is why the wash
+    ends in the colour the theme names."""
     from .looks import make_palette, toward     # looks.py reads the PC's build: not before a wash is asked for
-    return make_palette([(0.0, tuple(0.16 * c for c in key)), (0.62, tuple(float(c) for c in key)),
-                         (1.0, toward(key, (255.0, 255.0, 255.0), 0.32))])
+    last = toward(key, (255.0, 255.0, 255.0), own.TINT) if accent is None else tuple(float(c) for c in accent)
+    return make_palette([(0.0, tuple(0.16 * c for c in key)), (0.62, tuple(float(c) for c in key)), (1.0, last)])
 
 
 class Plain:
@@ -41,7 +45,7 @@ def scene(theme):
     """What the engine's SCENES holds for the theme: called, it gives the theme's own Scene
     behind the engine's guard, with the plain picture to fall to. The file is loaded and the
     look made when the theme is first chosen, not before."""
-    wash = wash_of(theme.key)
+    wash = wash_of(*own.two(theme))
 
     class Own:
         palette = staticmethod(wash)        # anims.scene_palette asks the class

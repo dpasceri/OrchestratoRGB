@@ -505,6 +505,13 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
     among the PC's own themes on the deck's theme page (they stand after
     the project's, lowest place first) and whether it is live. Only a
     live theme is taken, when the app and the viewer next start.
+  - **What shows such a theme by a wash runs between those two colours**
+    (`own_scene.wash_of`: the key's deep shade, the key's colour, then
+    the second): the gauges on the deck's screen, the strip, the sticks
+    and the board where its `Scene` has no `render_case`, and the plain
+    picture it falls to. A second colour left out is the key's made
+    paler, and a paler colour is another colour (a red's is pink): a
+    theme names its own.
   - **Four keys of the deck wear the theme in those two colours with no
     file of the theme's**, so a theme of a PC's own never shows another
     theme's colours there: the number pad's key and every key of its

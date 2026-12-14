@@ -19,9 +19,9 @@ and when, is the theme's to decide (docs/THEMES.md, "Every part stands by itself
 Two halves, one theme:
 
 - `Scene` is the theme on the PC with the twelve fans, and its desk: the fans (render), the
-  keyboard, the mouse, the mousepad, the headset stand, the deck's keys and the rings round
-  its two knobs (render_kb, render_mouse, render_pad, render_stand, render_deck,
-  render_rings), and the case's light strip, its two lit memory sticks and the board's
+  keyboard, the mouse, the mousepad, the headset stand, the two light towers, the deck's
+  keys and the rings round its two knobs (render_kb, render_mouse, render_pad, render_stand,
+  render_towers, render_deck, render_rings), and the case's light strip, its two lit memory sticks and the board's
   three lights (render_case). The engine makes one Scene when the theme is chosen and asks
   it about 95 times a second. Chosen again while that Scene still fades out under another
   theme (within two seconds of being left), it is the same Scene that comes back: one that
@@ -52,11 +52,15 @@ import math
 from .. import kb_looks, room, stage
 from ..anims import DECK_KEYS
 from ..looks import PLACES, make_palette
-from ...devices import mm700, nightsword, st100
+from ...devices import lt100, mm700, nightsword, st100
 from .field import TAU, along, wave
 
 # The theme's colours, as a palette: palette(0.0) its deepest, palette(1.0) its brightest.
-# The deck's screen and everything that shows the theme by a plain wash takes this too.
+# What its own Scene leaves unpainted on the desk is washed in this. What shows the theme by
+# a wash from outside this file (the gauges on the deck's screen, the theme's plain picture)
+# takes the two colours of theme.toml instead, `key` and `accent`: set both. The last stop
+# here is the key's colour made paler, as a starter has nothing better: a red's is pink, an
+# orange's yellow. Give the palette real colours of the theme's own.
 MAIN = (0.0, 200.0, 255.0)
 palette = make_palette([(0.0, tuple(0.16 * c for c in MAIN)), (0.62, MAIN),
                         (1.0, tuple(c + 0.32 * (255.0 - c) for c in MAIN))])
@@ -95,6 +99,7 @@ class Scene:
         self.mouse = placed(places, 'mouse', nightsword.LED_COUNT, PLACES['mouse'])
         self.pad = placed(places, 'pad', mm700.LED_COUNT, PLACES['pad-edge'])
         self.stand = placed(places, 'stand', st100.LED_COUNT, PLACES['stand'])
+        self.towers = placed(places, 'towers', lt100.LED_COUNT, PLACES['keys'])
         self.deck = placed(places, 'deck_keys', 12, PLACES['keys'])
         self.rings = placed(places, 'rings', 8, PLACES['rings'])
         self.strip = placed(places, 'strip', 15, (240.0, 60.0, 0.0))
@@ -143,6 +148,15 @@ class Scene:
         for led in st100.BAND:
             frame.stand[led] = palette(0.3 + 0.55 * wave(s, self.stand[led]))
         frame.stand[st100.LOGO] = logo(s)
+
+    # -- the two light towers: frame.towers, 54 lights, 27 a tower (lt100.PER_TOWER), the first
+    #    tower's first: a tower's foot (lt100.BASE, one band round its base), then its strip from
+    #    the bottom up (lt100.STRIP). Painted only on a PC that has them; without this method
+    #    they show a plain wash in the theme's palette.
+    def render_towers(self, frame, t, dt):
+        s = frame.show
+        for j, far in enumerate(self.towers):
+            frame.towers[j] = palette(0.3 + 0.55 * wave(s, far))
 
     # -- the deck's keys: frame.deck_keys, twelve (three across, four down, from the top left).
     #    A theme colours the six of DECK_KEYS (the top row and the third row); most of them

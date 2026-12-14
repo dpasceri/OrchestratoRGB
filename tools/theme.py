@@ -239,7 +239,7 @@ def sound(lights, count, what):
 
 class Player:
     """One Scene, asked as the engine asks it."""
-    SLOTS = ('buf', 'kb', 'mouse', 'stand', 'pad', 'rings', 'deck_keys')
+    SLOTS = ('buf', 'kb', 'mouse', 'stand', 'pad', 'towers', 'rings', 'deck_keys')
 
     def __init__(self, cls):
         from orchestratorgb.engine import engine
@@ -248,6 +248,7 @@ class Player:
         self.hooks = engine.desk_hooks(self.scene)
         self.frame = engine.Frame()
         self.case = getattr(self.scene, 'render_case', None)
+        self.towers = callable(getattr(self.scene, 'render_towers', None))     # else they show the wash in its palette
 
     def at(self, s):
         """Every light at show time s: {slot: [colours]}, and the case's picture where the scene has one."""
@@ -273,7 +274,7 @@ def apart(a, b):
 
 
 def check_lights(theme, own):
-    from orchestratorgb.devices import mm700, nightsword, st100
+    from orchestratorgb.devices import lt100, mm700, nightsword, st100
     from orchestratorgb.engine import engine
     from orchestratorgb.themes import anims, kb_looks, rig
     fenced(theme, sorted(theme.folder.glob('*.py')))
@@ -288,12 +289,16 @@ def check_lights(theme, own):
     sound([tuple(wash(k / 20.0)) for k in range(21)], 21, 'Scene.palette')
     if player.case is None:
         said.append('Scene has no render_case: the strip, the memory sticks and the board will show their usual colours, not the theme\'s')
+    if not player.towers:
+        said.append('Scene has no render_towers: the two light towers will show a plain wash in the theme\'s palette, not the theme')
     counts = {'buf': engine.STRAND_LEN, **{slot: engine._DESK_COUNT[light] for light, slot, _ in engine.DESK_LIGHTS}}
     shown = {'buf': range(engine.STRAND_LEN), 'kb': [slot for slot, _, _ in kb_looks.KEYS] + [slot for slot, _ in kb_looks.BAR],
              'mouse': range(4), 'stand': range(9), 'pad': range(3), 'rings': range(8), 'deck_keys': anims.DECK_KEYS,
+             # the towers are held to the rules where the theme paints them; the wash they show otherwise is the engine's
+             'towers': range(lt100.LED_COUNT) if player.towers else (),
              'strip': range(15), 'ram-0': range(5), 'ram-1': range(5), 'board': range(3)}
     names = {'buf': 'the fans', 'kb': 'the keyboard', 'mouse': 'the mouse', 'stand': 'the headset stand', 'pad': 'the mousepad',
-             'rings': 'the dial rings', 'deck_keys': 'the deck\'s keys', 'strip': 'the case\'s strip', 'ram-0': 'a memory stick',
+             'rings': 'the dial rings', 'deck_keys': 'the deck\'s keys', 'towers': 'the light towers', 'strip': 'the case\'s strip', 'ram-0': 'a memory stick',
              'ram-1': 'a memory stick', 'board': 'the board'}
     darkest, steepest = (255.0, ''), (0.0, '')
     for moment in MOMENTS:
@@ -703,7 +708,8 @@ def view_lights(theme, own, args, out):
         now = player.at(s)
         this = {f'fan-{ch}': whole(now['buf'][leds[0].i:leds[0].i + len(leds)]) for ch, leds in linkmap.FAN_LEDS.items()}
         this.update({'keyboard': whole(now['kb']), 'deck-keys': whole(now['deck_keys']), 'deck-rings': whole(now['rings']),
-                     'mouse': whole(now['mouse']), 'headset-stand': whole(now['stand']), 'mousepad': whole(now['pad'])})
+                     'mouse': whole(now['mouse']), 'headset-stand': whole(now['stand']), 'mousepad': whole(now['pad']),
+                     'light-towers': whole(now['towers'])})
         if 'strip' in now:
             this.update({'case-strip': whole(now['strip']), 'ram-0': whole(now['ram-0']), 'ram-1': whole(now['ram-1']),
                          'board': whole(now['board'])})

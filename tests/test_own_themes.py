@@ -206,6 +206,18 @@ class SceneTests(Folder):
         self.assertGreater(max(wash(0.0)), 20.0)
         self.assertGreater(min(wash(1.0)), 60.0)
 
+    def test_the_wash_ends_in_the_second_colour_a_theme_names(self):
+        """What shows a theme by a wash (the gauges on the deck's screen, the strip, its plain
+        picture) ends in the theme's own second colour, not in its key's made paler: a red's
+        paler tint is pink, and a theme that names an orange is not to be shown in pink."""
+        red, orange = (237, 28, 36), (242, 101, 34)
+        self.assertEqual(own_scene.wash_of(red, orange)(1.0), (242.0, 101.0, 34.0))
+        self.assertEqual(own_scene.wash_of(red, orange)(0.62), (237.0, 28.0, 36.0))
+        named = own.read(self.theme('amber', 'key = [237, 28, 36]\naccent = [242, 101, 34]\n'))
+        self.assertEqual(tuple(own_scene.scene(named).palette(1.0)), (242.0, 101.0, 34.0))     # what anims.scene_palette hands the gauges
+        tinted = own.read(self.theme('plum', 'key = [237, 28, 36]\n'))
+        self.assertEqual(tuple(round(c) for c in own_scene.scene(tinted).palette(1.0)), tinted.accent)     # none named: the tint, as before
+
 
 OWN_PAD = '''
 from PIL import Image
@@ -428,6 +440,34 @@ class ToolTests(Folder):
         for part in ('lights', 'key', 'screen', 'glass', 'pad'):
             self.assertRegex(said, rf'{part}\s+PASS')
         self.assertIn('made from the theme\'s two colours', said)              # the starter brings no number pad of its own
+
+    def test_the_tool_plays_the_light_towers_and_holds_them_to_the_rules_where_a_theme_paints_them(self):
+        """The towers are lights of the desk like the stand's: what a theme paints on them is in
+        what the tool plays (so in its pictures of the points and of the 3D copy, and in its
+        strips), and a theme that paints none is told so and is not failed for the engine's wash."""
+        self.run_tool('new', 'amber', '--key', '255,140,0')
+        code = ('import importlib.util, json\n'
+                f'spec = importlib.util.spec_from_file_location("theme_tool", {str(TOOL)!r})\n'
+                'tool = importlib.util.module_from_spec(spec)\n'
+                'spec.loader.exec_module(tool)\n'
+                'own, folder = tool.project()\n'
+                'theme = tool.theme_of(own, folder, "amber")\n'
+                'look, field = own.load(theme, "look"), own.load(theme, "field")\n'
+                'player = tool.Player(look.Scene)\n'
+                'a, b = player.at(5.0)["towers"], player.at(5.0 + field.WAVE_S / 2)["towers"]\n'
+                'scene = look.Scene()\n'
+                'print(json.dumps({"painted": player.towers, "count": len(a), "moves": a != b,\n'
+                '                  "its": [list(c) for c in a] == [list(look.palette(0.3 + 0.55 * look.wave(5.0, far))) for far in scene.towers]}))\n')
+        done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=ROOT,
+                              env={**os.environ, own.FOLDER: str(self.folder)})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), {'painted': True, 'count': 54, 'moves': True, 'its': True})
+        self.assertNotIn('render_towers', self.run_tool('check', 'amber', 'lights'))        # painted: nothing to say
+        look = self.folder / 'amber' / 'look.py'
+        look.write_text(look.read_text().replace('    def render_towers(self, frame, t, dt):', '    def no_towers(self, frame, t, dt):'))
+        said = self.run_tool('check', 'amber', 'lights')
+        self.assertIn('Scene has no render_towers', said)
+        self.assertRegex(said, r'lights\s+PASS')
 
     def test_the_starter_is_one_thing_on_its_lights_its_glass_and_its_wallpaper(self):
         """What a new theme is drawn over: one function of place and show time, in one file,
