@@ -146,9 +146,14 @@ goes on from what it shows. However many presses still fade, each scene that sti
 is drawn once a frame, and a light is each scene's share of it: a frame costs what the
 scenes on the lights cost, not what the presses were. A theme chosen again while its scene
 still fades out under a switch comes back as that scene, where it stands, and no second one
-is made beside it; so what a scene does when it is made, or on its first frame, does not
-happen again then. Once a switch is over the scene it left is gone, and its theme chosen
-after that is made new. At 36 FPS the six free keys step up to about 48/255 a
+is made beside it. Such a scene is not made again and has no second first frame, so it is
+told: its `chosen_again()` is called, where it has one, before the frame. A scene that
+begins with something when its theme is chosen begins it again there, as a slave's look
+does from the time the beat tells it (ember's fire catches again, and a catch that still
+burns is not cut short); a scene that begins with nothing needs none. Once a switch is over
+the scene it left is gone, and its theme chosen after that is made new. A new look that
+failed, or whose file was read again since, is never the one that comes back
+(`engine.scene_key`). At 36 FPS the six free keys step up to about 48/255 a
 frame through a switch (two keys a frame, each catching up every third frame); at 95,
 about 30. On a PC with the twelve fans the engine runs at
 95 FPS, just under the hub's own limit of about 100; the keeper that holds the hub

@@ -772,8 +772,268 @@ def press_runs(step=steps()):
                   lists(ints(0, 39), min_size=1, max_size=3), times()).map(lambda v: run(*v))
 
 
+def folded(scenes, pressed, now):
+    """{slot: its lights} `now`, worked out the plain way: scenes[0] from the start, and each
+    press (pressed[n], which chose scenes[n + 1]) fading its scene over the whole mix under it,
+    press after press, each light by its own delay and its own length. The deck's keys are left
+    out: they turn through a painter."""
+    out = {}
+    for slot, fade in FADES.items():
+        delays = engine._LED_DELAY if slot == 'buf' else [engine.SWITCH_DELAYS[slot]] * SIZES[slot]
+        mix = list(scenes[0].lights[slot])
+        for n, at in enumerate(pressed):
+            new = scenes[n + 1].lights[slot]
+            for i, delay in enumerate(delays):
+                x = (now - at - delay) / fade
+                if x >= 1.0:
+                    mix[i] = new[i]
+                elif x > 0.0:
+                    x = x * x * (3 - 2 * x)
+                    mix[i] = tuple(a * (1.0 - x) + b * x for a, b in zip(mix[i], new[i]))
+        out[slot] = mix
+    return out
+
+
+class Counted(Still):
+    """A Still scene that counts how often each of its hooks is asked."""
+
+    def __init__(self, seed):
+        super().__init__(seed)
+        self.asked = dict.fromkeys(SLOTS, 0)
+
+    def render(self, frame, t, dt):
+        self.asked['buf'] += 1
+        super().render(frame, t, dt)
+
+    def _desk(self, slot, frame):
+        self.asked[slot] += 1
+        super()._desk(slot, frame)
+
+    def render_deck(self, frame, t, dt):
+        self.asked['deck_keys'] += 1
+        super().render_deck(frame, t, dt)
+
+
+def choosing(seeds, chosen, dts, start):
+    """The frames of a run of theme switches as engine.run makes them, between themes that go
+    by their number: theme 0 from the start, and chosen[k] chosen at frame k. A theme chosen
+    while its scene still fades out under a switch comes back as that scene (Switch.still),
+    any other is made new (a Counted of its theme's seed). Yields (now, copies of the lights
+    as shown, the scene shown, every scene made so far as (theme, scene), the presses so far
+    as (when, theme), and when each scene was last left, by its id)."""
+    frame, dials = Frame(), Dials()
+    made, pressed, left_at = [(0, Counted(seeds[0]))], [], {}
+    theme, scene, switch = 0, made[0][1], None
+    hooks = desk_hooks(scene)
+    now = start
+    for k, dt in enumerate(dts):
+        now += dt
+        if chosen.get(k, theme) != theme:
+            left, left_hooks, left_theme = scene, hooks, theme
+            left_at[id(left)] = now
+            theme = chosen[k]
+            scene = None if switch is None else switch.still(theme, now)
+            if scene is None:
+                scene = Counted(seeds[theme])
+                made.append((theme, scene))
+            switch = engine.Switch(left, left_hooks, now, switch, scene, left_theme)
+            hooks = desk_hooks(scene)
+            pressed.append((now, theme))
+        knobs = frame.dials = dials.step(dt, (1.0, 0.5))
+        frame.clear()
+        frame.show = now
+        scene.render(frame, now, dt)
+        if switch is not None and switch.over(now):
+            switch = None
+        if switch is not None:
+            switch.fans(frame, now, dt, now)
+        for name, _, _ in DESK_LIGHTS:
+            args = (knobs,) if name == 'rings' else ()
+            hooks[name](frame, now, dt, *args)
+            if switch is not None:
+                switch.light(frame, name, now, dt, now, *args)
+        yield (now, {slot: [tuple(c) for c in getattr(frame, slot)] for slot in SLOTS}, scene, list(made),
+               list(pressed), dict(left_at))
+
+
+def mashes():
+    """Theme keys pressed fast: (the three themes' seeds, {frame: the theme chosen at it}, the
+    frames' steps, when it starts). Up to twenty-four presses a frame or a few apart, at 95 or
+    36 frames a second, then two and a half seconds for every fade to run out."""
+    def run(seeds, gaps, themes, dt, start):
+        chosen, k = {}, 0
+        for gap, theme in zip(gaps, themes):
+            k += gap
+            chosen[k] = theme
+        return seeds, chosen, [dt] * (k + 1 + round(2.5 / dt)), start
+    return tuples(lists(ints(0, 2**31), min_size=3, max_size=3), lists(ints(1, 12), min_size=2, max_size=24),
+                  lists(ints(0, 2), min_size=24, max_size=24), sampled((1 / 95, 1 / 36)), times()).map(lambda v: run(*v))
+
+
+class SwitchSharesProps(unittest.TestCase):
+    """engine.Switch: "However many presses still fade, each scene that still shows is drawn once
+    a frame, and a light is each scene's share of it ... which is the same light as fading each
+    press over the mix under it. So a frame costs what the scenes that show cost, not what the
+    presses were." Between still scenes, so that all that moves is the switch."""
+
+    @forall(press_runs(), runs=30)
+    def test_a_light_is_what_fading_each_press_over_the_mix_under_it_gives(self, run):
+        seeds, dts, presses, start = run
+        dts = dts + [1 / 36] * 72
+        scenes = [Still(seed) for seed in seeds[:len(presses) + 1]]
+        for now, shown, pressed in switching(scenes, presses, dts, start):
+            want = folded(scenes, pressed, now)
+            for slot in FADES:
+                for i, (a, b) in enumerate(zip(shown[slot], want[slot])):
+                    for c in range(3):
+                        self.assertAlmostEqual(a[c], b[c], delta=1e-9, msg=(slot, i, now - start, pressed))
+
+    @forall(mashes(), runs=8)
+    def test_keys_pressed_fast_draw_each_theme_once_a_frame_and_the_same_lights(self, run):
+        """A theme chosen again while it still fades out is the scene it was: so however fast the
+        keys go there is one scene a theme at most, each asked for its fans once a frame and for a
+        desk light once at most, and the lights are what a scene made new at every press would
+        have shown (the themes stand still here: a theme's scene shows the same, new or not). A
+        scene is drawn while it is shown, and for engine.SWITCH_S after it was last left, and not
+        a frame longer: which scenes those are is worked out here from the presses alone."""
+        seeds, chosen, dts, start = run
+        before, frames = {}, 0
+        stills = [Still(seed) for seed in seeds]        # what a scene of each theme shows, new or not
+        for now, shown, scene, made, pressed, left_at in choosing(seeds, chosen, dts, start):
+            frames += 1
+            live = [s for theme, s in made if s is scene or now - left_at.get(id(s), -math.inf) < engine.SWITCH_S]
+            themes = {id(s): theme for theme, s in made}
+            self.assertEqual(len(live), len({themes[id(s)] for s in live}), 'Two scenes of one theme are drawn at once')
+            for theme, s in made:
+                asked = dict(s.asked)
+                was = before.get(id(s), dict.fromkeys(SLOTS, 0))
+                self.assertEqual(asked['buf'] - was['buf'], 1 if any(s is x for x in live) else 0, (theme, now - start))
+                for slot in SLOTS:
+                    self.assertLessEqual(asked[slot] - was[slot], 1, (slot, theme, now - start))
+                before[id(s)] = asked
+            if frames % 7 and frames - 1 not in chosen:    # the lights: at each press, and one frame in seven
+                continue
+            fading = [(at, theme) for at, theme in pressed if now - at < 2 * engine.SWITCH_S]
+            under = pressed[len(pressed) - len(fading) - 1][1] if len(fading) < len(pressed) else 0
+            anew = [stills[under]] + [stills[theme] for _, theme in fading]
+            want = folded(anew, [at for at, _ in fading], now)
+            for slot in FADES:
+                for i, (a, b) in enumerate(zip(shown[slot], want[slot])):
+                    for c in range(3):
+                        self.assertAlmostEqual(a[c], b[c], delta=1e-9, msg=(slot, i, now - start, pressed))
+        self.assertLessEqual(len(made), 1 + len(pressed))
+
+    def test_a_theme_gone_from_the_lights_is_made_new_and_one_still_fading_comes_back(self):
+        seeds = [1, 2, 3]
+        dt = 1 / 36
+        gone = round(engine.SWITCH_S / dt) + 2          # frames until a switch is over
+        chosen = {5: 1, 10: 0, 10 + gone: 1, 10 + 2 * gone: 0}
+        rows = list(choosing(seeds, chosen, [dt] * (12 + 2 * gone), 50.0))
+        made = rows[-1][3]
+        # theme 0 at the start, theme 1 at frame 5, theme 0 again at frame 10 while it still fades
+        # out: the same scene. Then each after the switch before it was over: made new.
+        self.assertEqual([theme for theme, _ in made], [0, 1, 1, 0])
+        self.assertIs(rows[10][2], made[0][1])
+        self.assertIsNot(rows[10 + gone][2], made[1][1])
+        self.assertIsNot(rows[-1][2], made[0][1])
+
+    def test_a_theme_gone_while_the_keys_went_on_is_made_new_and_drawn_no_longer(self):
+        """Theme 0 is left, and the keys go on between the other two for three seconds: every
+        press of those finds its theme still fading out, and theme 0's scene is gone a switch
+        after it was left though a switch has faded ever since. Chosen then, it is made new."""
+        dt = 1 / 36
+        chosen = {4 + 10 * n: 1 + n % 2 for n in range(11)}     # a press every 0.28 s: themes 1 and 2 by turns
+        last = max(chosen)
+        chosen[last + 10] = 0
+        first, drawn_at = None, []
+        for now, _, scene, made, pressed, left_at in choosing([1, 2, 3], chosen, [dt] * (last + 40), 80.0):
+            first = first or made[0][1]
+            drawn_at.append((now, first.asked['buf']))
+        self.assertEqual([theme for theme, _ in made], [0, 1, 2, 0], 'Themes 1 and 2 came back each time; theme 0 was made anew')
+        left = 80.0 + 5 * dt                                    # when theme 0 was left (frame 4, the fifth)
+        after = [count for now, count in drawn_at if now - left >= engine.SWITCH_S]
+        self.assertGreater(len(after), 60)
+        self.assertEqual(len(set(after)), 1, 'The scene that was left is drawn no longer once its switch is over')
+
+    def test_a_scene_left_finds_the_fans_in_its_frame_as_they_showed_with_it_on_top(self):
+        """A desk hook may read the fans from its frame. While its scene is shown they are the fans
+        as they show; once it is left they are its own over the scenes left before it, press after
+        press, as if no key had been pressed since (engine.Switch._desk)."""
+        found = {}
+
+        class Peeks(Still):
+            def render_kb(self, frame, t, dt):
+                found[self.n] = list(frame.buf)
+                super().render_kb(frame, t, dt)
+        dt = 1 / 36
+        scenes = [Peeks(seed) for seed in (5, 6, 7, 8)]
+        for n, scene in enumerate(scenes):
+            scene.n = n
+        looked = 0
+        for now, shown, pressed in switching(scenes, {4, 14, 22}, [dt] * 60, 30.0):
+            for n, fans in found.items():
+                want = folded(scenes[:n + 1], pressed[:n], now)['buf']
+                looked += n < len(pressed)
+                for i, (a, b) in enumerate(zip(fans, want)):
+                    for c in range(3):
+                        self.assertAlmostEqual(a[c], b[c], delta=1e-9, msg=(n, i, now - 30.0, pressed))
+            found.clear()
+        self.assertGreater(looked, 40, 'Scenes that were left were asked for their keyboards')
+
+
+class BroughtBackTests(unittest.TestCase):
+    """What engine.run() knows a scene by while it fades out (engine.scene_key), and a new look
+    on trial being told that it was chosen again (engine.Guarded.chosen_again)."""
+
+    def test_a_scene_is_known_by_its_theme_its_look_and_what_it_is_made_from(self):
+        class Kept:
+            pass
+
+        class One:
+            pass
+
+        class Two:
+            pass
+        self.assertEqual(engine.scene_key('ember', False, Kept), ('ember', False, Kept))
+        with patch.object(rig, 'scene_class', return_value=One):
+            first = engine.scene_key('ember', True, Kept)
+        with patch.object(rig, 'scene_class', return_value=Two):      # its file was read again, and had changed
+            again = engine.scene_key('ember', True, Kept)
+        self.assertEqual(first, ('ember', True, One))
+        self.assertNotEqual(first, again)
+        with patch.object(rig, 'scene_class', side_effect=SyntaxError('its file does not load')):
+            self.assertIsNone(engine.scene_key('ember', True, Kept))
+        switch = engine.Switch(Still(1), {}, 10.0, None, Still(2), None)
+        self.assertIsNone(switch.still(None, 10.5), 'No scene is known by None')
+
+    def test_a_new_look_is_told_it_was_chosen_again_inside_its_guard(self):
+        told, fell = [], []
+
+        class Takes(Still):
+            def chosen_again(self):
+                told.append(self)
+
+        class Raises(Still):
+            def chosen_again(self):
+                raise ZeroDivisionError('as it was told')
+        with contextlib.redirect_stdout(io.StringIO()):
+            plain = engine.Guarded(Still(1), lambda: Still(9), 'ember')
+            plain.chosen_again()                                        # a look that has none: nothing happens
+            takes = engine.Guarded(Takes(2), lambda: Still(9), 'ember')
+            takes.chosen_again()
+            raises = engine.Guarded(Raises(3), lambda: Still(9), 'ember', lambda name, why: fell.append((name, why)))
+            raises.chosen_again()
+        self.assertIsNone(plain.failed)
+        self.assertEqual(told, [takes.scene])
+        self.assertIn('as it was told', raises.failed)
+        self.assertEqual([name for name, _ in fell], ['ember'])
+        frame = Frame()
+        raises.render(frame, 0.0, 0.0)
+        self.assertEqual(frame.buf, Still(9).lights['buf'], 'The kept theme shows from then on')
+
+
 class Painted:
-    """An old scene for fade_fans and crossfade: every fan light a colour from a seed."""
+    """An old scene for a switch's fans and crossfade: every fan light a colour from a seed."""
 
     def __init__(self, seed):
         rnd = _RANDOM(seed)

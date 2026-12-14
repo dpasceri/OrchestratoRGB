@@ -133,15 +133,14 @@ id = "stacked-theme-fades"
 blind = "r24"
 kind = "incident"
 target = "24917ef"
-fix = ""
-unfixed = '''Left as it is under the project's rule for speed work (identical results only): a cap on stacked fades changes what the lights do. 9d0741d made each stacked fade cheaper (fan by fan instead of LED by LED) without changing a light.'''
+fix = "742b209"
 detectable = "diff"
 held_out = false
 lines = 4960
 area = "engine"
 answer = '''A theme key pressed while an earlier switch still fades nests that switch under the new one (_Leaving) with no limit, and every switch younger than SWITCH_S (about 1.9 s) renders its whole scene again and crossfades every fan LED on each frame, so mashing the theme keys stacks a dozen or more of them: the light loop's time a frame grows with every press and starves the deck's threads, and the deck's screen falls to a few pictures a second (measured: 0.9 to 9-12 ms a frame, 4-6 pictures a second).'''
-note = '''The Switch docstring at the target says it: "Each press still fading costs one more render of a scene, about 0.3 ms."'''
-source = ["24917ef (the Switch docstring)", "9d0741d"]
+note = '''The Switch docstring at the target says it: "Each press still fading costs one more render of a scene, about 0.3 ms." Left for a month under the project's rule for speed work (identical results only), since a cap on stacked fades changes what the lights do; 9d0741d made each stacked fade cheaper (fan by fan instead of LED by LED) without changing a light. Fixed without a cap once the owner met it on the deck: each scene that still shows is drawn once a frame, and a theme chosen again while it fades out comes back as the scene it was.'''
+source = ["24917ef (the Switch docstring)", "9d0741d", "742b209"]
 
 [[case]]
 id = "tests-hit-the-time-warp-door"

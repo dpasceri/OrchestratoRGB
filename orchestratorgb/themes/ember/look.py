@@ -167,8 +167,43 @@ def roar_area(t, delay=0.0):
 
 
 def catch_at(t, chosen, delay=0.0):
-    """0..1: the fire catching CATCH_S after the show time ember was chosen at (None: not known)."""
-    return 0.0 if chosen is None else roar_shape(t - delay - chosen - CATCH_S)
+    """0..1: the fire catching CATCH_S after the show time ember was chosen at (None: not known).
+    Several times, the last chosen last, are a fire chosen again while it still burned
+    (chosen_again): the strongest of their catches."""
+    if chosen is None:
+        return 0.0
+    if type(chosen) is tuple:
+        best = 0.0
+        for at in reversed(chosen):         # once one is at its height, none chosen before it is stronger
+            tau = t - delay - at - CATCH_S
+            r = roar_shape(tau)
+            if r > best:
+                best = r
+            if tau >= ROAR_SHAPE[0]:
+                break
+        return best
+    return roar_shape(t - delay - chosen - CATCH_S)
+
+
+def catching(t, chosen):
+    """True from when ember was chosen until its catch, and what the catch threw, are over
+    (at any of several times: catch_at)."""
+    if chosen is None:
+        return False
+    if type(chosen) is tuple:
+        return any(at < t < at + CATCH_S + ROAR_LONG + 2.5 for at in chosen)
+    return chosen < t < chosen + CATCH_S + ROAR_LONG + 2.5
+
+
+def chosen_again(chosen, t):
+    """The times a fire catches by, once it is chosen again at show time t while it still
+    burns: those of `chosen` whose catch has begun and is not over, then t. So a catch that
+    burns is never cut short, one that had not begun is put off to this one (chosen again
+    and again, the fire catches CATCH_S after the last time), and the fire catches again as
+    one made new would. One time alone is that time, as for a fire chosen once."""
+    burning = tuple(at for at in (chosen if type(chosen) is tuple else (chosen,))
+                    if at + CATCH_S <= t and catching(t, at))
+    return burning + (t,) if burning else t
 
 
 # -- how the fire moves (themes/ember/kept.py's numbers, where they fit) --------------------------------
@@ -883,8 +918,7 @@ class Moment:
         self.b = bellows(t)
         n = math.floor(t / ROAR_SLOT)
         start = roar_start(n)
-        self.roaring = (start - 1.0 < t < start + ROAR_LONG + 2.5
-                        or (chosen is not None and chosen < t < chosen + CATCH_S + ROAR_LONG + 2.5))
+        self.roaring = start - 1.0 < t < start + ROAR_LONG + 2.5 or catching(t, chosen)
         self.R = max(roar_shape(t - start), catch_at(t, chosen))
         T = t + ROAR_PACE * roar_area(t)
         self.licks = tuple(TWO_PI * f * T for _, f, _ in LICKS)
@@ -1316,7 +1350,8 @@ def logo_heat(t, chosen=None):
             b = v
     r = _logo_call(t - roar_start(math.floor((t + LOGO_CALL) / ROAR_SLOT)))
     if chosen is not None:
-        c = _logo_call(t - chosen - CATCH_S)
+        c = (max(_logo_call(t - at - CATCH_S) for at in chosen) if type(chosen) is tuple
+             else _logo_call(t - chosen - CATCH_S))
         if c > r:
             r = c
     heat = LOGO_REST + LOGO_AIR * b
@@ -1438,7 +1473,8 @@ class Scene:
         self._keys = tuple((slot, x, y / kb_looks.H, hashf(slot, 401) * TWO_PI,
                             0.47 + hashf(slot, 402) * 0.65)
                            for slot, x, y in kb_looks.KEYS)
-        self.chosen = None          # the show time ember was chosen at: its first frame
+        self.chosen = None          # the show time ember was chosen at: its first frame (several: chosen_again)
+        self.again = False          # chosen again since its last frame
         self.presses = [None, None]     # each knob's last press: the show time of it
         self.seen = [None, None]
         self.flue_push = 0.0        # rad the knobs have pushed the flue round
@@ -1473,10 +1509,23 @@ class Scene:
         return r if r > c else c
 
     # -- the fans ---------------------------------------------------------------------------
+    def chosen_again(self):
+        """engine.run: ember was chosen again while this fire still faded out under another
+        theme, and it is this scene that comes back (engine.Switch.still). It catches again,
+        CATCH_S after its next frame, as a fire made new would and as every other machine's
+        does (theirs are told the time by the beat); a catch that still burns burns on."""
+        self.again = True
+
     def render(self, frame, t, dt):
         show = frame.show
-        if self.chosen is None:
+        chosen = self.chosen
+        if chosen is None:
             self.chosen = show
+        elif self.again:
+            self.chosen = chosen_again(chosen, show)
+        elif type(chosen) is tuple and not catching(show, chosen[0]):
+            self.chosen = chosen[1:] if len(chosen) > 2 else chosen[1]      # its oldest catch is over: let go of it
+        self.again = False
         m = self.moment = self._moment(frame, show, dt)
         self.escaping = escapes(show)
         frame.buf[:] = self.look.paint(m)

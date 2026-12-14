@@ -117,12 +117,16 @@ class RunTests(unittest.TestCase):
     PRESS = 0.3
     RED, BLUE = (200, 0, 0), (0, 0, 200)
 
-    def run_engine(self, present=True, lighting=None):
+    def run_engine(self, present=True, lighting=None, script=None):
         """Returns (sent, notes, steps, t0): sent[device] = [(s, its lights)],
         notes[frame] = [(scene, hook, the knobs it saw)] and (None, 'report',
         None) on a frame that reported to telemetry, steps[frame] = the knobs
         each step of ctl.dials returned, t0 = s the blue scene began. lighting:
-        the devices' own settings (State.lighting) from the start."""
+        the devices' own settings (State.lighting) from the start. script:
+        [(s, the scene chosen then)] in place of the one press of blue; the run
+        ends a switch and a quarter of a second after the last. self.made is
+        then the colour of each scene the engine made, in order, and self.told
+        that of each scene told it was chosen again (chosen_again)."""
         import contextlib
         import io
         import types
@@ -130,7 +134,9 @@ class RunTests(unittest.TestCase):
         from orchestratorgb.engine import engine
         clock, frame_no, began = [1000.0], [0], []
         sent, notes, steps = {}, {}, {}
-        end = self.PRESS + engine.SWITCH_S + 0.25
+        todo = list(script or [(self.PRESS, 'test-blue')])
+        made, told = self.made, self.told = [], []
+        end = todo[-1][0] + engine.SWITCH_S + 0.25
         heads = {'fans': (b'', 3), 'mouse': (b'', 3),
                  'mousepad': (b'', 3), 'headset-stand': (b'', 3), 'keyboard': (b'', 3)}
 
@@ -181,8 +187,12 @@ class RunTests(unittest.TestCase):
             class Watched(Flat):
                 def __init__(self):
                     super().__init__(color)
+                    made.append(color)
                     if color == self_.BLUE:
                         began.append(clock[0] - 1000.0)
+
+                def chosen_again(self):
+                    told.append(color)
 
                 def note(self, hook, dials):
                     notes.setdefault(frame_no[0], []).append((self.color, hook, dials))
@@ -210,8 +220,8 @@ class RunTests(unittest.TestCase):
 
         def published(n, now, payloads):
             frame_no[0] += 1
-            if now - 1000.0 >= self.PRESS and not began:
-                state.controls({'scene': 'test-blue'})
+            while todo and now - 1000.0 >= todo[0][0]:
+                state.controls({'scene': todo.pop(0)[1]})
         state = State(None)
         if lighting:
             state.lighting(lighting)
@@ -234,6 +244,19 @@ class RunTests(unittest.TestCase):
             state.controls({'scene': 'test-red'})
             engine.run(state, telemetry, Stop(), fps=95)
         return sent, notes, steps, began[0]
+
+    def test_a_theme_chosen_again_while_it_still_fades_out_comes_back_as_the_scene_it_was(self):
+        """Red from the start, blue 0.3 s in, red again 0.3 s later, while it still fades out under
+        the switch to blue: no second red is made, the red one is told it was chosen again, and
+        no scene draws its fans twice in a frame. Blue once more when every fade is long over:
+        that one is made new, and is told nothing."""
+        from orchestratorgb.engine.engine import SWITCH_S
+        _, notes, _, _ = self.run_engine(script=[(0.3, 'test-blue'), (0.6, 'test-red'), (0.9 + SWITCH_S, 'test-blue')])
+        self.assertEqual(self.made, [self.RED, self.BLUE, self.BLUE])
+        self.assertEqual(self.told, [self.RED])
+        for f, seen in notes.items():
+            drew = [color for color, hook, _ in seen if hook == 'render']
+            self.assertEqual(len(drew), len(set(drew)), f)
 
     def test_with_every_device_away_every_hook_still_runs(self):
         sent, notes, _, t0 = self.run_engine(present=False)

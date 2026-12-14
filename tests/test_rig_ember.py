@@ -80,5 +80,74 @@ class ClockTests(unittest.TestCase):
         self.assertEqual(ember.roar_at(start + ember.ROAR_LONG + 0.01), 0.0)
 
 
+
+class ChosenAgainTests(unittest.TestCase):
+    """Ember chosen again while its scene still fades out under another theme: engine.run brings
+    that scene back and tells it (Scene.chosen_again). The fire catches again, as one made new
+    would and as every other machine's does, and a catch that still burns is not cut short."""
+
+    def test_several_times_are_the_strongest_of_their_catches_and_one_alone_is_itself(self):
+        one, two = SHOW, SHOW + 2.0
+        for k in range(130):
+            t = SHOW - 0.5 + 0.1 * k
+            for delay in (0.0, 0.3, 1.1):
+                each = max(ember.catch_at(t, one, delay), ember.catch_at(t, two, delay))
+                self.assertEqual(ember.catch_at(t, (one, two), delay), each, (t - SHOW, delay))
+                self.assertEqual(ember.catch_at(t, (two,), delay), ember.catch_at(t, two, delay))
+            self.assertEqual(ember.catching(t, (one, two)), ember.catching(t, one) or ember.catching(t, two))
+            self.assertEqual(ember.logo_heat(t, (one, two)), max(ember.logo_heat(t, one), ember.logo_heat(t, two)))
+        # once the last catch is at its height it is the whole of it: the fire that came back
+        # and a fire made new at that moment catch alike from there on
+        height = two + ember.CATCH_S + ember.ROAR_SHAPE[0]
+        for k in range(80):
+            self.assertEqual(ember.catch_at(height + 0.1 * k, (one, two)), ember.catch_at(height + 0.1 * k, two))
+
+    def test_chosen_again_keeps_the_catches_that_burn_and_no_others(self):
+        over = ember.CATCH_S + ember.ROAR_LONG + 2.5
+        self.assertEqual(ember.chosen_again(100.0, 102.0), (100.0, 102.0))
+        self.assertEqual(ember.chosen_again((100.0, 102.0), 104.0), (100.0, 102.0, 104.0))
+        self.assertEqual(ember.chosen_again((100.0, 102.0), 100.5 + over), (102.0, 100.5 + over))
+        self.assertEqual(ember.chosen_again(100.0, 101.0 + over), 101.0 + over)    # one time alone: as a fire chosen once
+        self.assertEqual(ember.chosen_again((100.0, 102.0), 103.0 + over), 103.0 + over)
+        # a catch that had not begun is put off to the new time: chosen again and again, there
+        # is one catch to come, CATCH_S after the last, however often it was
+        self.assertEqual(ember.chosen_again(100.0, 100.5), 100.5)
+        self.assertEqual(ember.chosen_again((100.0, 102.0), 103.0), (100.0, 103.0))
+        chosen = 100.0
+        for k in range(1, 60):
+            chosen = ember.chosen_again(chosen, 100.0 + 0.15 * k)
+        self.assertEqual(chosen, 100.0 + 0.15 * 59)
+
+    def test_a_fire_brought_back_catches_again_and_its_catch_is_not_cut(self):
+        scene, heat = ember_scene(), []
+
+        def each(n, frame):
+            heat.append((frame.show, ember.catch_at(frame.show, scene.chosen)))
+        run_scene(scene, SHOW, 2.0, each=each)          # chosen at SHOW: its catch is at its height 1.7 s in
+        before = heat[-1][1]
+        self.assertEqual(before, 1.0)
+        scene.chosen_again()                            # chosen again 2 s in, as engine.run says it
+        run_scene(scene, SHOW + 2.0, 0.1, each=each)
+        self.assertEqual(scene.chosen, (SHOW, SHOW + 2.0))
+        run_scene(scene, SHOW + 2.1, 6.9, each=each)
+        self.assertEqual(scene.chosen, SHOW + 2.0, 'The first catch is over: one time alone again')
+        self.assertEqual(heat[190][1], 1.0, 'The catch that burned was cut as the fire was chosen again')
+        steps = [abs(b[1] - a[1]) for a, b in zip(heat, heat[1:])]
+        self.assertLess(max(steps), 0.04, 'The catch jumped')       # its steepest: 1.5 / 0.5 s, a 95th of a second a frame
+        again = SHOW + 2.0 + ember.CATCH_S + ember.ROAR_SHAPE[0]
+        late = [c for show, c in heat if again + 0.05 < show < again + ember.ROAR_SHAPE[1] - 0.05]
+        self.assertGreater(len(late), 80)
+        self.assertEqual(set(late), {1.0}, 'It catches again, 1.2 s after it was chosen again')
+        alone = ember.catch_at(again + 0.6, SHOW)       # where a fire never chosen again would be by then
+        self.assertLess(alone, 0.9)
+
+    def test_a_fire_chosen_once_takes_no_notice(self):
+        scene = ember_scene()
+        run_scene(scene, SHOW, 0.5)
+        self.assertEqual(scene.chosen, SHOW)
+        run_scene(scene, SHOW + 0.5, 0.5)
+        self.assertEqual(scene.chosen, SHOW)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -12,7 +12,10 @@ Two halves, one theme:
   its two knobs (render_kb, render_mouse, render_pad, render_stand, render_deck,
   render_rings), and the case's light strip, its two lit memory sticks and the board's
   three lights (render_case). The engine makes one Scene when the theme is chosen and asks
-  it about 95 times a second.
+  it about 95 times a second. Chosen again while that Scene still fades out under another
+  theme (within two seconds of being left), it is the same Scene that comes back: one that
+  begins with something of its own when chosen may have a `chosen_again(self)`, which the
+  engine calls then (docs/ENGINE.md).
 - `Look` is the theme on the other PC, whose lights have a map: it is handed every light
   with its place and gives each a colour (orchestratorgb/themes/rig.py, at the top, is the
   whole agreement).

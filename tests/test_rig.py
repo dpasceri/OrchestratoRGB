@@ -887,6 +887,108 @@ class TrialRunTests(unittest.TestCase):
         self.assertEqual(run.trial, {'new': ['ember'], 'failed': {}})
         self.assertEqual(run.said.count('its new look failed'), 1)
 
+    def test_a_look_that_failed_as_it_faded_out_is_tried_anew_when_it_is_said_new_again(self):
+        """Beads' look is left for ember and fails while it fades out. `new` is said again and beads
+        chosen again, all before that switch is over: the scene that failed is not the one that comes
+        back (engine.run, beside Switch.still). A look is made anew and tried, as it always was."""
+        made = []
+
+        class Late(Lit):
+            def __init__(self):
+                made.append(self)
+
+            def render(self, frame, t, dt):
+                if t > 1.3:
+                    raise RuntimeError('broke while fading out')
+                super().render(frame, t, dt)
+
+        def again(state):
+            rig.main(['new', 'beads'], [].append, self.path)
+            held = os.stat(self.path)
+            os.utime(self.path, ns=(held.st_atime_ns, held.st_mtime_ns + 10 ** 9))
+            state.controls({'scene': 'beads'})
+        run = run_on_trial(self.folder, 'beads', Late, seconds=4.0,
+                           then=[(1.0, lambda state: state.controls({'scene': 'ember'})), (1.4, again)])
+        self.assertEqual(len(made), 2, 'The look was made a second time and tried')
+        self.assertEqual(run.said.count('its new look failed'), 2)      # and failed again, being as it was
+        self.assertIn('broke while fading out', run.trial['failed'].get('beads', ''))
+
+    def test_a_second_theme_chosen_in_the_middle_of_a_fade_starts_the_case_from_what_it_shows(self):
+        """Three themes whose new looks paint the case strip red, green and blue. Green is chosen,
+        and half a second on, the strip half way from red to green, blue: the strip goes on to
+        blue from the mix it shows (the picture the workers had as the second key was pressed),
+        with no jump to green first."""
+        def painting(colour):
+            class Paints(Lit):
+                def render_case(self, show):
+                    return [colour] * 64, [[colour] * 5] * 2, [colour] * 3
+            return Paints
+        looks = {'beads': painting((200.0, 0.0, 0.0)), 'ember': painting((0.0, 200.0, 0.0)),
+                 'firefly': painting((0.0, 0.0, 200.0))}
+
+        def all_new(state):
+            rig.write_trial(self.path, list(looks))
+            held = os.stat(self.path)
+            os.utime(self.path, ns=(held.st_atime_ns, held.st_mtime_ns + 10 ** 9))
+        with unittest.mock.patch.object(rig, 'scene_class', looks.get):
+            run = run_on_trial(self.folder, 'beads', None, seconds=5.5, fps=95,
+                               then=[(0.2, all_new), (2.0, lambda state: state.controls({'scene': 'ember'})),
+                                     (2.5, lambda state: state.controls({'scene': 'firefly'}))])
+        strip = [(at, pic.strip[0]) for at, pic in run.case if pic is not None]
+        self.assertEqual({colour for at, colour in strip if 1.5 < at < 1.9}, {(200.0, 0.0, 0.0)})
+        half = [colour for at, colour in strip if 2.4 < at < 2.5][-1]
+        self.assertTrue(40.0 < half[1] < 120.0 and half[2] == 0.0, half)   # between red and green as blue is chosen
+        steps = [max(abs(x - y) for x, y in zip(a, b)) for (_, a), (_, b) in zip(strip, strip[1:])]
+        self.assertLess(max(steps), 6.0, 'The strip jumped')                # 200 over a fade of 1.2 s, at 95 frames a second
+        self.assertEqual({colour for at, colour in strip if at > 5.0}, {(0.0, 0.0, 200.0)})
+
+    def test_a_look_said_kept_and_new_again_inside_one_switch_is_read_again(self):
+        """The look shows; `kept` is said and its file is changed; `new` is said a second later,
+        while the look that was left still fades out under the switch to the kept theme. The
+        scene that comes back is never the one that was left (engine.scene_key): the changed
+        file is read and shown, as a restart would show it."""
+        from orchestratorgb.map.linkmap import STRAND_LEN
+        code = self.folder / 'code'
+        code.mkdir()
+        look = 'class Scene:\n    def render(self, frame, t, dt):\n        frame.buf[:] = [%s] * len(frame.buf)\n'
+        write(code / 'themes/ember/look.py', look % '(1.0, 2.0, 3.0)')
+        said = [0]
+
+        def say(*words):
+            rig.main(list(words), [].append, self.path)
+            said[0] += 10 ** 9              # a new time on the trial's file each time, whatever the clock's grain
+            held = os.stat(self.path)
+            os.utime(self.path, ns=(held.st_atime_ns, held.st_mtime_ns + said[0]))
+
+        def kept(state):
+            say('kept', 'ember')
+            write(code / 'themes/ember/look.py', look % '(4.0, 5.0, 6.0)', later=10)
+        with rig_files_in(code):
+            run = run_on_trial(self.folder, 'ember', None, seconds=5.5,
+                               then=[(0.5, kept), (1.5, lambda state: say('new', 'ember'))])
+        late = [sent for at, sent in run.fans if at > 5.0]
+        self.assertGreater(len(late), 10)
+        self.assertEqual(set(late), {bytes((4, 5, 6)) * STRAND_LEN})    # the changed file, on every light
+        self.assertEqual(run.trial, {'new': ['ember'], 'failed': {}})
+
+    def test_a_look_that_spoils_its_frame_after_its_last_check_does_not_stop_the_app(self):
+        """A look fading out is asked for a desk light until that light has turned, and its deck
+        keys' hook, the one that checks every list of its frame, is the first no longer asked. Its
+        stand's hook, asked for the longest, then leaves something that is no list of lights on
+        the frame it is handed: the engine goes on, the next frame as every one before."""
+        for spoiled in ('warp', 'kb', 'pad'):
+            with self.subTest(spoiled=spoiled):
+                class Spoils(Lit):
+                    def render_stand(self, frame, t, dt, spoiled=spoiled):
+                        if t > 1.9:
+                            setattr(frame, spoiled, None)
+                folder = self.folder / spoiled
+                folder.mkdir()
+                run = run_on_trial(folder, 'beads', Spoils, seconds=4.0, fps=95,
+                                   then=[(1.0, lambda state: state.controls({'scene': 'ember'}))])
+                self.assertGreater(run.fans[-1][0], 3.9)                # it ran to the end
+                self.assertGreater(len(run.fans), 300)
+
     def test_a_file_is_read_again_when_the_trial_turns_its_theme_new_and_only_then(self):
         """A changed file reaches the running app when `new` is said for its theme (the trial's
         file turning it new), not at a theme key or any other ask; an unchanged one is not read

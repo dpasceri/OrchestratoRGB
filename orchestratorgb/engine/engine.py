@@ -588,6 +588,18 @@ class Guarded:
                 _clear(frame)
         self.scene.render(frame, t, dt)
 
+    def chosen_again(self):
+        """run() brought this scene back: its theme was chosen again while it still faded
+        out (Switch.still). The look is told, if it wants to be (a scene's own
+        chosen_again), inside the guard like everything else of it."""
+        if self.failed is None:
+            try:
+                told = getattr(self.scene, 'chosen_again', None)
+                if told is not None:
+                    told()
+            except Exception as error:
+                self._fall(error)
+
     def case_between(self, show, share):
         """A PC with no fast lights can still have a strip or sticks.
         Draw only those in the gaps between its four frames a second."""
@@ -639,6 +651,21 @@ for _light, _, _ in DESK_LIGHTS:            # render_kb, render_mouse, ...: each
     setattr(Guarded, 'render_' + _light, partialmethod(Guarded._desk, _light))
 
 
+def scene_key(name, fresh, kept):
+    """What run() knows a scene by while a switch fades it out (Switch.still): its theme,
+    which of its two looks (fresh: the new one, on trial), and what a scene of it would be
+    made from now: `kept`, or the new look's class. So a new look whose file was read again
+    since (rig.scene_class, after the trial turned the theme new) is no scene that was left:
+    the changed file is tried. None, which no scene is known by, where that file does not
+    load."""
+    if not fresh:
+        return name, False, kept
+    try:
+        return name, True, rig.scene_class(name)
+    except Exception:
+        return None
+
+
 def trial_scene(name, kept, fail=None):
     """The scene for a theme that is on trial: its new look, guarded, or the kept one when
     it has none. A new look whose file does not load, or that cannot even be made, has
@@ -663,38 +690,41 @@ _DELAY_AT = {led.i: FAN_DELAY[led.ch] for led in LEDS}
 _LED_DELAY = [_DELAY_AT.get(i, 0.0) for i in range(STRAND_LEN)]   # by Led.i, as crossfade takes it
 SWITCH_S = max(max(FAN_DELAY.values()) + FADE_S, max(SWITCH_DELAYS.values()) + DESK_FADE_S)
 # each fan's LEDs are one run of the strand, all at its delay: (first, past the
-# last, the delay), in strand order. So a switch has one p a fan (fade_fans)
+# last, the delay), in strand order. So a switch has one share a fan (Switch.fans)
 _FADE_RUNS = tuple((leds[0].i, leds[0].i + len(leds), FAN_DELAY[ch])
                   for ch, leds in sorted(FAN_LEDS.items(), key=lambda item: item[1][0].i))
 assert [d for a, b, d in _FADE_RUNS for _ in range(a, b)] == _LED_DELAY
 assert [i for a, b, _ in _FADE_RUNS for i in range(a, b)] == list(range(STRAND_LEN))
 
 
-def fade_fans(frame, old, t, dt, age):
-    """crossfade(frame, old, t, dt, p) for a switch `age` s after its key, with
-    p = (age - the LED's delay) / FADE_S for each LED (_LED_DELAY), the same
-    numbers. The delay is one a fan, so each fan is worked out once: all old
-    (left as the old scene drew it), all new (copied back whole) or one
-    smoothstep for the whole fan, mixed LED by LED as crossfade mixes them.
-    Under a key pressed again and again (a switch under each of the last ~15
-    presses) every one of them does this every frame."""
-    new = frame.buf[:]
-    frame.buf[:] = _ZERO_BUF
-    old.render(frame, t, dt)
-    buf = frame.buf
-    mine = buf[:]
-    for a, b, d in _FADE_RUNS:
-        x = (age - d) / FADE_S
-        if x <= 0.0:
-            continue
-        if x >= 1.0:
-            buf[a:b] = new[a:b]
-            continue
-        x = x * x * (3 - 2 * x)
-        y = 1.0 - x
-        buf[a:b] = [(p[0] * y + q[0] * x, p[1] * y + q[1] * x, p[2] * y + q[2] * x)
-                    for p, q in zip(mine[a:b], new[a:b])]
-    return mine
+def _share(shares, lights, share):
+    """`share` more of `lights` in shares, a list of [a scene's lights, its share of a light]."""
+    for entry in shares:
+        if entry[0] is lights:
+            entry[1] += share
+            return
+    shares.append([lights, share])
+
+
+def _mix(shares, a, b):
+    """Lights a to b as `shares` mix them, colour by colour. Two scenes are the old one
+    under the new one, as crossfade mixes them (old * its share + new * its share)."""
+    (q, x), (p, y) = shares[0], shares[1]
+    out = [(m[0] * y + n[0] * x, m[1] * y + n[1] * x, m[2] * y + n[2] * x) for m, n in zip(p[a:b], q[a:b])]
+    for lights, w in shares[2:]:
+        out = [(c[0] + m[0] * w, c[1] + m[1] * w, c[2] + m[2] * w) for c, m in zip(out, lights[a:b])]
+    return out
+
+
+class _Left:
+    """A scene a switch left, which goes on drawing while that switch fades: its desk
+    hooks, when it was left, what run() knows it by (key), and a frame of its own, which
+    holds its fans and its desk lights as it draws them alone, as its hooks would find
+    them if it were the one shown."""
+    __slots__ = ('scene', 'hooks', 'at', 'key', 'own')
+
+    def __init__(self, scene, hooks, at, key, own):
+        self.scene, self.hooks, self.at, self.key, self.own = scene, hooks, at, key, own
 
 
 class Switch:
@@ -706,68 +736,162 @@ class Switch:
     knobs. The deck keys fade through a KeyPainter, so a switch never asks the
     deck for more key writes than a theme may (at most 2 keys a frame). The old
     scene's desk lights are drawn again only while they fade, into a frame of
-    their own that also holds its own fans, as its hooks would find them.
+    its own that also holds its fans as its hooks would find them (_desk).
 
     A key pressed while the switch before (prev) still fades leaves that
-    switch running under the scene being left (_Leaving), so every light goes
-    on from what it shows: the stand, still all the first scene for 1 s, fades
-    from it, not from the second. Each press still fading costs one more
-    render of a scene, about 0.3 ms."""
+    switch running under the scene being left, so every light goes on from
+    what it shows: the stand, still all the first scene for 1 s, fades from
+    it, not from the second. However many presses still fade, each scene that
+    still shows is drawn once a frame, and a light is each scene's share of it:
+    the newest press takes its share of the light, the press before it its
+    share of what is left, and so on down (_shares), which is the same light
+    as fading each press over the mix under it. So a frame costs what the
+    scenes that show cost, not what the presses were.
 
-    def __init__(self, old, hooks, now, prev=None):
-        self.leaving = None
-        if prev is not None and not prev.over(now):
-            old = self.leaving = _Leaving(old, hooks, prev)
-            hooks = old.hooks
-        self.old, self.hooks, self.t0 = old, hooks, now
-        self.scratch = Frame()
-        self.keys = None            # the deck keys' painter while they fade
+    new: the scene now shown, and key: what run() calls the scene being left.
+    A scene that is shown and also still fading out under an earlier press (a
+    theme chosen again before it was gone: run() brings that scene back,
+    still()) is one scene, drawn once."""
+
+    def __init__(self, old, hooks, now, prev=None, new=None, key=None):
+        left = [] if prev is None else [was for was in prev.left if now - was.at < SWITCH_S]
+        self.leaving = bool(left)       # the switch before still fades
+        own = next((was.own for was in left if was.scene is old), None)
+        left.append(_Left(old, hooks, now, key, Frame() if own is None else own))
+        self.left = left                # the scenes left and still fading, the oldest first
+        self.old, self.hooks, self.t0, self.new = old, hooks, now, new
+        self.keys = prev.keys if self.leaving else None    # the deck keys' painter while they fade
+        self.drawn = {}                 # this frame: a scene (by id) -> its own fans (fans)
 
     def over(self, now):
         return now - self.t0 >= SWITCH_S
 
+    def still(self, key, now):
+        """The scene run() called `key`, while it still fades out under this switch
+        (None once it is gone, or for no key): chosen again, it is that scene that
+        comes back, as it stands, and no second one is made beside it."""
+        if key is not None:
+            for was in reversed(self.left):
+                if was.key == key and now - was.at < SWITCH_S:
+                    return was.scene
+        return None
+
+    def _shares(self, now, delay, fade, top, under, count=None):
+        """What shows on a light that a press reaches `delay` s after its key and that
+        fades over `fade` s: [[a scene's lights, its share]], the shares adding up to
+        one. top: the lights of the scene on top; under(i): those of left[i]'s scene,
+        asked for each scene that can still show under it, the last left first, and
+        for none under a press that has the light whole. count: only the first so many
+        of the scenes left are under it (all of them, under the scene now shown)."""
+        left = self.left
+        shares, rest = [], 1.0
+        for i in range((len(left) if count is None else count) - 1, -1, -1):
+            x = (now - left[i].at - delay) / fade
+            if x >= 1.0:
+                break
+            if x > 0.0:
+                x = x * x * (3 - 2 * x)
+                _share(shares, top, rest * x)
+                rest *= 1.0 - x
+            top = under(i)
+        _share(shares, top, rest)
+        return shares
+
+    def _fans(self, now, top, buf, count=None):
+        """Into buf, which holds `top` already (the fans of the scene on top): the fans
+        as the scenes under it leave them, one share a fan (_FADE_RUNS)."""
+        left, drawn = self.left, self.drawn
+
+        def under(i):
+            return drawn[id(left[i].scene)]
+        for a, b, d in _FADE_RUNS:
+            shares = self._shares(now, d, FADE_S, top, under, count)
+            if len(shares) > 1:
+                buf[a:b] = _mix(shares, a, b)
+            elif shares[0][0] is not top:
+                buf[a:b] = shares[0][0][a:b]
+
     def fans(self, frame, t, dt, now):
-        """After the new scene's render(): its fans over the old one's."""
-        if self.leaving is not None:
-            self.leaving.now = now
-        self.scratch.buf = fade_fans(frame, self.old, t, dt, now - self.t0)
+        """After the new scene's render(): its fans over those of the scenes being
+        left. Each of those draws its own fans first, once, into its own frame (the
+        last left first), with the knobs and the show time of this frame; a Time Warp
+        it asks there is asked of nobody: only the scene shown asks one. Then each fan
+        is the scenes' shares of it."""
+        left = self.left
+        while len(left) > 1 and now - left[0].at >= SWITCH_S:
+            del left[0]                 # its press has every light whole: nothing of it shows
+        new = frame.buf[:]
+        drawn = self.drawn = {}         # this frame: a scene (by id) -> its own fans
+        if self.new is not None:
+            drawn[id(self.new)] = new
+        for was in reversed(left):
+            if id(was.scene) not in drawn:
+                own = was.own
+                _clear(own)             # whatever a look on trial left of it (a hook asked after its last check)
+                own.dials, own.show = frame.dials, frame.show
+                was.scene.render(own, t, dt)
+                drawn[id(was.scene)] = own.buf
+        self._fans(now, new, frame.buf)
+
+    def _desk(self, i, name, slot, frame, t, dt, now, args, seen):
+        """Desk light `name` as left[i]'s scene draws it this frame: by its own hook
+        into its own frame, once; the frame's own list where that scene is the one
+        shown (its hook has just drawn it there). A hook may read the fans from its
+        frame, and while its scene was shown they were the fans as they showed, the
+        scene's own over what was still fading out under it. They are that still: its
+        own over the scenes left before it, as if no key had been pressed since, so
+        what such a hook draws does not jump as its scene is left. The other desk
+        lights in that frame are the scene's own alone, those it has drawn this frame."""
+        was = self.left[i]
+        lights = seen.get(id(was.scene))
+        if lights is None:
+            if was.scene is self.new:
+                lights = getattr(frame, slot)
+            else:
+                own = was.own
+                if i and own.buf is self.drawn.get(id(was.scene)):      # not yet this frame
+                    own.buf = own.buf[:]
+                    self._fans(now, self.drawn[id(was.scene)], own.buf, i)
+                if type(getattr(own, slot)) is list:
+                    getattr(own, slot)[:] = _CLEAR[slot]
+                else:                   # a look on trial left it as something else, after its last check
+                    setattr(own, slot, list(_CLEAR[slot]))
+                own.dials, own.show = frame.dials, frame.show
+                was.hooks[name](own, t, dt, *args)
+                lights = getattr(own, slot)
+            seen[id(was.scene)] = lights
+        return lights
 
     def light(self, frame, name, t, dt, now, *args):
         """After the new scene has drawn desk light `name` (SWITCH_DELAYS):
-        draw it again with the old scene's hook (args: the knobs, for the
-        rings) and mix the old under the new."""
-        if self.leaving is not None:
-            self.leaving.now = now
-        p = (now - self.t0 - SWITCH_DELAYS[name]) / DESK_FADE_S
+        draw it again with the hook of each scene that still shows on it (args:
+        the knobs, for the rings) and mix them under the new."""
         if name == 'deck':
-            self._deck(frame, t, dt, p)
+            self._deck(frame, t, dt, now)
             return
-        if p >= 1.0:
+        delay = SWITCH_DELAYS[name]
+        if (now - self.t0 - delay) / DESK_FADE_S >= 1.0:
             return
-        slot = _DESK_SLOT[name]
-        new, old = getattr(frame, slot), getattr(self.scratch, slot)
-        old[:] = [_ZERO] * len(old)
-        self.scratch.dials, self.scratch.show = frame.dials, frame.show
-        self.hooks[name](self.scratch, t, dt, *args)
-        if p <= 0.0:
-            new[:] = old
-            return
-        p = p * p * (3 - 2 * p)
-        q = 1.0 - p
-        new[:] = [(a[0] * q + b[0] * p, a[1] * q + b[1] * p, a[2] * q + b[2] * p)
-                  for a, b in zip(old, new)]
+        slot, seen = _DESK_SLOT[name], {}
+        new = getattr(frame, slot)
+        shares = self._shares(now, delay, DESK_FADE_S, new,
+                              lambda i: self._desk(i, name, slot, frame, t, dt, now, args, seen))
+        if len(shares) > 1:
+            new[:] = _mix(shares, 0, len(new))
+        elif shares[0][0] is not new:
+            new[:] = shares[0][0]
 
-    def _deck(self, frame, t, dt, p):
-        keys = frame.deck_keys
-        if p < 1.0:
-            old = self.scratch.deck_keys
-            old[:] = _ZERO_KEYS
-            self.scratch.dials, self.scratch.show = frame.dials, frame.show
-            self.hooks['deck'](self.scratch, t, dt)
-            x = smoothstep(p)
-            y = 1.0 - x
-            want = {k: (old[k][0] * y + keys[k][0] * x, old[k][1] * y + keys[k][1] * x,
-                        old[k][2] * y + keys[k][2] * x) for k in DECK_KEYS}
+    def _deck(self, frame, t, dt, now):
+        keys, seen = frame.deck_keys, {}
+        fading = (now - self.t0 - SWITCH_DELAYS['deck']) / DESK_FADE_S < 1.0
+        if fading:
+            shares = self._shares(now, SWITCH_DELAYS['deck'], DESK_FADE_S, keys,
+                                  lambda i: self._desk(i, 'deck', 'deck_keys', frame, t, dt, now, (), seen))
+            if len(shares) > 1:
+                mixed = _mix(shares, 0, len(keys))
+                want = {k: mixed[k] for k in DECK_KEYS}
+            else:
+                want = {k: shares[0][0][k] for k in DECK_KEYS}
         elif self.keys is None:
             return
         else:                       # faded: the painter catches up with the new scene
@@ -775,35 +899,8 @@ class Switch:
         if self.keys is None:
             self.keys = KeyPainter(SWITCH_KEYS_PER_S)
         self.keys.show(frame, want, dt)
-        if p >= 1.0 and not self.keys.pending:
+        if not fading and not self.keys.pending:
             self.keys = None
-
-
-class _Leaving:
-    """The scene a switch leaves while the switch before it (prev) still
-    fades: it draws as itself, then prev mixes what it was leaving under it,
-    as each light showed it. Switch keeps now, the time prev fades by."""
-
-    def __init__(self, scene, hooks, prev):
-        self.scene, self.prev, self.now = scene, prev, prev.t0
-        self.hooks = {name: partial(self._light, name, hook) for name, hook in hooks.items()}
-
-    def _fading(self):
-        if self.prev is not None and self.prev.over(self.now):
-            self.prev = None        # faded out: the scene alone from here
-        return self.prev
-
-    def render(self, frame, t, dt):
-        self.scene.render(frame, t, dt)
-        prev = self._fading()
-        if prev is not None:
-            prev.fans(frame, t, dt, self.now)
-
-    def _light(self, name, hook, frame, t, dt, *args):
-        hook(frame, t, dt, *args)
-        prev = self._fading()
-        if prev is not None:
-            prev.light(frame, name, t, dt, self.now, *args)
 
 
 # -- devices -----------------------------------------------------------------
@@ -1680,7 +1777,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     pd = Peripheral("mousepad", mm700.MM700) if 'mousepad' in have else NotHere()
     towers_here = 'light-towers' in have      # the towers are drawn only on a PC that has them
     tw = Peripheral("light-towers", lt100.LT100) if towers_here else NotHere()
-    scene_name = scene = hooks = switch = scene_fresh = None
+    scene_name = scene = hooks = switch = scene_fresh = scene_known = None
     case_source, case_share = None, 0.
     # the themes shown in their new look, on trial beside the kept ones (rig.py)
     trial = rig.Trial(None if getattr(state, 'path', None) is None else state.path.parent / rig.TRIAL_FILE)
@@ -1706,15 +1803,29 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                 scene_fresh = False         # it shows the kept theme already, written down as it fell: no second fade
             fresh = trial.shows(settings['scene'], now)
             if settings['scene'] != scene_name or fresh != scene_fresh:
-                if scene is not None:               # None at startup: no fade
-                    switch = Switch(scene, hooks, now, switch)
-                    # On a second press during a fade, start from the blend
-                    # the workers have, not the last theme at full strength.
-                    switch.case_start = getattr(telemetry, 'case_lights', None) if switch.leaving else None
+                left, left_hooks, left_known = scene, hooks, scene_known
                 if settings['scene'] != scene_name:         # the same theme in its other look is no new theme to the slaves
                     scene_name, scene_since = settings['scene'], now
                 scene_fresh = fresh
-                scene = trial_scene(scene_name, SCENES[scene_name], trial.fail) if fresh else SCENES[scene_name]()
+                # a theme chosen again while it still fades out under a switch comes back as the scene
+                # it is, where it stands: no second one is made beside it (Switch.still). It is told
+                # so, for what it begins with when chosen (chosen_again). Never a look that failed:
+                # that one is tried anew, as it always was
+                scene_known = scene_key(scene_name, fresh, SCENES[scene_name])
+                scene = None if switch is None else switch.still(scene_known, now)
+                if scene is not None and getattr(scene, 'failed', None):
+                    scene = None
+                if scene is None:
+                    scene = trial_scene(scene_name, SCENES[scene_name], trial.fail) if fresh else SCENES[scene_name]()
+                else:
+                    told = getattr(scene, 'chosen_again', None)
+                    if told is not None:
+                        told()
+                if left is not None:                # None at startup: no fade
+                    switch = Switch(left, left_hooks, now, switch, scene, left_known)
+                    # On a second press during a fade, start from the blend
+                    # the workers have, not the last theme at full strength.
+                    switch.case_start = getattr(telemetry, 'case_lights', None) if switch.leaving else None
                 wash = getattr(scene, 'palette', palette)
                 hooks = desk_hooks(scene)
                 render_kb, render_mouse, render_stand, render_pad, render_towers, render_rings, render_deck = (
@@ -1863,7 +1974,8 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
                 elif case_share < 1.:
                     picture = picture._replace(weight=smoothstep(case_share))
                 if drawing and switch is not None:
-                    before = switch.old.case_lights if isinstance(switch.old, Guarded) else switch.case_start
+                    before = (switch.old.case_lights if isinstance(switch.old, Guarded) and not switch.leaving
+                              else switch.case_start)
                     if isinstance(before, CaseLights):
                         picture = picture.between(before, now - switch.t0)
                 telemetry.case_lights = picture
