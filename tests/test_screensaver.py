@@ -6,13 +6,16 @@ own clock and where its glass is in the room; and every scene builds and
 lights the picture, drawn off-screen on the monitor's card (skipped where there is no card, or while
 the screen saver shows). Nothing here opens a window or starts the real screen saver. The other names
 here are helpers a PC's own tests import."""
+import http.server
 import inspect
 import io
 import json
 import math
 import os
 from pathlib import Path
+import queue
 import struct
+import sys
 import tempfile
 import threading
 import unittest
@@ -62,6 +65,34 @@ def bent_glass():
         return [-950.0 + BEND * (1.0 - math.cos(s / BEND)), y, 800.0 - BEND * math.sin(s / BEND)]
     return room.Screen({'name': 'monitor', 'pc': 'this', 'shape': 'rect', 'pixels': [5120, 2160],
                         'grid': [[at(-ACROSS / 2 + ACROSS * i / STEPS, y) for i in range(STEPS + 1)] for y in (540.0, 540.0 - HIGH)]})
+
+
+class MadeUpApp(http.server.HTTPServer):
+    """A made-up RGB app on a real local socket (127.0.0.1, a free port), as the screen
+    saver's follower meets the app: a question for a path is answered `answers[path]`,
+    bytes sent as they stand, and the line is closed after them. `asked`: the paths asked, in
+    order. It stops when the test ends."""
+
+    def __init__(self, test):
+        class Answer(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.server.asked.append(self.path)
+                self.wfile.write(self.server.answers[self.path])
+
+            def log_message(self, *args):
+                pass
+        super().__init__(('127.0.0.1', 0), Answer)
+        self.answers, self.asked = {}, []
+        self.url = f'http://127.0.0.1:{self.server_address[1]}'
+        test.addCleanup(self.server_close)
+        threading.Thread(target=self.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True).start()
+        test.addCleanup(self.shutdown)                                 # (first: cleanups run last added first)
+
+
+def http_answer(body):
+    """A whole answer of the app's: `body` as JSON (bytes as they stand), with its length."""
+    body = body if isinstance(body, bytes) else json.dumps(body).encode()
+    return b'HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s' % (len(body), body)
 
 
 class ClockAndPlaceTests(unittest.TestCase):
@@ -147,6 +178,76 @@ class ClockAndPlaceTests(unittest.TestCase):
         follow.ahead = 31_536_000.25
         self.assertEqual(follow.show_at(10.0), 31_536_010.25)
 
+    def test_a_number_that_is_no_time_is_no_clock_and_never_reaches_the_frames(self):
+        """A show time or a stopwatch reading outside 0 to a hundred years of seconds is no
+        clock. A whole number 400 digits long once got through, and the frame loop could not
+        make a float of it; the largest that is taken is a time every frame counts with."""
+        from orchestratorgb.link.beat import SHOW_MOST
+        from orchestratorgb.screensaver.engine import Frame
+        follow = show.Follow()
+        def answer(body):
+            return patch('urllib.request.urlopen', return_value=io.BytesIO(json.dumps(body).encode()))
+        for said in ({'show': 10 ** 400, 'stopwatch': 0}, {'show': 5.0, 'stopwatch': 10 ** 400},
+                     {'show': 10 ** 400, 'stopwatch': 10 ** 400}, {'show': 1e308, 'stopwatch': -10 ** 400},
+                     {'show': 1e300, 'stopwatch': 0.0}, {'show': 5.0, 'stopwatch': -1e300},
+                     {'show': SHOW_MOST + 1, 'stopwatch': 0}, {'show': -1.0, 'stopwatch': 0.0}, {'show': 5.0, 'stopwatch': -0.5}):
+            with self.subTest(said=said), answer(said):
+                self.assertIsNone(follow.clock())
+        with answer({'show': SHOW_MOST, 'stopwatch': 0}):
+            follow.ahead = follow.clock()
+        self.assertEqual(follow.ahead, float(SHOW_MOST))
+        at = show.Pace().frame(1 / 165, follow.show_at(1000.0))         # the frame loop's step with it
+        self.assertEqual(at, SHOW_MOST + 1000.0)
+        self.assertTrue(0.0 <= Frame(1.0, 0.1, 0, 100, 50, 3.0, at).turn(7.3) < 1.0)
+
+    def test_no_answer_of_any_shape_ends_the_following_and_the_next_whole_one_is_followed(self):
+        """The follower asks a made-up app on a real socket, one turn at a time: an answer that
+        is not a whole one (half an answer, the line closed after its first bytes), or says no
+        theme or no time, is none: the thread lives on, nothing changes, and the next whole
+        answer is followed. Half an answer once ended the thread, and the picture followed the
+        lights no more for the rest of that showing."""
+        app, rests, turns = MadeUpApp(self), queue.Queue(), queue.Queue()
+
+        def rest(seconds):                       # the follower's rest between two turns: the next comes when the test says
+            rests.put(seconds)
+            if not turns.get(timeout=30):
+                raise SystemExit                 # the test is over: the thread ends (threading says nothing of a SystemExit)
+
+        class Watched(show.Follow):
+            def run(self):
+                try:
+                    super().run()
+                finally:
+                    rests.put('ended')
+        half = b'HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{"scene": "em'
+        none = (('half an answer', half, half),                                # http.client.IncompleteRead
+                ('no HTTP', b'hello\r\n\r\n', b'hello\r\n\r\n'),                  # http.client.BadStatusLine
+                ('not JSON', http_answer(b'{"scene": '), http_answer(b'NaN')),
+                ('no object', http_answer([1, 2]), http_answer('ember')),
+                ('too deep to read', http_answer(b'[' * 100_000), http_answer(b'[' * 100_000)),
+                ('no theme and no time', http_answer({'scene': 'candydrip'}), http_answer({'show': 10 ** 400, 'stopwatch': 0})))
+        follow = Watched()
+        with patch.object(show, 'API', app.url + '/v1/controls'), patch.object(show, 'CLOCK', app.url + '/v1/show'), \
+                patch.object(show, 'time', Mock(sleep=rest)):
+            for n, (what, theme, clock) in enumerate(none):
+                app.answers.update({'/v1/controls': theme, '/v1/show': clock})
+                if n == 0:
+                    follow.start()
+                else:
+                    turns.put(True)
+                self.assertEqual(rests.get(timeout=30), 0.5, f'The follower ended at {what}')
+                self.assertTrue(follow.is_alive(), what)
+                self.assertEqual((follow.name, follow.ahead), (show.STANDING, None), f'{what} changed what is followed')
+            app.answers.update({'/v1/controls': http_answer({'scene': 'ember'}),
+                                '/v1/show': http_answer({'show': 31_536_100.5, 'stopwatch': 100.25})})
+            turns.put(True)
+            self.assertEqual(rests.get(timeout=30), 0.5)
+            self.assertEqual((follow.name, follow.ahead), ('ember', 31_536_000.25), 'It follows the lights again')
+            turns.put(False)
+            self.assertEqual(rests.get(timeout=30), 'ended')
+            follow.join(30)
+        self.assertEqual(app.asked, ['/v1/controls', '/v1/show'] * (len(none) + 1))
+
     def test_a_pc_with_no_room_table_is_given_a_stand_in_glass_in_the_pictures_shape(self):
         from orchestratorgb.screensaver import engine
         from orchestratorgb.themes import room
@@ -197,6 +298,22 @@ def spare_card():
     except Showing:
         return False
     return bool(gl.cards())
+
+
+def dots_samples(test, *argv):
+    """tools/dots.py samples as a test runs it: it never waits for the screen saver (a run by
+    hand does, and a check would hang for as long as the wallpaper shows). The test skips, as
+    the scene tests do, when the screen saver shows at any look: before the card is taken,
+    once its turn on the card comes, and as the dots are drawn."""
+    from orchestratorgb.screensaver import tools
+    folder = str(Path(__file__).resolve().parents[1] / 'tools')
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    import dots
+    try:
+        return dots.samples(list(argv), wait=False)
+    except tools.Showing as why:
+        test.skipTest(str(why))
 
 
 def firefly_scenes():
@@ -434,17 +551,9 @@ class SceneTests(unittest.TestCase):
     def test_a_scene_is_cut_down_to_dots_for_the_bare_points_moment_by_moment(self):
         """tools/dots.py samples: the wallpaper at each show second as rows of dots, for the room's
         bare points (tools/theme.py stands them on the monitor's glass)."""
-        import sys
-        from orchestratorgb.screensaver import tools
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-        import dots
-        try:
-            tools.card_for()
-        except tools.Showing as why:
-            self.skipTest(str(why))
         with tempfile.TemporaryDirectory() as folder, patch('builtins.print') as said:
             out = Path(folder, 'dots.rgb')
-            self.assertEqual(dots.main(['samples', 'example', '--at', '0.5,1,2', '--dots', '16x7', '--out', str(out)]), 0)
+            self.assertEqual(dots_samples(self, 'example', '--at', '0.5,1,2', '--dots', '16x7', '--out', str(out)), 0)
             raw = out.read_bytes()
         self.assertEqual(len(raw), 3 * 16 * 7 * 3)                         # three moments, each 16 x 7 dots of three bytes
         self.assertGreater(max(raw), 8, 'Something of the picture is in them')
@@ -485,12 +594,13 @@ class ToolTests(unittest.TestCase):
 class MadeUpCard:
     """The tools with no card and no screen saver: one made-up clock, which drawing moves on (every
     frame and picture drawn takes `cost` of it, and is written down with the moment it was drawn)
-    and a wait moves on, and a screen saver that shows from `comes` to `ends` on it."""
+    and a wait moves on (each written down in `slept`), and a screen saver that shows from `comes`
+    to `ends` on it. A picture taken on it is black."""
 
     def __init__(self, test, comes, ends=math.inf, cost=0.01, turn=0.0):
         from orchestratorgb.screensaver import tools
         self.tools, self.now, self.comes, self.ends, self.cost = tools, 0.0, comes, ends, cost
-        self.drawn, self.said = [], []
+        self.drawn, self.said, self.slept = [], [], []
         made_up = self
 
         class Renderer:
@@ -513,14 +623,22 @@ class MadeUpCard:
         clock = Mock(monotonic=lambda: self.now, perf_counter=lambda: self.now, sleep=self.sleep)
         for patched in (patch.object(tools, 'time', clock), patch.object(tools, 'Renderer', Renderer),
                         patch.object(tools.G, 'pick_card', return_value='/dev/dri/made-up'),
-                        patch.object(tools.G, 'Context', side_effect=lambda node: Mock(node=node)),
+                        patch.object(tools.G, 'Context', side_effect=lambda node: Mock(node=node, target=lambda w, h, kind: (w, h),
+                                                                                       pixels=self.black)),
                         patch.object(tools, 'card_turn', side_effect=queue), patch.object(tools, 'card_done'),
                         patch.object(control, 'running', side_effect=lambda: self.comes <= self.now < self.ends),
                         patch('builtins.print', side_effect=lambda *words, **how: self.said.append(' '.join(map(str, words))))):
             test.enterContext(patched)
 
     def sleep(self, seconds):
+        self.slept.append(seconds)
         self.now += seconds
+
+    @staticmethod
+    def black(target, rect=None):
+        """The pixels of a picture taken on the made-up card, and their size (a target is its size)."""
+        size = tuple(rect[2:]) if rect else target
+        return bytes(4 * size[0] * size[1]), size
 
     def draw(self):
         self.drawn.append(self.now)
@@ -551,6 +669,21 @@ class LookoutTests(unittest.TestCase):
             rig.picture()
         self.assertEqual(stops, [tools.SHOWING])
         self.assertLess(max(made_up.drawn), made_up.comes + self.SECOND + made_up.cost)
+
+    def test_a_test_that_cuts_a_scene_to_dots_skips_and_never_waits_for_the_screen_saver(self):
+        """tools/dots.py samples as a test runs it (dots_samples), with the screen saver off at
+        the first look and on after it: it comes on while the test waits its turn on the card
+        behind another tool, or while the dots are drawn. A run by hand waits for it to end; a
+        test once did too, and a check hung for as long as the wallpaper showed."""
+        for what, comes, how in (('before the first look', 0.0, {}),
+                                 ('while the test waits its turn on the card', 0.5, {'turn': 1.0}),
+                                 ('while the dots are drawn', 0.5, {'cost': 0.05})):
+            with self.subTest(what), tempfile.TemporaryDirectory() as folder:
+                made_up = MadeUpCard(self, comes, ends=600.0, **how)
+                with self.assertRaises(unittest.SkipTest):
+                    dots_samples(self, 'example', '--at', '0.5,1,2', '--dots', '16x7', '--out', str(Path(folder, 'dots.rgb')))
+                self.assertEqual(made_up.slept, [], 'Nothing in a test waits for the screen saver')
+                self.assertLess(max(made_up.drawn, default=0.0), comes + self.SECOND + made_up.cost)
 
 
 class HoldTests(unittest.TestCase):

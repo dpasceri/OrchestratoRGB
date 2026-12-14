@@ -207,12 +207,16 @@ def tints(table):
     return [tint[group(light)] for light in table['lights']], tint
 
 
-def samples(argv):
+def samples(argv, wait=True):
     """A wallpaper scene drawn off-screen at each show second asked for, each picture cut
     down to COLS x ROWS dots: written to FILE as those pictures one after the other, RGB, a
     byte a part. The scene starts at 0 and is stepped to each moment, its show time its own
     time, as the screen saver's own tools draw it (orchestratorgb/screensaver/tools.py);
-    drawn small, at ten pixels a dot. Never beside the screen saver: it waits for it to end."""
+    drawn small, at ten pixels a dot. Never beside the screen saver: it waits for it to end.
+
+    `wait` False is a test's way: it never waits for the screen saver. While it shows, at
+    any look from before the card is taken to the last dot, tools.Showing is raised at once
+    (the test skips), where a run by hand or by tools/theme.py waits for it to end."""
     from PIL import Image
     from orchestratorgb.screensaver import tools as saver
     parser = argparse.ArgumentParser(prog='dots.py samples', description=samples.__doc__.split('\n\n')[0])
@@ -225,7 +229,7 @@ def samples(argv):
     args = parser.parse_args(argv)
     cols, rows = (int(n) for n in args.dots.lower().split('x'))
     times = [float(word) for word in args.at.split(',')]
-    rig = saver.Rig(args.scene, (cols * 10, rows * 10), args.card, step_hz=args.step_hz, wait=True)
+    rig = saver.Rig(args.scene, (cols * 10, rows * 10), args.card, step_hz=args.step_hz, wait=wait)
     try:
         with open(args.out, 'wb') as out:
             for seconds in times:

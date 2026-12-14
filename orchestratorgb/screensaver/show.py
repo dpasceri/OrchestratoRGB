@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.request
 
+from ..link.beat import SHOW_MOST
 from . import gl as G
 from .control import hold_lock
 from .engine import NAMES, REFERENCE_NITS, Renderer, glass_of, scene_place
@@ -186,34 +187,51 @@ class Follow(threading.Thread):
     """Asks the RGB app which theme the lights are on, twice a second, and what its show
     time is: `ahead`, how far the show time is ahead of this PC's stopwatch
     (time.monotonic, which every program on the PC reads the same), or None while the app
-    has said none."""
+    has said none. An answer that is not a whole one, or says what is no theme or no time,
+    is no answer, as when the app does not answer: what it said last stands, and it is
+    asked again at the next turn. So nothing the app says ends the asking, and nothing but
+    a time reaches the frames."""
 
     def __init__(self, fixed=None):
         super().__init__(name='theme', daemon=True)
         self.fixed, self.name = fixed, fixed or STANDING
         self.ahead = None
 
-    def read(self):
+    @staticmethod
+    def ask(url):
+        """The app's answer at `url`, read as JSON, or None where there is no whole answer:
+        the app does not answer or answers an error, the line closes halfway (http.client's
+        IncompleteRead, which is neither an OSError nor a ValueError: it once ended this
+        thread, and the picture followed the lights no more that showing), or what came is
+        not JSON or is too deep to read. Whatever goes wrong on the way is no answer."""
         try:
-            with urllib.request.urlopen(API, timeout=1.0) as reply:
-                scene = json.load(reply).get('scene')
-            return scene if scene in NAMES else None
-        except (OSError, ValueError):
-            return None                           # the app is restarting: keep what is showing
+            with urllib.request.urlopen(url, timeout=1.0) as reply:
+                return json.load(reply)
+        except Exception:
+            return None
+
+    def read(self):
+        """The lights' theme, or None: no answer (the app is restarting: keep what is
+        showing), or one that names no scene."""
+        said = self.ask(API)
+        scene = said.get('scene') if isinstance(said, dict) else None
+        return scene if scene in NAMES else None
 
     def clock(self):
         """How far the app's show time is ahead of this PC's stopwatch, or None: the app does
-        not answer, has no show clock, or said what is no clock."""
-        try:
-            with urllib.request.urlopen(CLOCK, timeout=1.0) as reply:
-                said = json.load(reply)
-            show, stopwatch = said.get('show'), said.get('stopwatch')
-        except (OSError, ValueError, AttributeError):
+        not answer, has no show clock, or said what is no clock. The show time and the
+        stopwatch's reading are each a number from 0 to a hundred years of seconds
+        (beat.SHOW_MOST, the most a show time is; the stopwatch counts from about when the
+        PC started), so every frame can count with what is made of them: a whole number 400
+        digits long once got through, and the frame loop could not make a float of it."""
+        said = self.ask(CLOCK)
+        if not isinstance(said, dict):
             return None
-        if type(show) not in (int, float) or type(stopwatch) not in (int, float):
+        show, stopwatch = said.get('show'), said.get('stopwatch')
+        # (a bool is no number; NaN and the infinities fall outside, and a whole number of any size is compared exactly)
+        if not all(type(n) in (int, float) and 0 <= n <= SHOW_MOST for n in (show, stopwatch)):
             return None
-        ahead = show - stopwatch
-        return ahead if ahead == ahead and abs(ahead) != float('inf') else None
+        return float(show) - float(stopwatch)
 
     def show_at(self, stopwatch):
         """The app's show time at a reading of this PC's stopwatch, or None while it has said none."""
