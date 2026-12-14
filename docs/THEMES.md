@@ -1,8 +1,9 @@
 # Themes and looks
 
 What holds for whoever designs a theme or changes one: what a designer is
-shown before a line is written, how a theme is reworked beside the one an
-owner has, what the three looks are, and what every look keeps. How a theme is
+shown before a line is written, what a theme is written on and why every part
+of it stands by itself, how a theme is reworked beside the one an owner has,
+what the three looks are, and what every look keeps. How a theme is
 added, file by file, and how a theme made for one desk is kept as a folder of
 that PC's own: [ADDING.md](ADDING.md), "A theme". What each theme has:
 [PARTS.md](PARTS.md), "Themes and looks". How a look stays in step on more
@@ -113,10 +114,10 @@ If the code disagrees with a line here, the line is wrong.
     how it stands and how a designer is to treat it: its wallpaper (the
     screen saver) shows only when the owner starts it, follows whichever
     theme the lights play, and no light waits for it, so every theme must
-    be whole without the screen. Not built: the wallpaper keeps its own
-    time (it reads the theme about once a second and nothing of the show
-    time), so a moment on the screen cannot be made to fall with a moment
-    in the fans yet.
+    be whole without the screen. Its scene is handed the show time and
+    where its glass stands in the room ([SCREENSAVER.md](SCREENSAVER.md),
+    "Writing a scene"), so a moment on the screen can fall with a moment in
+    the fans where a theme wants that.
   - **The Corsair logos on the desk are one voice, inside each theme's own
     music.** All the Corsair logos in the room are on one string, playing
     their own game: it shows that they are one, and lets each piece keep
@@ -181,6 +182,51 @@ If the code disagrees with a line here, the line is wrong.
 - Themes are written after every machine and device is set up and mapped:
   that order matters in the flow. Before a machine's looks are designed, the
   designer is given a view of the whole render (the rule above).
+
+## Every part stands by itself
+
+What a theme is written on, and what that is for. It holds for every new
+theme and every large rework, and a brief for theme work says it.
+
+- **A theme is written on the room: where its lights and its screens are,
+  and the show time.** Every light is a point and every screen a surface in
+  one frame (the room table, above), all on one clock. A theme is worked out
+  there as mathematics of place and time, and which mathematics is the
+  designer's: fields, flows, waves and interference, graphs of which light
+  neighbours which, the surfaces the lights lie on, dynamical systems,
+  colour worked in a perceptual space, something nobody here has thought
+  of. A brief names none of it as the way and rules none of it out. A
+  designer that is strong at mathematics is let loose on it: a brief that
+  lists the effects to choose from, or hands over the look, boxes it in and
+  gets a smaller theme.
+- **The map is the means, never the subject.** Once everything in a room
+  can be made to do one thing, one thing on everything is what a designer
+  reaches for first: a wave through the room, every part timed off it. In
+  one theme, at a moment the theme chose, that is fine. As the shape of
+  every theme it is one trick shown again and again, and it reads as a
+  gimmick. Showing that the parts are connected is a moment a theme may
+  have. It is not what a theme is.
+- **Every part is whole with the others off.** A theme is seen in many
+  states, and most of the time not all of it is there. One PC is off. The
+  wallpaper is not showing, because the monitor is being worked on: most of
+  a day. The deck is on another page. So each PC by itself, the desk by
+  itself, the lights with no screen, and each screen with no lights, is a
+  finished thing worth looking at. Nothing waits for a part that may not be
+  there, and nothing looks like half of something.
+- **Cohesive, not synchronous.** The parts of a theme belong together by
+  what they are made of: a subject, a palette, a material, a way of moving.
+  They do not have to do the same thing at the same moment, and usually
+  they go their own way. Then there are times when two parts are good
+  together (both PCs), and times when all of it is (the lights, the
+  monitor, the deck's glass, a cooler's screen), where the theme's own idea
+  calls for them. How often, and whether at all, is that theme's to decide:
+  a theme whose parts never join is as right as one with a moment a minute,
+  and no two themes need the same answer.
+- **It is judged in each state.** Before a theme is called done its
+  designer has looked at each PC alone, the desk alone, the lights with the
+  screens dark, and the whole room (`python3 tools/theme.py view NAME
+  lights`, whose `--views` picks one PC, the desk or the other PC, and
+  whose bare points show the room at once), and each of them holds up.
 
 ## A theme is reworked beside the one an owner has
 

@@ -3,11 +3,13 @@ twelve keys, for as long as the monitor's wallpaper shows.
 
 THE STARTER: a plain dusk with a few drops that fall. Draw over all of it.
 
-What to keep of its shape: THE GLASS IS A PART OF THE ROOM. The drops take their light
-from the same wave the lights ride (field.py), where the glass is in the room and at the
-show's own time, so they swell with the keys and the knobs' rings round them. The room
-table has the deck's glass as a surface (`room.screens()['deck']`: `at(u, v)` is where a
-point of this picture is, and `windows` each part that is seen).
+What it shows: THE GLASS HAS A PLACE IN THE ROOM AND THE LIGHTS' CLOCK, so a picture here
+can take part in what the lights do. The room table has the deck's glass as a surface
+(`room.screens()['deck']`: `at(u, v)` is where a point of this picture is, and `windows`
+each part that is seen), and `panel` is handed the show time. The starter's drops take
+their light from the wave its lights ride (field.py), where the glass is and at the show's
+own time, to show that wiring. Whether a theme's glass joins its lights, and when, is the
+theme's own: the picture is whole without them.
 
 This file draws. It decides nothing: when the page opens, what a key does and how the
 picture is sent to the deck are wallpaper.py's and panel.py's (orchestratorgb/devices/deck).

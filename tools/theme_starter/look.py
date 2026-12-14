@@ -5,13 +5,16 @@ it is a worked example of the agreement and nothing more: one slow wave of two c
 crossing the room. Draw over all of it. Keep the names the app asks for (`Scene` and its
 methods, `Look` and its two) and what each must give; everything else here is yours.
 
-What to keep of its shape: EVERY LIGHT IS COLOURED BY WHERE IT IS IN THE ROOM, by one
-function of place and time (`wave`, in field.py: the theme's one thing, which the
-wallpaper and the deck's glass ask too). The fans, the keys, the mouse, the stand and the
-other PC are not painted each in its own way: each is some of the room's points, and the
-same wave passes through them all. The places come from the room table
+What it shows: EVERY LIGHT HAS ITS PLACE IN THE ROOM, and a colour is worked out from that
+place and the show time. The places come from the room table
 (orchestratorgb/themes/room.py: `python3 tools/theme.py room` makes it for a PC), one
-frame for everything, millimetres.
+frame for everything, millimetres. That is what a theme is written on: mathematics of
+place and time, of the designer's own choosing. The starter passes one wave (`wave`, in
+field.py, which the wallpaper and the deck's glass ask too) through every light alike, so
+that the wiring is plain to read. A theme need not, and most should not: the fans, the
+keys, the mouse, the stand and the other PC may each have a life of their own inside the
+theme, each must be worth looking at with everything else off, and what they do together,
+and when, is the theme's to decide (docs/THEMES.md, "Every part stands by itself").
 
 Two halves, one theme:
 

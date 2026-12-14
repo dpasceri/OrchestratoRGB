@@ -366,7 +366,10 @@ pastes a file from the scene's folder or from `orchestratorgb/screensaver/glsl/`
 glass: the same function of place and show time, asked in the shader for each pixel's
 place (`roomAt`) at the frame's moment (`frame.turn`). The starter a PC's own theme is
 made from does it with one wave (`tools/theme_starter/`: `field.py` holds the wave,
-`look.py` and `screensaver/` both ask it).
+`look.py` and `screensaver/` both ask it), to show the wiring. Whether a theme's scene
+joins its lights, and when, is that theme's own: the wallpaper shows only when it is
+started, so the scene is whole without the lights and the lights without it
+([THEMES.md](THEMES.md), "Every part stands by itself").
 
 A GL call the table in `gl.py` lacks can be added from the scene's own module:
 `G._GL.setdefault('glFoo', (None, [C.c_uint]))`, then `G.gl.glFoo(...)`.

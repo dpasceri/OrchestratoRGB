@@ -1,15 +1,26 @@
-"""THEME: what it is, as one function of where and when. Say the theme's idea here.
+"""THEME: what its parts share, as functions of where and when.
 
-THE STARTER: one slow wave of light crossing the room. Draw over it.
+THE STARTER: one slow wave of light crossing the room, which every surface here rides. That
+is the wiring shown working, on every surface at once so that each line of it can be read.
+It is not a look to keep and not what a theme has to be. Draw over it.
 
-What to keep of its shape: THE THEME IS ONE THING IN THE ROOM, AND THIS FILE IS THAT THING.
-Every surface asks it for its own part and none makes up one of its own:
+What the wiring gives a theme: every light, and every pixel of every screen, has a place in
+one room and reads one clock, so anything can be worked out across them, exactly:
 
 - the lights (look.py): each light's place in the room, from the room table;
 - the wallpaper on the monitor (screensaver/): each pixel's place on the glass, where the
   room table has the monitor's picture, worked out in the shader (lib/room.glsl) from the
   numbers below;
 - the deck's glass (deck_wallpaper.py): where that glass is.
+
+What a theme does with it is the theme's own, and the mathematics is the designer's to
+choose. Each part is whole by itself first: one PC with the other off, the lights with no
+wallpaper showing (most of a day), the deck on another page. The parts belong together by
+what they are made of (a palette, a material, a way of moving), not by doing one thing at
+one moment. A moment when several of them, or the whole room, do one thing is a choice a
+theme makes where its idea calls for it, and a theme may have none (docs/THEMES.md, "Every
+part stands by itself"). This file is for whatever the parts share: put that here, as much
+mathematics as it needs, and keep out of it what is one part's alone.
 
 Places are the room table's (orchestratorgb/themes/room.py: `python3 tools/theme.py room`
 makes a PC's): one frame for everything, millimetres, from the middle of the floor under

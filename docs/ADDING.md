@@ -493,9 +493,13 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
     deck's screen). What it brings no file for shows as the table above
     says for any theme without one, but for the keys of the next point.
     Any other file there is the theme's own to load: the starter keeps
-    what the theme is, one function of place in the room and show time,
-    in `field.py`, and its lights, its wallpaper and its deck's glass
-    each ask that one file ([THEMES.md](THEMES.md), the room table).
+    what its parts share, one wave as a function of place in the room and
+    show time, in `field.py`, and its lights, its wallpaper and its deck's
+    glass each ask that one file ([THEMES.md](THEMES.md), the room table).
+    That is the wiring shown working, not a look to keep: a theme is
+    written on the room, each part of it stands by itself, and what the
+    parts do together is the theme's to decide ([THEMES.md](THEMES.md),
+    "Every part stands by itself").
   - `theme.toml` says its key's colour (`key`), its second colour
     (`accent`; a lighter tint of `key` where it names none), its place
     among the PC's own themes on the deck's theme page (they stand after
