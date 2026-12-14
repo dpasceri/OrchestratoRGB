@@ -18,6 +18,8 @@ repository, and what stays on the PC"), so it is a folder of the PC's own:
         cooler_still.jpg, cooler_pictures/, cooler_screen.py   the round screen on a cooler: a still, a loop
                         and its own pick of the frame, as the project's themes have them
                         (devices/coolerscreen.py, theme_folder; themes/rig.py, screen_picker)
+        monitor_copy.js the drawn monitor's copy of its wallpaper on the 3D page, of the kind the project's
+                        themes have in page/ (page/case-screen.js; page/fan_map.py, own_copies)
     Only theme.toml must be there: each of the others is taken where it is, and what it
     would show is shown as for any theme without it (docs/ADDING.md, "A theme"). A theme
     may keep files of its own beside them (the starter's field.py: what the theme is, as
@@ -60,7 +62,8 @@ What takes a live theme, each as it is loaded and none by a name from anywhere e
   themes it has one for, and adds to it the live themes of this PC's own that hold that
   file (having): the deck's screen (backdrops.NAMES), the deck's wallpaper page
   (wallpaper.THEMES), the monitor's wallpaper (screensaver NAMES), a mapped PC's look
-  (rig.THEMES).
+  (rig.THEMES); and the drawn monitor on the 3D page (fan_map.own_copies), which the
+  viewer reads again whenever the page asks: its file is not Python, and stands no package.
 
 Everything else that shows a theme (docs/ADDING.md, "A theme", has the table) shows such a
 theme by what it shows for any theme it has no file of, but for the keys of the deck that

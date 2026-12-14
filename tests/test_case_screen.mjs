@@ -30,7 +30,8 @@ test('the glass is black when the monitor sleeps or nothing is known, a plain gl
   assert.equal(screenShows({saver: false, scene: 'ember', lit: true}, NAMES), 'glow');
   assert.equal(screenShows({saver: true, scene: 'firefly', lit: true}, NAMES), 'firefly');
   assert.equal(STANDING, 'beads');
-  assert.equal(screenShows({saver: true, scene: 'aurora', lit: true}, NAMES), 'beads', 'a theme with no copy shows the standing scene, as the screen saver does');
+  assert.equal(screenShows({saver: true, scene: 'aurora', lit: true}, NAMES), 'glow',
+    'the viewer names only a scene the screen saver plays: one with no copy here glows, never another theme\'s picture');
   assert.equal(screenShows({saver: true, scene: null, lit: true}, NAMES), 'beads');
   assert.equal(screenShows({saver: true, scene: 'ember', lit: true}, []), 'glow', 'with no copies at all the lit glass still glows');
   assert.equal(screenShows({saver: 'yes', scene: 'ember', lit: 1}, NAMES), 'off', 'only true counts');
@@ -79,4 +80,72 @@ test('the picture is small, drawn 30 times a second at most and only while somet
   assert.equal(renderer.log.length, 0);
   // The stream is lost: the same.
   screen.set(null); assert.equal(screen.state.wanted, 'off');
+});
+
+test('the copies of a PC\'s own themes: none in the file of the repository, the viewer writes the list', async () => {
+  const {OWN_SCREENS} = await import(new URL('case-screens.js', assets));
+  assert.deepEqual(OWN_SCREENS, []);
+});
+
+// console.warn's words while `run` runs.
+function warnings(run) {
+  const said = [], keep = console.warn;
+  console.warn = (...words) => said.push(words.join(' '));
+  try {run();} finally {console.warn = keep;}
+  return said;
+}
+
+test('a copy a theme of a PC\'s own brings is taken when it arrives, and its theme shows it from then', () => {
+  const renderer = fakeRenderer(), screen = createScreen(T, renderer, NAMES.map(scene));
+  screen.set({saver: true, scene: 'amber', lit: true});
+  assert.equal(screen.state.wanted, 'glow', 'its theme glows while its copy is not here');
+  let now = 0;
+  for (; now < 3000; now += 1000 / 60) screen.update(now);
+  assert.equal(screen.state.showing, 'glow');
+  assert.equal(screen.add(scene('amber')), true);
+  assert.deepEqual(screen.names, [...NAMES, 'amber']);
+  assert.equal(screen.state.wanted, 'amber', 'what the glass should show is worked out again from the last reading');
+  renderer.log.length = 0;
+  for (const end = now + 3000; now < end; now += 1000 / 60) screen.update(now);
+  assert.equal(screen.state.showing, 'amber'); assert.equal(screen.playing, true);
+  const first = renderer.log.findIndex(entry => entry.name === 'amber');
+  assert.ok(first > 0 && renderer.log[first].fade < .1, 'it comes up from black, as a theme change does');
+  assert.equal(renderer.log.at(-1).name, 'amber'); assert.equal(renderer.log.at(-1).fade, 1);
+  // A copy of its own data: what uniforms() gives is handed to its picture.
+  assert.equal(screen.add({...scene('umber'), uniforms: () => ({uTint: {value: 2}})}), true);
+  assert.equal(screen.materials.get('umber').uniforms.uTint.value, 2);
+  assert.equal(screen.materials.get('umber').uniforms.uAspect.value, 5120 / 2160);
+});
+
+test('what is not a copy is refused, and the glass is as it was', () => {
+  const renderer = fakeRenderer(), screen = createScreen(T, renderer, NAMES.map(scene));
+  const glsl = scene('x').glsl;
+  for (const wrong of [null, undefined, 'amber', {glsl}, {name: 'glow', glsl}, {name: 'off', glsl}, {name: 'ember', glsl},
+    {name: 'Amber', glsl}, {name: 'a', glsl}, {name: 'abcdefghijklm', glsl}, {name: 'am-ber', glsl}, {name: 'amber'},
+    {name: 'amber', glsl: 5}, {name: 'amber', glsl, uniforms: 3}]) {
+    assert.equal(screen.add(wrong), false, JSON.stringify(wrong) ?? String(wrong));
+  }
+  const said = warnings(() => assert.equal(screen.add({name: 'amber', glsl, uniforms() {throw new Error('a broken copy');}}), false));
+  assert.ok(said.length === 1 && said[0].includes('amber') && said[0].includes('a broken copy'), said.join('\n'));
+  assert.deepEqual(screen.names, NAMES);
+  assert.deepEqual([...screen.materials.keys()], ['glow', ...NAMES]);
+});
+
+test('a copy whose GLSL does not compile on the device is left out and said; where nothing can be tried it is taken', () => {
+  const tried = [];
+  const context = {FRAGMENT_SHADER: 35632, COMPILE_STATUS: 35713, lost: false, isContextLost() {return this.lost;},
+    createShader: () => ({}), shaderSource(shader, source) {shader.source = source; tried.push(source);}, compileShader() {},
+    getShaderParameter: shader => !shader.source.includes('broken'), getShaderInfoLog: () => 'ERROR: 0:12: \'broken\' : undeclared identifier\n',
+    deleteShader() {}};
+  const renderer = {...fakeRenderer(), getContext: () => context}, screen = createScreen(T, renderer, NAMES.map(scene));
+  const broken = {name: 'amber', glsl: 'vec3 scene(vec2 uv) { return broken; }'};
+  const said = warnings(() => assert.equal(screen.add(broken), false));
+  assert.ok(said.length === 1 && said[0].includes('amber') && said[0].includes('undeclared identifier'), said.join('\n'));
+  assert.equal(tried.length, 1);
+  assert.ok(tried[0].startsWith('#version 300 es\n') && tried[0].endsWith(sceneShader(broken.glsl)), 'the whole shader the glass would draw with');
+  assert.equal(screen.add(scene('umber')), true);
+  assert.deepEqual(screen.names, [...NAMES, 'umber']);
+  context.lost = true;                // a lost context says nothing true: the copy is taken, and drawn once the page has it back
+  assert.equal(screen.add(scene('sienna')), true);
+  assert.equal(tried.length, 2);
 });

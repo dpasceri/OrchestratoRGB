@@ -23,6 +23,10 @@
  *     uniforms(T) {...},      // optional: {uName: {value}} built once (small data textures)
  *   };
  *
+ * The project's themes have theirs in this folder. A theme of a PC's own brings its copy in
+ * its own folder (monitor_copy.js: fan_map.py serves it, case-view.js loads it), and the
+ * glass takes it when it has loaded (`add`); its name is the theme's, whatever it says.
+ *
  * `scene(uv)` gives the light at a point of the picture, uv from the bottom
  * left corner (0..1), in the real scenes' own measure: linear light, sRGB
  * primaries, 1.0 the desktop's white, highlights up to about 3. It may read
@@ -77,12 +81,31 @@ vec3 scene(vec2 uv) {
 /**
  * What the glass shows for a `screen` reading: 'off' (asleep, or not known),
  * 'glow' (lit) or a theme's name (the screen saver is playing it). `names`
- * are the themes that have a copy here.
+ * are the themes that have a copy here. The viewer names only a scene the screen
+ * saver has (display_link.saver_scene), so a theme named that has no copy here
+ * is one the real screen shows: the glass glows for it, and never shows another
+ * theme's picture in its place. With no scene named, it shows the one the screen
+ * saver stands on (STANDING).
  */
 export function screenShows(reading, names) {
   if (!reading || reading.lit !== true) return 'off';
   if (reading.saver !== true) return 'glow';
-  return names.includes(reading.scene) ? reading.scene : names.includes(STANDING) ? STANDING : 'glow';
+  if (typeof reading.scene === 'string' && reading.scene) return names.includes(reading.scene) ? reading.scene : 'glow';
+  return names.includes(STANDING) ? STANDING : 'glow';
+}
+
+// Why a fragment shader does not compile on `renderer`'s context, in its own words; '' when it
+// does, or when it cannot be tried there (a renderer with no context of its own, as a test's,
+// or a context that is lost: the page then waits for it, and draws nothing meanwhile).
+function compileFault(renderer, source) {
+  const gl = renderer.getContext?.();
+  if (!gl?.createShader || gl.isContextLost?.()) return '';
+  const shader = gl.createShader(gl.FRAGMENT_SHADER);
+  if (!shader) return '';
+  gl.shaderSource(shader, '#version 300 es\n' + source); gl.compileShader(shader);
+  const fault = gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? '' : (gl.getShaderInfoLog(shader) || 'it does not compile').trim();
+  gl.deleteShader(shader);
+  return fault;
 }
 
 /**
@@ -101,11 +124,12 @@ export function createScreen(T, renderer, scenes = []) {
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2)), stage = new T.Scene(), camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   quad.frustumCulled = false; stage.add(quad);
   const materials = new Map();
-  for (const scene of [GLOW, ...scenes]) {
+  const material = scene => {
     const uniforms = {uTime: {value: 0}, uFade: {value: 1}, uAspect: {value: SCREEN_ASPECT}, uRes: {value: new T.Vector2(width, height)}, ...(scene.uniforms?.(T) ?? {})};
-    materials.set(scene.name, new T.RawShaderMaterial({name: `Monitor picture · ${scene.name}`, glslVersion: T.GLSL3, vertexShader: VERTEX,
-      fragmentShader: sceneShader(scene.glsl), uniforms, depthTest: false, depthWrite: false}));
-  }
+    return new T.RawShaderMaterial({name: `Monitor picture · ${scene.name}`, glslVersion: T.GLSL3, vertexShader: VERTEX,
+      fragmentShader: sceneShader(scene.glsl), uniforms, depthTest: false, depthWrite: false});
+  };
+  for (const scene of [GLOW, ...scenes]) materials.set(scene.name, material(scene));
   const names = scenes.map(scene => scene.name), black = new T.Color(0x000000), previous = new T.Color();
   function clear() {
     const last = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(); renderer.getClearColor(previous);
@@ -123,11 +147,36 @@ export function createScreen(T, renderer, scenes = []) {
   clear();
   // showing: what is on the glass; wanted: what should be; fade 0..1; since: when `showing` began (ms).
   // stale: the texture does not hold what `showing` says (it changed out of view).
-  const state = {showing: 'off', wanted: 'off', fade: 0, since: 0, last: -Infinity, first: true, still: false, stale: false};
+  // reading: the stream's last `screen` reading, from which `wanted` is worked out again when a copy is added.
+  const state = {showing: 'off', wanted: 'off', fade: 0, since: 0, last: -Infinity, first: true, still: false, stale: false, reading: null};
   const ease = k => k * k * (3 - 2 * k);
   return {
     texture: target.texture, target, names, materials, draw, state, rate: SCREEN_HZ,
-    set(reading) {state.wanted = screenShows(reading, names);},
+    set(reading) {state.reading = reading; state.wanted = screenShows(reading, names);},
+    /**
+     * Take one more copy (a theme of a PC's own brings it): true when it is taken. False,
+     * and nothing changes, for what is not a copy (a theme's name, two to twelve small
+     * letters, and GLSL as text), a name the glass has already, uniforms() that throw, and
+     * GLSL that does not compile on this device (said in the console). What the glass
+     * should show is then worked out again from the last reading, so a copy that arrives
+     * while its theme plays comes up from the glow as a theme change does.
+     */
+    add(scene) {
+      if (!scene || typeof scene.name !== 'string' || !/^[a-z]{2,12}$/.test(scene.name) || scene.name === 'off'
+          || materials.has(scene.name) || typeof scene.glsl !== 'string'
+          || (scene.uniforms !== undefined && typeof scene.uniforms !== 'function')) return false;
+      let made;
+      try {made = material(scene);} catch (error) {console.warn(`The monitor's copy of ${scene.name} is left out: ${error}`); return false;}
+      const fault = compileFault(renderer, made.fragmentShader);
+      if (fault) {
+        made.dispose();
+        console.warn(`The monitor's copy of ${scene.name} is left out: its GLSL does not compile here.\n${fault}`);
+        return false;
+      }
+      materials.set(scene.name, made); names.push(scene.name);
+      state.wanted = screenShows(state.reading, names);
+      return true;
+    },
     // Whether a picture is on the glass (for the light it throws).
     get lit() {return state.showing !== 'off' && state.fade > 0;},
     // Whether a moving copy is on the glass (the part that costs a device anything).

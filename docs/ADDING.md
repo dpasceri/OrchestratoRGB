@@ -465,7 +465,7 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
   | The deck's wallpaper page | `deck_wallpaper.py` ([DECK.md](DECK.md), "The deck's wallpaper page") | `THEMES` in `orchestratorgb/devices/deck/wallpaper.py` | beads' |
   | Tornado Mode's show | its sky in `orchestratorgb/devices/deck/tornado_show.py` | nothing | a sky from its palette |
   | The screen saver on the monitor | `screensaver/` ([SCREENSAVER.md](SCREENSAVER.md)) | `NAMES` in `orchestratorgb/screensaver/engine.py`, `SCENES` in `orchestratorgb/pc/display_link.py` | beads' |
-  | The drawn monitor on the 3D page | `orchestratorgb/page/case-screen-<theme>.js` | where `case-view.js` hands the scenes to `createScreen`, `fan_map.ASSETS`, a `modulepreload` line in `case-view.html` | beads' |
+  | The drawn monitor on the 3D page | `orchestratorgb/page/case-screen-<theme>.js` (a theme of a PC's own: `monitor_copy.js`, [VIEWER.md](VIEWER.md), "The drawn monitor's glass and socket") | where `case-view.js` hands the scenes to `createScreen`, `fan_map.ASSETS`, a `modulepreload` line in `case-view.html` (a theme of a PC's own: nothing) | the plain glow of a lit monitor |
   | A cooler's screen | `cooler_screen.py`, `cooler_pictures/`, `cooler_still.jpg` ([PARTS.md](PARTS.md), "The cooler screen's pictures") | `THEMES` in `orchestratorgb/themes/rig.py` | the screen's own picture |
 
   [PARTS.md](PARTS.md), "Themes and looks", says what each of the three
@@ -491,7 +491,9 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
     `Scene` for the twelve fans and the desk, `Look` for a mapped PC),
     `deck_key.py` (its key), `screensaver/` (the monitor's wallpaper),
     `deck_wallpaper.py` (the deck's whole glass), `backdrop.py` (the
-    deck's screen). What it brings no file for shows as the table above
+    deck's screen), `monitor_copy.js` (its wallpaper's copy on the drawn
+    monitor of the 3D page), and `cooler_still.jpg`, `cooler_pictures/`
+    and `cooler_screen.py` (a cooler's round screen). What it brings no file for shows as the table above
     says for any theme without one, but for the keys of the next point.
     Any other file there is the theme's own to load: the starter keeps
     what its parts share, one wave as a function of place in the room and
@@ -543,9 +545,10 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
     logos one voice, what a frame may cost, each picture's size and cost),
     and `python3 tools/theme.py view NAME PART --out DIR` shows a part off
     the hardware: the lights painted on the 3D copy of the room, the key's
-    loop, the wallpaper's stills, the deck's glass and screen, and (`pad`)
+    loop, the wallpaper's stills, the deck's glass and screen, (`pad`)
     the keys that wear its two colours: the number pad's page, the four
-    keys and the dictation page. A theme
+    keys and the dictation page, and (`monitor`) its copy on the drawn
+    monitor of the 3D page, drawn through the page's own code. A theme
     need not be live for either. Its heavy pictures are drawn one to a
     graphics card, as many at once as the PC has free cards: on a spare
     card only while that card holds nothing (a card with a model loaded

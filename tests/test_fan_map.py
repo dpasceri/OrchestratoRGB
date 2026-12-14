@@ -334,6 +334,108 @@ class CasePageTests(unittest.TestCase):
                 self.assertNotIn(name, path.read_text(encoding='utf-8'), f'{path.name} uses {name}')
 
 
+class OwnMonitorCopyTests(unittest.TestCase):
+    """A live theme of this PC's own may bring a copy of its wallpaper for the drawn monitor's glass, in its own
+    folder (fan_map.MONITOR_COPY), as the project's three have theirs in orchestratorgb/page/ (case-screen.js says
+    what one is). The viewer answers it at /assets/case-screen-<name>.js, a name the page's parent passes through
+    (docs/VIEWER.md, "The case viewer is what Home Assistant shows"), and the names of those it answers in the
+    module /assets/case-screens.js, from which the page loads each by itself. Nothing else of a theme's folder is
+    answered, and a theme that is not live, or brings no copy, has none."""
+    COPY = "// a copy made up for a test\nexport const SCENE = {name: 'amber', glsl: `vec3 scene(vec2 uv) { return vec3(uv, 0.); }`};\n"
+    LIST = '/assets/case-screens.js'
+    FILE = Path(fan_map.__file__).parent / 'case-screens.js'
+
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def theme(self, name, live=True, copy=True):
+        home = self.folder / name
+        home.mkdir()
+        (home / 'theme.toml').write_text(f'key = [237, 28, 36]\nplace = 2\nlive = {"true" if live else "false"}\n')
+        if copy:
+            (home / fan_map.MONITOR_COPY).write_text(self.COPY, encoding='utf-8')
+        (home / 'look.py').write_text('# never answered\n')
+        return home
+
+    def serve(self, folder):
+        """A viewer on a PC whose own themes are in `folder` (None: a PC with none)."""
+        self.enterContext(patch.object(fan_map.own, 'root', lambda told=None: Path(told) if told is not None else (folder or self.folder / 'none')))
+        server = Server(('127.0.0.1', 0), 'http://127.0.0.1:27600', layout_path=self.folder / 'layout.json')
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        thread.start()
+
+        def stop():
+            server.shutdown()
+            server.server_close()
+            thread.join()
+        self.addCleanup(stop)
+        self.port = server.server_port
+
+    def get(self, path):
+        connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=3)
+        connection.request('GET', path)
+        response = connection.getresponse()
+        result = response.status, {name.lower(): value for name, value in response.getheaders()}, response.read()
+        connection.close()
+        return result
+
+    def test_the_copies_are_those_of_the_live_themes_that_bring_one_in_the_deck_s_order(self):
+        self.theme('umber')
+        self.theme('amber')
+        self.theme('bronze', copy=False)
+        self.theme('cobalt', live=False)
+        (self.folder / 'umber' / 'theme.toml').write_text('key = [200, 90, 0]\nplace = 1\nlive = true\n')
+        copies = fan_map.own_copies(self.folder)
+        self.assertEqual(copies, {'umber': self.folder / 'umber' / fan_map.MONITOR_COPY, 'amber': self.folder / 'amber' / fan_map.MONITOR_COPY})
+        self.assertEqual(list(copies), ['umber', 'amber'])
+        text = fan_map.screens_module(copies)
+        self.assertTrue(text.isascii())
+        comment, line, end = text.split('\n')
+        self.assertTrue(comment.startswith('// ') and end == '')
+        self.assertEqual(line, 'export const OWN_SCREENS = ["umber","amber"];')
+
+    def test_the_file_of_its_name_is_the_list_for_none_written_the_same_way(self):
+        """orchestratorgb/page/case-screens.js: what the tests that load the page's files from the folder import.
+        python3 -c "from orchestratorgb.page import fan_map; open('orchestratorgb/page/case-screens.js', 'w',
+        encoding='ascii').write(fan_map.screens_module({}))" writes it again."""
+        self.assertEqual(self.FILE.read_bytes(), fan_map.screens_module({}).encode('ascii'))
+        self.assertIs(ASSETS[self.LIST], fan_map.screens_module)
+        self.assertRegex('/assets/case-screen-abcdefghijkl.js', r'\A/assets/[a-z][a-z0-9-]*\.js\Z', 'a copy\'s address is one the parent passes')
+
+    def test_the_viewer_answers_each_copy_and_their_names_and_nothing_else_of_the_folder(self):
+        self.theme('amber')
+        self.theme('bronze', copy=False)
+        self.theme('cobalt', live=False)
+        self.serve(self.folder)
+        status, headers, body = self.get('/assets/case-screen-amber.js')
+        self.assertEqual((status, headers['content-type'], body.decode('utf-8')), (200, 'text/javascript; charset=utf-8', self.COPY))
+        self.assertEqual(headers['cache-control'], 'private, no-cache', 'kept and asked about again, as the page\'s files are')
+        status, _, body = self.get(self.LIST)
+        self.assertEqual((status, body.decode('ascii')), (200, fan_map.screens_module({'amber': None})))
+        for path in ('/assets/case-screen-bronze.js', '/assets/case-screen-cobalt.js', '/assets/case-screen-umber.js',
+                     '/assets/amber/look.py', '/assets/case-screen-amber.js/../look.py', '/assets/monitor_copy.js',
+                     '/assets/case-screen-amber.jsx', '/assets/case-screen-../amber/look.py'):
+            self.assertEqual(self.get(path)[0], 404, path)
+
+    def test_a_copy_written_changed_or_taken_away_while_the_viewer_runs_is_answered_as_it_is_now(self):
+        home = self.theme('amber', copy=False)
+        self.serve(self.folder)
+        self.assertEqual((self.get('/assets/case-screen-amber.js')[0], self.get(self.LIST)[2]), (404, self.FILE.read_bytes()))
+        (home / fan_map.MONITOR_COPY).write_text(self.COPY, encoding='utf-8')         # a designer has just made it
+        self.assertEqual(self.get(self.LIST)[2].decode('ascii'), fan_map.screens_module({'amber': None}))
+        self.assertEqual(self.get('/assets/case-screen-amber.js')[2].decode('utf-8'), self.COPY)
+        changed = self.COPY.replace('uv, 0.', 'uv.yx, 1.') + '// × a character past ASCII, as the copies\' comments have\n'
+        (home / fan_map.MONITOR_COPY).write_text(changed, encoding='utf-8')
+        self.assertEqual(self.get('/assets/case-screen-amber.js')[2].decode('utf-8'), changed)
+        (home / fan_map.MONITOR_COPY).unlink()
+        self.assertEqual((self.get('/assets/case-screen-amber.js')[0], self.get(self.LIST)[2]), (404, self.FILE.read_bytes()))
+
+    def test_a_pc_with_no_copies_answers_an_empty_list(self):
+        self.serve(None)
+        status, _, body = self.get(self.LIST)
+        self.assertEqual((status, body), (200, self.FILE.read_bytes()))
+
+
 class BuildModuleTests(unittest.TestCase):
     """GET /assets/case-build.js: this PC's build as a module for the page, which the page's files import
     as ./case-build.js. The viewer writes it from the checked build (orchestratorgb/pc/build.py) and from nothing
@@ -386,7 +488,8 @@ class BuildModuleTests(unittest.TestCase):
         self.assertIs(ASSETS[self.ADDRESS], fan_map.build_module)
         # the shape a parent that passes the page through lets by (docs/VIEWER.md, "The case viewer is what Home Assistant shows")
         self.assertRegex(self.ADDRESS, r'\A/assets/[a-z][a-z0-9-]*\.js\Z')
-        self.assertEqual([path for path, name in ASSETS.items() if not isinstance(name, str)], [self.ADDRESS], 'the one module that is written')
+        self.assertEqual([path for path, name in ASSETS.items() if not isinstance(name, str)], [self.ADDRESS, '/assets/case-screens.js'],
+                         'the two modules that are written: this and the names of the monitor\'s copies of a PC\'s own themes')
         self.assertNotIn(self.FILE.name, [name for name in ASSETS.values() if isinstance(name, str)], 'no address is answered with the file')
         self.assertEqual(self.get('/assets/build.js')[0], 404)       # the name it had before the page's files read it
 

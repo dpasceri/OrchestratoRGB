@@ -296,7 +296,12 @@ step 6).
   `orchestratorgb/page/`, an entry in `ASSETS` (`fan_map.py`) and a `modulepreload` line in
   `case-view.html`; `tests/test_fan_map.py` enforces this. Restart
   `rgb-viewer` after adding the entry and before saving the page that imports
-  the module, or Home Assistant gets a page whose module is a 404. New data goes onto
+  the module, or Home Assistant gets a page whose module is a 404. The one
+  module of another kind is a theme of a PC's own's copy for the drawn
+  monitor ("The drawn monitor's glass and socket"): it is answered from the
+  theme's folder at `assets/case-screen-<name>.js`, a name the parent passes
+  through, and loaded by `import()` after the page stands, with no preload
+  line, so a page never waits on one and one that is missing breaks nothing. New data goes onto
   the stream as a new event, never as a new endpoint, unless the integration
   changes too.
 - Never change an event's format. Only add events and fields (VIEWER_API.md,
@@ -438,7 +443,10 @@ step 6).
 - From those the glass is black (asleep, or not known), a soft plain glow
   (lit, whatever is on it) or the theme's copy while the screen saver plays
   (`screenShows` in `case-screen.js`). It fades as the screen saver does: to
-  black in half a second, up in a second, a theme change up in 1.6.
+  black in half a second, up in a second, a theme change up in 1.6. The
+  event names only a scene the screen saver has (`saver_scene`), so a theme
+  it names that has no copy on the page is one the real screen shows: the
+  glass glows for it, and never shows another theme's picture in its place.
 - A copy (`case-screen-ember.js`, `-beads.js`, `-firefly.js`) is the real
   scene turned all the way down, not a look-alike: not the same colours and
   the same motion made anew, but the scene itself at very, very low
@@ -450,6 +458,17 @@ step 6).
   glass reads it through a soft filter, never as squares. When a real scene
   is reworked, port its copy again from the new shaders and compare with
   stills of the real one (`python3 -m orchestratorgb.screensaver shots`).
+- A theme of a PC's own brings its copy in its own folder, `monitor_copy.js`,
+  a module of the same kind as the project's three (orchestratorgb/themes/own.py
+  says what such a theme is). The viewer answers the copies of the live
+  themes that bring one at `/assets/case-screen-<name>.js` (`fan_map.own_assets`,
+  read again whenever the page asks, so a copy written while the viewer runs
+  shows from the page's next load) and their names in
+  `/assets/case-screens.js`, a module it writes (`screens_module`). The page
+  loads each after it stands, by itself (`case-view.js`), and hands it to the
+  glass under its theme's name (`add`). One that does not load, is not a copy,
+  or whose GLSL does not compile on the device is left out and said in the
+  console, and its theme glows: a faulty copy never stops the page.
 - `lit` comes from the connector's `dpms` in sysfs (`On` with `connected`).
   Seen on one PC: `On` while lit, and nothing connected once the monitor
   had fallen fully asleep. A monitor put to sleep but still on its socket

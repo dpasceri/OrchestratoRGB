@@ -447,6 +447,19 @@ if (mouse) {scene.add(mouse.root, mouse.cable); setMouseCable(T, mouse, null); m
 const monitor = plan.monitor ? createCaseMonitor(T) : null;
 if (monitor) {scene.add(monitor.root, monitor.cable); setMonitorCable(T, monitor, null); monitor.cable.visible = cableShows(null);}
 const glass = monitor ? createScreen(T, renderer, [EMBER_SCREEN, BEADS_SCREEN, FIREFLY_SCREEN]) : null;
+// The copies this PC's own themes bring (case-screens.js names them: the viewer writes it, fan_map.py).
+// Each is loaded by itself, after the page, so one that does not load, or whose GLSL does not compile
+// here, is left out alone: its theme's glass then glows, as for any theme with no copy (case-screen.js).
+if (glass) {
+  import('./case-screens.js').then(({OWN_SCREENS}) => {
+    for (const name of Array.isArray(OWN_SCREENS) ? OWN_SCREENS : []) {
+      if (typeof name !== 'string' || !/^[a-z]{2,12}$/.test(name)) continue;
+      import(`./case-screen-${name}.js`)
+        .then(module => {if (!glass.add({...module.SCENE, name})) console.warn(`The monitor's copy of ${name} is not shown`);})
+        .catch(error => console.warn(`The monitor's copy of ${name} did not load: ${error}`));
+    }
+  }).catch(error => console.warn(`The list of the monitor's copies did not load: ${error}`));
+}
 // Its glass is glossy black that mirrors the studio a little, with the
 // picture as its own light. SCREEN_LIGHT is how much light the glass gives
 // for each brightness of the picture, so that after this view's tone curve,

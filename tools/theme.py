@@ -27,6 +27,7 @@ The parts of a theme, each a file of its folder, each checked and seen by itself
     glass       deck_wallpaper.py   its picture on the deck's whole glass
     screen      backdrop.py     the deck's screen behind the gauges
     pad         pad_keys.py     the number pad's keys, where the theme draws its own
+    monitor     monitor_copy.js its wallpaper's copy on the drawn monitor of the 3D page
 
 Four keys of the deck wear a theme with no file of the theme's, in its two colours (`key`
 and `accent` in its theme.toml): the number pad's key and page, the dictation's key and
@@ -57,6 +58,10 @@ line a part: PASS, FAIL, or "not there". Exit 0 when nothing failed.
                 pad's, the dictation's, the screen saver's awake and asleep, Time Warp's theme
                 key, and Time Warp's key of the main page as it is while the fans hold the
                 theme's picture), and the dictation page at three loudnesses (voice-page.png)
+    monitor     the copy at each moment of --at (seconds from when it began to show), as the glass
+                holds it (monitor-<t>.png, 384 x 162) and as it is seen there, four times larger
+                through a soft filter (monitor-<t>-x4.png), and all of them on one sheet
+                (monitor-sheet.png): to be laid beside the wallpaper's own stills
 
 `map` writes DIR/map.json: every light of this PC and of the other PC as the code holds it
 right now, with where each is (tools/twin.py map, whose top says what is in it).
@@ -68,6 +73,15 @@ picture is drawn on (the monitor's, the deck's glass, the other PC's cooler's) a
 in the same frame, which a theme reads to paint by place. Run it again whenever something
 on the desk has moved. With --out it also draws the table as bare points, DIR/room-points.png
 (tools/dots.py).
+
+The drawn monitor's copy is drawn in software, through the 3D page's own code, by headless
+Chromium (tools/monitor_shot.mjs, with the picture tools' two programs: orchestratorgb/pc/pictures.py):
+it asks no graphics card, so it is drawn and measured whenever it is asked, the screen saver
+running or not, and what a picture costs there follows the work each pixel does, as on a
+phone. Its check holds it to its fence (one module that exports SCENE, nothing of the page, the
+network, a clock or dice), then to what the glass does with it: the page takes it (its GLSL
+compiles), the same moment is the same picture, it is not all but black, and a picture costs at
+most MONITOR_TIMES times the costliest of the project's three copies, drawn beside it.
 
 The heavy pictures (the 3D copy, the wallpaper, the map) are drawn one to a graphics card,
 whoever asks: on a spare card that holds nothing (under SPARE_MB of its memory in use, so a
@@ -94,7 +108,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = Path(__file__).resolve().parent / 'theme_starter'
 PARTS = {'lights': 'look.py', 'key': 'deck_key.py', 'wallpaper': 'screensaver', 'glass': 'deck_wallpaper.py',
-         'screen': 'backdrop.py', 'pad': 'pad_keys.py'}
+         'screen': 'backdrop.py', 'pad': 'pad_keys.py', 'monitor': 'monitor_copy.js'}
 MADE = ('pad',)             # the parts the app makes from the theme's two colours where the theme brings no file
 LOCK = Path(tempfile.gettempdir()) / 'orchestratorgb-theme-heavy.lock'
 SPARE_MB = 1024             # a spare card is drawn on only while it holds less than this of its memory
@@ -118,6 +132,18 @@ NEVER = ('os', 'sys', 'subprocess', 'socket', 'shutil', 'threading', 'multiproce
          'glob', 'builtins', 'gc', 'inspect')
 NEVER_CALLED = ('exec', 'eval', 'compile', '__import__', 'input', 'breakpoint', 'exit', 'quit', 'print')
 SCENE_MAY = ('ctypes', 'os', 'random', 'time')      # a wallpaper scene's module works a graphics card: the kit's own tools
+# The drawn monitor's copy (monitor_copy.js: tools/theme_starter/monitor_copy.js's top is its agreement)
+SHOOTER = Path(__file__).resolve().parent / 'monitor_shot.mjs'
+MONITOR_KB = 64             # its text, at most (the project's three are 15 to 25 kB)
+MONITOR_TIMES = 2.0         # a picture of it costs at most this many times the costliest of the project's three, drawn beside it
+MONITOR_LIGHT = 32          # its brightest pixel, at one moment at least, of 255: a copy that is all but black shows nothing
+MONITOR_AT = '0,2,5,10,20,40'   # the show seconds `view` draws where --at is not given
+# what the copy's JavaScript never names: another file, the page, the network, storage, timers, a clock, dice, or a way round
+# them (and Math.random: random after Math)
+NEVER_JS = ('import', 'require', 'process', 'Buffer', 'globalThis', 'window', 'self', 'document', 'fetch', 'XMLHttpRequest',
+            'WebSocket', 'EventSource', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'eval', 'Function',
+            'constructor', '__proto__', 'setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'requestAnimationFrame',
+            'Worker', 'postMessage', 'Date', 'performance', 'crypto', 'WebAssembly', 'Atomics', 'location', 'opener')
 
 
 class Fault(Exception):
@@ -159,7 +185,7 @@ def new(args):
     shutil.copytree(STARTER, home, ignore=shutil.ignore_patterns('__pycache__'))
     colour = f'({key[0]}, {key[1]}, {key[2]})'
     for path in sorted(home.rglob('*')):
-        if path.suffix not in ('.py', '.toml'):
+        if path.suffix not in ('.py', '.toml', '.js'):
             continue
         text = path.read_text(encoding='utf-8')
         text = text.replace('THEME', name).replace('MAIN = (0.0, 200.0, 255.0)', f'MAIN = ({key[0]:.1f}, {key[1]:.1f}, {key[2]:.1f})')
@@ -644,8 +670,196 @@ def check_pad(theme, own):
     return said
 
 
+def js_names(text):
+    """The names a piece of JavaScript uses as code, each with its line: [(name, line)]. Comments,
+    plain strings and the text of template strings (a copy's GLSL) are passed over, and what a
+    template string puts in (${...}) is read as code."""
+    names, k, line, end = [], 0, 1, len(text)
+    depth = []                  # for each ${ we are inside: how many { deep its code is
+    in_template = False
+    while k < end:
+        c = text[k]
+        if in_template:
+            if c == '\\':
+                k += 2
+                continue
+            if c == '`':
+                in_template = False
+            elif text.startswith('${', k):
+                depth.append(0)
+                in_template = False
+                k += 2
+                continue
+            line += c == '\n'
+            k += 1
+            continue
+        if c == '\n':
+            line += 1
+        if text.startswith('//', k):
+            k = text.find('\n', k)
+            k = end if k < 0 else k
+            continue
+        if text.startswith('/*', k):
+            close = text.find('*/', k + 2)
+            close = end if close < 0 else close + 2
+            line += text.count('\n', k, close)
+            k = close
+            continue
+        if c in '\'"':
+            k += 1
+            while k < end and text[k] != c and text[k] != '\n':
+                k += 2 if text[k] == '\\' else 1
+            k += 1
+            continue
+        if c == '`':
+            in_template = True
+            k += 1
+            continue
+        if c == '{' and depth:
+            depth[-1] += 1
+        elif c == '}' and depth:
+            if depth[-1] == 0:
+                depth.pop()
+                in_template = True
+                k += 1
+                continue
+            depth[-1] -= 1
+        if c.isalpha() or c in '_$':
+            start = k
+            while k < end and (text[k].isalnum() or text[k] in '_$'):
+                k += 1
+            names.append((text[start:k], line))
+            continue
+        k += 1
+    return names
+
+
+# A copy's SCENE as node sees it, run in a context of its own with plain JavaScript and nothing else (no
+# file, no network, no code made from text), for two seconds at most: what it is, or why it is not.
+SHAPE = r"""
+const vm = require('node:vm'), fs = require('node:fs');
+const code = fs.readFileSync(process.argv[1], 'utf8').replace(/\bexport\s+const\s+SCENE\b/, 'const SCENE');
+let said;
+try {
+  const context = vm.createContext({}, {codeGeneration: {strings: false, wasm: false}});
+  const scene = vm.runInContext(code + '\n;SCENE;', context, {timeout: 2000});
+  const whole = typeof scene === 'object' && scene !== null;
+  said = {ok: true, object: whole, keys: whole ? Object.keys(scene) : [], glsl: whole ? typeof scene.glsl : 'undefined',
+          uniforms: whole ? typeof scene.uniforms : 'undefined',
+          defines: whole && typeof scene.glsl === 'string' && /\bvec3\s+scene\s*\(\s*vec2\s+\w+\s*\)/.test(scene.glsl)};
+} catch (error) {
+  said = {ok: false, why: String(error).slice(0, 600)};
+}
+console.log(JSON.stringify(said));
+"""
+
+
+def monitor_fence(path):
+    """What a copy for the drawn monitor does that one never does, as words; [] when it keeps to its
+    agreement as far as can be told without drawing it (tools/theme_starter/monitor_copy.js's top)."""
+    import re
+    raw = path.read_bytes()
+    if len(raw) > MONITOR_KB * 1024:
+        return [f'{path.name} is {len(raw) // 1024} kB: a copy is at most {MONITOR_KB} kB (the project\'s three are 15 to 25)']
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        return [f'{path.name} is not text (UTF-8)']
+    wrong, exported = [], []
+    names = js_names(text)
+    for k, (name, line) in enumerate(names):
+        if name == 'export':
+            exported.append((line, names[k + 1][0] if k + 1 < len(names) else '', names[k + 2][0] if k + 2 < len(names) else ''))
+        elif name in NEVER_JS or (name == 'random' and k and names[k - 1][0] == 'Math'):
+            wrong.append(f'{path.name} line {line}: it names `{name}`, which a copy never does: it is one module that exports '
+                         'SCENE, and touches no other file, the page, the network, storage, timers, a clock or dice')
+    if [(what, name) for _, what, name in exported] != [('const', 'SCENE')]:
+        said = ', '.join(f'line {line}: export {what} {name}'.rstrip() for line, what, name in exported) or 'none'
+        wrong.append(f'{path.name}: its one export is `export const SCENE = {{...}}` ({said})')
+    if wrong:
+        return wrong
+    node = shutil.which('node')
+    if node is None:
+        return ['node is not on this PC, and a copy is read with it: python3 -m orchestratorgb.pc.pictures says more']
+    done = subprocess.run([node, '-e', SHAPE, str(path)], capture_output=True, text=True, timeout=30)
+    try:
+        shape = json.loads(done.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return [f'{path.name} could not be read by node:\n{(done.stdout + done.stderr)[-1500:]}']
+    if not shape['ok']:
+        return [f'{path.name} does not run as plain JavaScript by itself: {shape["why"]}']
+    if not shape['object']:
+        wrong.append('SCENE is not an object: SCENE = {glsl: `...`}, and uniforms(T) where it needs one')
+    elif shape['glsl'] != 'string':
+        wrong.append(f'SCENE.glsl is {shape["glsl"]}, not text: the GLSL ES 3.00 that defines vec3 scene(vec2 uv)')
+    elif not shape['defines']:
+        wrong.append('SCENE.glsl does not define vec3 scene(vec2 uv), which the glass draws')
+    if shape['object'] and shape['uniforms'] not in ('undefined', 'function'):
+        wrong.append(f'SCENE.uniforms is {shape["uniforms"]}: a function of three.js that gives {{uName: {{value}}}}, or nothing')
+    other = [key for key in shape['keys'] if key not in ('name', 'glsl', 'uniforms')]
+    if shape['object'] and other:
+        wrong.append(f'SCENE has {", ".join(other)}: it holds name, glsl and uniforms, and nothing else is read')
+    return wrong
+
+
+def capped():
+    """The memory cap a heavy run is put under, where this PC has one to give (systemd-run)."""
+    return list(CAP) if shutil.which('systemd-run') and subprocess.run([*CAP, 'true'], capture_output=True).returncode == 0 else []
+
+
+def shoot_monitor(theme, out, moments):
+    """The copy drawn through the page's own code, in software (tools/monitor_shot.mjs): its result,
+    or Fault with why it could not be drawn."""
+    from orchestratorgb.pc import pictures
+    spot = pictures.look()
+    if not spot.whole:
+        raise Fault('the copy cannot be drawn here, so it is not checked: its pictures are drawn with the picture tools\' '
+                    f'two programs.\n{spot.words()}')
+    env = dict(os.environ, TWIN_PLAYWRIGHT=spot.playwright, TWIN_CHROMIUM=spot.chromium)
+    done = subprocess.run([*capped(), spot.node, str(SHOOTER), str(theme.folder / PARTS['monitor']), str(out), moments],
+                          cwd=ROOT, capture_output=True, text=True, env=env, timeout=600)
+    last = (done.stdout.strip().splitlines() or [''])[-1]
+    word, _, rest = last.partition(' ')
+    if word != 'result':
+        raise Fault(f'the copy could not be drawn ({SHOOTER.name} said {word or "nothing"}):\n{(rest or done.stdout + done.stderr)[-2000:]}')
+    return json.loads(rest)
+
+
+def check_monitor(theme, own):
+    wrong = monitor_fence(theme.folder / PARTS['monitor'])
+    if wrong:
+        raise Fault('\n'.join(wrong))
+    said = [f'it keeps to its fence: one module that exports SCENE, plain JavaScript and GLSL']
+    with tempfile.TemporaryDirectory() as out:
+        shot = shoot_monitor(theme, out, '0,2,5,10,20,40')
+    if not shot.get('taken'):
+        raise Fault('the glass does not take it (orchestratorgb/page/case-screen.js, add): '
+                    + (shot.get('why') or '') + ('\n' + '\n'.join(shot.get('said') or []) if shot.get('said') else ''))
+    said.append(f'the glass takes it: its GLSL compiles, as the 3D page compiles it ({shot.get("renderer", "")[:60]})')
+    if not shot['stateless']:
+        raise Fault('the same moment drawn twice, with others between, gave two pictures: a copy is one stateless '
+                    'function of the point and the time')
+    brightest = max(picture['brightest'] for picture in shot['pictures'])
+    if brightest < MONITOR_LIGHT:
+        raise Fault(f'it is all but black: its brightest pixel at seconds 0 to 40 is {brightest} of 255 (at least {MONITOR_LIGHT})')
+    means = ', '.join(f'{picture["mean"]:.0f}' for picture in shot['pictures'])
+    theirs = ', '.join(f'{name} {sum(p["mean"] for p in light) / len(light):.0f}' for name, light in shot['light'].items())
+    said.append(f'the same moment is the same picture; its mean light at seconds 0 to 40 is {means} of 255, its brightest {brightest} '
+                f'(the project\'s, on average: {theirs})')
+    ms = shot['ms']
+    most = max(ms[name] for name in shot['light'])
+    said.append(f'a picture costs {ms["copy"]:.1f} ms drawn in software; the project\'s: ' + ', '.join(f'{name} {ms[name]:.1f}' for name in shot['light'])
+                + f'; the plain glow {ms["glow"]:.1f}')
+    if ms['copy'] > MONITOR_TIMES * most:
+        raise Fault('\n'.join(said) + f'\nit costs more than {MONITOR_TIMES:g} times the costliest of the project\'s three ({MONITOR_TIMES * most:.1f} ms): '
+                    'it is drawn on phones and iPads, and must never load one. Draw fewer things, or each more cheaply')
+    if shot.get('said'):
+        said.append('the console said: ' + ' | '.join(shot['said'])[:600])
+    return said
+
+
 CHECKS = {'lights': check_lights, 'key': check_key, 'wallpaper': check_wallpaper, 'glass': check_glass, 'screen': check_screen,
-          'pad': check_pad}
+          'pad': check_pad, 'monitor': check_monitor}
 
 
 def check(args):
@@ -920,8 +1134,40 @@ def view_pad(theme, own, args, out):
     return 0
 
 
+def view_monitor(theme, own, args, out):
+    from PIL import Image, ImageDraw
+    at = MONITOR_AT if args.at == '0,2,4' else args.at
+    wrong = monitor_fence(theme.folder / PARTS['monitor'])
+    if wrong:
+        print('\n'.join(wrong))
+        return 1
+    try:
+        shot = shoot_monitor(theme, out, at)
+    except Fault as fault:
+        print(fault)
+        return 1
+    if not shot.get('taken'):
+        print('the glass does not take it: ' + (shot.get('why') or '') + '\n' + '\n'.join(shot.get('said') or []))
+        return 1
+    pictures = shot['pictures']
+    sheet = Image.new('RGB', (2 * 768 + 24, -(-len(pictures) // 2) * (324 + 30) + 8), (24, 24, 24))
+    pen = ImageDraw.Draw(sheet)
+    for k, picture in enumerate(pictures):
+        x, y = 8 + (768 + 8) * (k % 2), 8 + (324 + 30) * (k // 2)
+        with Image.open(picture['big']) as big:
+            sheet.paste(big.resize((768, 324), Image.LANCZOS), (x, y))
+        pen.text((x, y + 328), f'{picture["t"]:g} s', fill=(200, 200, 200))
+    sheet.save(out / 'monitor-sheet.png')
+    print(f'{out}/monitor-sheet.png: the copy at seconds {at}, each as the glass is seen; monitor-<t>.png at its own 384 x 162, and '
+          f'monitor-<t>-x4.png four times larger through a soft filter, as the glass shows it. Compare with the wallpaper\'s own '
+          f'stills: python3 tools/theme.py view {theme.name} wallpaper --out DIR --at {at}')
+    if shot.get('said'):
+        print('the console said: ' + ' | '.join(shot['said'])[:1000])
+    return 0
+
+
 VIEWS = {'lights': view_lights, 'key': view_key, 'wallpaper': view_wallpaper, 'glass': view_glass, 'screen': view_screen,
-         'pad': view_pad}
+         'pad': view_pad, 'monitor': view_monitor}
 
 
 def view(args):

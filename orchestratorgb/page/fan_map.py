@@ -30,7 +30,7 @@ from ..link import beat, follow, leading, map_order, pair
 from ..pc import build, config
 from ..devices.deck import deck_press
 from . import drawings, screen_sheet
-from ..themes import rig
+from ..themes import own, rig
 from ..map import kinds, machine
 from ..devices import parts as shelf
 from ..map.linkmap import FANS, LED_COUNT, STRAND_ORDER
@@ -71,8 +71,44 @@ def build_module(built=None):
             f'export const BUILD = {said};\n')
 
 
+# A theme of this PC's own may bring a copy of its wallpaper for the drawn monitor's glass, as the
+# project's three themes have theirs in this folder (case-screen-ember.js ...): the file MONITOR_COPY
+# in its folder, a module of the same kind (case-screen.js says what one is). The viewer answers it
+# at /assets/case-screen-<name>.js (own_assets), and the names of those it answers in the module
+# /assets/case-screens.js (screens_module), from which the page loads each by itself.
+MONITOR_COPY = 'monitor_copy.js'
+
+
+def own_copies(folder=None):
+    """{name: the file} of the live themes of this PC's own whose folder brings a copy for the
+    drawn monitor (MONITOR_COPY), in the deck's order (themes/own.py). Read whenever the page
+    asks (a few small files), so a copy that is written while the viewer runs shows from the
+    page's next load. A name is only ever one of the themes found on this PC, checked there,
+    and never a path of its own."""
+    return {theme.name: theme.folder / MONITOR_COPY for theme in own.live(folder) if (theme.folder / MONITOR_COPY).is_file()}
+
+
+def own_assets():
+    """{the address: the file} of the copies of this PC's own themes the viewer answers now."""
+    return {f'/assets/case-screen-{name}.js': file for name, file in own_copies().items()}
+
+
+def screens_module(copies=None):
+    """The names of the copies this viewer answers for themes of this PC's own (own_copies;
+    None: those it answers now), as the text of a JavaScript module: one `export const
+    OWN_SCREENS` of them. The page loads each from ./case-screen-<name>.js. The file
+    case-screens.js in this folder is this function's text for none, there for the tests that
+    load the page's files from the folder and for whoever reads the code; the viewer answers the
+    address with what it writes, never with that file."""
+    names = [name for name in (own_copies() if copies is None else copies) if own.NAME.fullmatch(name)]
+    return ("// The names of this PC's own themes whose copy the drawn monitor shows (orchestratorgb/page/fan_map.py, screens_module). "
+            'The viewer writes this; the file of this name in the repository is the list for none, and is never served.\n'
+            f'export const OWN_SCREENS = {json.dumps(names, separators=(",", ":"))};\n')
+
+
 # What the viewer serves as a page's modules, and nothing else: {the address: the file's name in this
-# folder, or for a module the viewer writes itself the function that gives its text}.
+# folder, or for a module the viewer writes itself the function that gives its text}. Beside them, the
+# copies of this PC's own themes (own_assets), each from its theme's folder.
 ASSETS = {
     '/assets/fan-map.js': 'fan-map.js',
     '/assets/fan-layout.js': 'fan-layout.js',
@@ -124,6 +160,8 @@ ASSETS = {
     # is asked for, so in place of a file's name it has the function that gives its text. The file
     # of that name in this folder is the sample build and is not what is answered (build_module).
     '/assets/case-build.js': build_module,
+    # The names of the monitor's copies of this PC's own themes, written the same way (screens_module).
+    '/assets/case-screens.js': screens_module,
 }
 
 
@@ -1190,8 +1228,14 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def static_reply(self, filename, content_type):
+        """A file of this folder (`filename`), or a whole path (a theme's copy, own_assets), read
+        again when it changes."""
         path = Path(__file__).parent / filename
-        stamp = path.stat()
+        try:
+            stamp = path.stat()
+        except OSError:                         # a theme's copy taken away since the viewer started
+            self.reply(404, {'error': 'Not found'})
+            return
         with self.server.asset_lock:
             cached = self.server.asset_cache.get(filename)
             version = (stamp.st_mtime_ns, stamp.st_size)
@@ -1289,6 +1333,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.written_reply(ASSETS[path](), 'text/javascript; charset=utf-8')
             else:
                 self.static_reply(ASSETS[path], 'text/javascript; charset=utf-8')
+        elif path.startswith('/assets/case-screen-') and path in (copies := own_assets()):
+            self.static_reply(copies[path], 'text/javascript; charset=utf-8')     # a theme of this PC's own's copy, from its folder
         elif path == '/health':
             self.reply(200, {'status': 'ok', 'service': 'rgb-viewer', 'api_version': 1})
         elif path == '/api/viewer':
