@@ -1,18 +1,15 @@
 """The airborne ember belongs to the clock, not to the keyboard or the last frame."""
 from collections import Counter
-from pathlib import Path
-import tempfile
 import unittest
 
 from orchestratorgb.devices import board, case_strip, lt100
 from orchestratorgb.engine.engine import CaseLights, Frame, Guarded, FADE_S, lights_sound
-from orchestratorgb.themes.ember import look, screensaver_next
+from orchestratorgb.themes.ember import field, look, screensaver_next
 
 
 class Hearth(unittest.TestCase):
     def setUp(self):
-        with tempfile.TemporaryDirectory() as folder:
-            self.scene = look.Scene(layout=Path(folder) / 'no-layout.json')
+        self.scene = look.Scene()
         self.scene.chosen = 0.
         self.frame = Frame()
 
@@ -22,19 +19,19 @@ class Hearth(unittest.TestCase):
         return tuple(self.frame.towers)
 
     def test_wall_does_not_need_a_keyboard_or_a_previous_frame(self):
-        at, _, _, _, flight, _ = next(look._lift(n) for n in range(8, 24) if look._lift(n))
-        t = at + flight + 2.9
-        wall = self.towers(t)
-        self.assertEqual(len(wall), lt100.LED_COUNT)
-        self.assertTrue(all(0 < r <= 255 and 0 <= b <= g <= r for r, g, b in wall))
-        self.assertNotEqual(wall[:lt100.PER_TOWER], wall[lt100.PER_TOWER:])
-        self.assertNotEqual(wall, self.towers(t + 75.))
-        self.frame.show = t
-        self.scene.render_kb(self.frame, 1000., 0.)
-        self.assertEqual(wall, self.towers(t))
+        walls = {t: self.towers(t) for t in (40. + 7.3 * k for k in range(40))}
+        for wall in walls.values():
+            self.assertEqual(len(wall), lt100.LED_COUNT)
+            self.assertTrue(all(0 < r <= 255 and 0 <= b <= g <= r for r, g, b in wall))
+        self.assertGreater(len(set(walls.values())), 30)        # it moves
+        self.assertTrue(any(wall[:lt100.PER_TOWER] != wall[lt100.PER_TOWER:] for wall in walls.values()))
+        for t, wall in list(walls.items())[::7]:                # the same whatever was drawn before it, and in any order
+            self.frame.show = t
+            self.scene.render_kb(self.frame, 1000., 0.)
+            self.assertEqual(wall, self.towers(t))
 
     def test_towers_change_gently_even_in_a_roar(self):
-        t = look.roar_start(0) - 1.
+        t = field.roar_start(0) - 1.
         wall = self.towers(t)
         for i in range(1, 301):
             after = self.towers(t + i / 30.)

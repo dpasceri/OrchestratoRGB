@@ -4,8 +4,8 @@ chosen one on the main page's theme key: theme_page.py), the app shortcut keys
 
 The pictures themselves are seamless loops drawn by the modules in key_icons,
 one each, and by each theme's own deck_key.py. For the themes:
-  ember    two live coals leaning together, a three-tongued flame standing up
-           out of the gap between them, the bellows breathing once a loop
+  ember    a fire in a clearing at dusk: twin flames rising out of one low
+           fire between the coals, a gust lifting it once a loop
   beads    one glossy candy drop holding the theme's whole fade (teal tip ->
            pink base), letting a pink bead go once a loop
   firefly  a firefly hovering in a night meadow, its lantern breathing, while

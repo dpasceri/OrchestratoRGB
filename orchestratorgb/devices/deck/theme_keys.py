@@ -10,8 +10,9 @@ A theme's key on the page is the theme's own picture, the one in its folder
     plain(name, rgb, chosen)    a theme that brings no picture of its own, or whose picture
                                 is not drawn yet: its name under a light of its key's colour
 
-Back is the Time Warp page's own arrow, so that leaving a page looks the same on both. The
-two that turn the sheet are arrowheads with no shaft, so neither is taken for Back.
+Back is an arrow that turns back on itself, over the word BACK. It is not the plain arrow
+the other pages leave by: here that one stood between the two that turn the sheet and
+read as a third of them. Those two are arrowheads with no shaft.
 
 Every function returns a 160x160 RGB picture at full brightness and holds no state: the
 same arguments give the same picture, and each call hands out a picture of the caller's
@@ -23,7 +24,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from . import warp_keys
 from .gauges import font
-from .warp_keys import C, NIGHT, PLAIN, RESTING, SIZE, _chosen, _glyph, _level, _stroke, _tint
+from .warp_keys import C, NIGHT, PLAIN, RESTING, SIZE, _chosen, _glyph, _level, _stroke, _tint, _word
 
 HEAD = 32.0                 # an arrowhead's reach each way from its point, in key pixels
 LIGHT_Y, LIGHT_R = 60.0, 27.0       # a plain theme's light: its middle and its radius
@@ -31,7 +32,24 @@ NAME_Y = 139                # the baseline of the name under it (warp_keys.WORD_
 NAME_WIDE = 140.0           # the name is at most this wide: its letters shrink until it fits
 NAME_SIZES = (23, 21, 19, 17, 15, 13, 11)
 
-back = warp_keys.back
+# Back's sign, in key pixels: the line it leaves by, with its arrowhead on the left; the turn
+# at its right end (centre x, y, radius, from, to in degrees); the short line the turn comes from
+TURN = (((48.0, 76.0), (100.0, 76.0)), ((48.0, 76.0), (67.0, 57.0)), ((48.0, 76.0), (67.0, 95.0)),
+        ((100.0, 38.0), (80.0, 38.0)))
+TURN_ARC = (100.0, 57.0, 19.0, -90, 90)
+TURN_W = 11.0               # its line's weight: the power mark's on the Time Warp page
+
+
+def back():
+    """Leave the page: an arrow that turns back on itself, and the word under it."""
+    return _back().copy()
+
+
+@lru_cache(maxsize=1)
+def _back():
+    img = _glyph(_stroke(TURN, TURN_W, (TURN_ARC,)))
+    _word(img, 'BACK', 25, 5.0)
+    return _level(img, 0.85)
 
 
 def _head(point, way):
@@ -103,4 +121,4 @@ def warm():
     """Make the page's plain pictures now, off the deck's thread, so no key waits for one."""
     _earlier()
     _later()
-    warp_keys._back()
+    _back()

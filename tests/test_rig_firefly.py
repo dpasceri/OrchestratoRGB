@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 from orchestratorgb.themes import rig
-from orchestratorgb.themes.firefly import look as R
+from orchestratorgb.themes.firefly import field, look as R
 from orchestratorgb.engine import state
 from orchestratorgb.devices.deck.controls import Dials
 from orchestratorgb.engine.engine import Frame, pack_colors
@@ -34,12 +34,12 @@ SHOW = 27_600_000.0         # a show time of mid-November 2026 (beat.EPOCH count
 
 def when(u, after=SHOW):
     """The first show time after `after` at which the gathering is u of the way through."""
-    t = after + ((u - R.story(after)[1]) % 1.0) * R.CYCLE
+    t = after + ((u - field.story(after)[1]) % 1.0) * field.CYCLE
     for _ in range(80):
-        d = (u - R.story(t)[1] + 0.5) % 1.0 - 0.5
+        d = (u - field.story(t)[1] + 0.5) % 1.0 - 0.5
         if abs(d) < 1e-7:
             break
-        t += 0.9 * d * R.CYCLE
+        t += 0.9 * d * field.CYCLE
     return t
 
 
@@ -71,6 +71,7 @@ def run(scene, start, seconds, presses=(), hooks=True):
             scene.render_mouse(frame, t, dt)
             scene.render_stand(frame, t, dt)
             scene.render_pad(frame, t, dt)
+            scene.render_towers(frame, t, dt)
             scene.render_rings(frame, t, dt, knobs)
             scene.render_deck(frame, t, dt)
         yield show, frame
@@ -91,22 +92,22 @@ MADE_UP = {'case': 'plain', 'devices': [
 
 class LookContractTests(unittest.TestCase):
     """rig.py's contract, on a machine of made-up parts: a colour for each light asked for, in
-    their order, from the show time and the lights' places alone; and the cooler is the grove's
-    moon."""
+    their order, from the show time and the lights' places alone; and no light is put out."""
 
     def test_a_colour_for_each_light_and_only_what_is_asked(self):
         lights = rig.told_lights(MADE_UP)
         one = R.Look(lights)
-        self.assertEqual(set(one.moon), {'B400-13', 'B400-14'})
+        names = list(dict.fromkeys(light.device for light in lights))
         for t in (SHOW, when(0.4), when(0.66), when(0.9)):
             row = one.frame(t)
             self.assertEqual(len(row), len(lights))
             for c in row:
                 self.assertEqual(len(c), 3)
                 self.assertTrue(all(math.isfinite(v) and 0.0 <= v <= 255.0 for v in c), c)
+            self.assertGreaterEqual(min(map(max, sent(row))), 27, 'A light is put out')
             at = 0
-            for name in one.order:
-                n = one.size[name]
+            for name in names:
+                n = sum(light.device == name for light in lights)
                 self.assertEqual(one.frame(t, {name}), row[at:at + n], name)
                 at += n
             self.assertEqual(at, len(lights))
@@ -115,9 +116,9 @@ class LookContractTests(unittest.TestCase):
 
 
 class MeadowTests(unittest.TestCase):
-    def test_the_posts_wash_the_wall_slowly_and_the_feet_answer(self):
+    def test_the_posts_wash_the_wall_slowly_and_no_light_is_put_out(self):
         scene, frame = R.Scene(), Frame()
-        difference, washes = [], set()
+        washes = []
         at = when(.39)
         last = None
         for tick in range(30 * 8):
@@ -129,24 +130,17 @@ class MeadowTests(unittest.TestCase):
             if last:
                 step = max(abs(a - b) for c, d in zip(row, last) for a, b in zip(c, d))
                 self.assertLess(step, 12)
-            difference.append(row[0][0] - row[27][0])
-            washes.add(tuple(row[1:27]))
-            for first in (0, 27):
-                self.assertGreater(row[first + 1][1], row[first + 1][2])
-                self.assertGreater(row[first + 26][2], row[first + 26][1])
+            washes.append(tuple(row))
             last = row
-        self.assertGreater(max(difference), 45)
-        self.assertLess(min(difference), -45)
-        self.assertGreater(len(washes), 20)
-        frame.show = when(.66)
-        scene.render_towers(frame, 0., 0.)
-        self.assertEqual(frame.towers[0], frame.towers[27])
+        self.assertGreater(len(set(washes)), 1)         # it moves, slowly where the posts have no place in a room
+        frame.show = at + 3.0                   # the show time alone: the same asked again, out of order
+        scene.render_towers(frame, 50., 0.)
+        self.assertEqual(tuple(sent(frame.towers)), washes[90])
 
     def test_case_light_uses_show_time_and_leaves_the_hardware_fades_alone(self):
         scene = R.Scene()
         strip, sticks, board = scene.render_case(SHOW)
         self.assertEqual((len(strip), *map(len, sticks), len(board)), (64, 5, 5, 3))
-        self.assertNotEqual(sticks[0], sticks[1])
         later, bars, colours = scene.render_case(SHOW + 1.3)
         self.assertEqual(board, colours)
         self.assertNotEqual(sticks, bars)

@@ -20,9 +20,9 @@ which takes this table from here, so the two cannot disagree):
 
 When which picture shows (screen_frame), by the timetable rule (docs/MULTI_MACHINE.md): a
 pure function of the show time and of when ember was chosen, the same on every machine. A
-roar's moment comes from look.roar_start, as the lights' does, so the knot bursts as
-the roar reaches the cooler. Between two performances the flock's own clock runs faster
-with each breath of the bellows (look.drive, as the flue's arms do) and is eased, a
+roar's moment comes from field.roar_start, as the lights' does (the cooler's own hearth:
+SIDE), so the knot bursts as the roar reaches the cooler. Between two performances the
+flock's own clock runs faster with each breath of the bellows (push) and is eased, a
 little at a time over the whole stretch, so that it reaches frame HUB just as the next
 performance must begin.
 
@@ -37,7 +37,29 @@ import functools
 import math
 
 from ...link import follow
-from .look import BREATH_MEAN, CATCH_S, ROAR_SLOT, drive, roar_start
+from . import field
+from .field import BELLOWS, CATCH_S, ROAR_SLOT
+
+# The cooler is on a mapped PC, and a mapped PC is the second hearth (look.Look paints it as
+# side SIDE of field.py): the screen goes by that hearth's own bellows and its own roars.
+SIDE = 1
+BREATH_GAIN = 0.417         # how a thing that goes faster with each breath follows field.breath
+
+
+def push(t):
+    """How far ahead of the show's own pace (or, below 0, behind it) a thing that goes faster
+    with each breath of the cooler's hearth has got: BREATH_GAIN times the integral of
+    field.breath(t, SIDE), in closed form, so it needs no memory and stays within a second
+    of the show for ever. Not field.drive, which also gains with the square of the breath:
+    on a screen of 20 pictures a second that swing makes the flock judder (PACE)."""
+    a, b, k, u, v = BELLOWS[SIDE]
+    return -BREATH_GAIN * (k * a / math.tau * math.cos(math.tau * t / a + u)
+                           + (1.0 - k) * b / math.tau * math.cos(math.tau * t / b + v))
+
+
+def roar_start(n):
+    """field.roar_start for the cooler's hearth: when its roar number n begins, in show time."""
+    return field.roar_start(n, SIDE)
 
 # -- the table: what the pictures are ----------------------------------------------------------
 RATE = 20               # frames a second (loop.json says it to the player)
@@ -51,22 +73,24 @@ LOOP_S = LOOP / RATE    # s: the loop, in the flock's own time
 CLIP_S = CLIP / RATE    # s: the roar on the screen
 
 # -- the moments ---------------------------------------------------------------------------------
-# s after a roar begins (look.roar_start) that it reaches the cooler, on the map the
-# pictures are timed by: the cooler's own delay in look.Look over that map (the front
-# fans' lights stand at x = 205.4 mm, the cooler's middle at x = -110.0 mm, ROAR_MPS 1.2 m/s).
-# The cap ring and the pump ring flare at this instant (look.Look._rim, _heart).
-DELAY = 0.2628
+# s after a roar begins (roar_start) that it reaches the cooler, on the map the pictures are
+# timed by: the cooler's own delay in look.Look over that map (fire.Hearth: 415 mm from the
+# middle of the lowest front intake to the cooler's, at field.CASE_SPEED, 1.2 m/s). The cap
+# ring and the pump ring begin to flare at this instant. The same with a room table and
+# without one: it is a distance inside the one case.
+DELAY = 0.3457
 # s after ember is chosen that the screen cuts to ember's picture: the lights half turned
 CUT = follow.ROLL + follow.FADE / 2
-# s after ember is chosen that the fire catches at the cooler (look.catch_at)
+# s after ember is chosen that the fire catches at the cooler (field.catch_at)
 CATCH = CATCH_S + DELAY
-# how the breath drives the flock: its clock is look.drive, the pace the flue's arms turn
-# by, LAG s late as the cooler's ring holds the breath (look: the heart's lag on that
-# map): it runs 1 + PACE * 0.417 * look.breath seconds a second, from 0.73 of the show's pace
-# between two pushes of the bellows to 1.27 at the height of one (a wider swing makes the
-# screen hold one picture for two ticks, or skip one, too often: the flock judders)
+# how the breath drives the flock: its clock runs by push, LAG s late as the cooler's ring
+# holds the breath (fire.Hearth: the heart's lag on that map, the same 415 mm at
+# field.BED_SPEED): it runs 1 + PACE * BREATH_GAIN * field.breath seconds a second, from 0.73
+# of the show's pace between two pushes of the bellows to 1.27 at the height of one (a wider
+# swing makes the screen hold one picture for two ticks, or skip one, too often: the flock
+# judders)
 PACE = 0.64
-LAG = 0.9
+LAG = 1.1667
 # the most the easing toward the next performance may add to or take from the flock's pace, at
 # its height (a third of the stretch's middle): past it the flock would crawl or race, so a
 # catch that would need more is not performed
@@ -76,8 +100,7 @@ EASE = 0.3
 def _clock(t):
     """The flock's own clock at show time t, in seconds: the show time, run faster on each
     breath of the bellows and slower between them (on the whole, a second a second)."""
-    u = t - LAG
-    return t + PACE * (drive(u) - BREATH_MEAN * u)
+    return t + PACE * push(t - LAG)
 
 
 def roar_clip(n):

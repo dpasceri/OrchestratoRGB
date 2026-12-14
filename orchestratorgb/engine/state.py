@@ -150,6 +150,15 @@ class State:
         if self.path and self.path.exists():
             saved = json.loads(self.path.read_text())
             fields(saved, self.data, self.data)
+            from ..themes.anims import SCENES
+            if isinstance(saved['scene'], str) and saved['scene'] not in SCENES:
+                # The theme the lights were on is one this PC no longer has: a theme of its own taken out of
+                # its folder or made not live (themes/own.py), or one a newer version of the project has not.
+                # The standing theme, said once, and kept in the file like any setting: never a PC whose app
+                # cannot start for it.
+                print(f"settings: the lights were on {saved['scene']!r}, which is no theme here now: they are on "
+                      f"{self.data['scene']} instead", flush=True)
+                saved['scene'] = self.data['scene']
             self.validate_controls({k: saved[k] for k in ('scene', 'brightness_percent', 'fan_percent')})
             if not isinstance(saved['fans'], dict) or not isinstance(saved['lighting'], dict):
                 raise ValueError('Invalid saved fan or lighting settings')

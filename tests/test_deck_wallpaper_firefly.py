@@ -8,6 +8,7 @@ from tests import wallpaper_art
 
 class FireflyWallpaperTests(wallpaper_art.Held, unittest.TestCase):
     THEME = 'firefly'
+    ROOM = True         # written on the room: it reads the room's table and its theme's field.py
 
 
 if __name__ == '__main__':

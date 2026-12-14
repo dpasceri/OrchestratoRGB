@@ -9,6 +9,14 @@ nothing and starts nothing. faults() says, in words, what in a source is more th
 
 The fence is a list of what may be used, not of what may not. A name a drawing needs
 that MAY has not is added here by whoever keeps the fence, never reached another way.
+
+A theme written on the room (docs/THEMES.md, the room table) draws its glass where the
+glass stands among the lights, by the mathematics its lights go by. Its file may take two
+things more, and only when its test says so (faults(..., room=True)): the room's table,
+to read and to ask for the screens (`from .. import room`: ROOM), and names of the
+theme's own field.py (`from .field import ...`), the file its lights and its wallpaper
+ask too, which is code like its look.py and is held by the theme's own tests, not by
+this fence.
 """
 import ast
 
@@ -38,6 +46,7 @@ MAY = {
     'ImageStat': {'Stat'},
 }
 PILLOW = set(MAY) - {'math', 'glass'}
+ROOM = {'read', 'screens'}          # of themes/room.py, for a theme's file that draws by the room (faults, room=True)
 # never a name of these, on anything: files, the desktop, fonts read from disk, text evaluated, and a
 # stretch the project does not use (tests/test_stretch.py)
 # Nor words on the page, a font, the picture's own inner object, a frame of the running program, or a way to
@@ -54,13 +63,17 @@ NO_NODE = tuple(getattr(ast, name) for name in
                  'YieldFrom', 'While', 'AsyncFunctionDef', 'AsyncFor', 'Delete') if hasattr(ast, name))
 
 
-def faults(source, glass=(1, None)):
+def faults(source, glass=(1, None), room=False):
     """What in `source` is more than drawing, in words: [] for a file that only draws.
     glass: where the file stands to the glass's boxes, as its one import of this project
     has it: (the dots, the module after them) of `from . import panel as glass`, which is
-    (1, None) for a file beside panel.py and (3, 'devices.deck') for a theme's own."""
+    (1, None) for a file beside panel.py and (3, 'devices.deck') for a theme's own.
+    room: the file is a theme's that draws by the room, and may also take the room's table
+    (`from .. import room`, of it ROOM) and names of the theme's own field.py
+    (`from .field import ...`, each under its own name)."""
     tree = ast.parse(source)
     found, modules = [], set()
+    may = {**MAY, 'room': ROOM} if room else MAY
     for node in ast.walk(tree):
         if not isinstance(node, (ast.Import, ast.ImportFrom)):
             continue
@@ -72,6 +85,11 @@ def faults(source, glass=(1, None)):
             if names != [('math', None)]:
                 found.append(said + f'import of {names}: only `import math`')
             modules.add('math')
+        elif room and (node.level, node.module, names) == (2, None, [('room', None)]):
+            modules.add('room')
+        elif room and (node.level, node.module) == (1, 'field') and all(asname is None and not name.startswith('_')
+                                                                         for name, asname in names):
+            pass                                # the theme's own field: its mathematics, by the names it gives them
         elif node.level:
             if (node.level, node.module, names) != (*glass, [('panel', 'glass')]):
                 found.append(said + f"from this project: only `from {'.' * glass[0]}{glass[1] or ''} import panel as glass`")
@@ -90,9 +108,9 @@ def faults(source, glass=(1, None)):
                 found.append(said + f'.{node.attr}')
             if isinstance(node.value, ast.Name) and node.value.id in modules and isinstance(node.value.ctx, ast.Load):
                 as_module.add(id(node.value))
-                may = MAY[node.value.id]
-                if may is not None and node.attr not in may:
-                    found.append(said + f'{node.value.id}.{node.attr}: of {node.value.id} only {sorted(may)}')
+                of = may[node.value.id]
+                if of is not None and node.attr not in of:
+                    found.append(said + f'{node.value.id}.{node.attr}: of {node.value.id} only {sorted(of)}')
                 if not isinstance(node.ctx, ast.Load):
                     found.append(said + f'{node.value.id}.{node.attr} set or deleted: a module is the whole app\'s')
         elif isinstance(node, (ast.FunctionDef, ast.arg)):

@@ -133,6 +133,57 @@ class FoundTests(Folder):
 OURS = (('ember', (255, 64, 0)), ('beads', (138, 34, 224)), ('firefly', (150, 255, 10)))
 
 
+class CoolerScreenTests(Folder):
+    """A live theme of this PC's own may bring pictures for the cooler's round screen, in its own
+    folder as the project's themes have them (coolerscreen.theme_picture, theme_loop), and its
+    own pick of the frame (cooler_screen.py: rig.screen_picker). The screen, its drawn copy on
+    the 3D page and the picker all find them there."""
+
+    def jpeg(self, colour):
+        import io
+        from PIL import Image
+        out = io.BytesIO()
+        Image.new('RGB', (480, 480), colour).save(out, 'JPEG', quality=80)
+        return out.getvalue()
+
+    def test_its_still_and_its_loop_are_found_in_its_own_folder_and_only_while_it_is_live(self):
+        import json
+        from orchestratorgb.devices import coolerscreen
+        from orchestratorgb.page import screen_sheet
+        home = self.theme('amber')
+        (home / 'cooler_still.jpg').write_bytes(self.jpeg((200, 90, 0)))
+        frames = home / 'cooler_pictures'
+        frames.mkdir()
+        for n in range(3):
+            (frames / f'{n:03d}.jpg').write_bytes(self.jpeg((60 * n, 0, 0)))
+        (frames / 'loop.json').write_text(json.dumps({'frames_a_second': 10}))
+        with mock.patch.dict(os.environ, {own.FOLDER: str(self.folder)}):
+            self.assertEqual(coolerscreen.theme_folder('amber'), home)
+            self.assertEqual(coolerscreen.theme_picture('amber'), (home / 'cooler_still.jpg').read_bytes())
+            rate, got = coolerscreen.theme_loop('amber')
+            self.assertEqual((rate, len(got)), (10, 3))
+            self.assertIn('amber', screen_sheet.themes())
+            self.assertEqual(screen_sheet.sheet('amber')['count'], 3)
+            self.assertIsNone(coolerscreen.theme_picture('nosuch'))
+            self.assertTrue(coolerscreen.theme_loop('ember'))           # the project's own are where they were
+        with mock.patch.dict(os.environ, {own.FOLDER: ''}):           # not live, on a PC whose app takes only live ones
+            (home / own.FILE).write_text('key = [237, 28, 36]\nplace = 2\nlive = false\n')
+            with mock.patch.object(own, 'root', lambda folder=None: self.folder):
+                self.assertIsNone(coolerscreen.theme_picture('amber'))
+                self.assertNotIn('amber', screen_sheet.themes())
+
+    def test_its_own_pick_of_the_frame_is_taken(self):
+        code = ('import json\n'
+                'from orchestratorgb.themes import rig\n'
+                'print(json.dumps([rig.screen_frame("amber", 10.0, None, 8, 4), rig.screen_frame("other", 10.0, None, 8, 4)]))\n')
+        home = self.theme('amber')
+        (home / 'cooler_screen.py').write_text('def screen_frame(t, chosen, count, rate):\n    return count - 1\n')
+        done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=ROOT,
+                              env={**os.environ, own.FOLDER: str(self.folder)})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout.strip().splitlines()[-1]), [7, 0])    # its own pick; the plain loop for any other
+
+
 class PageTests(Folder):
     def page(self):
         return own.on_page(OURS, self.folder, self.said.append)
@@ -167,6 +218,20 @@ class PageTests(Folder):
         self.assertEqual(self.page(), (OURS[0], OURS[1], ('glow', (150, 255, 10)), ('gleam', (90, 255, 10))))
         self.assertEqual(len(self.said), 1)
         self.assertIn('gleam', self.said[0])
+
+    def test_a_theme_not_live_yet_keeps_its_place_dark_and_none_is_kept_after_the_last_live_one(self):
+        self.theme('bills', 'key = [0, 51, 141]\nplace = 1\nlive = true\n')
+        self.theme('rockets', 'key = [206, 17, 65]\nplace = 3\n')             # still being made
+        self.theme('yankees', 'key = [0, 80, 225]\nplace = 2\nlive = true\n')
+        self.theme('amd', 'key = [237, 28, 36]\nplace = 4\nlive = true\n')
+        self.theme('exuvia', 'key = [0, 226, 209]\nplace = 7\n')              # not live, and after the last live one
+        page = self.page()
+        self.assertEqual(page, OURS + (('bills', (0, 51, 141)), ('yankees', (0, 80, 225)), None, ('amd', (237, 28, 36))))
+        self.assertEqual(theme_menu.on(0, page), {3: OURS[0], 4: OURS[1], 5: OURS[2], 6: page[3], 7: page[4], 9: page[6]})
+        self.assertEqual((theme_menu.sheets(page), theme_menu.sheet_of('amd', page), theme_menu.color('amd', page)),
+                         (1, 0, (237, 28, 36)))
+        self.assertIsNone(theme_menu.color('rockets', page))
+        self.assertEqual(self.said, [])
 
     def test_one_of_a_pc_s_own_is_not_a_place_to_take(self):
         self.theme('glow', 'key = [150, 255, 10]\nplace = 2\nlive = true\n')

@@ -26,6 +26,7 @@ import re
 import threading
 
 from ..devices import coolerscreen
+from ..themes import own
 
 CELL = 128              # dots across one picture on a sheet, at the most
 SIDE = 1536             # dots a sheet is across and down, at the most: the 600 frames a loop may have are then 61 dots each
@@ -47,6 +48,10 @@ def themes(folder=coolerscreen.PICTURES):
                 found.add(path.name)
     except OSError:
         pass
+    if folder is coolerscreen.PICTURES:         # and the live themes of this PC's own that bring some (coolerscreen.theme_folder)
+        for theme in own.live():
+            if theme.name not in found and ((theme.folder / 'cooler_pictures').is_dir() or (theme.folder / 'cooler_still.jpg').is_file()):
+                found.add(theme.name)
     return sorted(found)
 
 
@@ -60,10 +65,10 @@ def stamp(folder=coolerscreen.PICTURES):
             return told.st_mtime_ns, told.st_size
         except OSError:
             return None
-    folder = Path(folder)
-    return tuple((theme, of(folder / theme / 'cooler_pictures'), of(folder / theme / 'cooler_pictures' / 'loop.json'),
-                  of(folder / theme / 'cooler_pictures' / '000.jpg'), of(folder / theme / 'cooler_still.jpg'))
-                 for theme in themes(folder))
+    where = {theme: coolerscreen.theme_folder(theme, folder) for theme in themes(folder)}
+    return tuple((theme, of(at / 'cooler_pictures'), of(at / 'cooler_pictures' / 'loop.json'),
+                  of(at / 'cooler_pictures' / '000.jpg'), of(at / 'cooler_still.jpg'))
+                 for theme, at in where.items())
 
 
 def sheet(theme, folder=coolerscreen.PICTURES, cell=CELL, side=SIDE):

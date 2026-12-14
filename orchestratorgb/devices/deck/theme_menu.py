@@ -27,7 +27,9 @@ imports that without the engine.
 A PC's own themes are on the page too, after the project's (OURS), each in the
 place its own folder gives it: themes/own.py finds them in the PC's own folder
 as this file is loaded, and says what such a theme is. One of them may stand in
-the place of one of the project's, which is then off the page (own.on_page).
+the place of one of the project's, which is then off the page (own.on_page). A
+place in THEMES may be None: kept for a theme of this PC's own that is not live
+yet, a dark key that does nothing, so the rows stand where the places put them.
 """
 import re
 
@@ -48,8 +50,8 @@ GUARD_S = 0.35                  # one key pressed twice is one press: for this l
 OURS = (('ember', (255, 64, 0)),
         ('beads', (138, 34, 224)),
         ('firefly', (150, 255, 10)))
-THEMES = own.on_page(OURS)      # ... and this PC's own, each in its place, or in that of the one of OURS it names
-NAMES = tuple(name for name, _ in THEMES)
+THEMES = own.on_page(OURS)      # ... and this PC's own, each in its place (None: kept for one not live yet), or in that of the one of OURS it names
+NAMES = tuple(entry[0] for entry in THEMES if entry is not None)
 # What a theme's name may be: a press on the case viewer's drawn deck names a theme's key
 # `theme:<name>`, and every hop of that takes two to twelve small letters and nothing else.
 NAME = re.compile(r'[a-z]{2,12}')
@@ -62,8 +64,8 @@ def sheets(themes=THEMES):
 
 def sheet_of(scene, themes=THEMES):
     """The sheet a scene's key is on; the first for a scene that is not on the page."""
-    for index, (name, _) in enumerate(themes):
-        if name == scene:
+    for index, entry in enumerate(themes):
+        if entry is not None and entry[0] == scene:
             return index // len(SLOTS)
     return 0
 
@@ -71,7 +73,8 @@ def sheet_of(scene, themes=THEMES):
 def on(sheet, themes=THEMES):
     """{key: (the theme's name, its colour)} of a sheet's themes."""
     first = sheet * len(SLOTS)
-    return dict(zip(SLOTS, themes[first:first + len(SLOTS)])) if sheet >= 0 else {}
+    return ({slot: entry for slot, entry in zip(SLOTS, themes[first:first + len(SLOTS)]) if entry is not None}
+            if sheet >= 0 else {})
 
 
 def arrows(sheet, themes=THEMES):
@@ -81,4 +84,4 @@ def arrows(sheet, themes=THEMES):
 
 def color(scene, themes=THEMES):
     """A theme's key colour, or None for a scene that is not on the page."""
-    return dict(themes).get(scene)
+    return dict(entry for entry in themes if entry is not None).get(scene)

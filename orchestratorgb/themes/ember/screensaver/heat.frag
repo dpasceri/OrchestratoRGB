@@ -4,6 +4,9 @@
 // the light from there (picture heights).
 // Air arrives in gusts that cross the bed (uGust*); coals flare fast and cool slowly.
 #include "lib/noise.glsl"
+#ifdef JOINT_DRAW
+#include "lib/room.glsl"
+#endif
 in vec2 uv;
 out vec4 color;
 uniform sampler2D uLast;
@@ -19,6 +22,31 @@ uniform vec4 uFlare[2];          // a pocket that has just popped: x, z, strengt
 uniform float uHazeT;            // the rising air's clock
 uniform vec2 uBakeSize;
 uniform float uPicH;             // pixels in a picture height
+
+#ifdef JOINT_DRAW
+uniform vec2 uRes, uShift;
+uniform float uMargin;
+uniform vec4 uVent[2];           // world position of the flue and time through the case
+uniform vec2 uSpread;            // speed of the outflow and half-power radius in mm
+uniform vec3 uDrawTime;          // rise, hold, fall
+uniform float uDrawAge;          // short time since a joint roar, negative between roars
+
+// Invert the moving crop in final.frag. The wood wanders over a fixed
+// curved glass. Both exhausts act at the glass, not in the bed's frame.
+float roomDraw() {
+    vec3 at = roomAt((uv*uBakeSize - uMargin - uShift) / uRes);
+    float cold = 1.0;
+    for (int i = 0; i < 2; ++i) {
+        float d = distance(at, uVent[i].xyz);
+        float t = uDrawAge - uVent[i].w - d / uSpread.x;
+        float end = uDrawTime.x + uDrawTime.y;
+        float body = smoothstep(0.0, uDrawTime.x, t) * (1.0 - smoothstep(end, end + uDrawTime.z, t));
+        float r = d / uSpread.y;
+        cold *= 1.0 - body / (1.0 + r*r);
+    }
+    return 1.0 - cold;
+}
+#endif
 
 void main() {
     vec4 last = texture(uLast, uv);
@@ -43,6 +71,14 @@ void main() {
         float lane = exp(-across * across / (b.w * b.w));
         wind += b.y * body * lane;
     }
+#ifdef JOINT_DRAW
+    {
+        // Only the exposed crevices take the full draught. Keep the
+        // sheltered faces of the charcoal dark as a front passes over.
+        float pores = smoothstep(-0.6, 0.65, gnoise(1.7*p + 8.2));
+        wind += roomDraw() * mix(0.21, 0.85, pores);
+    }
+#endif
     wind = 0.56 * (1.0 - exp(-wind / 0.56));               // gusts on top of gusts do not add for ever
     // the bed's own slow life: regions that warm and fade over minutes, and thin veins
     // of glow that creep through it

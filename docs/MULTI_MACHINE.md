@@ -417,8 +417,8 @@ make up for the nudging and almost do it, two ways:
    lateness shrinks along a smooth curve of the time. No nudging is worked
    out and it looks the same. Firefly's pull is such a curve (`coupling(t)`
    in `themes/firefly/kept.py`), and the new firefly look falls into step this way on
-   every machine, with nothing carried on the beat (`coupling` in
-   `themes/firefly/look.py`).
+   every machine, with nothing carried on the beat (`story` in
+   `themes/firefly/field.py`).
 2. **One leads, the others follow.** The master's swarm does the real nudging
    and puts the moments of its flashes on the beat. A slave's fireflies are
    nudged by them and never nudge back. `themes/firefly/kept.py` treats its far
@@ -434,7 +434,8 @@ In the kept ember a roar's *start* is rolled live
 travels is a fixed table (`EMBER_ROAR_AT`). For every machine to roar at the
 same instant the start times are read off the show time with `hashf`, over
 the same range, so it looks the same and comes as often. The new ember look
-does so (`ROAR_SLOT` in `themes/ember/look.py`).
+does so (`roar_start` in `themes/ember/field.py`: each hearth its own, and
+one slot in four the two together).
 
 ### The fans' dial
 
@@ -1185,7 +1186,8 @@ a copy of the map and goes stale.
 ## For agents: one place for one thing
 
 A theme's own files are in one folder, `orchestratorgb/themes/<theme>/`: for firefly
-its new look (`themes/firefly/look.py`), its kept scene (`themes/firefly/kept.py`),
+its new look (`themes/firefly/look.py`, with the files that look is made of
+beside it: `field.py`, `swarm.py`), its kept scene (`themes/firefly/kept.py`),
 its deck key and screen saver key, its number pad keys and the deck screen's
 background, its cooler screen's table and pictures, and its screen saver scene.
 What the themes share is beside them, and some of each theme is still a part of

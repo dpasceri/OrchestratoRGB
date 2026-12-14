@@ -40,34 +40,15 @@ air (0: no air, and so no smoke and no bending), smoke, shimmer (the bending;
 off as it runs, it hardly shows), risers (0, or 2 for twice as many), near (the
 share of the risers that rise at the lens), ash (0, or 2), glints, grain;
 air_rows and gas_fine set how fine the air is kept.
-
-Looking while working: EMBER_VIEW=clay (the bare shape), =sharp (no lens),
-=gas (the flames' tiles), =air (the air itself: red smoke, green heat, blue
-speed); EMBER_HEAT=0.6 (the whole bed held at one heat); EMBER_FLAMES=1 (every
-flame lit); EMBER_BASIS=rgba16f (the baked pictures at full precision, to
-compare); EMBER_DEBUG=1 (the bake's timings and memory, and when a roar comes).
 """
 import math
-import os
-import random
 import struct
-import time
 
 from ....screensaver import gl as G
 from ....screensaver.engine import Frame, Scene
-
-def video_memory():
-    """This process's video memory in MB, by the kernel's count (for EMBER_DEBUG)."""
-    seen, total = set(), 0
-    for name in os.listdir('/proc/self/fdinfo'):
-        try:
-            fields = dict(line.split(':', 1) for line in open(f'/proc/self/fdinfo/{name}').read().splitlines() if ':' in line)
-        except OSError:
-            continue
-        if 'drm-memory-vram' in fields and fields.get('drm-client-id') not in seen:
-            seen.add(fields.get('drm-client-id'))
-            total += int(fields['drm-memory-vram'].split()[0]) // 1024
-    return total
+from ...looks import hashf
+from ..field import (AIR_SPEED, DILUTION, ROAR_SHAPE, ROAR_SLOT, Draft, dot,
+                     gust_age, pressure, roar_shape, sub)
 
 
 def smooth(a, b, x):
@@ -100,10 +81,9 @@ ROW_WIDTH = 0.21                # mean width of a row of blocks on a log's round
 GRID = (-16.0, 0.0, 64, 40)     # x0, z0, cells across, cells deep
 GRID_PER_UNIT = 2.0
 SLOTS = 16
-DEBUG = bool(os.environ.get('EMBER_DEBUG'))
-VIEW = os.environ.get('EMBER_VIEW', '')        # 'clay': the bare shape; 'sharp': no lens blur
-ALL_FLAMES = bool(os.environ.get('EMBER_FLAMES'))     # every flame lit all the time, to look at them
-BASIS = os.environ.get('EMBER_BASIS', 'r11g11b10f')    # 'rgba16f': the baked pictures at twice the memory, to compare
+VIEW = ''
+ALL_FLAMES = False
+BASIS = 'r11g11b10f'
 
 # --- the bed's layout ------------------------------------------------------------
 EYE_CAP = (1.30, 0.32, FOCUS + 0.03)     # the middle of the lead log's end face: in the plane of focus
@@ -444,10 +424,11 @@ class Flame:
     def light_up(self, t, seconds):
         self.lit, self.until = True, max(self.until, t + seconds)
 
-    def step(self, t, dt, wind, lean, roar):
+    def step(self, t, dt, wind, lean, roar, draw=0.0):
         if self.lit and (t >= self.until or t % FLAME_WRAP > FLAME_WRAP - 3.0):
             self.lit = False
-        target = 1.0 if self.lit else 0.0
+        # Lifting the gas needn't change the ordinary ignition schedule.
+        target = 1.0 if self.lit else (draw if t % FLAME_WRAP < FLAME_WRAP - 3.0 else 0.0)
         self.level += (target - self.level) * (1.0 - math.exp(-dt / (0.08 if target > self.level else 0.20)))
         blown = min(wind, 0.7)
         ease = 1.0 - math.exp(-dt / 0.3)
@@ -487,17 +468,95 @@ class Smoker:
         return (*self.at, 0.8 * self.level * waver * (1.0 - 0.75 * min(1.0, 2.0 * wind)), self.radius)
 
 
+def stream(kit, seed):
+    """A separate seeded stream of the kit's generator for each bake and the air."""
+    return type(kit.rng)(seed)
+
+
+class Outflow:
+    """What reaches the wood from the two cases. The glass is curved.
+    Only a joint draw acts on it. A solo roar stays with its own fire.
+    """
+    def __init__(self, kit):
+        self.kit = kit
+        self.draft = Draft()
+        vents = [(*flue, lag) for _, flue, lag in self.draft.sources]
+        self.on = kit.placed and bool(vents)
+        vents += [(0.0, 0.0, 0.0, 1000.0)] * (2 - len(vents))
+        self.uniforms = kit.room(uVent=('4fv', [v for row in vents for v in row]),
+                                 uSpread=(AIR_SPEED, DILUTION), uDrawTime=ROAR_SHAPE)
+        self.shift = None
+        self.cached = {}
+        self.air = [project((x, 0.7, 4.5)) for x in (-4.0, -2.0, 0.0, 2.0, 4.0)]
+        self.bed = project((HEART[0], 0.55, HEART[1] + 0.5))
+
+    def begin(self, frame, shift):
+        self.age = gust_age(frame.show) if self.on else None
+        if self.age is not None:
+            # The wood's OLED drift moves in whole pixels. Fit the twelve
+            # sample points again only when the picture actually shifts.
+            if self.shift != shift:
+                self.cached.clear()
+                self.shift = shift
+            self.number = math.floor(frame.show / ROAR_SLOT)
+        return -1.0 if self.age is None else self.age
+
+    def at(self, projected):
+        """Invert the same moving crop as heat.frag. 'at' uses a top-left
+        origin. A flame leans with the push of each arriving front along
+        the tangent to the glass at the foot of the flame.
+        """
+        if self.age is None:
+            return 0.0, 0.0, 0.0
+        if projected not in self.cached:
+            self.cached[projected] = self.crossing(projected)
+        paths, slopes, arrival = self.cached[projected]
+        push = sum(cosine * gain * roar_shape(self.age - delay)
+                   for (delay, gain), cosine in zip(paths, slopes))
+        return pressure(self.age, paths), push, arrival
+
+    def crossing(self, projected):
+        glass, h = self.kit.glass, self.kit.h
+        u = 0.5 + (h * projected[0] - self.shift[0]) / self.kit.w
+        v = 0.5 - projected[1] + self.shift[1] / h
+        point = glass.at(u, v)
+        paths = self.draft.paths(point)
+        tangent = unit(sub(glass.at(u+0.001, v), glass.at(u-0.001, v)))
+        slopes = [dot(unit(sub(point, flue)), tangent) for _, flue, _ in self.draft.sources]
+        return paths, slopes, min(delay for delay, _ in paths)
+
+    def lift(self, flames, orders, slot, dt):
+        """A few bright splinters thrown from seams as the draught gets in.
+        Use the far side of Ember's particle ring. Leave the ordinary pops,
+        the standing flames and the seeded weather on their own schedules.
+        """
+        if self.age is None:
+            return
+        for n, site in enumerate((2, 3, 1, 0, 3, 2, 4)):
+            strength, push, travel = self.seams[site]
+            since = self.age - travel - 0.34 - 0.23*n - 0.19*hashf(self.number, 176+n)
+            if 0.0 <= since < dt and strength > 0.10 and len(orders) < 4:
+                toss = hashf(self.number, 80+n)
+                count = round(4 + strength*(9 + 14*toss))
+                first = (slot + SPARKS//2 + 48*n) % SPARKS
+                launch = unit((0.7*push + 0.55*toss - 0.27, 1.0, -0.22))
+                orders.append(((*flames[site].site, float(count)),
+                               (float(first), 1.4 + 2.6*strength, toss, 0.0), (*launch, 0.65)))
+
+
 class Ember(Scene):
     BLOOM = 0.22
     BLOOM_WEIGHTS = (1.0, 0.9, 0.7, 0.5, 0.35, 0.25)
 
     def setup(self):
         kit = self.kit
+        self.outflow = Outflow(kit)
         self.pic_h = float(kit.h)
         self.margin = max(2, round(MARGIN * kit.h))
         self.bw, self.bh = kit.w + 2 * self.margin, kit.h + 2 * self.margin
         self.bake()
         self.heat_program = kit.program('heat.frag')
+        self.draw_program = kit.program('heat.frag', defines={'JOINT_DRAW': 1})
         self.final = kit.program('final.frag')
         self.heat = kit.pair(size=(self.hw, self.hh))
         self.out = kit.target()
@@ -520,7 +579,7 @@ class Ember(Scene):
         self.site_weights = [site[2] for site in self.sites]
         # what is added to the scene keeps its own dice, so the breaths, roars and flames above
         # fall at the same moments with it as without it
-        self.rng_air = random.Random(1021 * kit.seed + 11)
+        self.rng_air = stream(kit, 1021 * kit.seed + 11)
         self.span = (self.bw / self.pic_h, self.bh / self.pic_h)      # the whole bake (and the air's field), picture heights
         self.air_on = bool(kit.opt('air', 1))              # the air over the bed: everything below rides on it
         self.smoke_on = self.air_on and bool(kit.opt('smoke', 1))        # its smoke, lit by the fire
@@ -585,14 +644,17 @@ class Ember(Scene):
         self.gusts = [[0.0, -3.0, 0.0, 1.0, 6.0, 0.5, 3.0, 5.0, 3.0]]
         self.roar_left = [(9.0, 0.0, 0.0)]
         for n in range(2):                                     # twice: both halves of every pair are drawn into
+            # Warm both heat programs before the first picture.
+            self.priming_draw = n == 1
             self.render(Frame(0.5 + 0.01 * n, 0.01, n, kit.w, kit.h, kit.headroom))
+        self.priming_draw = False
         kit.ctx.finish()
         # ... and back to the state the scene starts in
         self.rng.setstate(saved[0])
         self.spark_slot, self.flares, self.rise_due = saved[1], saved[2], 0.0
         self.gusts, self.roar_left = [], []
         self.next_breath, self.next_flame = 2.0, 3.5
-        self.flames = [Flame(k, site, random.Random(k)) for k, site in enumerate(FLAME_SITES)]
+        self.flames = [Flame(k, site, stream(kit, k)) for k, site in enumerate(FLAME_SITES)]
         for flame, seed in zip(self.flames, self.flame_seeds):
             flame.seed = seed
         self.sparks.write(bytes(48 * SPARKS))
@@ -601,7 +663,7 @@ class Ember(Scene):
             self.ash_slot, self.ash_due = 0, 0.0
         for target in (self.heat.front, self.heat.back, *self.gas):
             kit.clear(target)
-        self.rng_air = random.Random(1021 * kit.seed + 11)
+        self.rng_air = stream(kit, 1021 * kit.seed + 11)
         if self.air_on:
             self.smokers = [Smoker(k, site, self.rng_air) for k, site in enumerate(SMOKE_SITES)]
             for target in (self.air_vel.front, self.air_vel.back, self.air_gas.front, self.air_gas.back, self.air_press,
@@ -611,8 +673,7 @@ class Ember(Scene):
     # --- the one-time work -----------------------------------------------------
     def bake(self):
         kit, ctx = self.kit, self.kit.ctx
-        began = time.perf_counter()
-        marks, spare = [], []
+        spare = []
 
         def mark(name):
             # Each stage is handed to the card by itself. Left to pile up, the whole bake goes over as one
@@ -620,9 +681,6 @@ class Ember(Scene):
             # makes it reset the card under the desktop (seen with a 3 s bake); the desktop also gets a
             # turn between stages.
             ctx.flush()
-            if DEBUG:
-                ctx.finish()
-                marks.append(f"{name} {1000 * (time.perf_counter() - began):.0f} ms {video_memory()} MB")
 
         def program(**files):
             # Kept until the scene goes, not deleted with the bake's textures: the driver is still
@@ -638,8 +696,8 @@ class Ember(Scene):
             spare.append(ctx.target(*a, **k))
             return spare[-1]
 
-        lumps = self.lumps = build_bed(random.Random(1009 * kit.seed + 7))
-        self.sites = pop_sites(lumps, random.Random(1013 * kit.seed + 3))
+        lumps = self.lumps = build_bed(stream(kit, 1009 * kit.seed + 7))
+        self.sites = pop_sites(lumps, stream(kit, 1013 * kit.seed + 3))
         cells = build_grid(lumps)
         buffers = {0: ctx.buffer(data=struct.pack(f'{32 * len(lumps)}f', *[v for lump in lumps for v in lump.pack()])),
                    1: ctx.buffer(data=struct.pack(f'{len(cells)}i', *cells))}
@@ -725,9 +783,6 @@ class Ember(Scene):
         ctx.compute(join_flat, (1, 1), {**scraps, 'uLens': lens, 'uTaps': 0, 'uLayer': 0}, images={k: (write, 'w') for k in range(2)})
         for thing in reversed(spare):
             thing.delete()
-        if DEBUG:
-            ctx.finish()
-            print('ember bake: ' + ', '.join(marks) + f", done {video_memory()} MB; {len(lumps)} lumps", flush=True)
 
     # --- every frame ---------------------------------------------------------------
     def blow(self, strength, tail, width, speed, aim=None, side=None):
@@ -755,8 +810,6 @@ class Ember(Scene):
             self.roar_left = [(start + 0.9 * k + rng.uniform(-0.2, 0.2), aim + rng.uniform(-8, 8),
                                ROAR_STRENGTH * (0.75, 1.0, 0.95, 0.8, 0.6)[k]) for k in range(5)]
             self.next_roar = t + rng.uniform(*ROAR_EVERY)
-            if DEBUG:
-                print(f"ember: roar at {t:.1f} s, next at {self.next_roar:.1f}", flush=True)
             self.next_breath = max(self.next_breath, t + 9.0)
         while self.roar_left and t >= self.roar_left[0][0]:
             _, aim, strength = self.roar_left.pop(0)
@@ -817,8 +870,22 @@ class Ember(Scene):
                 if not flame.lit and standing < FLAME_STANDING + 2 and wind > 0.2 and rng.random() < 2.2 * dt:
                     flame.light_up(t, rng.uniform(*FLAME_LICK_S))
                     standing += 1
+        outflow = self.outflow
+        if outflow.age is not None:
+            outflow.seams = [outflow.at(f.base) for f in flames]
         for flame, (wind, lean) in zip(flames, winds):
-            flame.step(t, dt, wind, lean, 1.0 if roar else 0.0)
+            draw = 0.0
+            if outflow.age is not None:
+                strength, push, arrival = outflow.seams[flame.k]
+                wind += 0.50 * strength
+                lean += 0.36 * push
+                # The exposed split ends catch before the sheltered seams.
+                threshold = (0.43, 0.67, 0.22, 0.32, 0.88, 0.83)[flame.k]
+                # A seam gives up its trapped gas and then spends itself.
+                fuel = 0.65 + 1.35 * hashf(outflow.number, 891+flame.k)
+                draw = smooth(threshold, threshold + 0.34, strength)
+                draw *= 1.0 - smooth(fuel, fuel + 0.92, outflow.age - arrival)
+            flame.step(t, dt, wind, lean, 1.0 if roar else 0.0, draw)
         if not any(t < f.gas_until for f in flames):
             return False
         # the gas: moved on in steps short enough that it never jumps its own seam
@@ -839,6 +906,11 @@ class Ember(Scene):
         for smoker in self.smokers:
             smoker.step(t, dt, self.rng_air)
         winds = [v for x in (-4.0, -2.0, 0.0, 2.0, 4.0) for v in reversed(self.wind_at(x, 4.5))]
+        if self.outflow.age is not None:
+            for k, point in enumerate(self.outflow.air):
+                strength, push, _ = self.outflow.at(point)
+                winds[2*k] += 0.42 * push
+                winds[2*k+1] += 0.54 * strength
         wind = winds[5]                                    # over the middle of the bed
         steps = max(1, min(4, math.ceil(dt / 0.0085)))
         move = {'uSpan': self.span, 'uDt': dt / steps, 'uWind': ('2fv', winds)}
@@ -874,8 +946,14 @@ class Ember(Scene):
                  float(round(0.60 * margin * math.sin(math.tau * t / DRIFT_S[1] + 1.0))))
         common = frame.uniforms(uBakeSize=(float(self.bw), float(self.bh)), uMargin=float(margin), uShift=shift,
                                 uPos=self.pos)
-        kit.draw(self.heat_program, self.heat.back, {
-            **common, 'uLast': self.heat.front, 'uRest': REST * smooth(-0.6, KINDLE_S, t),
+        age = self.outflow.begin(frame, shift)
+        heat = self.heat_program
+        weather = {}
+        if age >= 0.0 or self.priming_draw:
+            heat = self.draw_program
+            weather = self.outflow.uniforms
+        kit.draw(heat, self.heat.back, {
+            **common, **weather, 'uDrawAge': age, 'uLast': self.heat.front, 'uRest': REST * smooth(-0.6, KINDLE_S, t),
             'uGustA': ('4fv', [v for g in gusts for v in g[0:4]]), 'uGustB': ('4fv', [v for g in gusts for v in g[4:8]]),
             'uDrift': (0.0040 * t, 0.0027 * t), 'uLightning': 0.085 * t, 'uHazeT': (1.9 * t) % 1024.0,
             'uPicH': self.pic_h, 'uFlare': ('4fv', [v for flare in self.flares for v in flare])})
@@ -891,6 +969,7 @@ class Ember(Scene):
         # the sparks
         wind, lean = self.wind_at(HEART[0], HEART[1] + 0.5)
         orders = self.pops(t, dt, wind, 1.0 if roar else 0.0)
+        self.outflow.lift(self.flames, orders, self.spark_slot, dt)
         orders += [((0.0,) * 4,) * 3] * (4 - len(orders))
         # flecks working loose from the bed: a trickle with the air still, many in a breath, a storm in a roar
         self.rise_due += self.risers * dt / RISE_EVERY * (1.0 + 9.0 * min(wind, 1.0) + (11.0 if roar else 0.0)) * smooth(0.0, KINDLE_S, t)
@@ -898,6 +977,12 @@ class Ember(Scene):
         self.rise_due -= rising
         rise = (float(self.spark_slot), float(rising), self.rng_air.random(), min(wind, 1.0))
         self.spark_slot = (self.spark_slot + rising) % SPARKS
+        # Blow through the sparks already aloft. The normal emission
+        # accumulator and its ring slots stay on the fire's own time.
+        if self.outflow.age is not None:
+            strength, push, _ = self.outflow.at(self.outflow.bed)
+            wind += 0.37 * strength
+            lean += 0.33 * push
         air = {'uAirVel': self.air_vel, 'uAirOn': 1.0} if self.air_on else {}
         kit.compute(self.spark_sim, (SPARKS // 64,), {
             'uCount': SPARKS, 'uDt': dt, 'uSparkT': (0.21 * t) % 1024.0,
@@ -929,7 +1014,7 @@ class Ember(Scene):
         kit.draw(self.final, self.out, {
             **common, 'uBasis': self.basis, 'uHeat': self.heat, 'uLevels': float(LEVELS), 'uHeatMax': HEAT_MAX,
             'uShimmer': tuple(past[:2]), 'uCreep': tuple(past[2:]), 'uWhole': ('1iv', whole),
-            'uTestHeat': float(os.environ.get('EMBER_HEAT', 0)),
+            'uTestHeat': 0.0,
             'uGrain': (float(self.grain_on), LENS_FAR, FOCUS, FOCAL), 'uCamY': (CAM_POS[1], FOCAL * math.tan(PITCH)),
             'uFlameLit': self.flame_light, 'uMatte': self.matte, 'uFlameAny': float(burning),
             'uFlameGlow': tuple(FLAME_LIGHT * flicker * sum(f.glow() for f in flames if f.light == light) for light in range(3)),

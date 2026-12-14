@@ -22,6 +22,8 @@ from pathlib import Path
 import re
 import struct
 
+from ..themes import own
+
 VENDOR, PRODUCT = 0x1B1C, 0x0C4E
 PICTURES = Path(__file__).resolve().parent.parent / 'themes'       # a theme's pictures for the screen: <theme>/cooler_still.jpg, <theme>/cooler_pictures/
 SIZE = 480                      # dots across and down
@@ -47,6 +49,20 @@ def packets(jpeg):
             + piece + bytes(ROOM - len(piece)) for number, piece in enumerate(pieces)]
 
 
+def theme_folder(theme, folder=PICTURES):
+    """Where a theme's pictures for the screen are: <folder>/<theme>/; and for a live theme of
+    this PC's own that the project has not, the theme's own folder (themes/own.py, which
+    travels to every PC of the owner's by git like the rest of their private repository).
+    The name is only ever looked up among the themes found on this PC, never used as a path
+    of its own."""
+    here = Path(folder) / theme
+    if folder is PICTURES and not here.is_dir():
+        mine = own.named(theme)
+        if mine is not None:
+            return mine.folder
+    return here
+
+
 def theme_picture(theme, folder=PICTURES):
     """The picture the screen shows while a theme plays: the JPEG cooler_still.jpg in
     the theme's folder, orchestratorgb/themes/<theme>/, or None when the theme has none (the screen is then left to
@@ -56,7 +72,7 @@ def theme_picture(theme, folder=PICTURES):
     if type(theme) is not str or not re.fullmatch(r'[a-z][a-z0-9-]{0,23}', theme):
         return None
     try:
-        jpeg = (Path(folder) / theme / 'cooler_still.jpg').read_bytes()
+        jpeg = (theme_folder(theme, folder) / 'cooler_still.jpg').read_bytes()
         packets(jpeg)
         return jpeg
     except (OSError, ValueError):
@@ -79,7 +95,7 @@ def theme_loop(theme, folder=PICTURES):
     if type(theme) is not str or not re.fullmatch(r'[a-z][a-z0-9-]{0,23}', theme):
         return None
     try:
-        where = Path(folder) / theme / 'cooler_pictures'
+        where = theme_folder(theme, folder) / 'cooler_pictures'
         rate = json.loads((where / 'loop.json').read_text(encoding='utf-8'))['frames_a_second']
         if type(rate) is not int or not LOOP_RATES[0] <= rate <= LOOP_RATES[1]:
             return None

@@ -248,6 +248,29 @@ class FanTests(unittest.TestCase):
 
 
 
+class SavedThemeTests(unittest.TestCase):
+    """The settings file names the theme the lights were on. A theme can go: one of a PC's own
+    taken out of its folder or made not live, or one a newer version of the project has not."""
+
+    def test_a_saved_theme_this_pc_no_longer_has_is_the_standing_theme_and_the_app_still_starts(self):
+        from orchestratorgb.engine.state import State
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'settings.json'
+            State(path).controls({'scene': 'ember', 'brightness_percent': 40})
+            held = json.loads(path.read_text())
+            self.assertEqual(held['scene'], 'ember')
+            path.write_text(json.dumps({**held, 'scene': 'gonetheme'}))
+            said = io.StringIO()
+            with patch('sys.stdout', said):
+                state = State(path)
+            self.assertEqual((state.data['scene'], state.data['brightness_percent']), ('beads', 40))
+            self.assertIn('gonetheme', said.getvalue())
+            self.assertEqual(json.loads(path.read_text())['scene'], 'beads')          # and it is what the file holds from then on
+            path.write_text(json.dumps({**held, 'scene': 7}))                        # what is not a theme's name at all is still refused
+            with self.assertRaises(ValueError):
+                State(path)
+
+
 class OwnershipTests(unittest.TestCase):
 
     def test_second_owner_is_rejected_and_lock_is_released(self):

@@ -74,7 +74,10 @@ Read `orchestratorgb/devices/deck/theme_menu.py`'s header before touching it.
   names a press may use all have them. One of a PC's own may stand in the
   place of one of the project's (`instead_of` in its `theme.toml`,
   `own.on_page`): the page then offers it there and not the project's one,
-  whose files and scene stay as they are.
+  whose files and scene stay as they are. A theme in the PC's folder that is
+  not live yet keeps its place as a dark key that does nothing (None in the
+  list), so the rows stand where the places put them while it is being made;
+  none is kept after the last live one.
 - **The page never keeps which theme is chosen.** That is the lights' scene,
   the app's own setting (`state.py`): the page reads it to show it and sets
   it as the API does, so a theme chosen through the API or from a home
@@ -86,8 +89,10 @@ Read `orchestratorgb/devices/deck/theme_menu.py`'s header before touching it.
   (`orchestratorgb/themes/<theme>/deck_key.py`); a theme whose picture is
   not in the bank (it brings none, it failed, or it is not drawn yet) shows
   its name under a light of its key's colour (`theme_keys.plain`) and is
-  chosen the same way; Back is the Time Warp page's own arrow; the two
-  arrows are arrowheads with no shaft, so neither is taken for Back. A
+  chosen the same way; Back is an arrow that turns back on itself over the
+  word BACK (`theme_keys.back`), and not the plain arrow the other pages
+  leave by, which between the two that turn the sheet read as a third of
+  them; those two are arrowheads with no shaft. A
   theme listed before the engine has a scene of its name chooses nothing,
   and the journal says so.
 - **One key pressed twice is one press** (`theme_menu.GUARD_S`, a third of

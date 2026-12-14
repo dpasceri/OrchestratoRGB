@@ -9,8 +9,9 @@ the frame the desk's places are in too, looks.PLACES).
 
 The places are the engine's answer (docs/THEMES.md, "Where the twelve fans' lights are"):
 each fan's middle and turn from the 3D page's saved layout, a copy where there is none,
-and each light's angle round its ring from linkmap.py, the same answer the three themes'
-looks come to (themes/beads/look.py, stood_fans and fan_places, which this asks).
+and each light's angle round its ring from linkmap.py: one answer, worked out in one place
+(themes/beads/look.py, stood_fans and fan_places, which this asks) and taken by every look
+that asks here or asks the room (room.slots).
 
 Plain Python, and nothing here opens a device."""
 from collections import namedtuple

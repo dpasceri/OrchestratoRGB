@@ -318,8 +318,9 @@ the rules at the top.
    (`SECOND_FAN_KINDS` in `orchestratorgb/page/case-second-fans.js`,
    `MAPPED_DEVICE_WORDS` in `orchestratorgb/page/case-second-pc.js`, `KINDS`
    and `FANS` in `orchestratorgb/page/machine-map.js`) and the looks that pick
-   fans by kind (`FAN_KINDS` in `orchestratorgb/themes/ember/look.py`;
-   `RINGED` and `FAN_KINDS` in `orchestratorgb/themes/firefly/look.py`).
+   fans by kind (`FAN_KINDS` in `orchestratorgb/themes/ember/fire.py`;
+   `Look.__init__` in `orchestratorgb/themes/firefly/look.py`, which asks
+   each light's kind).
 6. **The checks**: tests against a made-up device (`tests/test_plug_fans.py`),
    a made-up PC for the whole-app check (`plug` in `tools/verify/fakes.py`) and
    a walk (`python3 tools/walk/pc.py PCFOLDER --make --plug`,

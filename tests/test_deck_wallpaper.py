@@ -794,7 +794,7 @@ class DeckTests(Quiet):
         self.assertIsNot(mine, art.arts['ember'])                                       # loaded anew for whoever asks,
         self.assertNotIn(mine.__name__, sys.modules)                                    # and found by nobody by a name
         self.assertEqual(wallpaper.Art().panel('ember', 1.0).tobytes(),                 # with no folder named: the project's
-                         __import__('orchestratorgb.themes.ember.deck_wallpaper', fromlist=['x']).panel(1.0).tobytes())
+                         wallpaper.drawn(__import__('orchestratorgb.themes.ember.deck_wallpaper', fromlist=['x']), 1.0).tobytes())
 
     def test_a_pcs_own_picture_that_does_not_load_is_said_once_and_the_projects_shows(self):
         own = self.own_folder(ember='def panel(t:\n', beads='import nothing_of_the_kind\n', vortex=self.OWN_FILE)

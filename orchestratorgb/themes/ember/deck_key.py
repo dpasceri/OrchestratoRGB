@@ -1,7 +1,7 @@
-"""The Ember key. A fire in a clearing at dusk.
+"""The ember key. A fire in a clearing at dusk.
 
-The distant ridges and pines are still. Three flames curl up between two
-glowing coals. A gust lifts the fire and stirs up sparks once a loop.
+The distant ridges and pines are still. Twin flames rise out of one
+low fire between the coals. A gust lifts the fire and stirs up sparks once a loop.
 The flames move in whole cycles over six seconds. The sleeping key shows
 the fire near the top of its rise.
 
@@ -47,14 +47,14 @@ LIGHT = (81, 80)                       # where the flame's light falls on the co
 
 # Flame shapes in key pixels. Lean and bend are fractions of height.
 # x, base y, half width, height, lean, bend, phase in radians, sway, vertical motion
-TONGUES = ((81, 132, 25, 107, 0.04, 0.0, 0.0, 12, 0.0),
-           (62, 122, 14, 67, -0.13, -0.33, 4.0, 9, 0.08),
-           (99, 122, 14, 58, 0.22, 0.24, 2.1, 10, 0.12))
+TONGUES = ((64, 132, 21, 104, 0.063, -0.42, 0.0, 10, 0.025),
+           (96, 131, 20, 88, 0.175, 0.10, 0.93, 9, 0.065),
+           (81, 131, 17, 44, 0.054, -0.11, 4.4, 6, 0.07))
 BREATH_AT = 4.1                        # s: the top of the bellows' breath
 # sparks: (birth s, x, y, drift px/s, launch px/s, life s); the last three fly on the breath
 SPARKS = ((0.14, 45, 95, -10, 103, 1.4), (0.68, 110, 86, 14, 94, 1.7),
           (1.40, 66, 63, -13, 72, 1.35), (2.11, 121, 94, 9, 108, 1.5),
-          (2.75, 46, 88, -9, 96, 1.5), (3.26, 103, 65, 10, 74, 1.6),
+          (2.75, 46, 88, -9, 96, 1.5), (3.26, 81, 82, 2, 74, 1.6),
           (5.48, 61, 74, -13, 94, 1.6),
           (4.18, 94, 71, 11, 92, 1.7), (4.37, 52, 93, -15, 109, 1.5),
           (4.64, 104, 79, 17, 82, 1.5))
@@ -264,7 +264,7 @@ def _flame(parts, t, breath):
               + 0.16 * (breath - 0.4))
         do.polygon(_tongue(x, base, h, w, lean, bend, t, ph, sway), fill=255)
         dm.polygon(_tongue(x, base - 4, h * 0.72, w * 0.64, lean, bend, t, ph + 1.6, sway * 0.84), fill=255)
-        if i:
+        if i == 2:
             dc.polygon(_tongue(x, base, h * 0.43, w * 0.28, lean, bend, t, ph, sway), fill=165)
         else:
             dc.polygon(_tongue(x, base - 4, h * 0.51, w * 0.39, lean, bend, t, ph + 2.9, sway * 0.65), fill=255)

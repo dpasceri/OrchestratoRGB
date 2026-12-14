@@ -15,6 +15,9 @@ repository, and what stays on the PC"), so it is a folder of the PC's own:
         backdrop.py     the deck's screen behind the gauges
         pad_keys.py     the number pad's keys, where it draws its own (devices/deck/pad_keys.py)
         screensaver_key.py  the screen saver's key, where it draws its own (devices/deck/key_icons)
+        cooler_still.jpg, cooler_pictures/, cooler_screen.py   the round screen on a cooler: a still, a loop
+                        and its own pick of the frame, as the project's themes have them
+                        (devices/coolerscreen.py, theme_folder; themes/rig.py, screen_picker)
     Only theme.toml must be there: each of the others is taken where it is, and what it
     would show is shown as for any theme without it (docs/ADDING.md, "A theme"). A theme
     may keep files of its own beside them (the starter's field.py: what the theme is, as
@@ -42,7 +45,7 @@ What takes a live theme, each as it is loaded and none by a name from anywhere e
   the key pictures made ready all read that one list. A theme that names one of the
   project's (`instead_of`) stands on that list where the named one stood, and the named
   one is off it for as long as this one is live (on_page): the page then offers the one
-  key. Nothing else of the named theme is touched: its files, its scene and everything
+  key. A theme in the folder that is not live yet keeps its place there, dark (on_page). Nothing else of the named theme is touched: its files, its scene and everything
   that shows it by its name stay, and with `live = false` or the line gone it is back on
   the page at the app's next start;
 - the engine's scenes (anims.SCENES; own_scene.py, register): the theme's `Scene`, behind
@@ -213,13 +216,18 @@ def live(folder=None, say=_say_once):
 
 
 def on_page(ours, folder=None, say=_say_once):
-    """The deck's theme page with this PC's own themes on it: ((name, key colour), ...).
+    """The deck's theme page with this PC's own themes on it: ((name, key colour) or None, ...).
     `ours` is the project's themes in that form (theme_menu.OURS), and they come first, in
-    their order; then the live themes of this PC's own, each in its place. One that names
-    a theme of `ours` (`instead_of`) stands where that one stood and that one is left out:
-    the first to name it, where two do. One that names what `ours` has not, or what
-    another has taken, is said and stands in its own place."""
-    mine = live(folder, say)
+    their order; then this PC's own, each in its place among the themes in its folder. A
+    theme there that is not live yet keeps its place as None, a dark key that does nothing,
+    so the rows of the page stand where the places put them while a theme is still being
+    made; none is kept after the last live one. One that names a theme of `ours`
+    (`instead_of`) stands where that one stood and that one is left out: the first to name
+    it, where two do; such a theme keeps no place of its own, live or not. One that names
+    what `ours` has not, or what another has taken, is said and stands in its own place."""
+    every = found(folder, say)
+    told = folder is None and bool(os.environ.get(FOLDER))     # a tool's process takes every theme (live)
+    mine = tuple(theme for theme in every if theme.live or told)
     names, took = [name for name, _ in ours], {}
     for theme in mine:
         if theme.instead_of is None:
@@ -233,8 +241,12 @@ def on_page(ours, folder=None, say=_say_once):
         else:
             took[theme.instead_of] = theme
     moved = {theme.name for theme in took.values()}
+    placed = [(theme.name, theme.key) if theme in mine else None for theme in every
+              if theme.name not in moved and not (theme.instead_of in names and theme not in mine)]
+    while placed and placed[-1] is None:
+        placed.pop()
     return (tuple((took[name].name, took[name].key) if name in took else (name, colour) for name, colour in ours)
-            + tuple((theme.name, theme.key) for theme in mine if theme.name not in moved))
+            + tuple(placed))
 
 
 def having(file, folder=None):

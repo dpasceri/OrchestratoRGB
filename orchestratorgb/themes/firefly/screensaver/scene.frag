@@ -11,6 +11,7 @@
 in vec2 uv;
 out vec4 color;
 uniform vec2 uRes;
+uniform float uCanopy;          // upper bound on grass coverage beyond the two foreground slabs
 uniform sampler2D uLight0;       // the fireflies' light on slabs 0-3
 uniform sampler2D uLight1;       // 4-7
 uniform sampler2D uLight2;       // 8-10, and (a) on the far wood
@@ -80,7 +81,33 @@ void main() {
 
     vec3 acc = vec3(0.0);
     float T = 1.0, before = 0.0;                 // `before`: the mist and haze passed through so far
-    for (int k = 0; k < NL && T > 0.004; k++) {
+    // Above the baked bands and the live grass, a ray with no firefly
+    // light needs only the close stems, the stand, the wood and the sky.
+    // The six light textures are nonnegative. A single lit channel,
+    // including a distant tree insect's halo, takes the complete path.
+    if (uv.y > uCanopy && all(equal(l0+l1+l2+f0+f1+f2, vec4(0.0)))) {
+        for (int k = 0; k < 2 && T > 0.004; ++k) {
+            float through, gust;
+            vec4 s = slab(k, uv, through, gust);
+            if (s.a > 0.0) {
+                vec3 c = (moonlight * 0.02 + skylight) * s.g
+                       + moonlight * s.r * (uSheen.x + uSheen.y * gust * uBand[k].w);
+                c += s.b * (moonlight * 2.5);
+                acc += T * c;
+                T *= 1.0 - s.a;
+            }
+        }
+        before = within[0] + within[1] + within[2] + within[3];
+        float v = (uv.y - uTreeBand.x) * uTreeBand.y;
+        if (T > 0.004 && v > 0.0) {
+            vec4 tree = textureLod(uStand, vec2(uv.x, v), 0.0);
+            float fog = exp(-before);
+            acc += T * (moonlight * 0.5 * tree.r * fog + tree.a * (1.0 - fog) * air);
+            T *= 1.0 - tree.a;
+        }
+        before += within[4];
+        before += within[5];
+    } else for (int k = 0; k < NL && T > 0.004; k++) {
         if (liveSlab(k)) {
             // the live grass, all of it at once: its blades as they stand this frame, then under them
             // the body of the meadow, solid up to the thatch along its far edge

@@ -1,161 +1,60 @@
-"""The firefly theme on everything that is lit: both PCs and the desk.
+"""Firefly. One summer night seen from opposite edges of a meadow.
 
-One summer night over the whole setup. Each tower is a grove at the edge of a meadow
-under its own moon, and the desk is the grass at the owner's hands. Fireflies live
-everywhere, most of them low in the grass, fewer in the trees, one now and then up in
-the sky; each blinks on a clock of its own. Slowly each grove falls into step with
-itself, until its flashes roll through the case as waves; then the two groves answer
-each other, half a beat apart, back and forth across the room, and pull together until
-every firefly in the room, on both towers and on the desk, flashes at once, in trains
-of quick pulses with the dark held between them. Then they drift apart again.
+A crescent in the high rear fan and one on the cooler shine through moving
+leaves. Below them, little yellow lights lift out of the reeds, cross gaps
+in the branches and leave the leaves lit behind them. The strip is the
+waterline, the memory two silver stems, the board and the card glow-worms.
+The keys and dials have their own patch of grass, the mouse a lone sleeper,
+the stand a pair at the bank, the posts the distant sky. Each grove gathers
+by ear. For a few calls a leader on one bank gets an answer from the other,
+then both groves burst and come apart. Once, in passing, a few insects in
+the wide meadow and the dew on the little glass catch the call. None needs
+the others to be there.
 
-- **The timetable rule** (docs/MULTI_MACHINE.md): everything meant to fall at the same
-  moment on both PCs is worked out from the show time alone, here, by the functions
-  under "The night's clock". Falling into step is the first way of "Things that react
-  to each other": each firefly's lateness shrinks along smooth curves of the show time
-  (`coupling`), so both PCs' fireflies fall into step together with nothing carried
-  on the beat. No dice, no memory, no clock of its own: the look of chance is hashf.
-- **Look** is the theme on a mapped machine (rig.py): its lights are known by their
-  places, and everything is worked out from where a light is, so a fan the owner maps
-  again, or another machine in another case, is lit sensibly at once. A machine's
-  cooler is its moon when it has one (its screen shows the moon's face,
-  orchestratorgb/themes/firefly/cooler_pictures/; its ring of 24 is the halo; the side its light shines
-  through is the bright limb); a machine without one has its moon on the fan highest
-  at the rear. A graphics card's three fans are three fireflies close to the glass, its
-  logos glow-worms.
-- **Scene** is the theme on this PC: its twelve fans are lit by the same Look (their
-  places where the 3D page stands them, by its saved layout, each light at the engine's
-  angle round its ring, linkmap.py's: this_lights), and the desk lights are the
-  near meadow, all of it on the same clock. A press of a knob is a penlight the
-  meadow answers; a turn rustles the grass round the knob and startles fireflies up.
-  Those two are this PC's own business: the other PC cannot hear the knobs.
-
-The moon, the clouds over it, the wind, the stars and the shooting stars are the same
-night on both PCs: a cloud crosses both moons at the same moment and the moonlight
-leaves both towers together; a gust combs both meadows; a shooting star falls on one
-tower or the other, never both.
-
-The cooler's screen (orchestratorgb/themes/firefly/cooler_pictures/, drawn by tools/cooler_screen_firefly.py
-from the wallpaper's own moon, the screen saver's themes/firefly/screensaver; which picture shows when
-is orchestratorgb/themes/firefly/cooler_screen.py): the wallpaper's five-day crescent, big and still. The
-lights' own clouds and veils cross it in step with this file's cloud(t). Thin wisps of the
-screen's own drift past between them. A shooting star crosses it when one passes over this
-tower. On a change of theme the moon brightens with the lights.
+The weather, palette, lantern rhythms and crescent come from Firefly.
+The places come exclusively from the room and the mapped rig. Only
+material and emission differ between a blade, a rim, a key and a reed.
 """
 import math
-import zlib
+from functools import lru_cache
+from math import cos, dist, exp, sin, tau
 
-from ..looks import FIREFLY_PALETTE, flash, hashf, make_palette, smoothstep, toward as mix
-from ...map.kinds import PLAIN
+from .. import room
+from ..looks import FIREFLY_PALETTE, PLACES, RING_ANGLE, flash, hashf, make_palette, smoothstep, toward as mix
+from .field import Night, P0, SIGHT, middle, passing_light, ramp, story
+from .swarm import GAP, Swarm
 
-TWO_PI = 2.0 * math.pi
-RINGED = ('qx', 'lx', *PLAIN)       # the map's kinds of fan with a ring of lights round their blades: a plain fan's is one
-FAN_KINDS = (*RINGED, 'rx')         # ... and every kind of fan, the RX's lights being on its blades
-UP = (0.0, 1.0, 0.0)
+
+def _this_pc():
+    """What only this PC's own Scene is made of: the engine's stage, the keyboard's pictures,
+    the deck's keys and the desk's devices. Loaded when a Scene is first made and not before:
+    a mapped PC loads this file for its Look and takes nothing of the twelve fans (rig.py)."""
+    global kb_looks, stage, DECK_KEYS, lt100, mm700, nightsword, st100
+    from .. import kb_looks, stage
+    from ..anims import DECK_KEYS
+    from ...devices import lt100, mm700, nightsword, st100
+
+
+TWO_PI = tau
+UP = (0., 1., 0.)
 
 # -- colours ---------------------------------------------------------------------------------
 # The sky is indigo. Below it are cool hollows in the grass, with the warm
 # colour reserved for the insects and their light returning from the leaves.
 NIGHT = make_palette([(0.00, (23, 22, 103)), (0.21, (14, 40, 119)), (0.38, (5, 57, 91)),
                       (0.53, (2, 71, 74)), (0.74, (1, 86, 61)), (1.00, (2, 94, 51))])
-FLY = (202., 238., 26.)
 HOT = (255., 229., 66.)
 HALO = (123., 209., 41.)
-AFTER = ((13., 126., 65.), (160., 219., 43.))
-FAR = (188., 204., 53.)
 MOON_DISC = (164., 193., 248.)
-HALO_RING = (56., 82., 218.)
 STAR = (139., 171., 238.)
 METEOR = (136., 165., 246.)
 WORM = (49., 107., 12.)
 DEW = (55., 172., 161.)
-# Where a small number of lamps spill onto a broad surface, keep the
-# meadow distinct from the sky. The pale mist between them takes the
-# moon's colour. Leave some of the grass in shadow beside each glint.
-REEDS = (6., 87., 37.)
 SILVER = (156., 183., 180.)
 
 
 def bell(d):
     return math.exp(-d * d)
-
-
-def bank(sh, x):
-    """The shadow of the moon's cloud, from one side (-1) to the other (+1)."""
-    if sh['cloud'] is None:
-        return 0.
-    c, depth, width, way, _ = sh['cloud']
-    return depth * bell((x - way * (3.2 * c - 1.6)) / (width + .34))
-
-
-def river(sh, across, grain):
-    """A star cloud with two banks of silver separated by a narrow lane of dust.
-    Across is distance from the slanting Milky Way in fractions of sky height.
-    The same slow shift tips the band in the cases, on the wall and on the bar.
-    """
-    d = across - sh['tilt']
-    return (.60 + .40 * grain) * (bell((d + .086) / .105) + .75 * bell((d - .101) / .065))
-
-
-# -- the night's clock: pure functions of the show time ----------------------------------------
-P0 = 3.4                    # s: the swarm's beat once it is in step (its own clocks run 2.9 to 4.1)
-CYCLE = 100.0               # s: one gathering, scattered to whole and apart again, about
-SPREAD = 0.46               # cycles: how far a firefly's own clock strays either way of the beat
-STRAY_S = (45.0, 95.0)      # s: how slowly it strays (the shortest and longest)
-WAVE_MPS = 0.6              # m/s a wave rolls through a grove once it is in step
-APART = 0.25                # cycles each grove is from the beat while the two answer each other
-FLASH_T = 1.07               # s: the soft flash
-TRAIN_GAP, TRAIN_PULSE, TRAIN_RISE = 0.48, 0.39, 0.175      # a train's pulses: apart, long, rising
-TRAIN_MAX = 3
-AFTER_S = 0.9               # s: what a flash leaves on the leaves ebbs away over (e-folding)
-AFTER_LEVEL = 0.65           # toward AFTER where the firefly sat, as it goes dark
-DARK = 0.20                 # of the night's own light held back at the peak: the dark between bursts
-
-# Where in a gathering (u, 0 to 1 of it) each thing rises and falls: (start, length).
-IN_UP, IN_DOWN = (0.24, 0.12), (0.84, 0.10)         # each grove with itself
-ALL_UP, ALL_DOWN = (0.44, 0.10), (0.80, 0.06)       # the groves with each other, and the desk
-PEAK_UP, PEAK_DOWN = (0.58, 0.05), (0.72, 0.06)     # the trains, in the middle of the whole
-
-
-def story(t):
-    """(which gathering, how far into it 0..1) at show time t. Its length strays
-    a little from CYCLE, slowly, so no two are alike and it never repeats."""
-    phi = (t / CYCLE + 0.06 * math.sin(TWO_PI * t / (3.3 * CYCLE))
-           + 0.04 * math.sin(TWO_PI * t / (5.9 * CYCLE) + 1.0))
-    k = math.floor(phi)
-    return k, phi - k
-
-
-def _span(u, up, down):
-    return smoothstep((u - up[0]) / up[1]) - smoothstep((u - down[0]) / down[1])
-
-
-def coupling(t):
-    """(each grove in step with itself, the groves in step with each other, the
-    trains) at show time t, each 0..1: the curves the whole theme falls into step
-    along. The trains' strength is the gathering's own (hashf), so some peak in
-    trains of three and some only in twos."""
-    k, u = story(t)
-    strength = 0.62 + 0.38 * hashf(k, 101)
-    return _span(u, IN_UP, IN_DOWN), _span(u, ALL_UP, ALL_DOWN), strength * _span(u, PEAK_UP, PEAK_DOWN)
-
-
-def pulses(beat):
-    """How many pulses a flash in the swarm's beat number `beat` has: one, or a
-    train of two or three at the peak (its strength as that beat began)."""
-    return 1 + int(round((TRAIN_MAX - 1) * coupling(beat * P0)[2]))
-
-
-def stray(t, period, offset):
-    """A firefly's own clock, as how far it is from the beat: -SPREAD..SPREAD
-    cycles, running ahead and then behind, never all the way round (a near
-    triangle, so that scattered fireflies are spread evenly round the beat; the
-    fireflies work it out in Look.phase and Scene.desk_flash, from Fly.rate and
-    Fly.turn, in one line)."""
-    return STRAY * math.asin(0.98 * math.sin(TWO_PI * (t / period + offset)))
-
-
-STRAY = SPREAD / 1.3704614844166591       # stray()'s scale: SPREAD over asin(0.98)
 
 
 def gust(t):
@@ -178,6 +77,7 @@ def blown(t):
 CLOUD_SLOT = 26.0           # s: at most one cloud or veil in each
 
 
+@lru_cache(maxsize=4)
 def cloud(t):
     """The cloud over the moon at show time t: None, or (how far across 0..1,
     how much it dims now, how wide in moon radii, which way, its lit edge).
@@ -222,69 +122,9 @@ def shooting_star(t):
             continue
         start = i * STAR_SLOT + 2.0 + 18.0 * hashf(i, 41)
         age = t - start
-        if 0.0 <= age < STAR_FLY + 0.4 and coupling(start - 1.0)[2] < 0.02 and coupling(start + 1.0)[2] < 0.02:
+        if 0.0 <= age < STAR_FLY + 0.4 and not .50 < story(start)[1] < .70:
             return age, hashf(i, 43) < 0.5, 1.0 if hashf(i, 44) < 0.6 else -1.0
     return None
-
-
-def glow(p):
-    """The soft flash, 0..1..0 as p goes 0 -> 1 over FLASH_T (anims.Firefly's)."""
-    return smoothstep(p / 0.18) if p < 0.18 else (1.0 - (p - 0.18) / 0.82) ** 2.2
-
-
-def _pulse(age):
-    if age <= 0.0 or age >= TRAIN_PULSE:
-        return 0.0
-    if age < TRAIN_RISE:
-        q = age / TRAIN_RISE
-        return q * q * (3.0 - 2.0 * q)
-    return (1.0 - (age - TRAIN_RISE) / (TRAIN_PULSE - TRAIN_RISE)) ** 2
-
-
-def train(a, n):
-    """A flash of n pulses, `a` s on: 0..1 (n = 1: the soft flash)."""
-    if n <= 1:
-        return glow(a / FLASH_T) if 0.0 < a < FLASH_T else 0.0
-    i = int(a / TRAIN_GAP)
-    return sum(_pulse(a - k * TRAIN_GAP) for k in (i - 1, i) if 0 <= k < n)
-
-
-def train_len(n):
-    return FLASH_T if n <= 1 else TRAIN_GAP * (n - 1) + TRAIN_PULSE
-
-
-# What a flash leaves behind, `a` s after it began: the most it gave, ebbing (only a
-# train's last pulse leaves its light, so a train stays dark between its pulses).
-# Tables at HELD_STEP s, worked out once.
-HELD_STEP = 0.005
-HELD_END = 5.0
-
-
-def _held_table(n):
-    last = 0.0 if n <= 1 else TRAIN_GAP * (n - 1)
-    fade, kept, out = math.exp(-HELD_STEP / AFTER_S), 0.0, []
-    for k in range(int(HELD_END / HELD_STEP) + 2):
-        a = k * HELD_STEP
-        kept *= fade
-        if a >= last:
-            kept = max(kept, train(a, n))
-        out.append(kept)
-    return tuple(out)
-
-
-HELD = {n: _held_table(n) for n in range(1, TRAIN_MAX + 1)}
-HELD_LAST = len(HELD[1]) - 1
-
-
-def held(a, n):
-    """What a flash of n pulses `a` s ago left on the leaves: 0..1."""
-    if a <= 0.0 or a >= HELD_END:
-        return 0.0
-    return HELD[n][int(a / HELD_STEP)]
-
-
-def _crc(name):
-    return zlib.crc32(str(name).encode('utf-8'))
 
 
 def _sub(a, b):
@@ -304,1120 +144,925 @@ def _unit(a):
     return (a[0] / n, a[1] / n, a[2] / n) if n > 1e-9 else (0.0, 0.0, 0.0)
 
 
-def _dist(a, b):
-    return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)
+# -- the crescent and its light ----------------------------------------------------
+
+def _axis(pts, target):
+    """Orient a disc from its points. The first fan faces into its case."""
+    center = middle(pts)
+    a = max((_sub(p, center) for p in pts), key=lambda v: _dot(v, v))
+    n = max((_cross(a, _sub(p, center)) for p in pts), key=lambda v: _dot(v, v))
+    if _dot(n, _sub(target, center)) < 0.:
+        n = tuple(-v for v in n)
+    n = _unit(n) if _dot(n, n) else (0., 0., 1.)
+    right = _unit(_cross(UP, n))
+    if _dot(right, right) < .5:
+        right = (1., 0., 0.)
+    return right, _unit(_cross(n, right))
 
 
-class Fly:
-    """One firefly: who it is (its number, for hashf), where it lives (its home in
-    the case's millimetres, None for one with no place), how it strays, and where
-    its light lands: `spots`, its perches, each (its light as it climbs: (place in
-    its device, (share at each height of the J)), ...; and what it leaves: (place,
-    share), ...)."""
-    __slots__ = ('id', 'home', 'period', 'offset', 'late', 'spots', 'device', 'kind', 'mix', 'level', 'rate', 'turn')
+class Moon:
+    """The physical disc, and a quadrature of its illuminated crescent."""
 
-    def __init__(self, id_, home, device, kind='swarm', late=0.0):
-        self.id, self.home, self.device, self.kind = id_, home, device, kind
-        self.period = STRAY_S[0] + (STRAY_S[1] - STRAY_S[0]) * hashf(id_, 1)
-        self.offset = hashf(id_, 2)
-        self.rate, self.turn = TWO_PI / self.period, TWO_PI * self.offset     # stray()'s, in radians
-        self.late = late        # cycles behind its grove, besides the wave
-        self.spots = ()
-        self.mix = (id_ * 2654435761) & 0xFFFFFFFF
-        self.level = 1.0
+    def __init__(self, pts, target, screen=None):
+        if screen:
+            self.c = screen.middle
+            self.right, self.up = screen.right, screen.up
+            self.radius = .5 * screen.size[0]
+        else:
+            self.c = middle(pts)
+            self.right, self.up = _axis(pts, target)
+            self.radius = max(1., max(dist(p, self.c) for p in pts))
+        self.out = _cross(self.right, self.up)
+        # The original five-day moon, sunlight from 114 degrees clockwise
+        # from twelve. Integrate chords of the illuminated spherical lune.
+        # At ordinate y the limb is x = sqrt(1-y²), its terminator .49 x.
+        # The area element supplies a second cos(theta) under y=sin(theta).
+        samples = []
+        for i in range(9):
+            theta = math.pi * ((i + .5) / 9 - .5)
+            span, y = cos(theta), sin(theta)
+            for x in (.598, .892):
+                u = .913545 * x * span + .406737 * y
+                v = -.406737 * x * span + .913545 * y
+                q = tuple(c + self.radius * (u * r + v * a)
+                          for c, r, a in zip(self.c, self.right, self.up))
+                samples.append((q, span * span))
+        self.samples = tuple(samples)
+        self.light = tuple(sum(p[k] * w for p, w in samples) / sum(w for _, w in samples)
+                           for k in range(3))
 
-    def perch(self, beat):
-        """Which of its perches it flashes from in beat number `beat`: hopping
-        about its fan from one flash to the next, the same on every machine."""
-        n = len(self.spots)
-        return 0 if n < 2 else (((beat * 0x9E3779B1) ^ self.mix) >> 13) % n
+    def image(self, p, material):
+        offset = _sub(p, self.c)
+        x, y = _dot(offset, self.right), _dot(offset, self.up)
+        # Apparent solid angle of the bright lune through the diffuser.
+        # The cap and the pump wall sit at different depths. At the same
+        # azimuth one sees a sharp limb, the other a broad blue penumbra.
+        spread = .43 * self.radius
+        flux = sum(w * (1. + (dist(p, q) / spread) ** 2) ** -1.5
+                   for q, w in self.samples) / 9.
+        ends = {'cap': (.032, .233), 'limb': (.011, .066),
+                'horn': (.038, .298), 'disc': (.059, .267)}
+        arc = ramp(flux, *ends[material])
+        return material, x / self.radius, y / self.radius, arc, _dot(offset, self.out) / self.radius
 
+    @staticmethod
+    def paint(image, t, cl, star):
+        what, x, y, arc, depth = image
+        # Wisps are projected onto the glass, never wound around a ring.
+        cloudlet = .5 + .5 * sin(2.91 * x + 1.83 * y + .31 * depth - .48 * t
+                                  + .85 * sin(.21 * t + 1.15 * y))
+        veil = 1. - .26 * cloudlet ** 4
+        if what == 'limb':
+            rgb = mix((18., 37., 119.), (113., 156., 255.), (.09 + .91 * arc) * veil)
+        elif what == 'cap':
+            sky = mix((15., 27., 99.), (38., 69., 189.), .67 * cloudlet)
+            rgb = mix(sky, MOON_DISC, arc ** 1.46 * veil)
+        else:
+            sky = mix((19., 33., 102.), (54., 85., 171.), .67 * cloudlet)
+            rgb = mix(sky, MOON_DISC, (.87 * arc ** 1.72 if what == 'disc' else arc) * veil)
+        if cl is not None:
+            c, shade, width, way, lining = cl
+            dx = (x + .17 * y - .18 * depth - way * (2.8 * c - 1.4)) / (width + .14)
+            silver = lining * bell((dx - 1.2 * way) / .64)
+            rgb = mix(mix(rgb, MOON_DISC, silver), (9., 16., 52.), shade * bell(dx))
+        if star:
+            age, _, way = star
+            rgb = mix(rgb, STAR, .58 * flash(age - .28 - .08 * way * x, .215, .53))
+        return rgb
+
+
+class Canopy:
+    """Soft moving shadows from the finite crescent, in millimetres.
+
+    Two crossing layers of stems on a screen through the grove transmit
+    (.64 + .36 cos A)(.62 + .38 cos B). Trace a ray from each quadrature
+    point on the moon through that screen to each lamp, including falloff.
+    Store the Fourier moments of A, B, A+B and A-B. Moving the two layers
+    then costs eight products per light. A fine shadow washes out at a
+    different depth from a broad one, without a texture or a fan mask.
+    """
+
+    def __init__(self, moon, center):
+        self.moon = moon
+        self.axis = axis = _unit(_sub(center, moon.c))
+        side = _unit(_cross(axis, UP))
+        if _dot(side, side) < .5:
+            side = moon.right
+        self.side, self.up = side, _unit(_cross(side, axis))
+        self.depth = max(44., .43 * dist(center, moon.c))
+
+    def ray(self, p):
+        coeff = [0.] * 9
+        moon = self.moon
+        h = _dot(_sub(p, moon.c), self.axis)
+        for src, w in moon.samples:
+            d = _sub(p, src)
+            path = _dot(d, self.axis)
+            # Clip to the receiving surface for a lamp in the foreground.
+            f = 1. - min(1., max(0., (h - self.depth) / path)) if path > .01 else 1.
+            hit = tuple(s - c + f * a for s, c, a in zip(src, moon.c, d))
+            x, y = _dot(hit, self.side), _dot(hit, self.up)
+            a = tau * (x + .41 * y) / 151.
+            b = tau * (y - .53 * x) / 88.
+            # A diffuse component for earthlight on the back of the leaves.
+            w /= (1. + _dot(d, d) / 176400.) * 9.
+            coeff[0] += w * .3968
+            for k, freq, mass in ((1, a, .2232), (3, b, .2432), (5, a + b, .0684), (7, a - b, .0684)):
+                coeff[k] += w * mass * cos(freq)
+                coeff[k + 1] += w * mass * sin(freq)
+        return tuple(coeff)
+
+    @staticmethod
+    def wind(t):
+        a = .352 * t + .31 * sin(.81 * t) + .18 * sin(.337 * t)
+        b = -.207 * t + .69 * sin(.43 * t + .24 * sin(.78 * t))
+        return cos(a), sin(a), cos(b), sin(b), cos(a + b), sin(a + b), cos(a - b), sin(a - b)
+
+
+def _shine(ray, wind):
+    o, a, b, c, d, e, f, g, h = ray
+    i, j, k, l, m, n, p, q = wind
+    return o + a * i + b * j + c * k + d * l + e * m + f * n + g * p + h * q
+
+
+@lru_cache(maxsize=4)
+def _night_sky(t, side):
+    # Wisps arrive separately. Keep Firefly's exact ephemeris on the cooler.
+    clock = t - 4.31 if side == 0 else t
+    cl = cloud(clock)
+    star = shooting_star(t)
+    if star and star[1] != (side == 0):
+        star = None
+    return cl, moonlight(clock), star, Canopy.wind(clock)
+
+
+# Optical depth is additive. Exposure saturates down an arc through the
+# leaves and citron to the hot core. At no point does a blue LED have to
+# turn grey on the way to yellow. Multiple insects cannot bleach it out.
+def _lantern(e):
+    t = exp(-1.54 * e)
+    u = 1. - t
+    c = tuple(3. * (t * t * u * a + t * u * u * b) + u * u * u * hot
+              for a, b, hot in zip((6., 163., 68.), HALO, HOT))
+    return (t * t * t, *c)
+
+
+LIGHT = tuple(_lantern(i / 1024.) for i in range(5121))
+
+
+def _lit(rgb, energy):
+    if energy < .5 / 1024.:
+        return rgb
+    c, r, g, b = LIGHT[int(1024. * energy + .5) if energy < 5. else 5120]
+    return r + c * rgb[0], g + c * rgb[1], b + c * rgb[2]
+
+
+# -- the grove ---------------------------------------------------------------------
+
+def _mean(colours):
+    n = len(colours)
+    return (sum(c[0] for c in colours) / n, sum(c[1] for c in colours) / n,
+            sum(c[2] for c in colours) / n)
+
+
+def _span(v, lo, hi):
+    return (v - lo) / max(1., hi - lo)
+
+
+class Lamps:
+    """Wiring from real emitting surfaces to engine indices.
+
+    Front and back LEDs at a coincident point get one view of the insect.
+    A single lamp behind several apertures gets their mean, never light
+    evaluated at an imaginary point in the gap between them.
+    """
+    def __init__(self):
+        self.sites, self.to, self.by = [], [], {}
+
+    def add(self, kind, spots):
+        seen = []
+        for p in spots:
+            key = tuple(round(v, 1) for v in p), kind
+            j = self.by.get(key)
+            if j is None:
+                j = self.by[key] = len(self.sites)
+                self.sites.append((tuple(p), kind))
+            seen.append(j)
+        self.to.append(tuple(seen))
+
+    def read(self, pixels):
+        return [pixels[row[0]] if len(row) == 1 else
+                _mean([pixels[j] for j in row]) if row else NIGHT(.74) for row in self.to]
+
+
+class Visitor:
+    """A lone insect sometimes climbs out of the upper leaves.
+
+    One short call at a measured leaf, a dark crossing through open air,
+    then a second stroke just in front of the dark horn. It can touch
+    either ring or neither. There is no chase round the circumference.
+    """
+    def __init__(self, sites, moon, bank):
+        self.seed, self.period = 656 + bank, 41.7 + 6.61 * bank
+        self.moon, self.sites = moon, sites
+        leaves = [p for p, m in sites if m in ('blade', 'reed')]
+        close = sorted(leaves, key=lambda p: dist(p, moon.c))
+        self.sources = close[:min(14, len(close))]
+
+    def light(self, pixels, t):
+        k = math.floor(t / self.period)
+        when = k * self.period + 3.4 + 15.4 * hashf(k, self.seed)
+        age = t - when
+        if not self.sources or not -2.2 < age < 1.1 or .246 < story(when)[1] < .73:
+            return
+        moon = self.moon
+        start = self.sources[int(hashf(k, self.seed + 21) * len(self.sources))]
+        theta = 3.61 + 1.72 * hashf(k, self.seed - 27)
+        radius = moon.radius
+        end = tuple(c + radius * (1.06 * (sin(theta) * x + cos(theta) * y) + .12 * z)
+                    for c, x, y, z in zip(moon.c, moon.right, moon.up, moon.out))
+        time_of_flight = min(1.76, .74 + dist(start, end) / 326.)
+        u = 1. + age / time_of_flight
+        s = .21 * u + .79 * smoothstep(u)
+        lift = .52 * radius * sin(math.pi * u)
+        here = tuple(a + s * (b - a) + lift * (y + .52 * z)
+                     for a, b, y, z in zip(start, end, moon.up, moon.out))
+        strength = (.75 * flash(age + time_of_flight + .34, .34, 1.16)
+                    + 1.31 * flash(age + .39, .39, 1.43, 1.65))
+        if strength <= 0.:
+            return
+        for i, (p, m) in enumerate(self.sites):
+            width = .59 * radius if m in ('limb', 'cap', 'horn', 'disc') else 31.
+            d = dist(here, p) / width
+            if d < 2.9:
+                pixels[i] = _lit(pixels[i], strength * bell(d))
+
+
+class Water:
+    """The little folded strip at the bottom of the glass.
+
+    A rippled mirror tilted to reflect the moon towards the keys. At each
+    aperture solve for the slopes that would send the illuminated lune
+    there. Fit its first two moments in slope space. The reflection is
+    this ellipse convolved with the roughness of the wet surface.
+    """
+    def __init__(self, leaves, moon, viewer):
+        wet = [(j, p) for j, (_, p, m) in enumerate(leaves) if m == 'water']
+        self.rows = {}
+        if not wet:
+            return
+        c = middle([p for j, p in wet])
+
+        def half(p, source):
+            a, b = _unit(_sub(source, p)), _unit(_sub(viewer, p))
+            return _unit(tuple(x + y for x, y in zip(a, b)))
+
+        normal = half(c, moon.light)
+        v = _unit(_cross(normal, UP))
+        u = _cross(v, normal)
+        for j, p in wet:
+            sx = sy = xx = xy = yy = 0.
+            for source, w in moon.samples:
+                h = half(p, source)
+                z = max(.01, _dot(h, normal))
+                x, y = _dot(h, v) / z, _dot(h, u) / z
+                w /= 9.
+                sx += w * x
+                sy += w * y
+                xx += w * x * x
+                xy += w * x * y
+                yy += w * y * y
+            xx += .027 ** 2 - sx * sx
+            xy -= sx * sy
+            yy += .018 ** 2 - sy * sy
+            f = .5 / (xx * yy - xy * xy)
+            d = _sub(p, c)
+            self.rows[j] = (_dot(d, v), _dot(d, u), sx, sy, f * yy, -2 * f * xy, f * xx)
+
+    @staticmethod
+    def reflect(t, row):
+        # Two crossing gravity waves and a shorter wind ripple. Faster
+        # phases at shorter wavelengths, deep-water dispersion w² = g k
+        # viewed in slow motion. Differentiate their common height field.
+        a, b, c = 1.43 * t, 2.04 * t, 2.72 * t
+        x, y, sx, sy, xx, xy, yy = row
+        q = cos(.028 * x + .01 * y - a)
+        r = cos(.053 * x - .03 * y + b)
+        s = cos(.09 * x + .058 * y - c)
+        dx = sx - (.086 * q + .047 * r + .024 * s)
+        dy = sy - (.031 * q - .027 * r + .015 * s)
+        return exp(-(xx * dx * dx + xy * dx * dy + yy * dy * dy))
+
+
+def _galaxy(across, sky, grain):
+    """Angular profile of the two banks of stars. A changing tilt only
+    traverses ±.065. On this interval linear interpolation at 1/240
+    spacing has error below .12 on the brightest channel (the bound on
+    the second derivative of exp(-(x/w)²) is 2/w²)."""
+    if not sky:
+        return ()
+    row = []
+    for a in range(-16, 17):
+        d = across - a / 240.
+        row.append(sky * (.5 + .5 * grain) *
+                   (.84 * bell((d + .079) / .080) + .72 * bell((d - .071) / .059)))
+    return tuple(row)
+
+
+class Grove:
+    def __init__(self, lamps, moon, night, bank):
+        self.lamps, self.moon, self.bank = lamps, moon, bank
+        self.visitor = Visitor(lamps.sites, moon, bank)
+        leaves = [(i, p, m) for i, (p, m) in enumerate(lamps.sites)
+                  if m in ('blade', 'rim', 'water', 'reed')]
+        self.disc = [(i, moon.image(p, m)) for i, (p, m) in enumerate(lamps.sites)
+                     if m in ('cap', 'limb', 'disc', 'horn')]
+        points = [p for i, p, m in leaves]
+        center = middle(points) if points else moon.c
+        self.shade = Canopy(moon, center)
+        water = Water(leaves, moon, night.deck.middle if night.deck else center)
+        self.field, self.stars, self.falling, self.reeds = [], [], [], []
+        self.card = []
+        lo = min((p[1] for p in points), default=0.)
+        hi = max((p[1] for p in points), default=1.)
+        east = [p[0] * moon.out[0] + p[2] * moon.out[2] for p in points]
+        # The moon looks along this PC, but across the turned case.
+        if bank:
+            east = [_dot(p, moon.right) for p in points]
+        west, span = min(east, default=0.), max(east, default=1.)
+        weights, gains = [], []
+        for j, (i, p, what) in enumerate(leaves):
+            x, y, z = p
+            h = _span(y, lo, hi)
+            along = _span(east[j], west, span)
+            near = _dot(_sub(p, center), moon.right if not bank else moon.out)
+            wet = what == 'water'
+            reed = what == 'reed'
+            blade = what == 'blade'
+            # A blade shows the body, a thin rim shows mostly penumbra.
+            # True distances govern the hand-off, including the corners.
+            gains.append(1.13 if blade else .43 if reed else .67 if wet else .68)
+            density = 1. - .74 * ramp(h, .20, .95)
+            weights.append(1.08 if wet else .84 if reed else density * (1. if blade else .40))
+
+            leaf = x * .021 + z * .014 - .013 * y + .83 * sin(.018 * z + .011 * y)
+            dip = .085 * sin(.021 * x - .008 * z) + .063 * sin(.028 * z + .007 * y)
+            meadow = 1. - h + dip
+            sky = ramp(h, .46, .84)
+            grain = hashf(j, 745 + bank)
+            # The Milky Way. Two fine banks and a darker lane in between.
+            across = h - .95 + .26 * along + near * .00051 + .019 * sin(.019 * z)
+            haze = bell((h - .47 + dip * .37) / .19)
+            base = NIGHT(max(0., min(1., meadow)))
+            if reed:
+                self.reeds.append((i, _dot(_sub(p, moon.c), moon.up),
+                                   _dot(_sub(p, moon.c), self.shade.side)))
+                base = mix((5., 83., 25.), (5., 51., 48.), h)
+            elif wet:
+                base = NIGHT(.61 + .25 * sin(leaf * .63))
+            gain = 1.11 if blade else .71 if reed else .88 if wet else .92
+            glint = 1.15 if wet else .96 if not blade else .42
+            self.field.append((i, base[0] * gain, base[1] * gain, base[2] * gain,
+                               self.shade.ray(p), leaf, .15 * sky, haze, glint, _galaxy(across, sky, grain),
+                               water.rows.get(j)))
+            if h > .59 and not reed and not wet:
+                if grain < (.18 if not blade else .06):
+                    self.stars.append((i, 1.19 + 2.86 * hashf(j, 301), tau * hashf(j, 302), sky))
+                self.falling.append((i, along, h - .09 * along))
+        count = (24, 21)[bank]
+        self.swarm = Swarm(night, bank, points, gains, weights, 75., count, UP, moon.right)
+        if bank and points:
+            # The three card lanterns do not have a measurement. Give them
+            # reflections of three distinct pools at the foot of this grove.
+            low = sorted(range(len(points)), key=lambda j: points[j][1])
+            low = low[:max(3, len(low) // 5)]
+            low.sort(key=lambda j: _dot(points[j], moon.right))
+            for k in range(3):
+                part = low[k * len(low) // 3:(k + 1) * len(low) // 3] or low
+                self.card.append(tuple(part))
+
+    def frame(self, t):
+        cl, moon, star, wind = _night_sky(t, self.bank)
+        windphase = blown(t) * .53
+        gusting = gust(t)
+        u = story(t)[1]
+        peak = ramp(u, .50, .558) * (1. - ramp(u, .65, .72))
+        night = (1. - .16 * (1. - moon)) * (1. - .17 * peak)
+        tilt = 16. + 240. * (.044 * sin(.124 * t) + .021 * cos(.309 * t))
+        left = int(tilt)
+        fraction = tilt - left
+        mist_phase = -.173 * t
+        breeze = .63 * gusting
+        mist_gain = .46 * moon
+        mist_crest = .44 * moon
+        pixels = [None] * len(self.lamps.sites)
+        energy = self.swarm.light(t)
+        for i, image in self.disc:
+            pixels[i] = Moon.paint(image, t, cl, star)
+        for j, (i, r, g, b, ray, leaf, sky, haze, glint, band, wet) in enumerate(self.field):
+            shaft = _shine(ray, wind) * moon
+            dew = .5 + .5 * sin(leaf - windphase)
+            dew *= dew
+            shimmer = glint * (breeze * dew * dew + .76 * shaft)
+            mist = haze * (mist_gain + mist_crest * sin(leaf + mist_phase))
+            air = 0.
+            if band:
+                air = band[left]
+                air += fraction * (band[left + 1] - air)
+            light = night * (.77 + .72 * shaft + sky)
+            r = r * light + 14 * shimmer + 17 * mist + 62 * air
+            g = g * light + 51 * shimmer + 34 * mist + 75 * air
+            b = b * light + 51 * shimmer + 59 * mist + 74 * air
+            if b > 254 or g > 254:
+                scale = 254. / max(g, b)
+                r, g, b = r * scale, g * scale, b * scale
+            if wet:
+                sheen = .77 * moon * Water.reflect(t, wet)
+                r, g, b = mix((r, g, b), (105., 188., 224.), sheen)
+            pixels[i] = _lit((r, g, b), energy[j])
+        # Slender shafts move across the paired stems, the displacement
+        # between them determined by their actual separation and the moon.
+        for i, y, x in self.reeds:
+            dx = y + .57 * x + 32 * sin(.33 * t) + 11 * sin(.73 * t)
+            r, g, b = mix(pixels[i], SILVER, .52 * moon * bell(dx / 23.))
+            pixels[i] = .70 * r, .78 * g, .71 * b
+        for i, rate, phase, height in self.stars:
+            s = .5 + .31 * sin(rate * t + phase) + .19 * sin(.61 * t - phase)
+            pixels[i] = mix(pixels[i], STAR, s * s * height * (.34 + .51 * moon))
+        if star:
+            age, _, direction = star
+            for i, along, height in self.falling:
+                when = .62 * (along if direction > 0 else 1. - along)
+                w = flash(age - when, .212, .40) * bell((height - .80) / .17)
+                pixels[i] = mix(pixels[i], METEOR, w)
+        self.visitor.light(pixels, t)
+        return self.lamps.read(pixels), energy
+
+# -- the two ways in ---------------------------------------------------------------
 
 class Look:
-    """The firefly theme on a mapped machine (rig.py): Look(lights).frame(t, devices).
+    """The mapped machine. Coordinates are transformed exactly once.
 
-    `leader` is for this PC's own fans (Scene): the leader's grove and the others
-    answer each other half a beat apart until they fall into step. A machine that
-    follows the beat is never the leader."""
-
-    CORE_SIGMA = 19.0       # mm: a flash's own light, about one light either side
-    HALO_SHARE = 0.22       # of a flash on the leaves of its fan
-    BOUNCE = 0.052           # of a flash on the fans next to it
-    BOUNCE_MM = 260.0       # how far that reaches
-    CLIMB = (0.0, 3.5, 7.0, 10.5, 14.0)     # mm: the J's climb, at which its light is worked out
-    FAR_LEVEL = 0.7
-    FAR_LATE = 0.25         # s more than the swarm: the far ones answer late
-    LANTERN_LEVEL = 0.85    # a card fan's flash: the whole ring
-    SWAY = 0.3              # rad the crowns' moonlit edge rocks in a full gust
-    NEAR_MOON = 230.0       # mm: the sky reaches down this near the moon
-
-    def __init__(self, lights, leader=False):
+    Every call builds a private illumination buffer. A hub drawing only
+    its own subset still sees light thrown by the rest of the grove.
+    """
+    def __init__(self, lights):
         self.lights = tuple(lights)
-        self.leader = bool(leader)
-        self._build()
-
-    # -- what does not move ------------------------------------------------------------------
-    def _build(self):
-        lights = self.lights
-        order, members = [], {}
-        for i, light in enumerate(lights):
-            if light.device not in members:
-                members[light.device] = []
-                order.append(light.device)
-            members[light.device].append(i)
-        self.order, self.members = tuple(order), {name: tuple(idx) for name, idx in members.items()}
-        self.size = {name: len(idx) for name, idx in self.members.items()}
-        kinds = {name: lights[members[name][0]].kind for name in order}
-        placed = [name for name in order if all(lights[i].at is not None for i in members[name])]
-        centre, normal, radius = {}, {}, {}
-        for name in placed:
-            pts = [lights[i].at for i in members[name]]
-            c = tuple(sum(p[k] for p in pts) / len(pts) for k in range(3))
-            centre[name], radius[name] = c, max(_dist(p, c) for p in pts) or 1.0
-            n = (0.0, 0.0, 1.0)
-            for a in range(len(pts)):
-                n2 = _cross(_sub(pts[a], c), _sub(pts[(a + max(1, len(pts) // 4)) % len(pts)], c))
-                if _dot(n2, n2) > 1.0:
-                    n = _unit(n2)
-                    break
-            normal[name] = n
-        self.centre, self.normal, self.radius, self.kinds = centre, normal, radius, kinds
-        fans = [name for name in placed if kinds[name] in (*FAN_KINDS, 'titan', 'cap')]
-        ys = [centre[name][1] for name in fans] or [0.0, 1.0]
-        self.lo, self.span = min(ys), (max(ys) - min(ys)) or 1.0
-        xs = [centre[name][0] for name in fans] or [0.0, 1.0]
-        self.front, self.rear = max(xs), min(xs)
-        self.phase_of = {name: TWO_PI * hashf(_crc(name), 5) for name in order}
-
-        # the moon: the cooler, or the fan highest at the rear that faces sideways
-        cooler = [name for name in placed if kinds[name] in ('cap', 'titan')]
-        if cooler:
-            moon = cooler
-        else:
-            sideways = [name for name in placed if kinds[name] in RINGED and abs(normal[name][1]) < 0.7]
-
-            def score(name):
-                return ((centre[name][1] - self.lo) / self.span
-                        + 0.6 * (self.front - centre[name][0]) / ((self.front - self.rear) or 1.0))
-            moon = [max(sideways, key=score)] if sideways else []
-        self.moon = tuple(moon)
-        if moon:
-            mc = tuple(sum(centre[name][k] for name in moon) / len(moon) for k in range(3))
-            mn = normal[moon[0]]
-        else:
-            mc, mn = (self.rear, self.lo + 1.2 * self.span, 0.0), (0.0, 0.0, 1.0)
-        self.moon_at = mc
-        # the moon's right, as it is seen through the glass (+Z): the case's front in
-        # the moon's own plane, or toward the glass for a moon that faces the front or back
-        front = (1.0, 0.0, 0.0)
-        right = _unit(_sub(front, tuple(mn[k] * _dot(front, mn) for k in range(3)))) if abs(mn[0]) < 0.9 else (0.0, 0.0, 1.0)
-        mr = max((radius[name] for name in moon), default=50.0)
-
-        grove, moon_rows, stars, sky_lights, twins = {}, {}, [], {}, {}
-        for name in order:
-            idx, kind = self.members[name], kinds[name]
-            seen, twin = {}, []
-            if name in centre:
-                for pos, i in enumerate(idx):
-                    key = tuple(round(v * 2.0) for v in lights[i].at)
-                    if key in seen:
-                        twin.append((pos, seen[key]))
-                    else:
-                        seen[key] = pos
-                # a ring on the other face that sits on the blades right behind the lit face's
-                # (a QX's four behind its six) shows what the nearest of those shows
-                inner = 0.6 * radius[name]
-                front = [pos for pos, i in enumerate(idx) if lights[i].face > 0 and _dist(lights[i].at, centre[name]) < inner]
-                done = {pos for pos, _ in twin}
-                for pos, i in enumerate(idx):
-                    if pos not in done and lights[i].face < 0 and front and _dist(lights[i].at, centre[name]) < inner:
-                        twin.append((pos, min(front, key=lambda q: _dist(lights[idx[q]].at, lights[i].at))))
-            twins[name] = tuple(twin)
-            copied = {pos for pos, _ in twin}
-            if name in self.moon:
-                ring = []
-                for pos, i in enumerate(idx):
-                    if pos in copied:
-                        continue
-                    d = _sub(lights[i].at, mc)
-                    x, yv = _dot(d, right) / mr, _dot(d, UP) / mr
-                    ang = math.atan2(x, yv)                         # clockwise from up, seen from the front
-                    lit = .5 + .5 * math.cos(ang - math.radians(114.0))   # light from the lower right
-                    if kind == 'titan':
-                        part = 'limb'
-                    elif kind == 'cap':
-                        part = 'ring'
-                    else:
-                        part = 'disc' if _dist(lights[i].at, centre[name]) < 0.6 * radius[name] else 'corona'
-                    ring.append((pos, part, x, ang, lit))
-                moon_rows[name] = tuple(ring)
-                if kind in RINGED:                  # a shooting star burns out over the moon's corona
-                    c = centre[name]
-                    sky_lights[name] = tuple((pos, lights[idx[pos]].at,
-                                              0.8 * smoothstep((lights[idx[pos]].at[1] - c[1]) / (0.7 * radius[name]) + 0.15))
-                                             for pos, part, *_ in ring if part == 'corona')
-                continue
-            if name not in centre:
-                continue
-            c, n = centre[name], normal[name]
-            toward = _sub(mc, c)
-            toward = _unit(_sub(toward, tuple(n[k] * _dot(toward, n) for k in range(3))))     # in the fan's own plane
-            side = _unit(_cross(n, toward)) if _dot(toward, toward) > 0.5 else (0.0, 0.0, 0.0)
-            ph1, ph2 = TWO_PI * hashf(_crc(name), 21), TWO_PI * hashf(_crc(name), 22)
-            rows, sk = [], []
-            for pos, i in enumerate(idx):
-                if pos in copied:
-                    continue
-                p = lights[i].at
-                h = min(1.0, max(0.0, (p[1] - self.lo) / self.span))
-                radial = _sub(p, c)
-                rr = math.sqrt(_dot(radial, radial))
-                ru = _unit(radial) if rr > 2.0 else (0.0, 0.0, 0.0)
-                outer = rr > 0.6 * radius[name] and kind != 'rx'       # an RX's lights are on its blades
-                cm, sm = _dot(ru, toward), _dot(ru, side)
-                near = smoothstep((self.NEAR_MOON - _dist(p, mc)) / 90.0) if moon else 0.0
-                sky = max(smoothstep((h - 0.72) / 0.12), near)
-                # Lay the band over the roof too. A horizontal fan has depth
-                # in place of height. Use actual positions on both faces.
-                east = (p[0] - self.rear) / max(120., self.front - self.rear)
-                north = (p[2] - c[2]) / radius[name]
-                across = (h - .82) + .42 * (east - .64) + .13 * north
-                grain = .5 + .5 * math.sin(29 * east + 4 * north + 11 * h)
-                ang = math.atan2(sm, cm)
-                reed = .5 + .3 * math.sin(2 * ang + ph1) + .2 * math.sin(3 * ang + ph2)
-                # Cool, sheltered blades inside a brighter rim. Each clump
-                # catches the moon on its own side of the moving wind.
-                base = NIGHT((1. - h) * (1. - near))
-                shade = (.74 + .36 * reed) if outer else .72
-                leaf = (5.2 * east - 1.8 * h + 1.3 * north + .7 * reed)
-                rows.append((pos, tuple(v * shade for v in base), sky, across, grain,
-                             cm, sm, leaf, outer, 2 * east - 1, bell((h - .43) / .14)))
-                if sky > 0.6 and outer and near < 0.5:
-                    stars.append((hashf(_crc(name) + i, 25), name, pos))
-                if sky > 0.3:
-                    flat = abs(n[1]) > 0.7
-                    sk.append((pos, p, 1.0 if flat else smoothstep((p[1] - c[1]) / (0.7 * radius[name]) + 0.15)))
-            grove[name] = tuple(rows)
-            if sk:
-                sky_lights[name] = tuple(sk)
-        self.grove, self.moon_rows, self.sky_lights, self.twins = grove, moon_rows, sky_lights, twins
-        stars.sort()
-        self.star_of = {}
-        for seed, name, pos in stars[:max(3, len(stars) // 8)]:
-            q = int(seed * 1e9)
-            self.star_of.setdefault(name, []).append(
-                (pos, 0.25 + 0.75 * hashf(q, 26), TWO_PI * (0.12 + 0.28 * hashf(q, 27)), TWO_PI * (0.17 + 0.23 * hashf(q, 28)),
-                 TWO_PI * hashf(q, 29), TWO_PI * hashf(q, 30)))
-        self._flies()
-
-    def _flies(self):
-        """Where the fireflies live: by height, mostly low over the grass, fewer by
-        the trees, a few up high, none on the moon; one far off on every fan but
-        the sky's; a graphics card's fans each one close to the glass."""
-        lights, kinds, centre = self.lights, self.kinds, self.centre
-        steps = len(self.CLIMB)
-        flies = []
-        for name in self.order:
-            kind, idx = kinds[name], self.members[name]
-            if name in self.moon:
-                continue
-            if kind == 'aorus':
-                for part in range(min(3, len(idx))):
-                    fly = Fly(_crc(name) * 16 + part, None, name, 'lantern', 0.12)
-                    fly.spots = ((((part, (1.0,) * steps),), ((part, 1.0),)),)
-                    fly.level = self.LANTERN_LEVEL
-                    flies.append(fly)
-                continue
-            if name not in centre:
-                for j in range(max(1, len(idx) // 12)):
-                    fly = Fly(_crc(name) * 16 + j, None, name)
-                    at = (j * 12 + 5) % len(idx)
-                    near = tuple((q, math.exp(-((q - at) / 1.2) ** 2)) for q in range(len(idx)) if abs(q - at) < 4)
-                    fly.spots = ((tuple((q, (w,) * steps) for q, w in near), near),)
-                    flies.append(fly)
-                continue
-            if kind not in FAN_KINDS:
-                continue
-            c = centre[name]
-            h = (c[1] - self.lo) / self.span
-            seed = _crc(name)
-            many = (2 if h < 0.45 else (2 if hashf(seed, 3) < 0.5 else 1) if h < 0.7
-                    else 1 if h < 0.88 else (1 if hashf(seed, 3) < 0.35 else 0))
-            blades = [_dist(lights[i].at, c) < 0.6 * self.radius[name] or kind == 'rx' for i in idx]
-            copied = {pos for pos, _ in self.twins[name]}
-            for j in range(many):
-                fly = Fly(seed * 16 + j, c, name)
-                spots = []
-                for s in range(4):
-                    at = lights[idx[int(hashf(fly.id, 10 + s) * len(idx))]].at
-                    home = tuple(c[k] + (at[k] - c[k]) * 0.85 for k in range(3))
-                    shares = {}
-                    for step, dy in enumerate(self.CLIMB):
-                        p = (home[0], home[1] + dy, home[2])
-                        for pos, i in enumerate(idx):
-                            if pos in copied:
-                                continue
-                            v = math.exp(-_dist(lights[i].at, p) ** 2 / (2 * self.CORE_SIGMA ** 2))
-                            if blades[pos]:
-                                v = min(1.0, v * 1.3)       # the blades carry the body of it
-                            if v > 0.02:
-                                shares.setdefault(pos, [0.0] * steps)[step] = v
-                    climb = tuple((pos, tuple(v)) for pos, v in sorted(shares.items()))
-                    spots.append((climb, tuple((pos, v[-1]) for pos, v in climb if v[-1] > 0.02)))
-                fly.spots = tuple(spots)
-                flies.append(fly)
-            if h < 0.88:
-                fly = Fly(seed * 16 + 9, c, name, 'far', self.FAR_LATE / P0)
-                outer = [pos for pos in range(len(idx)) if not blades[pos] and pos not in copied] or list(range(len(idx)))
-                one = outer[int(hashf(fly.id, 4) * len(outer))]
-                fly.spots = ((((one, (1.0,) * steps),), ()),)
-                fly.level = self.FAR_LEVEL
-                flies.append(fly)
-        self.flies = tuple(flies)
-        # the swarm's light on each fan: its own fireflies' halo, and a little of the fans' next to it
-        halo = {}
-        for name in self.order:
-            if name not in centre or name in self.moon or kinds[name] not in FAN_KINDS:
-                continue
-            got = []
-            for f, fly in enumerate(flies):
-                if fly.kind != 'swarm' or fly.home is None:
-                    continue
-                if fly.device == name:
-                    got.append((f, self.HALO_SHARE))
+        table = room.read()
+        night = Night(table)
+        glass = room.screens(table, pc='second').get('cooler') if table else None
+        lamps, cap, pump, leaves, groups = Lamps(), [], [], [], {}
+        self.card, self.unknown = [], []
+        for i, led in enumerate(self.lights):
+            p = (room.place(led.at, table=table) if table else None) or led.at
+            if p is None:
+                lamps.add('none', ())
+                if led.kind == 'aorus':
+                    self.card.append(i)
                 else:
-                    w = self.BOUNCE * math.exp(-(_dist(centre[fly.device], centre[name]) / self.BOUNCE_MM) ** 2)
-                    if w > 0.004:
-                        got.append((f, w))
-            halo[name] = tuple(got)
-        self.halo = halo
-        self.flies_of = {name: tuple(f for f, fly in enumerate(flies) if fly.device == name) for name in self.order}
-        self.need = {name: tuple(sorted(set(self.flies_of[name]) | {f for f, _ in halo.get(name, ())}))
-                     for name in self.order}
-        homes = [fly.home for fly in flies if fly.home is not None]
-        lo3 = tuple(min(p[k] for p in homes) for k in range(3)) if homes else (0.0, 0.0, 0.0)
-        hi3 = tuple(max(p[k] for p in homes) for k in range(3)) if homes else (0.0, 0.0, 0.0)
-        self.box = (tuple((a + b) / 2 for a, b in zip(lo3, hi3)), tuple((b - a) / 2 for a, b in zip(lo3, hi3)))
-
-    # -- what moves ----------------------------------------------------------------------------
-    def origin(self, t):
-        """Where this grove's waves start at show time t: a point that wanders the
-        case slowly, so each wave starts near where the last one did."""
-        (cx, cy, cz), (ex, ey, ez) = self.box
-        s = 1.7 if self.leader else 0.0
-        return (cx + 0.9 * ex * math.sin(TWO_PI * t / 37.0 + s),
-                cy + 0.9 * ey * math.sin(TWO_PI * t / 53.0 + 1.3 + s),
-                cz + 0.9 * ez * math.sin(TWO_PI * t / 61.0 + 2.1 + s))
-
-    def shared(self, t):
-        """Everything at show time t that every light of the machine shares."""
-        s_in, s_all, peak = coupling(t)
-        apart = APART * (1.0 - s_all) * (1.0 if self.leader else -1.0)
-        return {'t': t, 's_in': s_in, 's_all': s_all, 'peak': peak, 'beat': t / P0 + apart,
-                'origin': self.origin(t), 'moon': moonlight(t), 'cloud': cloud(t), 'gust': gust(t),
-                'star': shooting_star(t), 'pulses': {},
-                'tilt': .075 * math.sin(.054 * t) + .047 * math.sin(.091 * t + 1.8),
-                'wind': .42 * blown(t)}
-
-    def phase(self, fly, sh):
-        """Where a firefly is in its own clock at the shared moment, in cycles."""
-        s_in = sh['s_in']
-        th = sh['beat'] - fly.late * (1.0 - sh['peak'])        # at the peak even the late ones flash with the rest
-        if s_in < 1.0:
-            th += (1.0 - s_in) * STRAY * math.asin(0.98 * math.sin(fly.rate * sh['t'] + fly.turn))
-        if s_in > 0.0 and fly.home is not None:
-            o, p = sh['origin'], fly.home
-            lag = math.sqrt((p[0] - o[0]) ** 2 + (p[1] - o[1]) ** 2 + (p[2] - o[2]) ** 2)
-            th -= s_in * (1.0 - sh['peak']) * lag / (1000.0 * WAVE_MPS * P0)
-        return th
-
-    def flash_of(self, fly, sh):
-        """A firefly at the shared moment: (its flash now 0..1, the light this
-        flash has left 0..1, the light the one before left, its perch now, its
-        perch before, how far through its flash 0..1)."""
-        th = self.phase(fly, sh)
-        k = math.floor(th)
-        a = (th - k) * P0
-        cache = sh['pulses']
-        n = cache.get(k)
-        if n is None:
-            n = cache[k] = pulses(k)
-        if n == 1:
-            p = a / FLASH_T
-            env = 0.0 if p >= 1.0 else (smoothstep(p / 0.18) if p < 0.18 else (1.0 - (p - 0.18) / 0.82) ** 2.2)
-        else:
-            env = train(a, n)
-            p = a / (TRAIN_GAP * (n - 1) + TRAIN_PULSE)
-        q = int(a / HELD_STEP)
-        kept = HELD[n][q]
-        q += int(P0 / HELD_STEP)
-        if q < HELD_LAST:
-            m = cache.get(k - 1)
-            if m is None:
-                m = cache[k - 1] = pulses(k - 1)
-            before = HELD[m][q]
-        else:
-            before = 0.0
-        spots = len(fly.spots)
-        if spots < 2:
-            return env, kept, before, 0, 0, p if p < 1.0 else 1.0
-        mix = fly.mix
-        return (env, kept, before, (((k * 0x9E3779B1) ^ mix) >> 13) % spots,
-                ((((k - 1) * 0x9E3779B1) ^ mix) >> 13) % spots, p if p < 1.0 else 1.0)
-
-    def states(self, names, sh):
-        """flash_of for every firefly the devices `names` show: {firefly: ...}."""
-        state, flies, need = {}, self.flies, self.need
-        for name in names:
-            for f in need[name]:
-                if f not in state:
-                    state[f] = self.flash_of(flies[f], sh)
-        return state
+                    self.unknown.append(i)
+                continue
+            if led.kind in ('titan', 'cap'):
+                is_cap = led.kind == 'cap' or led.ring > 0
+                (cap if is_cap else pump).append(p)
+                lamps.add('cap' if is_cap else 'limb', (p,))
+            else:
+                leaves.append(p)
+                groups.setdefault(led.device, []).append(i)
+                blade = led.kind == 'rx' or led.ring >= (2 if led.kind == 'qx' else 1)
+                lamps.add('blade' if blade else 'rim', (p,))
+        if not glass and not (cap or pump) and groups:
+            # A spare mapped case without an LCD gets the rear-fan moon too.
+            def rear(device):
+                x, y, z = middle([self.lights[j].at for j in groups[device]])
+                return y - .82 * x
+            for i in groups[max(groups, key=rear)]:
+                j, = lamps.to[i]
+                p, m = lamps.sites[j]
+                cap.append(p)
+                lamps.sites[j] = (p, 'disc' if m in ('blade', 'disc') else 'horn')
+        center = middle(leaves) if leaves else (0., 0., 0.)
+        moon = Moon(cap or pump or [center], center, glass)
+        self.grove = Grove(lamps, moon, night, 1)
 
     def frame(self, t, devices=None):
-        """The colours at show time t of the lights of `devices` (None: all), in the
-        order of the lights, at full brightness: each held to 255 by scaling the
-        whole colour (engine.pack_colors' limit), since follow.py clamps each part on
-        its own and an overdriven flash would turn toward white there."""
-        sh = self.shared(t)
-        names = self.order if devices is None else [name for name in self.order if name in devices]
-        state = self.states(names, sh)
-        out = []
-        for name in names:
-            for c in self.device(name, sh, state):
-                r, g, b = c
-                if r > 255.0 or g > 255.0 or b > 255.0:
-                    m = r if r > g else g
-                    if b > m:
-                        m = b
-                    s = 255.0 / m
-                    # held at 255 itself: m * (255 / m) can come out a hair over
-                    # (255.00000000000003, found by tests/test_prop_looks.py)
-                    c = (min(255.0, r * s), min(255.0, g * s), min(255.0, b * s))
-                out.append(c)
-        return out
-
-    def device(self, name, sh, state, extra=None):
-        """One device's colours at the shared moment, as a list in its own order;
-        `state` holds its fireflies' flashes (states), `extra` more flashes over
-        them ({firefly: ((flash, kept, perch, how far through), ...)})."""
-        if name in self.moon_rows:
-            col = self._moon(name, sh)
-            if sh['star'] is not None and name in self.sky_lights:
-                self._meteor(name, col, sh)
-            return col
-        col = self._night(name, sh, state)
-        if self.kinds[name] == 'aorus':
-            self._card(name, col, sh, state, extra)
-            return col
-        stars = self.star_of.get(name)
-        if stars:
-            self._stars(stars, col, sh)
-        if sh['star'] is not None and name in self.sky_lights:
-            self._meteor(name, col, sh)
-        self._swarm(name, col, state, extra)
-        for pos, src in self.twins[name]:
-            col[pos] = col[src]
-        return col
-
-    def _night(self, name, sh, state):
-        """The sky, the trees and the meadow, every light of a device: its own colour,
-        the moon's light on it, the wind, the mist, and the swarm's light."""
-        if name not in self.grove:
-            return [NIGHT(.86)] * self.size[name]
-        t, m, g = sh['t'], sh['moon'], sh['gust']
-        body = (1. - .14 * (1. - m)) * (1. - DARK * sh['peak'])
-        # Only the hollows catch the neighbouring flashes. Keep the blue
-        # side of the rim even when every insect is alight together.
-        spill = sum(w * state[f][0] for f, w in self.halo.get(name, ()))
-        spill = spill / (1. + .56 * spill)
-        lean = self.SWAY * g * math.sin(.8 * t + self.phase_of[name])
-        cl, sl = math.cos(lean), math.sin(lean)
-        col = [None] * self.size[name]
-        for pos, base, sky, across, grain, cm, sm, leaf, outer, east, mist in self.grove[name]:
-            r, green, b = base
-            moon = max(0., cm * cl + sm * sl)
-            glint = moon ** 4 * m * (1. if outer else .32)
-            shadow = bank(sh, east)
-            q = (body + (1. - body) * sky) * (1. - .30 * shadow)
-            r, green, b = r * q, green * q, b * q
-            if sky:
-                light = sky * river(sh, across, grain) * (1. - .72 * shadow)
-                r += 80 * light + 20 * glint
-                green += 103 * light + 37 * glint
-                b += 100 * light + 35 * glint
-            if sky < 1.:
-                air = mist * (.5 + .5 * math.sin(leaf - .18 * t)) * m
-                dew = (.5 + .5 * math.sin(leaf - sh['wind'])) ** 4 * g
-                w = (glint + dew * (.74 if outer else .32)) * (1. - sky)
-                r += 16 * w + 21 * air
-                green += 64 * w + 34 * air
-                b += 73 * w + 54 * air
-            c = (r, green, b)
-            if spill:
-                c = mix(c, HALO, min(.81, spill * (1. - sky) * (.96 - .62 * glint)))
-            col[pos] = c
-        return col
-
-    def _moon(self, name, sh):
-        """A crescent on the rim of the rear fan with a thinner echo on
-        the blades. Leave the cooler's face to its LCD. Its two rings extend
-        the light into the sky, strongest beside the sunlit limb."""
-        t, cloud_ = sh['t'], sh['cloud']
-        col = [None] * self.size[name]
-        for pos, part, x, ang, lit in self.moon_rows[name]:
-            arc = smoothstep((lit - .43) / .51)
-            if part == 'limb':
-                rgb = mix((86., 122., 209.), MOON_DISC, arc)
-            elif part == 'ring':
-                rgb = mix((35., 53., 164.), HALO_RING, .36 + .64 * arc)
+        row, energy = self.grove.frame(t)
+        for part, i in enumerate(self.card):
+            if part < 3 and self.grove.card:
+                pool = self.grove.card[part]
+                # A single light behind each whole fan. Keep a short,
+                # independent blink as well as the nearby reflected light.
+                rms = math.sqrt(sum(energy[j] * energy[j] for j in pool) / len(pool))
+                reflected = .36 * max(energy[j] for j in pool) + .69 * rms
+                beat = (.5 + .5 * sin(tau * t / (4.73 + .49 * part) + 2.13 * part)) ** 5
+                row[i] = _lit((5., 77., 59.), .55 * reflected + .25 * beat)
             else:
-                core = part == 'disc'
-                w = .5 + .5 * math.sin(ang * 2 - .19 * t)
-                sky = mix((14., 22., 80.), (46., 69., 151.), .4 * w)
-                rgb = mix(sky, MOON_DISC, arc ** 2 * .84 if core else arc)
-            if cloud_ is not None:
-                c, depth, width, way, lining = cloud_
-                dx = (x - (2.8 * c - 1.4) * way) / width
-                silver = lining * bell((dx - 1.3 * way) / .64)
-                if part in ('limb', 'ring'):
-                    # The glass and these LEDs share the same cloud in
-                    # pump radii. A tint here would fill in its shadow.
-                    if part == 'ring':
-                        rgb = mix(rgb, MOON_DISC, silver)
-                    shade = 1. - depth * bell(dx)
-                    rgb = tuple(v * shade for v in rgb)
-                else:
-                    rgb = mix(mix(rgb, MOON_DISC, silver), (8., 16., 37.), depth * bell(dx / 1.14))
-            col[pos] = rgb
-        for pos, src in self.twins[name]:
-            col[pos] = col[src]
-        return col
+                h = .76 + .24 * sin(tau * t / 4.7 + part)
+                row[i] = tuple(c * h for c in WORM)
+        for i in self.unknown:
+            row[i] = NIGHT(.68 + .18 * sin(.41 * t + i))
+        return row if devices is None else [c for led, c in zip(self.lights, row) if led.device in devices]
 
-    @staticmethod
-    def _stars(stars, col, sh):
-        t = sh['t']
-        top = min(1.0, 0.78 * (1.0 + 0.20 * (1.0 - sh['moon'])))     # more of them with the moon covered
-        sr, sg, sb = STAR
-        for pos, mag, f1, f2, p1, p2 in stars:
-            w = top * mag * (0.7 + 0.3 * math.sin(f1 * t + p1) * math.sin(f2 * t + p2))
-            r, g, b = col[pos]
-            col[pos] = (r + (sr - r) * w, g + (sg - g) * w, b + (sb - b) * w)
 
-    def _meteor(self, name, col, sh):
-        """A shooting star across the top of the case, when it is this tower's."""
-        age, here, way = sh['star']
-        if here != self.leader:
-            return
-        life = smoothstep(age / 0.05) * (1.0 - smoothstep((age - STAR_FLY + 0.1) / 0.3))
-        if life <= 0.003:
-            return
-        span = self.front - self.rear + 260.0
-        head = (self.front + 80.0 - span * age / STAR_FLY) if way > 0 else (self.rear - 180.0 + span * age / STAR_FLY)
-        mr, mg, mb = METEOR
-        top = self.lo + 0.7 * self.span
-        for pos, p, show in self.sky_lights[name]:
-            past = (p[0] - head) * way                # mm the head has gone past this light
-            w = bell(past / 51.)
-            if past > 0.0:
-                w = max(w, 0.55 * math.exp(-past / 140.0))        # its tail
-            w *= life * show * smoothstep((p[1] - top) / (0.25 * self.span))
-            if w > 0.003:
-                r, g, b = col[pos]
-                k = min(1.0, w)
-                q = 1.0 - 0.92 * k
-                col[pos] = (r * q + mr * k, g * q + mg * k, b * q + mb * k)
+class Placement:
+    def __init__(self):
+        _this_pc()
+        self.table = table = room.read()
+        self.fans = stage.fan_lights()
+        self.slots = room.slots(table, fans=self.fans)
+        self.multi = {(p['slot'], p['i']): tuple(map(tuple, p['spots']))
+                      for p in room.lights(table, 'this') if 'spots' in p} if table else {}
 
-    def _swarm(self, name, col, state, extra):
-        """The fireflies' own light on a device: each flash where it perches, its J
-        climbing as it fades, and the light it leaves on the leaves, each laid over
-        what is under it; and over them `extra`, a penlight's answers ({firefly:
-        ((flash, kept, perch, how far through), ...)}), each from a perch of its own."""
-        flies = self.flies
-        for f in self.flies_of[name]:
-            env, kept, before, spot, last, p = state[f]
-            fly = flies[f]
-            if before > 0.012 and fly.kind == 'swarm':
-                self._left(col, fly.spots[last][1], before)      # what the flash before left where it sat
-            if env > 0.003 or kept > 0.012:
-                self._flash(col, fly, spot, env, kept, p)
-            if extra is not None and f in extra:
-                for env, kept, spot, p in extra[f]:
-                    if env > 0.003 or kept > 0.012:
-                        self._flash(col, fly, spot, env, kept, p)
+    def at(self, key, i, fallback):
+        row = self.slots.get(key, ())
+        return row[i] if i < len(row) and row[i] is not None else fallback
 
-    @staticmethod
-    def _left(col, leave, held_):
-        (a0r, a0g, a0b), (a1r, a1g, a1b) = AFTER
-        for pos, w in leave:
-            h = w * held_
-            if h > 0.02:
-                r, g, b = col[pos]
-                v = AFTER_LEVEL * h
-                col[pos] = (r + (a0r + (a1r - a0r) * h - r) * v, g + (a0g + (a1g - a0g) * h - g) * v,
-                            b + (a0b + (a1b - a0b) * h - b) * v)
+    def spots(self, key, i, fallback):
+        return self.multi.get((key, i)) or (self.at(key, i, fallback),)
 
-    def _flash(self, col, fly, spot, env, kept, p):
-        """One flash of a firefly from one of its perches: its light `env`, what it
-        has left `kept`, `p` of the way through it."""
-        level = fly.level
-        climb, leave = fly.spots[spot]
-        # Dark again: only what it left, where its J ended. Until the J has ended (p 1) what
-        # it leaves is still drawn along the J, as while it was lit, so nothing steps when
-        # its light goes out; a far firefly (it has no `leave`) leaves nothing, lit or not.
-        if env <= 0.003 and (p >= 1.0 or not leave):
-            if leave:
-                self._left(col, leave, kept * level)
-            return
-        if not leave:
-            kept = 0.0
-        fr, fg, fb = FLY
-        xr, xg, xb = HOT[0] - fr, HOT[1] - fg, HOT[2] - fb
-        (a0r, a0g, a0b), (a1r, a1g, a1b) = AFTER
-        top = len(self.CLIMB) - 1
-        y = 0.0 if p < 0.3 else ((p - 0.3) / 0.7) ** 1.2 * top     # the J: it holds, then climbs as it fades
-        j = int(y)
-        if j >= top:
-            j = top - 1
-        q = y - j
-        for pos, w in climb:
-            v = (w[j] + (w[j + 1] - w[j]) * q) * level
-            r, g, b = col[pos]
-            h = v * kept
-            if h > 0.02:
-                if h > 1.0:
-                    h = 1.0
-                u = AFTER_LEVEL * h
-                r += (a0r + (a1r - a0r) * h - r) * u
-                g += (a0g + (a1g - a0g) * h - g) * u
-                b += (a0b + (a1b - a0b) * h - b) * u
-            c = v * env
-            if c > 0.003:
-                if c > 1.0:
-                    c = 1.0
-                s = 1.13 * c
-                if s > 1.0:
-                    s = 1.0
-                hot = 2.5 * c - 1.5                 # its hot middle: the last 0.4 of the core
-                if hot < 0.0:
-                    hot = 0.0
-                k = 1.0 - 0.97 * c
-                r = r * k + (fr + xr * hot) * s
-                g = g * k + (fg + xg * hot) * s
-                b = b * k + (fb + xb * hot) * s
-            col[pos] = (r, g, b)
 
-    def _card(self, name, col, sh, state, extra):
-        """A graphics card: its three fans three fireflies close to the glass, each
-        ring one light, its logos glow-worms breathing in the grass."""
-        t = sh['t']
-        base = NIGHT(0.86)
-        body = (1.0 - 0.25 * (1.0 - sh['moon'])) * (1.0 - DARK * sh['peak']) * 0.8
-        for part in range(len(col)):
-            if part >= 3:
-                k = 0.75 + 0.25 * math.sin(TWO_PI * t / 4.7 + part)
-                col[part] = (WORM[0] * k, WORM[1] * k, WORM[2] * k)
+def _first(where, night):
+    mounts = {}
+    for led in where.fans:
+        mounts.setdefault(led.fan, []).append(where.slots['buf'][led.i])
+    centers = {key: middle(row) for key, row in mounts.items()}
+    back = max(centers, key=lambda key: centers[key][1] - .82 * centers[key][0])
+    center = middle(list(centers.values()))
+    moon = Moon(mounts[back], center)
+    lamps = Lamps()
+    for led in where.fans:
+        if led.fan == back:
+            m = 'horn' if led.outer else 'disc'
+        else:
+            m = 'rim' if led.outer else 'blade'
+        lamps.add(m, (where.slots['buf'][led.i],))
+    for i in range(15):
+        lamps.add('water', where.spots('strip', i, center))
+    for key in ('ram-0', 'ram-1'):
+        for i in range(5):
+            lamps.add('reed', where.spots(key, i, center))
+    return Grove(lamps, moon, night, 0)
+
+# -- under the hands ---------------------------------------------------------------
+
+class Meadow:
+    """The keyboard, dials and picture keys are one small stand of grass.
+    The distance a firefly moves in a stroke is smaller here. For the one
+    passing call, only the reeds within reach of the deck insect answer.
+    """
+    def __init__(self, where, night, shade):
+        deck = night.deck
+        top = deck.up if deck else (-1., 0., 0.)
+        right = deck.right if deck else (0., 0., -1.)
+        self.keys = tuple(i for i, *_ in kb_looks.KEYS)
+        self.bar = tuple(i for i, _ in kb_looks.BAR)
+        self.night = night
+        self.lamps, self.leaves = [], []
+        self.off = len(self.keys) + len(self.bar)
+        points, gains, weights = [], [], []
+        for slot, row, gain, density in (
+                ('kb', self.keys, 1., 1.), ('kb', self.bar, .36, 0.),
+                ('rings', range(8), .79, .55)):
+            for i in row:
+                self.lamps.append((slot, i))
+                points.append(where.at(slot, i, PLACES['keys']))
+                gains.append(gain)
+                weights.append(density)
+
+        # Depth up the keyboard, measured along the sheet of the deck.
+        y = [_dot(p, top) for p in points[:len(self.keys)]]
+        lo, hi = min(y), max(y)
+        center = middle(points)
+        edge = night.lantern or center
+        self.reflections = []
+        for j, p in enumerate(points):
+            if j >= self.off:
+                # Favour the edge where the warm keys can reach a dial.
+                gap = min(dist(p, q) for q in points[:len(self.keys)])
+                weights[j] += 1.47 * bell(gap / 45.)
+            h = _span(_dot(p, top), lo, hi)
+            x = _dot(_sub(p, center), right)
+            phase = .042 * x + 3.4 * h + .37 * cos(.032 * x - 2.2 * h)
+            if len(self.keys) <= j < self.off:
+                base = NIGHT(.048 + .12 * (.50 + .50 * sin(x * .021)))
             else:
-                sheen = .5 + .5 * math.sin(1.85 * part - sh['wind'])
-                col[part] = mix(tuple(v * body for v in base), (8., 111., 115.), .18 + .67 * sheen)
-        (a0r, a0g, a0b), (a1r, a1g, a1b) = AFTER
-        for f in self.flies_of[name]:
-            env, kept, before = state[f][:3]
-            if extra is not None and f in extra:
-                for e, h, *_ in extra[f]:
-                    env, kept = max(env, e), max(kept, h)
-            fly = self.flies[f]                     # (a card fan is one light: an answer needs no perch of its own)
-            pos = fly.spots[0][0][0][0]
-            r, g, b = col[pos]
-            h = min(1.0, max(kept, before))
-            if h > 0.02:
-                w = 0.6 * AFTER_LEVEL * h
-                r += (a0r + (a1r - a0r) * h - r) * w
-                g += (a0g + (a1g - a0g) * h - g) * w
-                b += (a0b + (a1b - a0b) * h - b) * w
-            c = fly.level * env
-            if c > 0.003:
-                k = 1.0 - 0.97 * c
-                r, g, b = r * k + HOT[0] * c, g * k + HOT[1] * c, b * k + HOT[2] * c
-            col[pos] = (r, g, b)
+                deep = .98 - .75 * h + .089 * sin(.031 * x + h)
+                base = NIGHT(max(.06, min(1., deep)))
+            self.leaves.append((base, phase, .34 + .66 * ramp(h, .19, 1.), shade.ray(p)))
+            if deck and dist(p, edge) < 78.:
+                self.reflections.append((j, p, bell(dist(p, edge) / 51.)))
+        self.swarm = Swarm(night, 2, points, gains, weights, 35.5, 13, top, right)
+
+    def draw(self, t, wind, moon):
+        energy = self.swarm.light(t)
+        cue = self.night.passing(t)
+        if cue:
+            for j, p, w in self.reflections:
+                energy[j] += .70 * w * passing_light(cue, p)
+        phase = .64 * blown(t - .54)
+        wet = .33 + .37 * gust(t - .4)
+        colours = []
+        for j, ((r, g, b), lean, height, ray) in enumerate(self.leaves):
+            v = (.5 + .5 * sin(lean - phase)) ** 3
+            frost = _shine(ray, wind) * moon
+            glint = wet * v + 1.26 * frost
+            c = (r + 11 * glint, g + (30 + 15 * height) * glint, b + 48 * glint * height)
+            colours.append(_lit(c, energy[j]))
+        return colours
 
 
-# -- this PC ---------------------------------------------------------------------------------
+class UnderGlass:
+    """One low, slow lantern behind the uncovered keys.
 
-# Where this PC's fans and their lights are, in the case's millimetres. Each fan stands where
-# the 3D page stands it, by the saved layout (fan-layout.json in the state folder, set on the
-# page's mapper: a position in layout units and a turn in degrees, Euler XYZ as three.js turns
-# it; case-fans.js layoutToCase and setCaseFanPose), read from where the page reads it, so a fan
-# moved on the mapper moves here at the next theme switch. Each light sits round its ring at
-# the ENGINE's angle, linkmap.py's (the ring datum measured on real fans, 120 degrees
-# clockwise from the fan's up seen from its lit face and half a step on, the same on all twelve
-# fans), which every kept theme is painted on. The page draws
-# its lights at that angle only on the fans fan-layout.js calibrates (LED_FACE_DATUM: fan-2,
-# fan-15, fan-18, 120 each, "the engine's ring datum"); on the other nine it draws them turned,
-# which is the page's to mend, not the theme's. A QX's back rings are at their front rings'
-# angles (linkmap's order, as the kept themes have them), so a light of a back ring sits
-# right behind the one of the front ring with its number. LAYOUT_MM, LAYOUT_ORIGIN and PAGE_TURN
-# are what is used when the layout cannot be read (tests/test_rig_firefly.py holds them alike).
-LAYOUT_MM, LAYOUT_ORIGIN = 65.0, (0.0, 260.0, 0.0)     # case-fans.js MM_PER_LAYOUT_UNIT, CASE_LAYOUT_ORIGIN
-# Each fan's turn on the stage, for when there is no saved layout: (rotation in degrees, Euler XYZ);
-# the middles are looks.FAN_MM.
-PAGE_TURN = {1: (0, 90, 0), 14: (0, 90, 0), 16: (0, 90, 0), 17: (0, 90, 0), 2: (0, 0, 0), 4: (0, 0, 0), 6: (0, 0, 0),
-             13: (0, 0, 0), 15: (0, 0, 0), 18: (0, 0, 0), 3: (-90, 0, 0), 5: (-90, 0, 0)}
+    A key colour is a hardware write, not a pixel in a frame buffer.
+    Replace the old stateful token bucket by a periodic allocation on the
+    show clock. The two clear windows get twenty turns each, the other
+    four five each, at most sixty writes a second in all. No two keys
+    have the same slot. Sampling a new show time needs no prior frame.
+    """
+    def __init__(self, where, deck):
+        windows = [(i, where.at('deck_keys', i, PLACES['keys'])) for i in DECK_KEYS]
+        a, b = (where.at('deck_keys', i, PLACES['keys']) for i in (1, 2))
+        up = deck.up if deck else (-1., 0., 0.)
+        self.reach = .84 * max(1., dist(a, b))
+        self.a, self.b, self.up = a, b, up
+        self.windows = []
+        for i, p in windows:
+            # Two long strokes in open water, and slow moonlight behind
+            # the pictures. Use their actual heights on the glass.
+            row = _dot(_sub(p, a), up) / self.reach
+            base = NIGHT(max(.19, min(.95, .37 - .22 * row)))
+            period, start = {1: (3, 0), 2: (3, 2), 0: (12, 1), 6: (12, 4),
+                             7: (12, 7), 8: (12, 10)}[i]
+            self.windows.append((i, p, period, start, base, .047 * _dot(p, up)))
 
-
-def saved_layout(path=None):
-    """The page's saved layout of this PC's fans ({'fan-1': (middle in case mm, rotation in
-    degrees)}, ...), or None when it is not there or not whole."""
-    import json
-    from pathlib import Path
-    from ...map.linkmap import STRAND_ORDER
-    if path is None:
-        from ...engine.state import STATE_DIR
-        path = STATE_DIR / 'fan-layout.json'
-    try:
-        held = json.loads(Path(path).read_text(encoding='utf-8'))
-        fans = held['fans'] if held.get('version') == 2 else None
-        out = {}
-        for ch in STRAND_ORDER:
-            pose = fans[f'fan-{ch}']
-            p, r = [float(v) for v in pose['position']], [float(v) for v in pose['rotation']]
-            if len(p) != 3 or len(r) != 3 or not all(math.isfinite(v) and abs(v) <= 10000 for v in p + r):
-                return None
-            out[f'fan-{ch}'] = (tuple(v * LAYOUT_MM + o for v, o in zip(p, LAYOUT_ORIGIN)), tuple(r))
-        return out
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None
+    def paint(self, out, t):
+        tick = math.floor(t * 60.)
+        for i, p, period, start, base, phase in self.windows:
+            s = (tick - (tick - start) % period) / 60.
+            dew = (.5 + .5 * sin(s * .51 - phase)) ** 2
+            c = mix(base, DEW, .11 + .24 * dew)
+            if i in (1, 2):
+                k = math.floor((s + 1.1) / 3.87)
+                dt = s - k * 3.87 - .21 * sin(2.21 * k)
+                frac = .17 + .15 * sin(1.73 * k) + .42 * ramp(dt, -.25, .97)
+                if k % 2:
+                    frac = 1. - frac
+                lift = self.reach * .37 * sin(1.72 * dt)
+                q = tuple(x + (y - x) * frac + z * lift for x, y, z in zip(self.a, self.b, self.up))
+                lamp = flash(dt + .69, .69, 2.11, 1.74) * bell(dist(p, q) / self.reach)
+                c = mix(mix(c, HALO, lamp), HOT, lamp * lamp * .87)
+            out[i] = c
 
 
-def _turned(rotation):
-    """A fan's own right (+X) and up (+Y) in the case, after the page's Euler XYZ turn."""
-    a, b, c = (math.radians(v) for v in rotation)
-    ca, sa, cb, sb, cc, sc = math.cos(a), math.sin(a), math.cos(b), math.sin(b), math.cos(c), math.sin(c)
-    # three.js 'XYZ': Rx Ry Rz; its first two columns
-    right = (cb * cc, ca * sc + sa * sb * cc, sa * sc - ca * sb * cc)
-    up = (-cb * sc, ca * cc - sa * sb * sc, sa * cc + ca * sb * sc)
-    return right, up
+class Bank:
+    """Insects at the stand and in the mouse's small windows."""
+    def __init__(self, where, night, shade, slot, indices, fallback, count, size, bank):
+        self.lamps = Lamps()
+        for i in indices:
+            self.lamps.add('reed', where.spots(slot, i, fallback))
+        points = [p for p, _ in self.lamps.sites]
+        center = middle(points)
+        axis = _unit(_sub(center, shade.moon.c))
+        across = _unit(_cross(UP, axis))
+        self.rows = []
+        self.bank, self.indices = bank, indices
+        for p in points:
+            leaf = .022 * p[0] + .013 * p[2]
+            height = .5 + .5 * _dot(_sub(p, center), across) / size
+            base = NIGHT(.98 - .64 * min(1., max(0., height)))
+            self.rows.append((base, leaf, shade.ray(p)))
+        gains = [1.] * len(points)
+        self.swarm = Swarm(night, bank, points, gains, gains, size, count, axis, across)
+
+    def paint(self, out, t, wind, moon):
+        phase = .57 * blown(t - self.bank * .28)
+        energy = self.swarm.light(t)
+        seen = []
+        for base, tilt, ray in self.rows:
+            glint = (.5 + .5 * cos(tilt - phase)) ** 3
+            c = mix(base, DEW, .19 * glint + .78 * _shine(ray, wind) * moon)
+            seen.append(c)
+        for i, row in zip(self.indices, self.lamps.to):
+            if len(row) == 1:
+                j = row[0]
+                out[i] = _lit(seen[j], energy[j])
+            else:
+                # One lamp, several windows. Combine incident light
+                # before mapping it to colour. The rms makes an insect
+                # visible even if it passed just one of the windows.
+                rms = math.sqrt(sum(energy[j] ** 2 for j in row) / len(row))
+                out[i] = _lit(_mean([seen[j] for j in row]), rms)
 
 
-def this_lights(layout=None):
-    """This PC's twelve fans as a mapped machine's lights (rig.Light), in the order of
-    the hub's strand (Led.i), each light where it is in the case's millimetres (+X front,
-    +Y up, +Z the glass side): each fan where the saved layout stands it and turned as it
-    turns it (`layout`, saved_layout(); looks.FAN_MM and PAGE_TURN when there is none),
-    each light round its ring at linkmap's angle (Led.angle, the engine's ring datum) in
-    the fan's own plane, its right and up as its lit face is seen. The QX140s and the front
-    LX140s are 140 across, the floor's two LX-R 120 (case-fans.js CASE_MOUNTS)."""
-    from ...map.linkmap import FAN_LEDS, FANS, STRAND_ORDER
-    from ..looks import FAN_MM
-    from ..rig import Light
-    if layout is None:
-        layout = saved_layout()
-    if layout is None:
-        layout = {f'fan-{ch}': (FAN_MM[ch], PAGE_TURN[ch]) for ch in STRAND_ORDER}
-    size = {ch: (120.0 if ch in (3, 5) else 140.0) for ch in FANS}
-    out = []
-    for ch in STRAND_ORDER:
-        name, kind = f'fan-{ch}', FANS[ch][1]
-        c, rotation = layout[name]
-        u, v = _turned(rotation)
-        k = size[ch] / 120.0
-        segs = ((0, 12, 54.0, 1), (12, 12, 54.0, -1), (24, 6, 18.3, 1), (30, 4, 18.3, -1)) if kind == 'qx' \
-            else ((0, 12, 55.4, 1), (12, 6, 18.3, 1))
-        for led in FAN_LEDS[ch]:
-            for ring, (start, count, radius, face) in enumerate(segs):
-                if start <= led.idx < start + count:
-                    break
-            r = radius * k
-            s, co = math.sin(led.angle), math.cos(led.angle)
-            at = tuple(round(c[q] + r * (s * u[q] + co * v[q]), 3) for q in range(3))
-            out.append(Light(name, kind, ring, led.idx - start, at, face))
-    return tuple(out)
+class Bankside:
+    """Wide diffusers. Integrate across the pad's two lengths of shore.
+    The posts behind the monitor throw two slices of mist on the wall.
+    Both moons light the tops. Two broad reflections play at their feet.
+    """
+    def __init__(self, where, shade, other, night):
+        self.water = []
+        for key, fallback in ((mm700.EDGE, 'pad-edge'), (mm700.RIGHT, 'pad-right')):
+            spots = where.spots('pad', key, PLACES[fallback])
+            rays = [shade.ray(p) for p in spots]
+            ray = tuple(sum(a) / len(a) for a in zip(*rays))
+            # Exact integral of a moving sinusoid over discrete apertures.
+            ripple = [p[0] * .0065 + p[2] * .0045 for p in spots]
+            self.water.append((key, ray, sum(cos(x) for x in ripple) / len(spots),
+                               sum(sin(x) for x in ripple) / len(spots)))
+        posts = [where.spots('towers', i, PLACES['keys']) for i in range(lt100.LED_COUNT)]
+        low = min(p[1] for row in posts for p in row)
+        high = max(p[1] for row in posts for p in row)
+        self.posts, self.feet = [], {}
+        self.night = night
+        # The four Corsair sails take ONE colour. Each sees a different
+        # patch of the near canopy and a different solid angle of the far
+        # crescent. The single exposure that minimises the sum of squared
+        # errors is their mean. Average the Fourier coefficients once,
+        # before the wind moves the shadows, then tone it as one light.
+        sails = [where.at(slot, idx, PLACES[home]) for slot, idx, home in (
+            ('kb', kb_looks.LOGO, 'keys'), ('mouse', nightsword.LOGO, 'mouse'),
+            ('pad', mm700.LOGO, 'pad-right'), ('stand', st100.LOGO, 'stand'))]
+        self.sail = tuple(sum(row) / len(sails) for row in zip(*(shade.ray(p) for p in sails)))
+        self.far = 0.
+        if other:
+            self.far = sum(w / (1. + (dist(p, q) / 760.) ** 2)
+                           for p in sails for q, w in other.samples) / (len(sails) * 9.)
+        lights = shade.moon.light, other.light if other else shade.moon.light
+        for i, row in enumerate(posts):
+            p = middle(row)
+            h = _span(p[1], low, high)
+            if len(row) > 1:
+                # One lamp behind an entire skirt of acrylic. Integrate
+                # intensity and flight time over *all* the exposed spots.
+                echoes = {}
+                for a, b, _ in night.routes:
+                    for source in (a, b):
+                        d = [dist(q, source) for q in row]
+                        weights = [1. / (1. + (r / 650.) ** 2) for r in d]
+                        path = sum(r * w for r, w in zip(d, weights)) / sum(weights)
+                        echoes[source] = sum(weights) / len(row), path / SIGHT
+                self.feet[i] = (echoes, .009 * (p[2] - .46 * p[0]))
+            else:
+                # Follow a loose sheet of ground fog in world space. A
+                # beam at the height of each moon widens with distance.
+                phase = .0062 * p[2] - .011 * p[0]
+                glints = []
+                for source in lights:
+                    d = dist(p, source)
+                    glints.append((1. / (1. + (d / 760.) ** 2),
+                                   .86 * source[1] - p[1], 25. + .039 * d))
+                self.posts.append((i, NIGHT(1. - h), h, phase, glints))
 
+    def pad(self, out, t, wind, moon):
+        phase = .43 * t + .52 * sin(t * .24)
+        for key, ray, x, y in self.water:
+            ripple = .5 + .5 * (x * cos(phase) + y * sin(phase))
+            shaft = _shine(ray, wind) * moon
+            if key == mm700.EDGE:
+                out[key] = mix((2., 54., 23.), (4., 101., 61.), .68 * ripple + 1.28 * shaft)
+            else:
+                out[key] = mix((8., 79., 36.), (83., 141., 23.), .72 * ripple + .76 * shaft)
 
-_THIS = {}          # this PC's grove, made once for each layout: a Look keeps nothing between frames, so every Scene shares it
+    def towers(self, out, t):
+        first, second = moonlight(t - 4.31), moonlight(t)
+        a, b = .17 * t, blown(t) * .147
+        for i, (r, g, blue), h, phase, glints in self.posts:
+            low = .41 + .116 * sin(phase + a) + .046 * sin(2.35 * phase - b)
+            mist = bell((h - low) / .14)
+            ripple = .5 + .5 * sin(2.43 * phase - b + 12.5 * h)
+            (l, x, w), (m, y, v) = glints
+            beam = (l * first * bell((x + 44. * sin(.97 * phase - a)) / w)
+                    + m * second * bell((y + 33. * cos(.61 * phase + b)) / v))
+            glimmer = beam * (.72 + .27 * ripple)
+            air = mist * (.51 + .49 * ripple) * (.51 + .40 * (l * first + m * second))
+            out[i] = (r + 58 * air + 101 * glimmer,
+                      g + 77 * air + 122 * glimmer, blue + 63 * air + 113 * glimmer)
 
-
-def this_look():
-    """Look(this_lights(), leader=True), made the first time it is asked for (about
-    8 ms) and shared after, so a theme switch on the frame thread costs no more. Made
-    again when the page's saved layout has changed since (a fan moved on the mapper)."""
-    try:
-        from ...engine.state import STATE_DIR
-        st = (STATE_DIR / 'fan-layout.json').stat()
-        stamp = (st.st_mtime_ns, st.st_size)
-    except OSError:
-        stamp = None
-    if _THIS.get('stamp', ()) != stamp or 'look' not in _THIS:
-        _THIS.clear()
-        _THIS.update(look=Look(this_lights(), leader=True), stamp=stamp)
-    return _THIS['look']
+        k = math.floor(t / P0)
+        beats = [self.night.beat(n) for n in (k - 1, k, k + 1)]
+        for i, (paths, phase) in self.feet.items():
+            # A slow footlight alone. During the exchange the nearer
+            # grove dominates. Broaden a train into one long reflection
+            # so the wall stays quiet even during the triple flashes.
+            local = (.5 + .5 * sin(1.47 * t - phase + .4 * sin(a))) ** 2
+            answer = 0.
+            for u, _, count, _, _, ends in beats:
+                listen = ramp(u, .243, .34) * (1. - ramp(u, .661, .75))
+                if not listen:
+                    continue
+                for source, when in ends:
+                    w, delay = paths.get(source, (0., 0.))
+                    age = t - when - delay - .5 * GAP * (count - 1)
+                    answer += listen * w * bell(age / (.43 + .256 * count))
+            out[i] = _lit((2., 82., 44.), .32 * local + 1.25 * answer)
 
 
 class Scene:
-    """The grove, the desk below it and the same sky reflected on the wall.
-    The knobs still stir the insects. Only the two dial rings follow a turn.
-    The LCD has its own picture and keeps its palette.
-    """
+    """The grove behind the glass, and the near meadow."""
     palette = staticmethod(FIREFLY_PALETTE)
-    RAM = ((0x00, 0x8C, 0x28), (0x9C, 0xFF, 0x10))  # the standing pair underneath the trial
-
-    DESK_LATE = 0.10        # cycles the desk's fireflies flash after the case's: a beat behind
-    DESK_MPS = 1.4          # m/s: a penlight's answer comes back from the meadow
-    ANSWER_REACT = 0.3      # s before the nearest answers
-    ANSWER_KEEP = 7.0       # s a press is remembered for its answers
-    ANSWER_MOST = 4         # answers drawn at once at the most (the newest): a knob pressed again and again
-    KB_PATCH = ((2.1, 3.5), (4.2, 1.9), (6.7, 4.6), (9., 2.8), (11., 4.3), (13., 2.), (16.4, 3.7))
-    KB_STRAY = (3.6, 1.8)
-    KB_GLIDE = 1.05
-    LOGO_FLASH = (.19, .87, 2.7)
-    LOGO_BLINK = (.21, .46, 1.65)
-    LOGO_LATE = .06
 
     def __init__(self):
-        from ...devices import mm700, st100
-        from ..anims import DECK_KEYS, KeyPainter
-        from ..looks import RING_ANGLE, travel
-        from ...devices.nightsword import FRONT, LOGO, REAR, SCROLL
-        self._st100, self._mm700 = st100, mm700
-        self._mouse = (FRONT, SCROLL, LOGO, REAR)
-        self._ring_angle = RING_ANGLE
-        self.look = this_look()
-        self.spans = {}
-        for i, light in enumerate(self.look.lights):
-            a, b = self.spans.get(light.device, (i, i))
-            self.spans[light.device] = (min(a, i), max(b, i) + 1)
-        # The desk's fireflies trail the grove by a fraction of a beat.
-        desk = {}
-        for name, n in (('kb', len(self.KB_PATCH)), ('mouse', 1), ('stand', 2), ('rings', 2), ('deck', 2)):
-            desk[name] = tuple(Fly(_crc('desk-' + name) * 16 + j, None, name, 'desk',
-                                   self.DESK_LATE + 0.05 * hashf(_crc(name) + j, 6)) for j in range(n))
-        self.desk = desk
-        # how long a penlight's light takes to each firefly of the case, and to the desk's
-        self.reach = tuple(self.ANSWER_REACT + travel('rings', fly.home) / self.DESK_MPS if fly.home is not None else 9.0
-                           for fly in self.look.flies)
-        self.key_reach = self.ANSWER_REACT + travel('rings', 'keys') / self.DESK_MPS
-        self.presses = []       # show times of the knobs' presses lately: this PC's own
-        self.keys = KeyPainter()
-        self.deck_keys = DECK_KEYS
-        self._perches = {}
-        self._sh = None
+        where = Placement()
+        self.night = Night(where.table)
+        self.grove = grove = _first(where, self.night)
+        self.count = len(where.fans)
+        self.keys = Meadow(where, self.night, grove.shade)
+        self.glass = UnderGlass(where, self.night.deck)
+        self.mouse = Bank(where, self.night, grove.shade, 'mouse',
+                          (nightsword.FRONT, nightsword.SCROLL, nightsword.REAR),
+                          PLACES['mouse'], 1, 67., 4)
+        self.stand = Bank(where, self.night, grove.shade, 'stand', tuple(st100.BAND),
+                          PLACES['stand'], 2, 97., 3)
+        cooler = room.screens(where.table, pc='second').get('cooler') if where.table else None
+        other = Moon((), grove.moon.c, cooler) if cooler else None
+        self.bank = Bankside(where, grove.shade, other, self.night)
+        # One immutable result per show instant. No dt, phase accumulator
+        # or colour carried forward, including when revisiting a scene.
+        self._case = self._desk = None
 
-    # -- the clock, shared by the fans and the desk within one frame ---------------------------
-    def shared(self, show):
-        sh = self._sh
-        if sh is None or sh['t'] != show:
-            sh = self._sh = self.look.shared(show)
-        return sh
+    def _picture(self, t):
+        got = self._case
+        if got is None or got[0] != t:
+            got = self._case = (t, self.grove.frame(t)[0])
+        return got[1]
 
-    def desk_flash(self, fly, sh):
-        """A desk firefly at the shared moment: (flash, kept, before, its beat, how
-        far through its flash), on the leader's clock a beat behind."""
-        s_in = sh['s_in']
-        th = sh['beat'] - fly.late * (1.0 - sh['peak'])
-        if s_in < 1.0:
-            th += (1.0 - s_in) * STRAY * math.asin(0.98 * math.sin(fly.rate * sh['t'] + fly.turn))
-        k = math.floor(th)
-        a = (th - k) * P0
-        cache = sh['pulses']
-        n = cache.get(k)
-        if n is None:
-            n = cache[k] = pulses(k)
-        m = cache.get(k - 1)
-        if m is None:
-            m = cache[k - 1] = pulses(k - 1)
-        return train(a, n), held(a, n), held(a + P0, m), k, min(1.0, a / train_len(n)), a, n
-
-    def answers(self, show, reach):
-        """The penlight's answers that have come `reach` s after the latest presses, at
-        show time `show`: [(flash, kept, which press as a number for its perch, s since
-        it came)], the newest first, every one whose light still shows (ANSWER_MOST at
-        the most), so a press soon after another never wipes what the first one's answer
-        left. An answer is a soft flash of its own, from a perch of its own: it never
-        moves a firefly's clock."""
-        out = []
-        for tp in reversed(self.presses):
-            a = show - tp - reach
-            if 0.0 < a < HELD_END:
-                out.append((train(a, 1), held(a, 1), -1 - int(round(tp * 100.0)) % 1000003, a))
-                if len(out) == self.ANSWER_MOST:
-                    break
-        return out
-
-    # -- the four Corsair logos: one voice ---------------------------------------------------------
-    def logo(self, sh):
-        """Moonlight on all four sails. The two groves' replies meet here."""
-        col = sh.get('logo')
-        if col is not None:
-            return col
-        cache = sh['pulses']
-        env = kept = 0.0
-        # this grove's beat, and the other grove's as far as the groves are in step with themselves
-        for th, share in ((sh['beat'], 1.0), (sh['t'] / P0 - APART * (1.0 - sh['s_all']), sh['s_in'])):
-            k = math.floor(th)
-            a = (th - k) * P0
-            n = cache.get(k)
-            if n is None:
-                n = cache[k] = pulses(k)
-            m = cache.get(k - 1)
-            if m is None:
-                m = cache[k - 1] = pulses(k - 1)
-            if n > 1:           # a train: each pulse begun with the case's
-                i = int(a / TRAIN_GAP)
-                e = sum(flash(a - j * TRAIN_GAP, *self.LOGO_BLINK) for j in (i - 1, i) if 0 <= j < n)
-            else:
-                e = flash(a, *self.LOGO_FLASH)
-            env = max(env, share * e)
-            kept = max(kept, share * held(a - self.LOGO_LATE, n), share * held(a + P0 - self.LOGO_LATE, m))
-        if self.presses:
-            for *_, a in self.answers(sh['t'], self.key_reach):       # each a soft flash of its own, as the beat's
-                env, kept = max(env, flash(a, *self.LOGO_FLASH)), max(kept, held(a - self.LOGO_LATE, 1))
-        # The crest lifts a cold crescent to moon-white with a warm edge.
-        # Hold the blue through a passing cloud even between two pulses.
-        sky = mix((72., 80., 86.), (143., 157., 171.), sh['moon'])
-        glint = mix(sky, (172., 189., 201.), .65 * kept)
-        col = mix(glint, (217., 243., 223.), env)
-        star = sh['star']
-        if star is not None and star[1]:
-            col = mix(col, METEOR, .8 * flash(star[0] - .26, .31, .75))
-        sh['logo'] = col
-        return col
-
-    # -- the fans --------------------------------------------------------------------------------
     def render(self, frame, t, dt):
-        show = frame.show
-        sh = self.shared(show)
-        for dial in frame.dials:
-            if dial.pressed == 0.0:             # 0.0 on the frame of the press
-                self.presses.append(show)
-        if self.presses and show - self.presses[0] > self.ANSWER_KEEP:
-            self.presses = [tp for tp in self.presses if show - tp <= self.ANSWER_KEEP]
-        look = self.look
-        state = look.states(look.order, sh)
-        extra = None
-        if self.presses:
-            extra = {}
-            for f, reach in enumerate(self.reach):
-                got = self.answers(show, reach)
-                if got:
-                    extra[f] = tuple((env, kept, look.flies[f].perch(press), min(1.0, a / FLASH_T)) for env, kept, press, a in got)
-        buf = frame.buf
-        for name in look.order:
-            a, b = self.spans[name]
-            buf[a:b] = look.device(name, sh, state, extra)
-
-    # -- the desk: the near meadow ---------------------------------------------------------------
-    def desk_states(self, sh):
-        """Every desk firefly's flash at the shared moment, once per frame."""
-        got = getattr(self, '_ds', None)
-        if got is None or got[0] != sh['t']:
-            self._ds = (sh['t'], {name: tuple(self.desk_flash(fly, sh) for fly in flies)
-                                  for name, flies in self.desk.items()})
-        return self._ds[1]
-
-    def render_kb(self, frame, t, dt):
-        """The top bar sees the whole sky. The keys below are lit through
-        gaps in the treetops. A glint travels down a blade before it fades."""
-        from ..kb_looks import BAR, BAR_PITCH, LOGO, ROWS, W, bar_spot, spot
-        kb, sh = frame.kb, self.shared(frame.show)
-        show, m, g = sh['t'], sh['moon'], sh['gust']
-        for y, xs, slots in ROWS:
-            for x, slot in zip(xs, slots):
-                u = 2 * x / W - 1
-                s = .5 + .5 * math.sin(.67 * x + .39 * y - sh['wind'])
-                lee = .5 + .5 * math.sin(1.24 * x - .54 * y + .12 * show)
-                grass = NIGHT(.27 + .11 * y + .08 * lee)
-                r, green, b = grass
-                shade = (.63 + .25 * lee - .21 * bank(sh, u)) * (1. - .12 * sh['peak'])
-                dew = (.21 + .79 * g) * s ** 4
-                light = bell((u + .15 * math.sin(.1 * show)) / (.24 + .03 * y)) * m
-                kb[slot] = (r * shade + 10 * dew + 13 * light, green * shade + 44 * dew + 23 * light,
-                            b * shade + 33 * dew + 40 * light)
-        for i, (slot, x) in enumerate(BAR):
-            u = 2 * x / W - 1
-            silver = river(sh, .44 * u + .16, 1.)
-            star = (.5 + .5 * math.sin(i * 13.91 + .67 * show)) ** 6
-            sky = mix(NIGHT(.06), STAR, .57 * silver + .22 * star + .3 * m * bell(u / .35))
-            kb[slot] = mix(sky, (19., 34., 76.), .87 * bank(sh, u))
-        star = sh['star']
-        if star is not None and star[1]:
-            age, _, direction = star
-            # Pale head, then the bluer reflection in its wake.
-            for lag, gain, tint in ((.23, .35, STAR), (.11, .76, METEOR)):
-                p = (age - lag) / .77
-                if 0. < p < 1.:
-                    x = (p if direction > 0 else 1. - p) * (W + 2 * BAR_PITCH) - BAR_PITCH
-                    bar_spot(kb, x, tint, gain * math.sin(math.pi * p), .72)
-        # the swarm in the grass, and over it a penlight's answer, each flash from a perch of its own
-        ans = self.answers(show, self.key_reach)
-        for fly, patch, (env, kept, before, k, p, a, n) in zip(self.desk['kb'], self.KB_PATCH, self.desk_states(sh)['kb']):
-            if before > 0.05:
-                x, y, way = self.kb_perch(fly, patch, k - 1)
-                last = sh['pulses'].get(k - 1) or pulses(k - 1)
-                spot(kb, x + self.KB_GLIDE * way * train_len(last), y, AFTER[0], 0.34 * before, 0.5, 0.5)
-            layers = ((env, kept, k, a, n),) + tuple((e, h, press, aa, 1) for e, h, press, aa in ans)
-            for env, kept, beat, a, n in layers:
-                if env <= 0.004 and kept <= 0.05:
-                    continue
-                x, y, way = self.kb_perch(fly, patch, beat)
-                progress = smoothstep((a / train_len(n) - .12) / .88)
-                x += self.KB_GLIDE * way * progress * train_len(n)
-                y -= .7 * math.sin(math.pi * progress)
-                if kept > 0.05:
-                    fresh = 1.0 if env > 0.004 else min(1.0, kept)
-                    spot(kb, x, y, tuple(a0 + (a1 - a0) * fresh for a0, a1 in zip(*AFTER)), 0.34 * kept, 0.5, 0.5)
-                if env > 0.004:
-                    spot(kb, x, y, HALO, .48 * env, .96, .81)
-                    spot(kb, x, y, HOT, min(1., 1.14 * env), .47, .43)
-        kb[LOGO] = self.logo(sh)
-
-    def kb_perch(self, fly, patch, beat):
-        """Where a key firefly flashes from in a beat, on a key of its patch, and
-        which way it drifts: worked out once a beat (this PC's own memory)."""
-        got = self._perches.get((fly.id, beat))
-        if got is None:
-            from ..kb_looks import key_near
-            sx, sy = self.KB_STRAY
-            x, y = key_near(patch[0] + (hashf(fly.id, beat) - 0.5) * sx, patch[1] + (hashf(fly.id + 1, beat) - 0.5) * sy)
-            got = (x, y, 1.0 if hashf(fly.id + 2, beat) < 0.5 else -1.0)
-            if len(self._perches) > 64:
-                self._perches.clear()
-            self._perches[(fly.id, beat)] = got
-        return got
-
-    def render_mouse(self, frame, t, dt):
-        """A single insect lifts from the trailing edge. The wheel catches
-        the same piece of sky as the upper bar."""
-        front, wheel, sail, back = self._mouse
-        sh, ms = self.shared(frame.show), frame.mouse
-        s = .5 + .5 * math.sin(sh['wind'])
-        ms[front] = mix((3., 68., 22.), REEDS, .7 * s)
-        ms[back] = mix(REEDS, (76., 135., 20.), sh['gust'] * (1. - s) * .64)
-        ms[wheel] = mix((49., 109., 42.), SILVER, .42 * sh['moon'] + .9 * sh['tilt'])
-        star = sh['star']
-        if star and star[1]:
-            ms[wheel] = mix(ms[wheel], METEOR, flash(star[0] - .31, .23, .70))
-        env, kept, before, _, p, *_ = self.desk_states(sh)['mouse'][0]
-        ms[front] = mix(ms[front], (26., 117., 54.), .48 * max(before, kept))
-        ms[back] = mix(ms[back], HOT, env * .82)
-        ms[wheel] = mix(ms[wheel], FAR, env * smoothstep(p / .62))
-        ms[sail] = self.logo(sh)
-
-    def render_stand(self, frame, t, dt):
-        """The far side mirrors the sky. Two fireflies meet in the near reeds."""
-        edge, stand = frame.stand, self._st100
-        sh = self.shared(frame.show)
-        flies = self.desk_states(sh)['stand']
-        for led in stand.BAND:
-            a = TWO_PI * stand.ANGLE[led]
-            x, y = math.sin(a), math.cos(a)
-            sky = .5 + .5 * y
-            glint = (.5 + .5 * math.cos(a - .49 * sh['wind'])) ** 4
-            c = mix(mix(REEDS, (39., 59., 116.), sky ** 3), (75., 157., 77.), glint * .48 * sh['moon'])
-            for i, (env, kept, before, beat, p, *_) in enumerate(flies):
-                side = 1. if i else -1.
-                d = x - side * (.24 + .51 * hashf(i, beat))
-                glow = bell(d / .49) * (1 - sky)
-                c = mix(c, HALO, .34 * glow * kept)
-                c = mix(c, HOT, env * glow * (1. - .27 * p))
-            edge[led] = c
-        edge[stand.LOGO] = self.logo(sh)
-
-    def render_pad(self, frame, t, dt):
-        """The whole long edge shares a light. Reflect the wind and the
-        passing moon here, keeping individual blinks off that long line."""
-        sh, pad = self.shared(frame.show), self._mm700
-        cool = .5 + .5 * math.sin(.17 * sh['t'] + 2. * sh['tilt'])
-        frame.pad[pad.EDGE] = mix((2., 59., 23.), (4., 86., 43.), cool * sh['moon'])
-        frame.pad[pad.RIGHT] = mix((16., 86., 20.), (62., 131., 25.), sh['gust'] * (.6 + .4 * sh['s_in']))
-        frame.pad[pad.LOGO] = self.logo(sh)
-
-    def render_towers(self, frame, t, dt):
-        """Each post lights a patch of wall. Broad, offset pools of sky and
-        leaf light read through the diffuser. The foot's one light faces
-        the desk, where it catches the glow of its grove a little later."""
-        from ...devices.lt100 import LED_COUNT, PER_TOWER
-        sh = self.shared(frame.show)
-        for first in range(0, LED_COUNT, PER_TOWER):
-            side = 1. if first == 0 else -1.
-            veil = bank(sh, .66 * side)
-            meadow = .44 + .036 * math.sin(.21 * frame.show + side) + .03 * sh['gust']
-            center = .79 - .052 * side
-            # The two feet answer each other, then come into step. A wide
-            # envelope bridges the pulses so the wall never strobes.
-            beat = frame.show / P0 + side * APART * (1. - sh['s_all'])
-            echo = (.5 + .5 * math.cos(TWO_PI * (beat - .18))) ** 2 * (.54 + .46 * sh['s_in'])
-            frame.towers[first] = mix((2., 79., 45.), (135., 154., 39.), .74 * echo)
-            for i in range(1, PER_TOWER):
-                h = (i - 1.) / (PER_TOWER - 2)
-                fog = bell((h - meadow) / .13)
-                sky = river(sh, h - center, .75)
-                c = mix((4., 91., 23.), (28., 21., 75.), smoothstep((h - meadow) / .21))
-                c = mix(c, (66., 139., 70.), fog * (.5 + .38 * sh['moon']))
-                c = mix(c, (157., 183., 186.), sky * (.79 - .38 * veil))
-                c = mix(c, (100., 130., 47.), .32 * echo * bell((h - .065) / .115))
-                frame.towers[first + i] = mix(c, (23., 26., 58.), veil * smoothstep(h))
-
-    def render_rings(self, frame, t, dt, dials):
-        """Two little arcs of sky above the deck. A turning finger carries
-        a firefly, which settles back into the meadow as the dial stops."""
-        sh = self.shared(frame.show)
-        for e, dial in enumerate(dials):
-            env, kept, _, _, p, *_ = self.desk_states(sh)['rings'][e]
-            age = dial.pressed
-            press = 0. if age is None else flash(age, .09, .76)
-            for j, a in enumerate(self._ring_angle):
-                lower = .5 - .5 * math.cos(TWO_PI * a)
-                c = mix((31., 35., 103.), REEDS, smoothstep(lower * 1.74))
-                arc = .5 + .5 * math.cos(TWO_PI * a + .46 * sh['wind'] + 2.1 * e)
-                c = mix(c, (100., 154., 83.), .36 * arc ** 2)
-                insect = .5 + .5 * math.cos(TWO_PI * (a - .38 - e * .25 + .32 * p))
-                c = mix(c, FLY, (.62 * env + .18 * kept) * insect ** 2)
-                head, trail = dial.ride(a)
-                c = mix(c, HALO, .51 * trail)
-                frame.rings[4 * e + j] = mix(c, HOT, max(press, head))
-
-    def render_deck(self, frame, t, dt):
-        """The two uncovered keys form a window into the upper grass.
-        Leave the pictures on the other keys to the deck."""
-        sh, want = self.shared(frame.show), {}
-        for key in self.deck_keys:
-            x = key % 3
-            crest = .5 + .5 * math.sin(.9 * x - .47 * sh['wind'])
-            c = NIGHT(.22 + .18 * x if key < 3 else .78 + .07 * x)
-            want[key] = mix(c, DEW, .33 * crest * sh['moon'])
-        for j, (_, _, _, k, _, age, _) in enumerate(self.desk_states(sh)['deck']):
-            # A single long stroke even during a gathering. Leave room in the
-            # deck's write budget for the other keys to keep moving.
-            i = 1 + ((k + j) % 2)
-            w = flash(age - .38 * j, .36, 1.53, 1.55)
-            want[i] = mix(want[i], HOT, .76 * w)
-        self.keys.show(frame, want, dt)
+        frame.buf[:] = self._picture(frame.show)[:self.count]
 
     def render_case(self, show):
-        """The slow lights. Two shafts of moonlight through the branches,
-        a firefly low in the reeds between them, and one at the waterline.
-        Only a broad reflection reaches the power button (first three).
-        The board runs its own three fades on the chip, so its colours hold.
-        """
-        sh = self.shared(show)
-        sticks, line = [], []
-        t, wind = sh['t'], sh['wind']
-        for side in (-1., 1.):
-            x = .5 + .5 * math.sin(.52 * t + side * 1.6)
-            for i in range(5):
-                c = mix((8., 57., 44.), (6., 90., 28.), .25 * i)
-                shaft = bell((i - 1.1 - side * .62 - 4 * sh['tilt']) / 1.04)
-                c = mix(c, SILVER, .83 * shaft * sh['moon'])
-                glow = x ** 3 * bell((i - 3.6 + .37 * math.sin(wind)) / .89)
-                sticks.append(mix(c, (186., 184., 41.), .84 * glow))
-        at = 7.7 + 2.6 * math.sin(.36 * t) + .8 * math.sin(.85 * t)
-        insect = (.5 + .5 * math.cos(TWO_PI * (sh['beat'] - .22))) ** 2
-        for i in range(15):
-            c = NIGHT(.91 - .043 * i)
-            dew = (.5 + .5 * math.sin(.67 * i - wind)) ** 3
-            c = mix(c, DEW, .42 * dew * sh['moon'])
-            line.append(mix(c, HOT, .88 * insect * bell((i - at) / 1.18)))
-        # Only the first fifteen emit through the case. The rest of the
-        # clocked length gets a steady colour, including the long refresh.
-        line.extend([NIGHT(.30)] * (64 - len(line)))
-        return line, (sticks[:5], sticks[5:]), [(131, 175, 30), (4, 145, 44), (3, 117, 88)]
+        row = self._picture(show)[self.count:]
+        # Only the first 15 addresses emerge through the case.
+        strip = row[:15] + [NIGHT(.30)] * 49
+        # The three unplaced board sections run slow fades on the chip.
+        # Changing their programmes every frame restarts those fades.
+        return strip, (row[15:20], row[20:25]), [(131, 175, 30), (4, 145, 44), (3, 117, 88)]
+
+    def _near(self, t):
+        got = self._desk
+        if got is None or got[0] != t:
+            _, moon, star, wind = _night_sky(t, 0)
+            keys = self.keys.draw(t, wind, moon)
+            # Moonlight on all four sails. At a full exchange their
+            # reflections take both calls. Otherwise they breathe gently.
+            v = .5 + .5 * cos(.82 * t + .49 * sin(.37 * t))
+            shine = 0.
+            k = math.floor(t / P0)
+            for beat in (k, k + 1):
+                u, _, count, _, _, ends = self.night.beat(beat)
+                listen = ramp(u, .23, .34) * (1. - ramp(u, .64, .76))
+                for _, origin in ends:
+                    for i in range(count):
+                        age = t - origin - i * GAP
+                        shine = max(shine, listen * flash(age + .24, .24, .72 if count > 1 else 1.10))
+            near = moon * _shine(self.bank.sail, wind)
+            far = moonlight(t) * self.bank.far
+            pearl = .26 + .21 * v + .33 * moon + .88 * near + .23 * far
+            sky = mix((77., 99., 137.), (151., 172., 209.), min(1., pearl))
+            logo = mix(sky, (217., 243., 223.), shine)
+            if star:
+                logo = mix(logo, METEOR, .73 * flash(star[0] - .15, .29, .72))
+            got = self._desk = t, keys, logo, wind, moon
+        return got
+
+    def render_kb(self, frame, t, dt):
+        _, colours, logo, _, _ = self._near(frame.show)
+        for j in range(self.keys.off):
+            frame.kb[self.keys.lamps[j][1]] = colours[j]
+        frame.kb[kb_looks.LOGO] = logo
+
+    def render_mouse(self, frame, t, dt):
+        s, _, logo, wind, moon = self._near(frame.show)
+        self.mouse.paint(frame.mouse, s, wind, moon)
+        wheel = nightsword.SCROLL
+        frame.mouse[wheel] = mix(frame.mouse[wheel], SILVER, .31 * moon)
+        frame.mouse[nightsword.LOGO] = logo
+
+    def render_stand(self, frame, t, dt):
+        s, _, logo, wind, moon = self._near(frame.show)
+        self.stand.paint(frame.stand, s, wind, moon)
+        frame.stand[st100.LOGO] = logo
+
+    def render_pad(self, frame, t, dt):
+        s, _, logo, wind, moon = self._near(frame.show)
+        self.bank.pad(frame.pad, s, wind, moon)
+        frame.pad[mm700.LOGO] = logo
+
+    def render_towers(self, frame, t, dt):
+        self.bank.towers(frame.towers, frame.show)
+
+    def render_deck(self, frame, t, dt):
+        self.glass.paint(frame.deck_keys, frame.show)
+
+    def render_rings(self, frame, t, dt, dials):
+        """Only the rings can feel a touch. A turn carries a firefly."""
+        colours = self._near(frame.show)[1]
+        first = self.keys.off
+        for i in range(8):
+            c = colours[first + i]
+            if dials:
+                dial = dials[i // 4]
+                head, trail = dial.ride(RING_ANGLE[i % 4])
+                press = 0. if dial.pressed is None else flash(dial.pressed, .20, .76)
+                c = _lit(c, .43 * trail + 2.22 * max(press, head))
+            frame.rings[i] = c

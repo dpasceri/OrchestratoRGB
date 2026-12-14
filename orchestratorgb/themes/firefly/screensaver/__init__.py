@@ -1,4 +1,8 @@
-"""firefly: a summer night at the edge of a meadow, held by a camera on a tripod.
+"""Firefly's summer night at the edge of a meadow, seen from a tripod.
+
+Once in a gathering a call between the groves reaches a handful of the
+lanterns by the hollow. It affects only their light. The clocks, flight,
+weather and the whole rest of Firefly's picture keep their own time.
 
 Nothing in it is a picture of a thing. The land is built once, when the scene
 starts: a hollow where the mist pools, a bank, a wood whose edge is leaves. The
@@ -56,10 +60,11 @@ an atlas), moon_peak (its brightest highland), moon_relief (times the real
 moon's heights).
 """
 import math
-import random
 
 from ....screensaver import gl as G
 from ....screensaver.engine import Scene
+from ... import room
+from .. import field
 
 G._BLENDS.setdefault('behind', (G.FUNC_ADD, 0x0304, G.ONE))      # light that shows only where the picture's alpha lets it
 
@@ -280,6 +285,7 @@ class Firefly(Scene):
         kit = self.kit
         w, h = kit.w, kit.h
         self.aspect = w / h
+        self.night = field.Night(room.read()) if kit.placed else None
         self.margin_px = round(0.035 * w)         # the slabs' pictures run this far past each side, for the wind to lean in
         self.live = bool(kit.opt('live_grass', 1))                          # the near meadow drawn plant by plant (else: slabs)
         self.defines = {'FOCAL': F, 'HORIZON': HORIZON, 'CAM_H': CAM_H, 'NL': NL, 'MARGIN': repr(self.margin_px / w),
@@ -309,7 +315,11 @@ class Firefly(Scene):
         self._grow(program)
         self._swarm()
         self.moon_face, moon_look = self._moon()
-        self.sky_rng = random.Random(kit.seed * 7919 + 17)                   # the shooting stars' own stream
+        # Sowing is complete. Use the kit's seeded stream for the stars,
+        # keeping Firefly's original sequence separate from the leaders.
+        self.sky_rng = kit.rng
+        self.sky_rng.seed(kit.seed * 7919 + 17)
+        self.leader_cycle = None
         self.meteor, self.next_meteor = None, self.sky_rng.uniform(*METEOR_FIRST)
         self.pole = POLE
         self.sky_from = float(kit.showing or 0.0)                           # the sky's clock at this showing's start
@@ -324,8 +334,13 @@ class Firefly(Scene):
                       uLive=int(self.live), uLayer=self.layer.textures[0], uCover=self.layer.textures[1],
                       uLayerTop=self.layer_top)
         look = (LIVE_BEND, LIVE_QUIVER, LIVE_TAKE * LIVE_GLOW, LIVE_DEW)
+        # Only the two nearest silhouettes can rise past this ordinate.
+        bands = [v + 1.0 / inv for k, (v, inv, _, _) in enumerate(self.bands)
+                 if k >= 2 and not (self.live and LIVE[0] <= k < LIVE[1])]
+        canopy = max(self.layer_top, *bands) + 1.0 / h
         self.fixed = {
-            'sim': {'uCount': FLIERS + SITTERS, 'uSee': (SEE_M, SEE_HALF, SIGHT, REACT_S),
+            'sim': {'uCount': FLIERS + SITTERS, 'uSenders': FLIERS - NEAR_FLIERS,
+                    'uSee': (SEE_M, SEE_HALF, SIGHT, REACT_S),
                     'uClock': (PERIOD, PERIOD_FAR, PERIOD_OWN, KICK), 'uHoldBack': HOLD_BACK, 'uAloneSlow': NEAR_SLOW,
                     'uTrainShape': (TRAIN_GAP, TRAIN_PULSE, TRAIN_RISE)},
             'wind': {'uBreeze': BREEZE, 'uZmid': ('1fv', [math.sqrt(Z[k] * Z[k + 1]) for k in range(NL)]),
@@ -342,7 +357,8 @@ class Firefly(Scene):
             'splat': {'uZ': depths, 'uPool': (FLY_POOL, LEAF_POOL), 'uFront': (0.0, 0.0, 0.0, 0.0), 'uReach': 4.5},
             'front': {'uZ': depths, 'uPool': (FLY_POOL, LEAF_POOL), 'uReach': 2.2,
                       'uFront': (FRONT_M, self.crowd_at_50m(), 0.45, FRONT_FLAT)},
-            'scene': {**layers, 'uLight0': self.light.textures[0], 'uLight1': self.light.textures[1],
+            'scene': {**layers, 'uCanopy': canopy,
+                      'uLight0': self.light.textures[0], 'uLight1': self.light.textures[1],
                       'uLight2': self.light.textures[2], 'uFront0': self.front.textures[0],
                       'uFront1': self.front.textures[1], 'uFront2': self.front.textures[2],
                       'uFrontCurve': FRONT_CURVE, 'uSwarmGlow': SWARM_GLOW, 'uVeil': FRONT_VEIL, 'uSun': SUN_DIR,
@@ -373,7 +389,8 @@ class Firefly(Scene):
         if self.live:
             made.update(field=self.field_p, pool=self.pool_p, live=self.live_p)
         self.reads = {}
-        kit.compute(self.sim, (0,), self.fixed['sim'])
+        catch = (1.0 / field.SIGHT, field.CATCH_RISE, field.CATCH_FADE)
+        kit.compute(self.sim, (0,), kit.room(**self.fixed['sim'], uCatch=catch))
         for name, one in made.items():
             given = {'uRes': (float(w), float(h)), **self.fixed.get(name, {})}
             kit.draw_instances(one, self.out, 0, uniforms=given)
@@ -570,6 +587,15 @@ class Firefly(Scene):
         packed = self.kit.floats(data)
         self.flies = [self.kit.buffer(data=packed), self.kit.buffer(data=packed)]
 
+        # Dispatch nearby clocks together. A group can then pass over an
+        # unseen neighbour in one step. Never rearrange the real buffers:
+        # the identities, sum order and original flight paths must survive.
+        def aisle(i):
+            row = int(data[20 * i + 2] / SEE_M)
+            return row, data[20 * i] * (1 if row % 2 else -1)
+        lanes = sorted(range(FLIERS + SITTERS), key=aisle)
+        self.lanes = self.kit.buffer(data=self.kit.floats(lanes))
+
     # --- every frame ---------------------------------------------------------
     def render(self, frame):
         kit, t, reads = self.kit, frame.t, self.reads
@@ -580,8 +606,20 @@ class Firefly(Scene):
         couple = smoothstep((c - 26.0) / 12.0) - smoothstep((c - 62.0) / 6.0)
         train = smoothstep((c - 44.0) / 6.0) - smoothstep((c - 52.0) / 6.0)
         was, now = self.flies
-        self.leader = self._leader(math.floor((t + CYCLE_START - 70.0) / CYCLE))
-        kit.compute(self.sim, ((count + 63) // 64,), buffers={0: was, 1: now}, uniforms={
+        cycle = math.floor((t + CYCLE_START - 70.0) / CYCLE)
+        if cycle != self.leader_cycle:
+            self.leader = self._leader(cycle)
+            self.leader_cycle = cycle
+        # Subtract the start on the CPU. The shader only sees a few
+        # seconds, even after months of the two PCs sharing the clock.
+        cue = self.night.passing(frame.show) if self.night else None
+        if cue:
+            source, target, age = cue
+            call, reply = (*source, age), (*target, math.dist(source, target))
+        else:
+            call, reply = (0., 0., 0., -1.), (0., 0., 0., 0.)
+        kit.compute(self.sim, ((count + 63) // 64,), buffers={0: was, 1: now, 2: self.lanes}, uniforms={
+            'uCall': call, 'uReply': reply,
             'uDt': float(frame.dt), 'uFrame': int(frame.n), 'uCouple': couple, 'uTrain': train,
             'uLead': (*self.leader, LEAD_FAR, LEAD_HOLD)})
         self.flies = [now, was]
@@ -638,9 +676,16 @@ class Firefly(Scene):
     def _leader(self, cycle):
         """Where the clocks run quickest during this round of the swarm falling into step: the
         waves of that round start there. A new place every round, the same for the same seed."""
-        rng = random.Random(self.kit.seed * 1009 + cycle)
-        z = 105.0 - 90.0 * rng.random() ** 1.6                # more often far off, so a wave comes toward the lens
-        return rng.uniform(-0.75, 0.75) * 0.5 * self.aspect / F * z, z
+        # One draw for the position per round, independent of how many
+        # shooting stars have passed. Never advance their sequence here.
+        rng = self.kit.rng
+        sky = rng.getstate()
+        try:
+            rng.seed(self.kit.seed * 1009 + cycle)
+            z = 105.0 - 90.0 * rng.random() ** 1.6  # usually far off, so a wave comes toward the lens
+            return rng.uniform(-0.75, 0.75) * 0.5 * self.aspect / F * z, z
+        finally:
+            rng.setstate(sky)
 
     def _shooting_star(self, t):
         """Now and then, never on a beat: a thin streak down the sky, gone in well under a second."""

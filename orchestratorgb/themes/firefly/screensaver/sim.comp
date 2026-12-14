@@ -13,6 +13,7 @@
 //     and they are dark behind it.
 #include "lib/noise.glsl"
 #include "world.glsl"
+#include "lib/room.glsl"
 layout(local_size_x = 64) in;
 
 struct Fly {
@@ -26,6 +27,11 @@ struct Fly {
 layout(std430, binding = 0) readonly buffer Was { Fly was[]; };
 layout(std430, binding = 1) writeonly buffer Now { Fly now[]; };
 
+uniform vec4 uCall;     // xyz: caller (room mm), w: age of the call in s, negative between calls
+uniform vec4 uReply;    // xyz: other end, w: direct distance in mm
+uniform vec3 uCatch;    // same time law as passing_light in field.py
+layout(std430, binding = 2) readonly buffer Lanes { float lane[]; };
+uniform int uSenders;   // the fliers before the near discs and the sitters
 uniform int uCount;
 uniform float uDt;
 uniform float uTime;
@@ -61,8 +67,9 @@ float glowOf(float a, float n, float len) {
 }
 
 void main() {
-    uint i = gl_GlobalInvocationID.x;
-    if (i >= uint(uCount)) return;
+    uint work = gl_GlobalInvocationID.x;
+    if (work >= uint(uCount)) return;
+    uint i = uint(lane[work]);
     Fly f = was[i];
     bool sits = f.home.w > 0.5 && f.home.w < 1.5, alone = f.home.w > 1.5;
     float answer = sits ? 0.9 + 0.7 * f.more.y : 0.0;     // one in the grass answers a beat after the fliers it sees
@@ -78,11 +85,11 @@ void main() {
     float lead = length(outward);
     outward /= max(lead, 1e-3);
     float sided = smoothstep(2.0, 6.0, lead);
-    for (int j = 0; j < uCount; j++) {
+    for (int j = 0; j < (alone ? 0 : uSenders); j++) {
         Fly o = was[j];
         vec2 dv = o.pos.xz - f.pos.xz;
         float d2 = dot(dv, dv);
-        if (o.home.w > 0.5 || d2 >= far2 || uint(j) == i || alone) continue;
+        if (d2 >= far2 || uint(j) == i) continue;
         float cut = 1.0 - d2 / far2;
         float w = cut * cut / (1.0 + d2 / (uSee.y * uSee.y));
         w *= mix(1.0, smoothstep(0.05, 0.55, -dot(dv, outward) * inversesqrt(d2 + 1e-4)), sided);
@@ -150,6 +157,24 @@ void main() {
         f.pos.xyz += f.vel.xyz * uDt;
         f.pos.y = max(f.pos.y, 0.2);
         f.pos.z = max(f.pos.z, 1.1);
+    }
+    // The passing call can light a few of the real insects in the
+    // hollow, never the bright discs at the lens. Use exactly the
+    // projection fly.vert uses, then find the point on the curved glass.
+    // A thin ellipsoid between caller and respondent defines the patch:
+    // light dies off as the detour through this insect gets longer.
+    if (uCall.w >= 0.0 && !alone && f.pos.z < 39.0 && (sits || f.more.y < 0.33)) {
+        vec3 w = vec3(f.pos.x, ground(f.pos.x, f.pos.z) + f.pos.y, f.pos.z);
+        vec2 uv = project(w) / vec2(ASPECT, 1.0) + 0.5;
+        vec3 p = roomAt(uv);
+        float d = distance(p, uCall.xyz);
+        float extra = d + distance(p, uReply.xyz) - uReply.w;
+        float inAir = (1.0 - smoothstep(4.0, 60.0, extra)) * (1.0 - smoothstep(22.0, 39.0, w.z));
+        float age = uCall.w - d * uCatch.x;
+        float light = smoothstep(-uCatch.y, 0.0, age) * (1.0 - smoothstep(0.0, uCatch.z, age));
+        // The original pools, mist, occlusion and lens all see the same
+        // light. It never changes lamp.x, the cue other insects watch.
+        f.lamp.w += (1.0 - f.lamp.w) * (0.92 * inAir * light);
     }
     now[i] = f;
 }

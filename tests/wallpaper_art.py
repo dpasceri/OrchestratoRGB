@@ -86,6 +86,8 @@ class Held:
     """The checks of one theme's file; a TestCase beside it names the theme."""
     THEME = None
     OWN = None          # for a PC's own picture: the folder it is in (wallpaper.OWN in the PC's own folder)
+    ROOM = False        # True for a theme written on the room: its file may read the room's table and take
+                        # names of the theme's own field.py (art_fence.faults, room)
 
     @classmethod
     def setUpClass(cls):
@@ -106,7 +108,7 @@ class Held:
         return wallpaper.drawn(self.art, t, SHOW_FROM + t)
 
     def test_the_file_only_draws(self):
-        self.assertEqual(faults(self.source, GLASS), [])
+        self.assertEqual(faults(self.source, GLASS, self.ROOM), [])
 
     def test_it_has_the_two_functions_the_page_calls(self):
         for name, ways in (('panel', (['t'], ['t', 'show'])), ('back_sign', ([],))):       # (panel: by the lights' clock too, or not)

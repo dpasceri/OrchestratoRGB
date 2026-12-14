@@ -133,10 +133,10 @@ If the code disagrees with a line here, the line is wrong.
     first. The fans' logos are left out: a QX fan's is lit only by the ring
     that lights its blades. It is in the three themes' new looks
     (`logo_heat` in `themes/ember/look.py`, `logo_bead` in `themes/beads/look.py`,
-    `Scene.logo` in `themes/firefly/look.py`), with every other light shown
-    unchanged; the kept looks do not have it. The four stand at equal
-    brightness (each look's `LOGO_LEVEL`, `LOGO_TRIM` or equal colours at
-    one).
+    the `logo` of `Scene._near` in `themes/firefly/look.py`), with every
+    other light shown unchanged; the kept looks do not have it. The four
+    stand at equal brightness (beads' `LOGO_TRIM`; in ember and firefly the
+    four are one colour).
   - **What of those two stands**, so that nobody takes a plan for a thing
     built:
     - A mapped machine's map can be asked: `machine.lights(found, held)`
@@ -278,14 +278,19 @@ theme and every large rework, and a brief for theme work says it.
     cooler screen's picker wait for a restart. A slave is not asked: it
     shows a theme's Look whenever its copy of the code has one.
   - The three looks, each its theme's essence for the whole setup:
-    - Ember (`themes/ember/look.py`): each PC a hearth burning the same fire. By
-      place: low fans the coal bed, stacked fans flames, flat top fans the
-      chimney, the lone rear fan the flue; a mapped PC's card three coals,
-      its cooler the heart, gold at its hottest. Both breathe by one
-      bellows, roar together (the roar's starts are read off the show time
-      with `hashf`, 70 to 140 s apart) and catch together when ember is
-      chosen (`chosen`). Screen: the fire's sparks as one flock that bursts
-      with the roar, 450 frames at 20 a second.
+    - Ember (`themes/ember/look.py`, written on the room: its timetable is
+      `field.py`, its fire `fire.py`): two hearths in one room, each a fire
+      of its own. By place: low fans the coal bed, stacked fans flames, flat
+      top fans the chimney, the lone rear fan the flue; a mapped PC's card
+      a row of coals, its cooler the heart; the desk a banked grate, with a
+      seam between the keys and two threads of updraught up the wall. Each
+      hearth breathes by its own bellows and roars in its own time (a
+      roar's start is read off the show time with `hashf`, one in each
+      105 s, `field.roar_start`); one roar in four the two draw together
+      and a gust crosses the room (`field.together`). Both catch when ember
+      is chosen (`chosen`). Screen: the fire's sparks as one flock that
+      bursts as the roar of the cooler's own hearth reaches it, 450 frames
+      at 20 a second.
     - Beads (`themes/beads/look.py`): one rain on everything. Drops gather where
       a machine's lights hang lowest, fall and splash, and what they land
       in answers; about every 100 s a heavy drop lands on both PCs at the
@@ -293,22 +298,36 @@ theme and every large rework, and a brief for theme work says it.
       the bead, it falls on the cooler and blooms in the card. Screen: a
       soap film in the cooler's ring that each drop falls into, 398 frames
       at 15 a second.
-    - Firefly (`themes/firefly/look.py`): one summer night, each tower a grove
-      under its own moon (the rear fan of the twelve; a mapped PC's
-      cooler). Each grove falls into step, the two call and answer half a
-      beat apart, burst together and drift apart, about 100 s a round; the
-      falling into step is written as curves of the show time, nothing on
-      the beat. Screen: the wallpaper's own moon, crossed by the lights'
-      clouds, 263 frames at 10 a second.
+    - Firefly (`themes/firefly/look.py`, written on the room: its night is
+      `field.py`, its insects `swarm.py`): one summer night seen from
+      opposite edges of a meadow, each tower a grove under its own moon
+      (the rear fan of the twelve; a mapped PC's cooler). Each grove
+      gathers by itself; for a few calls a leader on one bank is answered
+      from the other, then both burst and come apart, about 100 s a round
+      (`field.story`); the gathering is written as curves of the show time,
+      nothing on the beat. Screen: the wallpaper's own moon, crossed by the
+      lights' clouds, 263 frames at 10 a second.
+    - **Ember and firefly are written on the room** ("Every part stands by
+      itself", above): where a light is comes from the room's table, and
+      each falls back to a machine's own map, and to the engine's stage for
+      the twelve fans, where a PC has no table. So a mapped PC shows the
+      look by its own map alone unless it holds the same table as the PC
+      that leads it (`room.json` in its own folder of themes): with the
+      table on both, the page draws what the real lights show; with it on
+      the leading PC alone, the page shows that PC's lights where they
+      stand in the room and the real ones go by their own case. The
+      moments (a roar's start, a breath, a gathering) are the show time's
+      and the same either way.
     - **Where the twelve fans' lights are, for a theme: the engine's
       answer, not the page's drawing.** (A theme written now asks
       `stage.fan_lights()`, and the room table for everything else:
-      `room.slots()`.) The twelve fans have no map of the
-      mapped kind, so each of the three works their places out, in its own
-      file: a fan's middle and turn from the page's saved layout
-      (`fan-layout.json`, with a copy to fall back on), a light's angle
-      round its ring from `linkmap.py`, on all twelve fans. The three come
-      to one answer.
+      `room.slots()`: ember and firefly do.) The twelve fans have no map of
+      the mapped kind, so their places are worked out once: a fan's middle
+      and turn from the page's saved layout (`fan-layout.json`, with a copy
+      to fall back on), a light's angle round its ring from `linkmap.py`,
+      on all twelve fans (`themes/beads/look.py`, `stood_fans` and
+      `fan_places`). `stage.py` hands that one answer to whoever asks, and
+      the room's table keeps it for this PC's fans.
       Mending a theme to the page's drawing instead is wrong on the real
       fans, because the page has only fan-2, fan-15 and fan-18 set by eye
       (`fan-layout.js`, `LED_FACE_DATUM`) and draws the other nine with

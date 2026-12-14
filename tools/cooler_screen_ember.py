@@ -41,7 +41,7 @@ sys.path.insert(0, str(REPO))
 from PIL import Image  # noqa: E402
 
 from orchestratorgb.themes.ember import cooler_screen as table  # noqa: E402
-from orchestratorgb.themes.ember.look import roar_shape  # noqa: E402
+from orchestratorgb.themes.ember.field import roar_shape  # noqa: E402
 
 SHADERS = Path(__file__).with_name('cooler_screen_ember')
 SIZE = 480                      # the screen's dots across

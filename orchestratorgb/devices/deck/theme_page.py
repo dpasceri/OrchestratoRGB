@@ -134,7 +134,7 @@ class DoorKey:
         """{key: jpeg} when its picture changed. scene: the lights' scene; t:
         engine time (drives the loop); k: the brightness the keys get; pressed:
         Controls.pressed, the main page's presses."""
-        names = [name for name, _ in themes]
+        names = [entry[0] for entry in themes if entry is not None]
         if scene in names:
             name = scene
         else:

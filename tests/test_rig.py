@@ -255,11 +255,11 @@ class NoStageTests(unittest.TestCase):
             "ember, beads, firefly = (sys.modules[f'orchestratorgb.themes.{theme}.look'] for theme in rig.THEMES)\n"
             "said['faults'] = looks.faults\n"
             "said['loaded'] = sorted(name for name in sys.modules if name in ('orchestratorgb.map.linkmap', 'orchestratorgb.engine.state', 'orchestratorgb.themes.anims', 'orchestratorgb.engine.engine'))\n"
-            "said['built'] = [ember.this_pc.cache_info().currsize, ember.desk_roar.cache_info().currsize,\n"
-            "                 beads.sketch.cache_info().currsize, beads.copy_places.cache_info().currsize, len(firefly._THIS)]\n"
-            "said['names'] = [sorted(set(vars(ember)) & {'THIS_PC', 'DESK_ROAR'}), sorted(set(vars(beads)) & {'SKETCH', 'MM'})]\n"
-            "said['asked'] = [len(ember.THIS_PC), sorted(ember.DESK_ROAR) == sorted(ember.PLACES), len(beads.SKETCH), len(beads.MM),\n"
-            "                 'orchestratorgb.map.linkmap' in sys.modules]\n"
+            "said['built'] = [beads.sketch.cache_info().currsize, beads.copy_places.cache_info().currsize]\n"
+            "stage = {'stage', 'kb_looks', 'DECK_KEYS', 'lt100'}\n"
+            "said['names'] = [sorted(set(vars(ember)) & stage), sorted(set(vars(firefly)) & stage), sorted(set(vars(beads)) & {'SKETCH', 'MM'})]\n"
+            "ember._this_pc()\n"
+            "said['asked'] = [sorted(set(vars(ember)) & stage), len(beads.SKETCH), len(beads.MM), 'orchestratorgb.map.linkmap' in sys.modules]\n"
             'print(json.dumps(said))\n')
 
     def test_a_look_is_loaded_and_made_without_the_twelve_fans_stage(self):
@@ -276,10 +276,10 @@ class NoStageTests(unittest.TestCase):
             self.assertEqual(said[theme], [f'orchestratorgb.themes.{theme}.look', 'Look', count, count], theme)
         self.assertEqual(said['faults'], {}, 'each row was the look itself, not the plain picture in its place')
         self.assertEqual(said['loaded'], [], 'neither the stage nor what a Scene needs')
-        self.assertEqual(said['built'], [0, 0, 0, 0, 0], 'nothing of the stage was made')
-        self.assertEqual(said['names'], [[], []], 'the names a Scene is made from are made when they are asked for')
-        # ... and whoever does ask for them gets them, as from every file before: only then is the stage loaded
-        self.assertEqual(said['asked'], [linkmap_lights(), True, linkmap_lights(), linkmap_lights(), True])
+        self.assertEqual(said['built'], [0, 0], 'nothing of the stage was made')
+        self.assertEqual(said['names'], [[], [], []], 'the names a Scene is made from are made when they are asked for')
+        # ... and whoever does ask for them gets them: only then is the stage loaded
+        self.assertEqual(said['asked'], [['DECK_KEYS', 'kb_looks', 'lt100', 'stage'], linkmap_lights(), linkmap_lights(), True])
 
 
 def linkmap_lights():

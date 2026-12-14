@@ -205,7 +205,7 @@ def paint_theme_key(keys, scene, t, themes=theme_menu.THEMES):
     if rgb is not None:
         v = 0.88 + 0.12 * math.cos(t * 1.6)
     elif themes:
-        rgb, v = themes[0][1], THEME_KEY_IDLE
+        rgb, v = next(entry for entry in themes if entry is not None)[1], THEME_KEY_IDLE
     else:
         return
     keys[THEMES_KEY] = (rgb[0] * v, rgb[1] * v, rgb[2] * v)

@@ -64,7 +64,7 @@ CGROUPS = {  # label: the service's cgroup
 
 ICUE_DISK_MB = 1500            # a third-party estimate of iCUE's installed size
 PRICES_AS_OF = 'November 2026'
-SOURCES = [  # where the figures from the web came from, all read in PRICES_AS_OF; not printed
+SOURCES = [  # where the figures from the web came from, read in PRICES_AS_OF where no line says otherwise; not printed
     'iCUE size: techdows.com/download-corsair-icue-for-pc-windows-11-10-mac.html',
     'Fan prices: corsair.com US store, single-fan listings (CO-9051001-WW, CO-9051003-WW, CO-9051017-WW,'
     ' CO-9051025-WW, CO-9051027-WW, CO-9051049-WW)',
@@ -87,6 +87,8 @@ SOURCES = [  # where the figures from the web came from, all read in PRICES_AS_O
     ' only as its Revival Series',
     'Mousepad: corsair.com US, MM700 RGB Extended 3XL CH-9417080-WW $119.99',
     'Headset stand: ST100 RGB CA-9011167-NA, $79.99 regular price at US shops (altex.com, lttpartners.com)',
+    'Light towers: corsair.com US, LT100 Smart Lighting Towers Starter Kit CD-9010002-NA $149.99, the price in'
+    ' the page\'s own data, where Corsair calls it discontinued (read December 2026)',
 ]
 
 # A product: what it is sold as, Corsair's US list price (None: no price is kept for it
@@ -116,6 +118,7 @@ BY_PART = {
     'nightsword-rgb': Product('NIGHTSWORD RGB mouse', 79.99),
     'mm700-rgb': Product('MM700 RGB Extended 3XL mousepad', 119.99),
     'st100-rgb': Product('ST100 RGB headset stand', 79.99),
+    'lt100-starter-kit': Product('LT100 Smart Lighting Towers starter kit', 149.99),
 }
 # A mapped PC's case, by the kind of case its map names (orchestratorgb/map/kinds.py, CASES).
 BY_CASE = {'7000d': Product('7000D AIRFLOW case', 289.99)}
@@ -131,6 +134,10 @@ WHAT_STANDS = ('supply', 'board', 'memory', 'cooler', 'card')     # the build's 
 # The X570 AORUS XTREME (the part `x570-aorus-xtreme`): its top-left cover is six lights the chip only
 # sets as one (docs/HARDWARE.md, "The board's light chip"), so the app lists the board as three.
 BOARD_COVER_LEDS = 6
+# The LT100 starter kit has 46 LEDs per tower. The app gives the whole base one colour
+# and each of the 26 spots up the post its own (docs/PARTS.md).
+LT100_TOWERS = 2
+LT100_LEDS_EACH = 46
 # A board a build stands in the other PC, by its name there: its own lights, which the
 # slave lights as one and its map does not list (docs/windows/board.md).
 BOARD_LIGHTS_THERE = {'b550-tomahawk': 1}
@@ -278,7 +285,8 @@ def stage_fans():
 # What a theme key changes, by the engine's name for it (engine.SWITCH_DELAYS): its words,
 # and the part of this PC's that has it.
 SWITCHED = {'deck': ('deck', 'galleon-100-sd-deck'), 'kb': ('keyboard', 'galleon-100-sd'), 'mouse': ('mouse', 'nightsword-rgb'),
-            'pad': ('pad', 'mm700-rgb'), 'stand': ('the headset stand', 'st100-rgb')}
+            'pad': ('pad', 'mm700-rgb'), 'towers': ('LT100 towers', 'lt100-starter-kit'),
+            'stand': ('the headset stand', 'st100-rgb')}
 
 
 def switch_order(parts):
@@ -416,6 +424,8 @@ def lights_here(devices, code, own=None, plain=()):
             desk['deck'] += n
         elif i == 'headset-stand':
             desk['headset stand'] += n
+        elif i == 'light-towers' and n:
+            desk['LT100'] = LT100_TOWERS * LT100_LEDS_EACH
         elif i in ('mouse', 'mousepad'):
             desk[i] += n
     for d in (own or {}).get('devices') or []:
@@ -550,6 +560,7 @@ def measure():
         parts=tuple(parts), draws=tuple(draws), machines=pcs, other=other, order=switch_order(parts),
         launchers=launchers() if 'galleon-100-sd-deck' in parts else None,
         places=places, total_lights=sum(n for _, found in places for _, n in found),
+        tower_zones=next((d.get('led_count') for d in devices or [] if d.get('id') == 'light-towers'), 0),
         fans_here=sum(1 for d in devices or [] if d.get('id', '').startswith('fan-')),
         fans_there=sum(d.get('kind') in FAN_KINDS for d in there),
         placed_there=sum(bool(d.get('place')) for d in there),
@@ -656,8 +667,9 @@ def makers_apps(m):
     elif here_fans or fans_there:
         icue.append("this PC's fans" if here_fans else f"{there}'s fans")
     if other.get('cooler_lit'):
-        icue.append('the cooler and its screen' if other.get('screen') else 'the cooler')
-    icue += [what for part, what in (('nightsword-rgb', 'mouse'), ('mm700-rgb', 'pad'), ('st100-rgb', 'stand')) if has(m, part)]
+        icue.append('cooler and screen' if other.get('screen') else 'the cooler')
+    desk = (('nightsword-rgb', 'mouse'), ('mm700-rgb', 'pad'), ('st100-rgb', 'stand'), ('lt100-starter-kit', 'towers'))
+    icue += [what for part, what in desk if has(m, part)]
     gigabyte = [what for part, what in (('x570-aorus-xtreme', 'board'), ('it8297-strip', 'case strip')) if has(m, part)]
     gigabyte = ["this PC's " + ' and '.join(gigabyte)] if gigabyte else []
     if other.get('card') == 'aorus-9070xt':
@@ -759,6 +771,9 @@ def lights(m):
                   f'Everything that glows on {every_pc(m)} and the desk, painted to one show clock.')
     for place, parts in m.places:
         panel.row(place, f'{sum(n for _, n in parts):,}', ' · '.join(f'{name} {n}' for name, n in parts))
+    if m.tower_zones:
+        panel.row('LT100 towers', f'{LT100_TOWERS} × {LT100_LEDS_EACH} LEDs',
+                  f'{m.tower_zones} controllable zones, one colour per base')
     panel.row('a theme key' if has(m, 'galleon-100-sd-deck') else 'a new theme', f'{m.code.switch_s:.1f} s',
               ('for a change to roll out from the key' if has(m, 'galleon-100-sd-deck') else 'for the change to roll out')
               + (f', on {every_pc(m)} at once' if m.paired else ''))
@@ -970,7 +985,7 @@ def wallpaper(m):
 HERE_DRAWN = (('frame-5000d', 'case'), ('own-pc', 'case'), ('power-supply', 'power supply'), ('board', 'board'),
               ('processor', 'processor'))
 ON_THE_DESK = (('monitor', 'monitor'), ('keyboard', 'keyboard'), ('mouse', 'mouse'), ('mousepad', 'mousepad'),
-               ('headset-stand', 'headset stand'), ('antenna', 'Z-Wave antenna'))
+               ('headset-stand', 'headset stand'), ('light-towers', 'two LT100 towers'), ('antenna', 'Z-Wave antenna'))
 # What the 3D page stands in the other PC, by the build's place (orchestratorgb/pc/build.py, SECOND_PC): its words.
 THERE_DRAWN = (('supply', 'power supply'), ('board', 'board'), ('memory', 'RAM'), ('cooler', 'cooler'),
                ('card', 'graphics card'))

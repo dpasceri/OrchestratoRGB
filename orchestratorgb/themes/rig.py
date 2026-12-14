@@ -102,6 +102,7 @@ THEMES = ('ember', 'beads', 'firefly')      # the themes that may have a look: o
 # ... and this PC's own themes that have one (own.py): found in its own folder as this file is loaded, never by a name
 # from the line. They have a Look for a mapped machine and nothing of the trial below, which is the project's themes'.
 OWN = own.having('look.py')
+OWN_SCREENS = own.having('cooler_screen.py')   # ... and those that pick their own cooler screen's picture (screen_picker)
 
 
 def lights_of(found, held):
@@ -191,8 +192,8 @@ _SCREENS = {}                   # {a theme: its screen_frame, or None when it ha
 def screen_picker(theme):
     """A theme's own word on which picture a cooler's screen shows: the function
     `screen_frame` of orchestratorgb/themes/<theme>/cooler_screen.py, or None when the theme has none (or
-    its file cannot be loaded). Only a name in THEMES is ever loaded, and once."""
-    if theme not in THEMES:
+    its file cannot be loaded). Only a name in THEMES or OWN_SCREENS is ever loaded, and once."""
+    if theme not in THEMES and theme not in OWN_SCREENS:
         return None
     if theme not in _SCREENS:
         try:
