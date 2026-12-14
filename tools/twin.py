@@ -84,7 +84,9 @@ them there); the tool hands their two paths to tools/twin_shot.mjs in TWIN_PLAYW
 TWIN_CHROMIUM. Where one is missing, it says what that command says and draws nothing. They
 are drawn on the display card (.claude/skills/verify/SKILL.md), the card a monitor is plugged into,
 found when the tool runs (display_card); where no card is one, the tool says so and draws
-nothing. While the screen saver shows, the tool waits for it to end rather than draw beside
+nothing. Another card is drawn on only when the environment names it (NAMED_CARD, as DRI_PRIME
+names a card): tools/theme.py does, for a spare card that holds nothing, so that several
+pictures can be drawn at once; this file never chooses one. While the screen saver shows, the tool waits for it to end rather than draw beside
 it, and while it draws it looks again about once a second (here and in
 tools/twin_shot.mjs): if the screen saver starts, it stops, says so, and keeps the
 pictures of the frames done.
@@ -137,7 +139,15 @@ class Unpainted(ValueError):
     """A painting that cannot be shown; str() says why, in plain words."""
 
 
+NAMED_CARD = 'TWIN_CARD'    # in the environment: a card to draw on in place of the display card, as DRI_PRIME names one
 PCI = re.compile(r'[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f]')      # a card's address on the PCI bus
+
+
+def drawing_card():
+    """The card the page is drawn on: the display card, or the one the environment names
+    (NAMED_CARD), by a tool that has seen that card is free."""
+    named = os.environ.get(NAMED_CARD, '')
+    return named if re.fullmatch(r'pci-[0-9a-f]{4}_[0-9a-f]{2}_[0-9a-f]{2}_[0-9a-f]', named) else display_card()
 
 
 def display_card(drm=DRM):
@@ -369,7 +379,7 @@ def on_page(whole, maps, pc, mine, layout, port=0, run=subprocess.Popen, limit=R
     if not drawn_with.whole:
         return ('not read: the programs the 3D page is drawn with are not all there: python3 -m orchestratorgb.pc.pictures '
                 'says which, and python3 -m orchestratorgb.pc.pictures install puts them there')
-    card = display_card()
+    card = drawing_card()
     if card is None:
         return ("not read: no display card was found (no graphics card has a monitor plugged in or showed the PC's first "
                 'picture, or which one it is cannot be told), and the page is drawn on the display card only')
@@ -623,7 +633,7 @@ def look(painting, out, views=None, folder=None, layout=None, port=0, say=print,
     drawn_with = programs()
     if not drawn_with.whole:
         raise Unpainted('the programs the pictures are drawn with are not all there, so nothing was drawn:\n' + drawn_with.words())
-    card = display_card()
+    card = drawing_card()
     if card is None:
         raise Unpainted('no display card was found (no graphics card has a monitor plugged in or showed the PC\'s '
                         'first picture, or several have a monitor and which is the display card cannot be told), '

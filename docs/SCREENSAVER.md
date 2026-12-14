@@ -46,7 +46,9 @@ minutes on a lit monitor the RGB app puts the monitor to sleep (`orchestratorgb/
   picture stutter, and they never move to another card by themselves: an
   owner turns the screen saver on often and without a word, and each time
   that would put test pictures on a card that has other work. `--card`
-  still names a card outright; ask the owner first. Look before saying what
+  still names a card outright; ask the owner first. (`tools/theme.py`, which
+  shows a PC's own theme off the hardware, names a spare card by itself only
+  while that card holds nothing: under 1 GB of its memory in use.) Look before saying what
   is running (`systemctl --user is-active rgb-screensaver`), and never from
   a check made earlier.
 - A start must show at once. The screen goes black before the scene is built,

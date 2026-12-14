@@ -503,7 +503,10 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
     and `python3 tools/theme.py view NAME PART --out DIR` shows a part off
     the hardware: the lights painted on the 3D copy of the room, the key's
     loop, the wallpaper's stills, the deck's glass and screen. A theme
-    need not be live for either.
+    need not be live for either. Its heavy pictures are drawn one to a
+    graphics card, as many at once as the PC has free cards: on a spare
+    card only while that card holds nothing (a card with a model loaded
+    on it is never taken), else on the monitor's card, in turn.
   - A PC's own picture for one of the project's themes is a file in the
     same folder under that theme's name, where the app can load one
     (the deck's wallpaper: [DECK.md](DECK.md), "The deck's wallpaper page").

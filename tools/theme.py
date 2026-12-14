@@ -42,8 +42,12 @@ line a part: PASS, FAIL, or "not there". Exit 0 when nothing failed.
 `map` writes DIR/map.json: every light of this PC and of the other PC as the code holds it
 right now, with where each is (tools/twin.py map, whose top says what is in it).
 
-The heavy pictures (the 3D copy, the wallpaper, the map) are drawn one at a time on this PC,
-whoever asks: a second asking waits its turn. Each is run under a memory cap where the PC has one
+The heavy pictures (the 3D copy, the wallpaper, the map) are drawn one to a graphics card,
+whoever asks: on a spare card that holds nothing (under SPARE_MB of its memory in use, so a
+card with other work on it, an AI model say, is never taken), else on the monitor's card,
+and where every such card is drawing, the asking waits its turn. So as many are drawn at
+once as the PC has free cards, with nothing to set. The wallpaper's timing (bench) is
+always taken on the monitor's card, where the wallpaper runs. Each is run under a memory cap where the PC has one
 to give (systemd-run)."""
 import argparse
 import ast
@@ -65,6 +69,7 @@ STARTER = Path(__file__).resolve().parent / 'theme_starter'
 PARTS = {'lights': 'look.py', 'key': 'deck_key.py', 'wallpaper': 'screensaver', 'glass': 'deck_wallpaper.py',
          'screen': 'backdrop.py'}
 LOCK = Path(tempfile.gettempdir()) / 'orchestratorgb-theme-heavy.lock'
+SPARE_MB = 1024             # a spare card is drawn on only while it holds less than this of its memory
 CAP = ('systemd-run', '--user', '--scope', '-q', '-p', 'MemoryMax=6G', '-p', 'MemorySwapMax=0', '--')
 
 HZ = 95.0                   # the engine's frames a second on a PC with the twelve fans
@@ -476,17 +481,59 @@ def check_screen(theme, own):
     return said
 
 
-def heavy(command, wait='its turn on this PC'):
-    """Run one heavy command: one at a time on this PC (a lock), under a memory cap where there is one to give."""
+def free_cards():
+    """The cards a heavy picture may be drawn on now: [(PCI address, drives a screen)], spare
+    cards that hold nothing first, then the monitor's. A spare card that holds SPARE_MB or
+    more of its memory, or does not say, has other work on it and is left out."""
+    try:
+        from orchestratorgb.screensaver import gl
+        found = gl.cards()
+    except Exception:
+        return []
+    spare, screen = [], []
+    for _, pci, drives in found:
+        if drives:
+            screen.append((pci, True))
+            continue
+        try:
+            used = int(Path(f'/sys/bus/pci/devices/{pci}/mem_info_vram_used').read_text()) // (1024 * 1024)
+        except (OSError, ValueError):
+            continue
+        if used < SPARE_MB:
+            spare.append((pci, False))
+    return spare + screen[:1]
+
+
+def heavy(command, kind=None, wait='a graphics card'):
+    """Run one heavy command on a card that is free, one to a card (a lock a card), under a
+    memory cap where there is one to give. `kind`: 'saver' for a tool of the screen saver's
+    (told the card with --card), 'twin' for the 3D copy (told it in the environment),
+    'bench' for the wallpaper's timing, which is the monitor's card's alone."""
     capped = list(CAP) if shutil.which('systemd-run') and subprocess.run(
         [*CAP, 'true'], capture_output=True).returncode == 0 else []
-    with open(LOCK, 'w') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            print(f'(waiting for {wait}: another heavy picture is being drawn)', flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
-        return subprocess.run([*capped, *command], cwd=ROOT, capture_output=True, text=True)
+    told = False
+    while True:
+        cards = free_cards()
+        if kind == 'bench':
+            cards = [card for card in cards if card[1]]
+        for pci, drives in cards or [(None, True)]:         # no card could be listed: one at a time on this PC
+            lock = open(LOCK.with_name(f'{LOCK.stem}-{pci or "pc"}.lock'), 'w')
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                lock.close()
+                continue
+            with lock:
+                env, extra = dict(os.environ), []
+                if not drives and kind == 'saver':
+                    extra = ['--card', pci]
+                if not drives and kind == 'twin':
+                    env['TWIN_CARD'] = 'pci-' + pci.replace(':', '_').replace('.', '_')
+                return subprocess.run([*capped, *command, *extra], cwd=ROOT, capture_output=True, text=True, env=env)
+        if not told:
+            print(f'(waiting for {wait}: every free one is drawing another picture)', flush=True)
+            told = True
+        time.sleep(0.5)
 
 
 def check_wallpaper(theme, own):
@@ -496,11 +543,11 @@ def check_wallpaper(theme, own):
     fenced(theme, sorted(scene.glob('*.py')), may=SCENE_MAY)
     said = []
     with tempfile.TemporaryDirectory() as out:
-        shots = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', 'shots', theme.name, '--at', '2,30', '--out', out])
+        shots = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', 'shots', theme.name, '--at', '2,30', '--out', out], 'saver')
         if shots.returncode != 0:
             raise Fault(f'the scene does not draw:\n{(shots.stdout + shots.stderr)[-3000:]}')
         said += [line for line in shots.stdout.splitlines() if 'mean' in line or 'bright' in line][:4]
-    bench = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', 'bench', theme.name])
+    bench = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', 'bench', theme.name], 'bench', wait="the monitor's card")
     said += bench.stdout.strip().splitlines()[-3:]
     if bench.returncode != 0 or 'TOO SLOW' in bench.stdout or ' OK' not in bench.stdout + ' ':
         raise Fault(f'the scene does not hold the monitor\'s rate at 5120 x 2160 (python3 -m orchestratorgb.screensaver bench {theme.name}):\n'
@@ -607,8 +654,7 @@ def view_lights(theme, own, args, out):
     print(f'strips of {span:.0f} s from show second {first}: {out}/strip-*.png (a row a light, time to the right); '
           f'the largest step a light takes in one frame: {steepest[0]:.0f} of 255 ({steepest[1]})')
     views = args.views or ('pc,desk,second' if 'second' in frames[0] else 'pc,desk')
-    done = heavy([sys.executable, str(ROOT / 'tools' / 'twin.py'), 'look', str(paint), '--out', str(out), '--views', views],
-                 wait='the 3D copy')
+    done = heavy([sys.executable, str(ROOT / 'tools' / 'twin.py'), 'look', str(paint), '--out', str(out), '--views', views], 'twin')
     print((done.stdout + done.stderr).strip()[-2500:])
     if done.returncode == 0:
         print(f'the 3D copy at show seconds {args.at}: {out}/f000-*.png ... (views: {views}). On the 3D copy nine of the twelve fans '
@@ -666,7 +712,7 @@ def view_wallpaper(theme, own, args, out):
     for extra in (['shots', theme.name, '--at', at, '--view', 'sdr,zones'],
                   ['shots', theme.name, '--at', at.split(',')[-1], '--size', 'full', '--crop', '1920,720,1280,720'],
                   ['strip', theme.name, '--at', at.split(',')[-1]]):
-        done = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', *extra, '--out', str(out)], wait='the monitor\'s card')
+        done = heavy([sys.executable, '-m', 'orchestratorgb.screensaver', *extra, '--out', str(out)], 'saver')
         print((done.stdout + done.stderr).strip()[-2500:])
         code = code or done.returncode
     print(f'{out}: stills at seconds {at} (as an SDR screen shows them, and the brightness zones), a piece of the picture at its real '
@@ -688,7 +734,7 @@ def view(args):
 
 def room(args):
     out = out_folder(args.out)
-    done = heavy([sys.executable, str(ROOT / 'tools' / 'twin.py'), 'map'], wait='the 3D copy')
+    done = heavy([sys.executable, str(ROOT / 'tools' / 'twin.py'), 'map'], 'twin')
     if done.returncode != 0:
         print((done.stdout + done.stderr).strip()[-2000:])
         return done.returncode
