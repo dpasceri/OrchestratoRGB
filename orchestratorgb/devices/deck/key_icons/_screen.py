@@ -1,7 +1,8 @@
 """The screen saver key's picture: the curved ultrawide monitor, playing a small
 impression of the theme's screen saver. One loop per theme (each theme's
 screensaver_key.py, in its folder, calls draw() with its name); the key shows the
-one for the lights' theme, asleep while the screen saver is off.
+one for the lights' theme, asleep while the screen saver is off. A theme of a
+PC's own that brings no such file has the monitor in its two colours (plain()).
 
 Drawn at three times the key's size and shrunk, because Pillow's shapes have no
 soft edges of their own. Every motion runs a whole number of times per loop, so
@@ -171,12 +172,17 @@ _SCREENS = {'ember': _ember_screen, 'beads': _beads_screen, 'firefly': _firefly_
 _POOLS = {}
 
 
+def _glow(name):
+    """The colour a screen lights what is round it in: the theme's here, or the colour handed in its name's place."""
+    return GLOW[name] if name in GLOW else name
+
+
 def _pool(name):
     """The screen's light pooled on the desk under it (blurred once per theme)."""
     if name not in _POOLS:
         pool = Image.new('RGB', (KEY, KEY), (0, 0, 0))
         ImageDraw.Draw(pool).ellipse((CX - 60, CY + 46, CX + 60, CY + 70),
-                                     fill=tuple(round(c * 0.46) for c in GLOW[name]))
+                                     fill=tuple(round(c * 0.46) for c in _glow(name)))
         _POOLS[name] = pool.filter(ImageFilter.GaussianBlur(9)).resize((KEY * S, KEY * S), Image.BILINEAR)
     return _POOLS[name]
 
@@ -186,8 +192,24 @@ def draw(name, t):
     return compose(_SCREENS[name], name, t)
 
 
+def plain(key, accent, t):
+    """The key's picture at loop time t for a theme with no screen of its own here, in its
+    two colours (themes/own.py, two): the key's colour deep across the glass, and a band of
+    its second colour that crosses it once a loop."""
+    key, accent = tuple(key), tuple(accent)
+    deep = _mix((0, 0, 0), key, 0.3)
+
+    def paint(draw, p):
+        for step in range(48):
+            lit = (0.5 + 0.5 * math.cos(TAU * (step / 48 - p))) ** 3
+            draw.rectangle((_LEFT + _W * step / 48, _TOP, _LEFT + _W * (step + 1) / 48, _TOP + _H),
+                           fill=_mix(_mix(deep, key, lit), accent, lit * lit))
+    return compose(paint, key, t)
+
+
 def compose(paint, name, t):
-    """The monitor with paint(draw, p) on its glass, lit in GLOW[name]'s colour."""
+    """The monitor with paint(draw, p) on its glass, lit in GLOW[name]'s colour (or in the
+    colour handed in the name's place)."""
     p = (t % LOOP_S) / LOOP_S
     big = KEY * S
     content = Image.new('RGB', (big, big), (0, 0, 0))
@@ -200,13 +222,13 @@ def compose(paint, name, t):
     picture = ImageChops.add(Image.new('RGB', (big, big), (2, 2, 4)), _pool(name).point(lambda v: int(v * breath)))
     canvas = ImageDraw.Draw(picture)
     # the stand: a neck and a foot, lit from above by the screen
-    stand = _mix((52, 54, 66), GLOW[name], 0.22)
+    stand = _mix((52, 54, 66), _glow(name), 0.22)
     canvas.rounded_rectangle(((CX - 3) * S, (CY + HALF_H) * S, (CX + 3) * S, (CY + 50) * S), radius=S, fill=stand)
     canvas.rounded_rectangle(((CX - 26) * S, (CY + 48) * S, (CX + 26) * S, (CY + 53) * S), radius=2 * S, fill=stand)
     canvas.polygon(_OUTLINE, fill=(0, 0, 0))
     picture = ImageChops.add(picture, halo.point(lambda v: v * 2 // 5))
     picture.paste(screen, (0, 0), _MASK)
     # the bezel: one thin bright line round the glass
-    ImageDraw.Draw(picture).line(_OUTLINE + _OUTLINE[:1], fill=_mix((112, 118, 140), GLOW[name], 0.3),
+    ImageDraw.Draw(picture).line(_OUTLINE + _OUTLINE[:1], fill=_mix((112, 118, 140), _glow(name), 0.3),
                                  width=round(S * 1.3))
     return picture.resize((KEY, KEY), Image.LANCZOS)

@@ -53,13 +53,15 @@ from . import panel
 from .deck import KEY_PX
 from .deck_icons import _asleep
 from .warp_page import _Keys
+from ...themes import own
 
 KEY = 1                         # on the main page: starts a dictation and opens this page
 BACK = 9                        # on the page: stops the dictation and leaves
 HZ = 30                         # the page's pictures a second
 LEAST = 0.4                     # the page is never dimmer than this share, however low the lights are
                                 # turned: it is there to say the microphone is on
-THEMES = ('ember', 'beads', 'firefly')      # the themes the page has a look for; another scene's is beads'
+THEMES = ('ember', 'beads', 'firefly')      # the themes the page has a look for; another scene's is beads',
+OWN = {theme.name: own.two(theme) for theme in own.live()}  # but a theme of this PC's own wears its two colours
 
 # -- the line to the service (a test ties these to a made-up service) -------------
 BANDS = 24                      # the bands of the voice a frame tells of, low pitch to high
@@ -360,7 +362,7 @@ class Meter:
 # -- the pictures: another file draws them, and this one stands behind it ---------------
 def theme_of(scene):
     """The theme whose look the page wears for the lights' scene."""
-    return scene if scene in THEMES else 'beads'
+    return scene if scene in THEMES or scene in OWN else 'beads'
 
 
 def plain_panel(levels):
@@ -391,7 +393,8 @@ def plain_door():
 
 class Art:
     """dictation_art's pictures, each checked, with the plain one in its place when one
-    fails or is not the size asked: said once, and the page goes on."""
+    fails or is not the size asked: said once, and the page goes on. A theme of this PC's
+    own (OWN) is handed to the drawing as its two colours, the bars' foot and their top."""
 
     def __init__(self, art=None):
         self.art, self.failed = art, set()
@@ -416,7 +419,7 @@ class Art:
         """The whole glass: a panel.W x panel.H RGB picture."""
         if 'panel' not in self.failed:
             try:
-                img = self._art().panel(theme, levels.levels, levels.peaks, levels.loud, state, t, age)
+                img = self._art().panel(OWN.get(theme, theme), levels.levels, levels.peaks, levels.loud, state, t, age)
                 if img.size == (panel.W, panel.H) and img.mode == 'RGB':
                     return img
                 raise ValueError(f'a {img.size[0]}x{img.size[1]} {img.mode} picture')
@@ -428,7 +431,7 @@ class Art:
         """The key on the main page: a KEY_PX square RGB picture."""
         if 'door' not in self.failed:
             try:
-                img = self._art().door(theme)
+                img = self._art().door(OWN.get(theme, theme))
                 if img.size == (KEY_PX, KEY_PX) and img.mode == 'RGB':
                     return img
                 raise ValueError(f'a {img.size[0]}x{img.size[1]} {img.mode} picture')

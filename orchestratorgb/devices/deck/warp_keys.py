@@ -2,8 +2,8 @@
 
 Ten keys show one of the case's fans, face on: its square frame, the light loop
 round the bore, seven swept blades, the lit hub. Nine are lit in one colour each;
-the tenth is lit in the theme's own colours and says THEME under it, which is
-what it does to the real fans. A fan that is not in Time Warp is drawn the way a
+the tenth is lit in the theme's own colours (a theme of a PC's own: its two
+colours) and says THEME under it, which is what it does to the real fans. A fan that is not in Time Warp is drawn the way a
 running fan looks, its blades one soft disc; a fan in Time Warp has its blades
 standing, crisp. So the one the fans hold now stands still inside a bright
 frame. Back and Off are no fans at all, so neither can be taken for a colour: an
@@ -37,8 +37,10 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from .gauges import font
 from .key_icons import _screen
 from ...engine.stretch import nearest
+from ...themes import own
 
 SIZE = 160
+OWN = {theme.name: own.two(theme) for theme in own.live()}      # this PC's own themes: each one's two colours
 S = 4                       # shapes are drawn this many times larger
 FROZEN_STEPS = 8            # door() draws its blades in this many steps from blur to still
 
@@ -262,12 +264,17 @@ def _down(stops, top, bottom):
     return nearest(img, (SIZE, SIZE))
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=16)
 def _theme_light(scene):
     """The theme's own colours over the fan, as the real fans wear them: ember's
     fire, gold at the bed and red above; beads' fade, teal at the top down to
-    pink; firefly's night with the swarm's green in it. None for another scene."""
+    pink; firefly's night with the swarm's green in it; a theme of this PC's own
+    in its two colours, its second at the top down to its key's. None for another
+    scene."""
     top, bottom = C - LOOP[1], C + LOOP[1]
+    if scene in OWN:
+        key, accent = OWN[scene]
+        return _down(((0.0, accent), (1.0, key)), top, bottom)
     if scene == 'ember':
         e = _screen.EMBER
         return _down(((0.0, e[1]), (0.34, e[2]), (0.72, e[3]), (1.0, e[4])), top, bottom)
@@ -435,12 +442,12 @@ def _back():
 def theme(scene, chosen):
     """Time Warp on the theme's own picture: a fan lit in the theme's colours,
     with the word under it, running while not chosen and standing while chosen
-    like the nine colours. scene: the lights' scene (ember, beads, firefly); for
-    any other the fan is lit plain."""
+    like the nine colours. scene: the lights' scene (ember, beads, firefly, or a
+    theme of this PC's own); for any other the fan is lit plain."""
     return _theme(scene if _theme_light(scene) is not None else None, bool(chosen)).copy()
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=32)
 def _theme(scene, chosen):
     img = Image.new('RGB', (SIZE, SIZE), NIGHT)
     fan = _fan(scene or PLAIN, FROZEN_STEPS if chosen else 0)

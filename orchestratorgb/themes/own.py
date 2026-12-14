@@ -13,12 +13,15 @@ repository, and what stays on the PC"), so it is a folder of the PC's own:
         screensaver/    its wallpaper on the monitor (docs/SCREENSAVER.md, "Writing a scene")
         deck_wallpaper.py   its picture on the deck's whole glass while that wallpaper shows
         backdrop.py     the deck's screen behind the gauges
+        pad_keys.py     the number pad's keys, where it draws its own (devices/deck/pad_keys.py)
+        screensaver_key.py  the screen saver's key, where it draws its own (devices/deck/key_icons)
     Only theme.toml must be there: each of the others is taken where it is, and what it
     would show is shown as for any theme without it (docs/ADDING.md, "A theme").
 
 theme.toml:
 
     key = [237, 28, 36]     # its key's colour while it has no picture, and its plain picture's
+    accent = [255, 150, 60] # its second colour (two()); without the line, a lighter tint of `key`
     place = 1               # where it stands among this PC's own themes on the deck: lowest first
     live = false            # true: the app takes the theme when it next starts
 
@@ -48,7 +51,17 @@ What takes a live theme, each as it is loaded and none by a name from anywhere e
   (rig.THEMES).
 
 Everything else that shows a theme (docs/ADDING.md, "A theme", has the table) shows such a
-theme by what it shows for any theme it has no file of.
+theme by what it shows for any theme it has no file of, but for the keys of the deck that
+wear a theme with no file of the theme's: those wear its two colours, `key` and `accent`
+(two()), so that a theme of a PC's own never shows another theme's colours there. They are
+the number pad's key and page (devices/deck/pad_keys.py; a theme may bring a family of its
+own, pad_keys.py, as the project's themes do), the dictation's key and the bars of its
+page (devices/deck/dictation.py), the screen saver's key (devices/deck/key_icons; a theme
+may bring screensaver_key.py) and the Time Warp page's theme key, with the Time Warp key
+of the main page while the fans hold the theme's picture (devices/deck/warp_keys.py).
+Where a file a theme brings for one of them fails, the one made from the two colours shows.
+Each takes the two colours once, as it is loaded: a theme.toml changed while the app runs
+changes nothing until the app next starts.
 
 A theme is drawn before it is live: a tool or a test that shows one off the hardware
 (tools/theme.py) names a folder of themes in the environment (FOLDER) before the project is
@@ -76,10 +89,19 @@ NAME = re.compile(r'[a-z]{2,12}')   # a theme's name (theme_menu.NAME is the sam
 # the engine's scenes that are no folder here (anims.SCENES): a theme of a PC's own never takes one's name
 RESERVED = ('theme', 'candydrip', 'syrup', 'lavalamp', 'cycle', 'droplets', 'vortex', 'fade', 'identify', 'timewarp')
 LAST = 1000                         # the place of a theme that names none
+TINT = 0.32                         # a theme that names no `accent`: its key's colour this far toward white
 FOLDER = 'ORCHESTRATORGB_OWN_THEMES'    # in the environment: a folder of themes a tool's process takes whole, live or not
 
-# One theme of a PC's own: its name, its key's colour, its place, whether the app takes it, its folder.
-Theme = namedtuple('Theme', 'name key place live folder')
+# One theme of a PC's own: its name, its key's colour, its place, whether the app takes it, its folder,
+# its second colour.
+Theme = namedtuple('Theme', 'name key place live folder accent')
+
+
+def two(theme):
+    """A theme's two colours: (its key's, its second). What wears a theme of a PC's own
+    with no file of the theme's is drawn in these: the key's colour the body, the second
+    where the picture goes lighter or higher."""
+    return theme.key, theme.accent
 
 
 class Wrong(ValueError):
@@ -121,7 +143,7 @@ def read(folder):
             told = tomllib.load(file)
     except OSError as error:
         raise Wrong(f'{name}: its {FILE} cannot be read ({error})') from None
-    except tomllib.TOMLDecodeError as error:
+    except ValueError as error:         # not TOML, or not the text TOML is written in
         raise Wrong(f'{name}: its {FILE} is not TOML ({error})') from None
     key = told.get('key')
     if (type(key) is not list or len(key) != 3
@@ -129,13 +151,19 @@ def read(folder):
         raise Wrong(f'{name}: `key` in its {FILE} must be three whole numbers from 0 to 255, like key = [237, 28, 36]')
     if max(key) < 60:
         raise Wrong(f'{name}: `key` in its {FILE} is too dark to be a key\'s light (its brightest number is under 60)')
+    accent = told.get('accent', [round(n + (255 - n) * TINT) for n in key])
+    if (type(accent) is not list or len(accent) != 3
+            or not all(type(n) is int and 0 <= n <= 255 for n in accent)):
+        raise Wrong(f'{name}: `accent` in its {FILE} must be three whole numbers from 0 to 255, like accent = [255, 150, 60]')
+    if max(accent) < 60:
+        raise Wrong(f'{name}: `accent` in its {FILE} is too dark to be a light (its brightest number is under 60)')
     place = told.get('place', LAST)
     if type(place) is not int or not 0 <= place <= LAST:
         raise Wrong(f'{name}: `place` in its {FILE} must be a whole number from 0 to {LAST}')
     live = told.get('live', False)
     if type(live) is not bool:
         raise Wrong(f'{name}: `live` in its {FILE} must be true or false')
-    return Theme(name, tuple(key), place, live, folder)
+    return Theme(name, tuple(key), place, live, folder, tuple(accent))
 
 
 _SAID = set()

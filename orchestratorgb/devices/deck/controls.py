@@ -179,11 +179,12 @@ def _smooth(share):
 
 def screen_icon(scene, missing=None):
     """The screen saver key's picture for the lights' scene: the theme's own
-    (themes/<theme>/screensaver_key.py), and beads' for a scene that is no theme of
-    the deck's, as the screen saver itself shows beads' for a scene with none of its
-    own. missing(name): that picture was looked for and is not there
-    (deck_icons.IconBank.missing); with it, a theme that brings no such picture gets
-    beads' too."""
+    (themes/<theme>/screensaver_key.py; a theme of a PC's own that brings none, or whose
+    own fails, has one made from its two colours, key_icons.made), and beads' for a scene
+    that is no theme of the deck's, as the screen saver itself shows beads' for a scene
+    with none of its own. missing(name): that picture was looked for and is not there
+    (deck_icons.IconBank.missing); with it, a theme of the project's whose picture failed
+    gets beads' too."""
     icon = f"screen_{scene if scene in theme_menu.NAMES else 'beads'}"
     return 'screen_beads' if missing is not None and missing(icon) else icon
 

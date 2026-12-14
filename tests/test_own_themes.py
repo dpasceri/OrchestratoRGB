@@ -1,9 +1,11 @@
 """A PC's own themes (orchestratorgb/themes/own.py): a whole theme kept in the PC's own
 folder is found by its theme.toml, stands on the deck's list in its place once it is live,
 plays behind the engine's guard, and a faulty one gives way to a plain picture instead of
-stopping the app or leaving a light dark. And the starter a new one is made from
-(tools/theme_starter/, tools/theme.py new) is a theme that keeps every rule its check
-holds (tools/theme.py check)."""
+stopping the app or leaving a light dark. The keys of the deck that wear a theme with no
+file of the theme's (the number pad's, the dictation's, the screen saver's, the Time Warp
+page's theme key) wear such a theme's two colours, never another theme's. And the starter a
+new one is made from (tools/theme_starter/, tools/theme.py new) is a theme that keeps every
+rule its check holds (tools/theme.py check)."""
 import json
 import os
 from pathlib import Path
@@ -14,9 +16,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from orchestratorgb.devices.deck import theme_menu
+from orchestratorgb.devices.deck import pad_keys, theme_menu
 from orchestratorgb.engine import engine
 from orchestratorgb.themes import anims, own, own_scene, stage
+from tests import own_deck
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = ROOT / 'tools' / 'theme_starter'
@@ -50,6 +53,13 @@ class ReadTests(Folder):
         theme = own.read(self.theme('amber', 'key = [0, 200, 255]\n'))
         self.assertEqual((theme.place, theme.live), (own.LAST, False))
 
+    def test_a_theme_s_second_colour_is_the_one_it_names_or_a_lighter_tint_of_its_key(self):
+        named = own.read(self.theme('amber', 'key = [0, 70, 190]\naccent = [200, 16, 46]\n'))
+        self.assertEqual(own.two(named), ((0, 70, 190), (200, 16, 46)))
+        tinted = own.read(self.theme('plum', 'key = [0, 70, 190]\n'))
+        self.assertEqual(tinted.accent, tuple(round(c) for c in own_scene.wash_of(tinted.key)(1.0)))    # its wash's lightest
+        self.assertTrue(all(a >= k for a, k in zip(tinted.accent, tinted.key)) and tinted.accent != tinted.key)
+
     def test_what_is_wrong_is_said_in_words(self):
         for name, toml, word in (
                 ('Amber', GOOD, 'no name'), ('a', GOOD, 'no name'), ('thirteenchars', GOOD, 'no name'), ('am-ber', GOOD, 'no name'),
@@ -57,6 +67,8 @@ class ReadTests(Folder):
                 ('amber', None, 'cannot be read'), ('amber', 'key = [', 'not TOML'),
                 ('amber', 'place = 1\n', '`key`'), ('amber', 'key = [1, 2]\n', '`key`'), ('amber', 'key = [1, 2, 300]\n', '`key`'),
                 ('amber', 'key = [1.0, 2, 3]\n', '`key`'), ('amber', 'key = [20, 30, 40]\n', 'too dark'),
+                ('amber', 'key = [0, 200, 255]\naccent = [1, 2]\n', '`accent`'), ('amber', 'key = [0, 200, 255]\naccent = "red"\n', '`accent`'),
+                ('amber', 'key = [0, 200, 255]\naccent = [20, 30, 40]\n', 'too dark'),
                 ('amber', 'key = [0, 200, 255]\nplace = -1\n', '`place`'), ('amber', 'key = [0, 200, 255]\nplace = "1"\n', '`place`'),
                 ('amber', 'key = [0, 200, 255]\nlive = 1\n', '`live`')):
             with self.subTest(name=name, toml=toml):
@@ -194,6 +206,130 @@ class SceneTests(Folder):
         self.assertGreater(min(wash(1.0)), 60.0)
 
 
+OWN_PAD = '''
+from PIL import Image
+from ...devices.deck import pad_keys as pad
+
+
+def sign(label):
+    return pad.tinted_sign(label)
+
+
+def picture(label):
+    return Image.new('RGB', (160, 160), (1, 2, 3))
+'''
+OWN_SCREEN = '''
+from PIL import Image
+LOOP_S = 2.0
+
+
+def render(t):
+    return Image.new('RGB', (160, 160), (9, 8, 7))
+'''
+
+
+class DeckKeysTests(Folder):
+    """Four keys of the deck wear a theme with no file of the theme's. Measured on the pictures the
+    deck's own code makes, in a program told the folder as the app is told the PC's (tests/own_deck.py)."""
+
+    def near(self, got, want, by, what):
+        self.assertLessEqual(max(abs(g - w) for g, w in zip(got, want)), by, f'{what}: {got}, not {want}')
+
+    def test_the_deck_s_keys_wear_a_theme_s_two_colours_and_never_another_theme_s(self):
+        self.theme('amber', 'key = [255, 140, 0]\naccent = [255, 240, 120]\nlive = true\n')
+        self.theme('plum', 'key = [150, 40, 200]\nlive = true\n')        # it names no second colour
+        got = own_deck.facts(self.folder)
+        for name, key, accent in (('amber', (255, 140, 0), (255, 240, 120)), ('plum', (150, 40, 200), own.read(self.folder / 'plum').accent)):
+            row = got[name]
+            with self.subTest(name=name):
+                self.assertEqual(row['two'], [list(key), list(accent)])
+                self.assertEqual(row['said'], '')                               # nothing failed, nothing was told
+                # the number pad: its key on the main page and every key of its page are the theme's family,
+                self.assertEqual((row['pad'], row['pad door'], row['pad page']), (name, ['pad', name, 'door', True], [name]))
+                self.assertEqual(row['pad sizes'], [[160, 160]] * len(pad_keys.LABELS))
+                self.assertFalse(row['pad failed'])
+                self.near(row['pad top'], accent, 12, 'a sign\'s top')        # lit from its second colour down to its key's
+                self.near(row['pad foot'], key, 12, 'a sign\'s foot')
+                # the dictation: its key, and the bars of its page from their foot to their top,
+                self.assertEqual((row['talk'], row['talk door'], row['talk failed']), (name, ['talk', name, True], []))
+                self.assertEqual(row['talk foot'], list(key))
+                self.near(row['talk top'], accent, 2, 'a bar\'s top')
+                self.assertEqual(row['talk key'], list(accent))
+                # the screen saver's key: a picture of its own, made from the two colours and lit in them,
+                self.assertEqual((row['screen'], row['screen made']), (f'screen_{name}', [list(key), list(accent)]))
+                self.assertEqual(row['screen key'], ['icon', f'screen_{name}', False])     # the deck's bank has it and plays it
+                most = max(range(3), key=lambda c: key[c])
+                self.assertEqual(max(range(3), key=lambda c: row['screen light'][c]), most)
+                # and the Time Warp page's theme key: a fan lit in them, not the plain one
+                self.assertEqual(max(range(3), key=lambda c: row['warp'][c]), most)
+                self.assertGreater(max(row['warp']) - min(row['warp']), 2 * (max(row['warp plain']) - min(row['warp plain'])))
+                self.assertEqual(max(range(3), key=lambda c: row['warp door'][c]), most)   # and the Time Warp key while the fans hold the theme
+                self.assertGreater(max(row['warp door']) - min(row['warp door']), 2 * (max(row['warp plain']) - min(row['warp plain'])))
+        for what in ('pad seven', 'screen light'):                              # and it is not the standing theme's
+            self.assertGreater(max(abs(a - b) for a, b in zip(got['amber'][what], got['beads'][what])), 12, what)
+        self.assertNotEqual(got['amber']['screen print'], got['plum']['screen print'])     # other colours, drawn again
+
+    def test_a_theme_may_bring_its_own_number_pad_and_screen_saver_key_and_a_failing_one_keeps_its_colours(self):
+        key = 'key = [255, 140, 0]\naccent = [255, 240, 120]\nlive = true\n'
+        (self.theme('padown', key) / 'pad_keys.py').write_text(OWN_PAD)
+        (self.theme('padbad', key) / 'pad_keys.py').write_text('def picture(label):\n    raise RuntimeError("a broken family")\n')
+        (self.theme('scrown', key) / 'screensaver_key.py').write_text(OWN_SCREEN)
+        (self.theme('scrbad', key) / 'screensaver_key.py').write_text('raise RuntimeError("it does not load")\n')
+        (self.theme('scrbroke', key) / 'screensaver_key.py').write_text(
+            OWN_SCREEN.replace("return Image.new('RGB', (160, 160), (9, 8, 7))", "raise RuntimeError('a broken key')"))
+        got = own_deck.facts(self.folder)
+        self.assertEqual((got['padown']['pad'], got['padown']['pad seven'], got['padown']['pad failed']), ('padown', [1, 2, 3], False))
+        bad = got['padbad']                     # its family failed: said once, and its pad is the one made from its two colours
+        self.assertEqual((bad['pad'], bad['pad failed'], bad['said'].count('RuntimeError: a broken family')), ('padbad', True, 1))
+        self.near(bad['pad top'], (255, 240, 120), 12, 'a sign\'s top')
+        self.assertEqual(bad['pad sizes'], [[160, 160]] * len(pad_keys.LABELS))
+        self.assertEqual((got['scrown']['screen'], got['scrown']['screen made'], got['scrown']['screen light']),
+                         ('screen_scrown', None, [9, 8, 7]))
+        for name, word in (('scrbad', 'RuntimeError: it does not load'), ('scrbroke', 'RuntimeError: a broken key')):
+            row = got[name]                 # its own key does not load, or fails as it draws: said, and the key made
+            with self.subTest(name=name):   # from its two colours shows, never the standing theme's
+                self.assertEqual((row['screen'], row['screen made'], row['said'].count(word)), (f'screen_{name}', None, 1))
+                self.assertEqual(max(range(3), key=lambda c: row['screen light'][c]), 0)       # orange: red the most
+                self.assertGreater(max(abs(a - b) for a, b in zip(row['screen light'], got['beads']['screen light'])), 12)
+
+    def test_a_theme_toml_that_is_no_text_is_said_and_passed_over(self):
+        (self.theme('amber', None) / own.FILE).write_bytes(b'key = [255, 140, 0]\n\xff\xfe')
+        with self.assertRaises(own.Wrong) as raised:
+            own.read(self.folder / 'amber')
+        self.assertIn('not TOML', str(raised.exception))
+        self.assertEqual(own.found(self.folder, self.said.append), ())
+        self.assertEqual(len(self.said), 1)
+
+    def test_the_family_made_from_two_colours_has_every_sign_at_the_sizes_every_family_has(self):
+        """As tests/test_numpad.py measures each theme's own family."""
+        def box(img):
+            return img.point(lambda v: 255 if v > 127 else 0).getbbox()
+        for label in '147':                                                     # flat-topped, standing on the line
+            _, top, _, bottom = box(pad_keys.tinted_sign(label))
+            self.assertAlmostEqual(bottom - top, pad_keys.DIGIT_H, delta=2.5, msg=label)
+        left, top, right, bottom = box(pad_keys.tinted_sign('door'))
+        self.assertGreaterEqual(bottom - top, pad_keys.DOOR_H)
+        self.assertLessEqual(bottom - top, pad_keys.DOOR_H * 1.06)
+        self.assertGreaterEqual(right - left, pad_keys.DOOR_W[0])
+        self.assertLessEqual(right - left, pad_keys.DOOR_W[1])
+        self.assertAlmostEqual((top + bottom) / 2, pad_keys.DOOR_Y, delta=1.5)
+        self.assertAlmostEqual((left + right) / 2, pad_keys.SIZE / 2, delta=1.5)
+        seen = set()
+        for label in pad_keys.LABELS:
+            img = pad_keys.tinted(label, (255, 140, 0), (255, 240, 120))
+            self.assertEqual((img.size, img.mode), ((160, 160), 'RGB'))
+            self.assertEqual(img.tobytes(), pad_keys.tinted(label, (255, 140, 0), (255, 240, 120)).tobytes())
+            self.assertGreater(max(img.convert('L').tobytes()), 150)            # a bright sign on a dark key
+            self.assertLess(sum(img.getpixel((3, 3))), 60)
+            seen.add(img.tobytes())
+        self.assertEqual(len(seen), len(pad_keys.LABELS))                       # no two signs alike
+        with self.assertRaises(KeyError):
+            pad_keys.tinted_sign('enter')
+
+    def test_a_scene_that_is_no_theme_still_gets_the_standing_family(self):
+        self.assertEqual([pad_keys.style(scene) for scene in ('ember', 'cycle', None)], ['ember', pad_keys.DEFAULT, pad_keys.DEFAULT])
+
+
 class StageTests(unittest.TestCase):
     def test_every_light_of_the_twelve_fans_is_there_in_the_order_it_is_sent(self):
         lights = stage.fan_lights()
@@ -276,9 +412,27 @@ class ToolTests(Folder):
 
     def test_the_starter_keeps_every_rule_its_check_holds(self):
         self.run_tool('new', 'amber', '--key', '255,140,0')
-        said = self.run_tool('check', 'amber', 'lights', 'key', 'screen', 'glass')
-        for part in ('lights', 'key', 'screen', 'glass'):
+        said = self.run_tool('check', 'amber', 'lights', 'key', 'screen', 'glass', 'pad')
+        for part in ('lights', 'key', 'screen', 'glass', 'pad'):
             self.assertRegex(said, rf'{part}\s+PASS')
+        self.assertIn('made from the theme\'s two colours', said)              # the starter brings no number pad of its own
+
+    def test_the_check_and_the_view_know_the_keys_that_wear_the_theme_s_two_colours(self):
+        self.run_tool('new', 'amber', '--key', '255,140,0')
+        tint = own.read(self.folder / 'amber').accent                           # the starter's line names what it is without it
+        self.assertIn(f'# accent = [{tint[0]}, {tint[1]}, {tint[2]}]', (self.folder / 'amber' / own.FILE).read_text())
+        with tempfile.TemporaryDirectory() as out:
+            self.run_tool('view', 'amber', 'pad', '--out', out)
+            self.assertEqual(sorted(os.listdir(out)), ['keys.png', 'pad-page.png', 'voice-page.png'])
+        family = self.folder / 'amber' / 'pad_keys.py'                          # a family of the theme's own is held to the sizes
+        good = ('from ...devices.deck import pad_keys as pad\n\n\ndef sign(label):\n    return pad.tinted_sign(label)\n\n\n'
+                'def picture(label):\n    return pad.tinted(label, (255, 140, 0), (255, 240, 120))\n')
+        family.write_text(good)
+        self.assertIn('its own number pad family', self.run_tool('check', 'amber', 'pad'))
+        family.write_text(good.replace('return pad.tinted_sign(label)', 'return pad.tinted_sign(label).resize((120, 120)).crop((-20, -20, 140, 140))'))
+        said = self.run_tool('check', 'amber', 'pad', code=1)
+        self.assertIn('px tall', said)
+        self.assertRegex(said, r'pad\s+FAIL')
 
     def test_the_check_says_what_a_broken_part_breaks(self):
         self.run_tool('new', 'amber', '--key', '255,140,0')

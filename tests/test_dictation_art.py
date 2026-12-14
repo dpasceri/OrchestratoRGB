@@ -89,12 +89,14 @@ class OnlyPicturesTests(unittest.TestCase):
 
 
 class PictureTests(unittest.TestCase):
+    THEMES = dictation.THEMES
+
     def panel(self, theme, case, state=STATES[1]):
         name, age, t = state
         return dictation_art.panel(theme, *case[:2], case[2], name, t, age)
 
     def test_every_picture_is_the_size_asked(self):
-        for theme in dictation.THEMES:
+        for theme in self.THEMES:
             for case, state in itertools.product(CASES, STATES):
                 img = self.panel(theme, case, state)
                 self.assertEqual((img.size, img.mode), ((panel.W, panel.H), 'RGB'))
@@ -107,7 +109,7 @@ class PictureTests(unittest.TestCase):
         self.assertTrue(0.04 < lit < 0.5, lit)                  # a sign: neither a speck nor the whole key
 
     def test_the_same_numbers_give_the_same_pixels_whatever_was_drawn_between(self):
-        for theme in dictation.THEMES:
+        for theme in self.THEMES:
             first = self.panel(theme, CASES[5]).tobytes()
             self.panel(theme, CASES[4], STATES[0])
             self.panel('ember' if theme != 'ember' else 'beads', CASES[1])
@@ -115,7 +117,7 @@ class PictureTests(unittest.TestCase):
             self.assertEqual(dictation_art.door(theme).tobytes(), dictation_art.door(theme).tobytes())
 
     def test_a_picture_handed_over_is_never_drawn_on_again(self):
-        for theme in dictation.THEMES:
+        for theme in self.THEMES:
             mine = self.panel(theme, CASES[2])
             kept = mine.tobytes()
             mine.paste((1, 2, 3), (0, 0, panel.W, panel.H))             # the caller draws on its own
@@ -129,7 +131,7 @@ class PictureTests(unittest.TestCase):
             self.assertEqual(dictation_art.door(theme).tobytes(), kept)
 
     def test_the_bars_follow_the_numbers(self):
-        for theme in dictation.THEMES:
+        for theme in self.THEMES:
             quiet, loud = self.panel(theme, CASES[0]), self.panel(theme, CASES[4])
             changed = ImageChops.difference(quiet, loud).convert('L').point(lambda v: 255 if v > 24 else 0)
             self.assertGreater(ImageStat.Stat(changed).mean[0] / 255, 0.05)     # a good part of the glass
@@ -141,7 +143,7 @@ class PictureTests(unittest.TestCase):
         on = sign.point(lambda v: 255 if v > 200 else 0)
         off = sign.point(lambda v: 255 if v < 30 else 0)
         box = panel.key_box(dictation.BACK)
-        for theme in dictation.THEMES:
+        for theme in self.THEMES:
             for case, state in itertools.product(CASES, STATES):
                 key = self.panel(theme, case, state).crop(box).convert('L')
                 sign_light = ImageStat.Stat(key, on).mean[0]
@@ -152,7 +154,7 @@ class PictureTests(unittest.TestCase):
     def test_a_picture_is_drawn_in_time_for_thirty_a_second(self):
         """By this thread's own processor time, the least of twelve: what else the machine does does not
         count. As a dictation begins, and five minutes into one: a picture is no slower for the time."""
-        for theme in dictation.THEMES:
+        for theme in self.THEMES:
             self.panel(theme, CASES[2])                         # what is made once is made
             for start in (0.0, 300.0):
                 took = []
@@ -177,7 +179,7 @@ class PictureTests(unittest.TestCase):
                             count += len(inner)
             return count
 
-        for theme in dictation.THEMES:                          # what is made once is made
+        for theme in self.THEMES:                          # what is made once is made
             for case, state in itertools.product(CASES, STATES):
                 self.panel(theme, case, state)
             dictation_art.door(theme)
@@ -186,8 +188,23 @@ class PictureTests(unittest.TestCase):
         for n in range(300):
             levels = tuple((band * 37 + n * 11) % 101 / 100 for band in range(dictation.BANDS))
             peaks = tuple(min(1.0, level + 0.1) for level in levels)
-            self.panel(dictation.THEMES[n % 3], (levels, peaks, (n % 50) / 50), ('listening', n / 30, 2 + n / 30))
+            self.panel(self.THEMES[n % 3], (levels, peaks, (n % 50) / 50), ('listening', n / 30, 2 + n / 30))
         self.assertEqual(held(), before)
+
+
+class TwoColoursTests(PictureTests):
+    """A theme this file has no look of is handed as its two colours, the bars' foot and their top
+    (a theme of a PC's own: dictation.OWN), and all that holds for a theme's name holds for them:
+    a dark pair, a pair far apart, and white, behind which Back must still be plain to see."""
+    THEMES = (((0, 70, 190), (82, 129, 211)), ((255, 140, 0), (40, 230, 120)), ((255, 255, 255), (255, 255, 255)))
+
+    def test_the_bars_run_from_the_first_colour_at_their_foot_to_the_second_at_their_top(self):
+        x = dictation_art._bar_x(5) + dictation_art.BAR_W // 2                  # a bar that is not behind Back
+        for low, high in self.THEMES:
+            glass = self.panel((low, high), CASES[4])
+            self.assertEqual(glass.getpixel((x, dictation_art.FOOT - 1)), low)
+            self.assertLessEqual(max(abs(a - b) for a, b in zip(glass.getpixel((x, dictation_art.HEAD + 1)), high)), 2)
+            self.assertEqual(dictation_art.door((low, high)).getpixel((26 + 2 * 23 + 8, 132 - 104 + 1)), high)
 
 
 class GuardTests(unittest.TestCase):

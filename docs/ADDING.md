@@ -468,7 +468,10 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
   | A cooler's screen | `cooler_screen.py`, `cooler_pictures/`, `cooler_still.jpg` ([PARTS.md](PARTS.md), "The cooler screen's pictures") | `THEMES` in `orchestratorgb/themes/rig.py` | the screen's own picture |
 
   [PARTS.md](PARTS.md), "Themes and looks", says what each of the three
-  themes has.
+  themes has. A theme of a PC's own (next) never shows another theme's
+  colours on four of these: the screen saver key, the number pad page and
+  its key, the Time Warp page's theme key, and the dictation page and its
+  key wear its own two colours where it brings no file.
 - **A theme made for one desk is that PC's own, and it is a folder.** What
   a person had made to their taste for their desk (a picture, a look, a
   whole theme) is kept in their PC's own folder and never in the
@@ -488,11 +491,27 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
     `deck_key.py` (its key), `screensaver/` (the monitor's wallpaper),
     `deck_wallpaper.py` (the deck's whole glass), `backdrop.py` (the
     deck's screen). What it brings no file for shows as the table above
-    says for any theme without one.
-  - `theme.toml` says its key's colour, its place among the PC's own
-    themes on the deck's theme page (they stand after the project's,
-    lowest place first) and whether it is live. Only a live theme is
-    taken, when the app and the viewer next start.
+    says for any theme without one, but for the keys of the next point.
+  - `theme.toml` says its key's colour (`key`), its second colour
+    (`accent`; a lighter tint of `key` where it names none), its place
+    among the PC's own themes on the deck's theme page (they stand after
+    the project's, lowest place first) and whether it is live. Only a
+    live theme is taken, when the app and the viewer next start.
+  - **Four keys of the deck wear the theme in those two colours with no
+    file of the theme's**, so a theme of a PC's own never shows another
+    theme's colours there: the number pad's key and every key of its
+    page (a plain family made from the two colours,
+    `pad_keys.tinted`), the dictation's key and the bars of its page
+    (their foot `key`, their top `accent`), the screen saver's key, and
+    the Time Warp page's theme key (with the Time Warp key of the main
+    page while the fans hold the theme's picture). A theme may draw two
+    of them itself, as the project's themes do: `pad_keys.py` (a family
+    of thirteen signs, `picture(label)` and `sign(label)`, to the sizes
+    in `orchestratorgb/devices/deck/pad_keys.py`) and
+    `screensaver_key.py` (a loop like its key's: `LOOP_S`, `render(t)`,
+    `POSTER_S`). One of its own that does not load or fails as it draws
+    is said, and the one made from its two colours shows. The colours
+    are taken as the app starts, like the theme itself.
   - Its scene plays behind the engine's guard: the first time anything of
     it fails, a plain picture in its key's colour shows in that same frame
     and the reason is printed, so a faulty theme of a PC's own never stops
@@ -502,7 +521,9 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
     logos one voice, what a frame may cost, each picture's size and cost),
     and `python3 tools/theme.py view NAME PART --out DIR` shows a part off
     the hardware: the lights painted on the 3D copy of the room, the key's
-    loop, the wallpaper's stills, the deck's glass and screen. A theme
+    loop, the wallpaper's stills, the deck's glass and screen, and (`pad`)
+    the keys that wear its two colours: the number pad's page, the four
+    keys and the dictation page. A theme
     need not be live for either. Its heavy pictures are drawn one to a
     graphics card, as many at once as the PC has free cards: on a spare
     card only while that card holds nothing (a card with a model loaded

@@ -779,7 +779,7 @@ four down, numbered from 0 at the top left, two dials and a screen.
   The themes it offers are `theme_menu.THEMES`: ember, beads and firefly
   ([DECK.md](DECK.md), "The deck's theme page", has what holds;
   [ADDING.md](ADDING.md), "A theme", how one is added to it).
-- **The number pad page** (`orchestratorgb/devices/deck/numpad.py`; its pictures `orchestratorgb/devices/deck/pad_keys.py`, each theme's in `orchestratorgb/themes/<theme>/pad_keys.py`):
+- **The number pad page** (`orchestratorgb/devices/deck/numpad.py`; its pictures `orchestratorgb/devices/deck/pad_keys.py`, each theme's in `orchestratorgb/themes/<theme>/pad_keys.py`, and for a theme of a PC's own that brings none, made there from its two colours):
   a number pad's three columns, 7 8 9, 4 5 6, 1 2 3, then Back, 0 and the full
   stop. It types through a helper outside the app, installed by the owner
   (`deploy/numpad/rgb_numpad.py`, `deploy/install-numpad.sh`), which types 0 to

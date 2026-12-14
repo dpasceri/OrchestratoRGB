@@ -26,6 +26,13 @@ The parts of a theme, each a file of its folder, each checked and seen by itself
     wallpaper   screensaver/    its wallpaper on the monitor
     glass       deck_wallpaper.py   its picture on the deck's whole glass
     screen      backdrop.py     the deck's screen behind the gauges
+    pad         pad_keys.py     the number pad's keys, where the theme draws its own
+
+Four keys of the deck wear a theme with no file of the theme's, in its two colours (`key`
+and `accent` in its theme.toml): the number pad's key and page, the dictation's key and
+the bars of its page, the screen saver's key and the Time Warp page's theme key (with the
+Time Warp key of the main page while the fans hold the theme's picture). `pad` is those: it
+is checked and seen whether the theme brings pad_keys.py or not.
 
 `check` holds each part that is there to what its starter file's top says, and the theme's
 theme.toml; with no PART, every part. It says what is wrong in words and ends with one
@@ -43,6 +50,11 @@ line a part: PASS, FAIL, or "not there". Exit 0 when nothing failed.
     wallpaper   stills of the scene off-screen (python3 -m orchestratorgb.screensaver shots)
     glass       the deck's whole glass at twelve moments, as seen on a deck (tools/wallview.py)
     screen      the deck's screen at twelve moments, with the gauges over it (screen-sheet.png)
+    pad         the number pad's page as the deck shows it (pad-page.png), the four keys of the
+                main page and the Time Warp page that wear the theme (keys.png: the number
+                pad's, the dictation's, the screen saver's awake and asleep, Time Warp's theme
+                key, and Time Warp's key of the main page as it is while the fans hold the
+                theme's picture), and the dictation page at three loudnesses (voice-page.png)
 
 `map` writes DIR/map.json: every light of this PC and of the other PC as the code holds it
 right now, with where each is (tools/twin.py map, whose top says what is in it).
@@ -78,7 +90,8 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 STARTER = Path(__file__).resolve().parent / 'theme_starter'
 PARTS = {'lights': 'look.py', 'key': 'deck_key.py', 'wallpaper': 'screensaver', 'glass': 'deck_wallpaper.py',
-         'screen': 'backdrop.py'}
+         'screen': 'backdrop.py', 'pad': 'pad_keys.py'}
+MADE = ('pad',)             # the parts the app makes from the theme's two colours where the theme brings no file
 LOCK = Path(tempfile.gettempdir()) / 'orchestratorgb-theme-heavy.lock'
 SPARE_MB = 1024             # a spare card is drawn on only while it holds less than this of its memory
 CAP = ('systemd-run', '--user', '--scope', '-q', '-p', 'MemoryMax=6G', '-p', 'MemorySwapMax=0', '--')
@@ -148,6 +161,8 @@ def new(args):
         text = text.replace('THEME', name).replace('MAIN = (0.0, 200.0, 255.0)', f'MAIN = ({key[0]:.1f}, {key[1]:.1f}, {key[2]:.1f})')
         text = text.replace('MAIN = (0, 200, 255)', f'MAIN = {colour}').replace('key = [0, 200, 255]', f'key = [{key[0]}, {key[1]}, {key[2]}]')
         text = text.replace('place = 1000 ', f'place = {args.place}'.ljust(13))
+        tint = [round(n + (255 - n) * own.TINT) for n in key]       # what the second colour is without the line
+        text = text.replace('# accent = [120, 230, 255]', f'# accent = [{tint[0]}, {tint[1]}, {tint[2]}]')
         path.write_text(text, encoding='utf-8')
     print(f'{home}: made from the starter, key {colour}, place {args.place}, not live')
     return 0
@@ -566,7 +581,61 @@ def check_wallpaper(theme, own):
     return said
 
 
-CHECKS = {'lights': check_lights, 'key': check_key, 'wallpaper': check_wallpaper, 'glass': check_glass, 'screen': check_screen}
+def check_pad(theme, own):
+    """The keys of the deck that wear the theme with no file of its own, as the deck's own code
+    draws them; and its own number pad family, where it brings one, held to what a project theme's is."""
+    from orchestratorgb.devices.deck import dictation, key_icons, pad_keys, warp_keys
+    name, said = theme.name, []
+    if (theme.folder / PARTS['pad']).is_file():
+        fenced(theme, [theme.folder / PARTS['pad']])
+        family = own.load(theme, 'pad_keys')
+
+        def box(label):
+            return family.sign(label).point(lambda v: 255 if v > 127 else 0).getbbox()
+        began = time.perf_counter()
+        for label in pad_keys.LABELS:
+            img = family.picture(label)
+            if getattr(img, 'size', None) != (pad_keys.SIZE, pad_keys.SIZE) or img.mode != 'RGB':
+                raise Fault(f'pad_keys.picture({label!r}) gave {getattr(img, "mode", type(img).__name__)} {getattr(img, "size", "")}: '
+                            'a 160 x 160 RGB picture')
+            if family.picture(label).tobytes() != img.tobytes():
+                raise Fault(f'pad_keys.picture({label!r}) gives another picture the second time: a sign stands still')
+        took = time.perf_counter() - began
+        for label in '147':         # the sizes every family's digits have (devices/deck/pad_keys.py), measured on its sign()
+            _, top, _, bottom = box(label)
+            if abs(bottom - top - pad_keys.DIGIT_H) > 2.5:
+                raise Fault(f'pad_keys.sign({label!r}) is {bottom - top} px tall: every family\'s flat digits are {pad_keys.DIGIT_H} (DIGIT_H)')
+        left, top, right, bottom = box('door')
+        if not (pad_keys.DOOR_H <= bottom - top <= pad_keys.DOOR_H * 1.06 and pad_keys.DOOR_W[0] <= right - left <= pad_keys.DOOR_W[1]
+                and abs((top + bottom) / 2 - pad_keys.DOOR_Y) <= 1.5 and abs((left + right) / 2 - pad_keys.SIZE / 2) <= 1.5):
+            raise Fault(f'pad_keys.sign(\'door\') stands at {(left, top, right, bottom)}: its 123 is {pad_keys.DOOR_H} px tall, '
+                        f'{pad_keys.DOOR_W[0]} to {pad_keys.DOOR_W[1]} wide, its middle {pad_keys.DOOR_Y} px from the key\'s top and midway across')
+        if took > 60.0:
+            raise Fault(f'the family takes {took:.0f} s to draw: under a minute (it is drawn once as the app starts)')
+        said.append(f'its own number pad family: {len(pad_keys.LABELS)} signs, drawn twice in {took:.1f} s, to the sizes every family has')
+    else:
+        said.append(f'no {PARTS["pad"]}: the number pad\'s keys are made from the theme\'s two colours')
+    # what the deck shows, by the deck's own code
+    if pad_keys.style(name) != name or dictation.theme_of(name) != name or name not in warp_keys.OWN:
+        raise Fault('the deck does not take the theme for its number pad, its dictation page or its Time Warp page')
+    for label in pad_keys.LABELS:
+        pad_keys.picture(name, label)
+    if name in pad_keys._failed:
+        raise Fault('the deck could not draw the theme\'s number pad (the failure is printed above)')
+    art = dictation.Art()
+    art.door(name), art.panel(name, dictation.SILENT, 'listening', 0.0, 0.0)
+    if art.failed:
+        raise Fault(f'the deck could not draw the dictation page in the theme\'s two colours: its {" and ".join(sorted(art.failed))}')
+    if key_icons.load(f'screen_{name}') is None:
+        raise Fault('screensaver_key.py does not load (the failure is printed above): the deck would show the screen saver\'s key '
+                    'made from the theme\'s two colours in its place')
+    said.append(f'the number pad\'s key and page, the dictation\'s key and bars, the screen saver\'s key and the Time Warp page\'s '
+                f'theme key wear key {theme.key} and accent {theme.accent} (theme.toml)')
+    return said
+
+
+CHECKS = {'lights': check_lights, 'key': check_key, 'wallpaper': check_wallpaper, 'glass': check_glass, 'screen': check_screen,
+          'pad': check_pad}
 
 
 def check(args):
@@ -578,7 +647,7 @@ def check(args):
             raise SystemExit(f'{part!r} is no part of a theme: {", ".join(PARTS)}')
     lines, failed = [], False
     for part in parts:
-        if not (theme.folder / PARTS[part]).exists():
+        if not (theme.folder / PARTS[part]).exists() and part not in MADE:
             lines.append(f'{part:<10} not there ({PARTS[part]})')
             continue
         print(f'-- {part} ({PARTS[part]})', flush=True)
@@ -762,13 +831,44 @@ def view_wallpaper(theme, own, args, out):
     return code
 
 
-VIEWS = {'lights': view_lights, 'key': view_key, 'wallpaper': view_wallpaper, 'glass': view_glass, 'screen': view_screen}
+def view_pad(theme, own, args, out):
+    from PIL import Image
+    from orchestratorgb.devices.deck import deck_icons, dictation, key_icons, numpad, pad_keys, warp_keys
+    name, gap = theme.name, 168
+    page = Image.new('RGB', (3 * gap + 8, 4 * gap + 8), (24, 24, 24))
+    for key in range(12):
+        page.paste(pad_keys.picture(name, 'back' if key == numpad.BACK else numpad.CHARS[key]), (8 + gap * (key % 3), 8 + gap * (key // 3)))
+    page.save(out / 'pad-page.png')
+    art, bank = dictation.Art(), deck_icons.IconBank(start=False)
+    bank._add(f'screen_{name}')             # as the deck's bank draws it: the theme's own, or the one made from its two colours
+    keys = [pad_keys.picture(name, 'door'), art.door(name)]
+    if bank.has(f'screen_{name}'):
+        keys += [deck_icons.poster(bank, f'screen_{name}', asleep) for asleep in (False, True)]
+    keys += [warp_keys.theme(name, False), warp_keys.door(name, 1.0)]
+    row = Image.new('RGB', (len(keys) * gap + 8, gap + 8), (24, 24, 24))
+    for n, img in enumerate(keys):
+        row.paste(img, (8 + gap * n, 8))
+    row.save(out / 'keys.png')
+    voice = Image.new('RGB', (3 * 368 + 8, 656), (24, 24, 24))
+    for n, loud in enumerate((0.15, 0.5, 1.0)):
+        levels = tuple(loud * (0.35 + 0.65 * abs(math.sin(0.9 * band + n))) for band in range(dictation.BANDS))
+        glass = art.panel(name, dictation.Levels(levels, tuple(min(1.0, level + 0.12) for level in levels), loud), 'listening', 2.0, 2.0)
+        voice.paste(glass.resize((360, 640), Image.LANCZOS), (8 + 368 * n, 8))
+    voice.save(out / 'voice-page.png')
+    print(f'{out}/pad-page.png (the number pad\'s page), keys.png (the number pad\'s key, the dictation\'s key, the screen saver\'s '
+          f'key awake and asleep, the Time Warp page\'s theme key, the Time Warp key while the fans hold the theme\'s picture) and '
+          f'voice-page.png (the dictation page, quiet to loud): key {theme.key}, accent {theme.accent}')
+    return 0
+
+
+VIEWS = {'lights': view_lights, 'key': view_key, 'wallpaper': view_wallpaper, 'glass': view_glass, 'screen': view_screen,
+         'pad': view_pad}
 
 
 def view(args):
     own, folder = project()
     theme = theme_of(own, folder, args.name)
-    if not (theme.folder / PARTS[args.part]).exists():
+    if not (theme.folder / PARTS[args.part]).exists() and args.part not in MADE:
         raise SystemExit(f'{theme.name} has no {PARTS[args.part]}')
     return VIEWS[args.part](theme, own, args, out_folder(args.out))
 

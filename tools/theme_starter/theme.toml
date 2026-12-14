@@ -1,4 +1,9 @@
 # What the app needs of this theme before it loads a line of it (orchestratorgb/themes/own.py).
 key = [0, 200, 255]     # its key's colour on the deck while its picture is not ready, and its plain picture's
+# accent = [120, 230, 255]  # its second colour, beside `key`: take the # away and set it (without the line: a lighter tint of
+                          # `key`). Four keys of the deck wear the theme in these two colours with no file of the theme's:
+                          # the number pad's key and page, the dictation's key and the bars of its page, the screen
+                          # saver's key and the Time Warp page's theme key (and the Time Warp key while the fans hold the
+                          # theme's picture). See them: python3 tools/theme.py view THEME pad
 place = 1000            # where it stands among this PC's own themes on the deck's theme page: lowest first
 live = false            # true puts the theme on the deck's theme page when the app next starts

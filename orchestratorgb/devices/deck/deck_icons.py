@@ -105,16 +105,22 @@ class IconBank:
 
     def _draw(self, name):
         source = key_icons.load(name)
-        if source is None:
-            return
-        try:
-            path = self._kept_at(name)
-            frames = _read_loop(path) if path is not None else None
-            if frames is None:
-                frames = self._loop(*source)
-                if path is not None:
-                    _keep_loop(path, frames)
-            self.frames[name] = frames
+        if source is not None:
+            try:
+                path = self._kept_at(name)
+                frames = _read_loop(path) if path is not None else None
+                if frames is None:
+                    frames = self._loop(*source)
+                    if path is not None:
+                        _keep_loop(path, frames)
+                self.frames[name] = frames
+                return
+            except Exception:
+                traceback.print_exc()
+        try:                        # a key of a PC's own theme whose own picture is missing or failed: the one made
+            made = key_icons.made(name)     # from the theme's two colours, drawn at each start and never kept
+            if made is not None:
+                self.frames[name] = self._loop(*made)
         except Exception:
             traceback.print_exc()
 
@@ -210,6 +216,9 @@ def fingerprint(name):
         for file in named:
             with open(file, 'rb') as data:
                 h.update(file.encode() + b'\0' + hashlib.sha256(data.read()).digest())
+    two = key_icons.two_of(name)
+    if two is not None:                 # a key made from a theme's two colours is drawn again when they change
+        h.update(repr(two).encode())
     mine = own.named(name[len('screen_'):] if name.startswith('screen_') else name)
     if mine is not None:                # a picture a theme of this PC's own draws from is kept in its art/
         for path in sorted(p for p in (mine.folder / 'art').rglob('*') if p.is_file()):

@@ -131,7 +131,10 @@ with typing.
   Enter. The keys match the theme, and the page types nothing for a third
   of a second after it opens (a second press of the key that opened it
   would type the 7 now under it). The pictures are one family a theme
-  (`orchestratorgb/themes/<theme>/pad_keys.py`), and the digits are one size across the families: each
+  (`orchestratorgb/themes/<theme>/pad_keys.py`; a theme of a PC's own has
+  the family its folder brings, and where it brings none the plain one
+  made from its two colours, `pad_keys.tinted`, so its pad never wears
+  another theme's colours: [ADDING.md](ADDING.md), "A theme"), and the digits are one size across the families: each
   keeps its own attributes, and none is scaled smaller or squeezed beside
   another. The sizes are in `orchestratorgb/devices/deck/pad_keys.py` (`DIGIT_H` for the page,
   `DOOR_H`, `DOOR_W` and `DOOR_Y` for the 123 key); each family draws to
@@ -251,6 +254,10 @@ is the one place the app has anything to do with a microphone.
   opens nothing; a picture that fails or is not the size asked is replaced by
   the plain page (`dictation.Art`), said once by the kind of failure and its
   line, never in the failure's own words (a drawing is handed the loudness).
+  A theme the file has no look of is handed to it as two colours in the
+  name's place, the bars' foot and their top: a theme of a PC's own is, with
+  its `key` and `accent` (`dictation.OWN`), so its key and its bars wear its
+  own colours; any other scene that is no theme shows beads'.
   The fence is a list of what may be used, not of what may not: a module of
   Pillow's carries the system's own modules inside it, so each is held to the
   names that draw and is only ever used as `module.name`

@@ -205,10 +205,10 @@ class _PadPictures(_Keys):
         self.drawn, self.cache = _Still(), _Still()
 
     def _kept(self, tag):
-        """A steady picture, made once and kept: the page has at most 69 (three families'
-        twelve signs, awake and asleep, Back always awake) and the key that opens it three,
-        so none is ever dropped (_Keys drops the oldest past 64) and made again at the end,
-        which would put the keys pressed in order."""
+        """A steady picture, made once and kept: the page has 23 a family (its twelve signs,
+        awake and asleep, Back always awake), 69 for the project's three, and the key that
+        opens it one a family, so none is ever dropped (_Keys drops the oldest past 64) and
+        made again at the end, which would put the keys pressed in order."""
         img = self.drawn.get(tag)
         if img is None:
             img = self.drawn[tag] = self._make(tag)

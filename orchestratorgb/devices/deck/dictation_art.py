@@ -9,7 +9,9 @@ Three functions are called from there, and a test holds each to what is written 
     door(theme)                                      -> the key that starts a dictation, 160 x 160, RGB
     back_sign()                                      -> where Back's sign is on its key, 160 x 160, L
 
-theme   'ember', 'beads' or 'firefly': the look the lights wear.
+theme   'ember', 'beads' or 'firefly': the look the lights wear. For a theme this file
+        has no look of (a theme of a PC's own), its two colours in the name's place:
+        ((r, g, b), (r, g, b)), the bars' foot and their top, drawn as COLORS' are.
 levels  24 numbers, 0..1: how loud each band of the voice is now, low pitch first. A
         band rises at once and falls over about a fifth of a second.
 peaks   24 numbers, 0..1: each band's highest lately; it stays a moment, then falls.
@@ -47,8 +49,8 @@ What holds for every picture here:
   file is opened, nothing is started, there is no class, try, with, while or global,
   and no name or attribute that begins with an underscore but this file's own.
 - Nothing is kept between calls but pictures made once (the bars at full height, a
-  key's sign): never what a call was handed, and never a picture a frame. The test
-  draws hundreds of frames and counts what this file holds.
+  key's sign, each once a theme): never what a call was handed, and never a picture
+  a frame. The test draws hundreds of frames and counts what this file holds.
 
 The look that stands here is a plain one, to be drawn over.
 """
@@ -69,6 +71,11 @@ COLORS = {'ember': ((255, 64, 0), (255, 196, 60)),
 _FULL, _SIGN, _DOOR = {}, [], {}
 
 
+def _colours(theme):
+    """The bars' two colours, foot and top: the theme's here, or the two handed in its place."""
+    return COLORS[theme] if theme in COLORS else theme
+
+
 def _bar_x(bar):
     """The left edge of bar: four in each column of keys, inside the keys' windows."""
     column, place = divmod(bar, 4)
@@ -80,7 +87,7 @@ def _full(theme):
     picture the bars are cut out of."""
     img = _FULL.get(theme)
     if img is None:
-        low, high = COLORS[theme]
+        low, high = _colours(theme)
         column = Image.new('RGB', (1, glass.H))
         for y in range(glass.H):
             share = max(0.0, min(1.0, (FOOT - y) / (FOOT - HEAD)))
@@ -130,7 +137,7 @@ def door(theme):
     """The key on the main page that starts a dictation: five bars in the theme's colours."""
     img = _DOOR.get(theme)
     if img is None:
-        low, high = COLORS[theme]
+        low, high = _colours(theme)
         img = Image.new('RGB', (160, 160), (8, 8, 10))
         draw = ImageDraw.Draw(img)
         for at, height in enumerate((36, 72, 104, 60, 44)):
