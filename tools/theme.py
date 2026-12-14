@@ -178,7 +178,8 @@ def listing(args):
     print(f'this PC\'s own themes, in {folder}, in the deck\'s order:')
     for theme in themes:
         has = [part for part, file in PARTS.items() if (theme.folder / file).exists()]
-        print(f'  {theme.place:>4}  {theme.name:<12}  key {theme.key}  {"live" if theme.live else "not live"}  has: {", ".join(has) or "nothing"}')
+        where = f', in the place of {theme.instead_of}' if theme.instead_of else ''
+        print(f'  {theme.place:>4}  {theme.name:<12}  key {theme.key}  {"live" if theme.live else "not live"}{where}  has: {", ".join(has) or "nothing"}')
     if not themes:
         print('  none')
     return 0

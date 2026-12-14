@@ -71,7 +71,10 @@ Read `orchestratorgb/devices/deck/theme_menu.py`'s header before touching it.
   (`theme_menu.OURS`), each in the place its own folder gives it: the list
   takes them from the PC's own folder as it is loaded
   (`orchestratorgb/themes/own.py`), so the page, the key pictures and the
-  names a press may use all have them.
+  names a press may use all have them. One of a PC's own may stand in the
+  place of one of the project's (`instead_of` in its `theme.toml`,
+  `own.on_page`): the page then offers it there and not the project's one,
+  whose files and scene stay as they are.
 - **The page never keeps which theme is chosen.** That is the lights' scene,
   the app's own setting (`state.py`): the page reads it to show it and sets
   it as the API does, so a theme chosen through the API or from a home

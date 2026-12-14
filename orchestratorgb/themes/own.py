@@ -26,6 +26,8 @@ theme.toml:
     accent = [255, 150, 60] # its second colour (two()); without the line, a lighter tint of `key`
     place = 1               # where it stands among this PC's own themes on the deck: lowest first
     live = false            # true: the app takes the theme when it next starts
+    instead_of = "firefly"  # only where it is wanted: one of the project's themes, whose place on the
+                            # deck's theme page this theme takes while it is live (on_page)
 
 `<name>` is the theme's name everywhere: two to twelve small letters (NAME), and not a
 name the project has (a theme's, a scene's or a file's here: RESERVED and what stands in
@@ -37,7 +39,12 @@ no theme.toml and are not themes.
 What takes a live theme, each as it is loaded and none by a name from anywhere else:
 - the deck's list (devices/deck/theme_menu.py, THEMES): the project's themes, then these
   in their places. The deck's theme page, the names a press on the drawn deck may use and
-  the key pictures made ready all read that one list;
+  the key pictures made ready all read that one list. A theme that names one of the
+  project's (`instead_of`) stands on that list where the named one stood, and the named
+  one is off it for as long as this one is live (on_page): the page then offers the one
+  key. Nothing else of the named theme is touched: its files, its scene and everything
+  that shows it by its name stay, and with `live = false` or the line gone it is back on
+  the page at the app's next start;
 - the engine's scenes (anims.SCENES; own_scene.py, register): the theme's `Scene`, behind
   the engine's guard (engine.Guarded). The first time anything of it fails (its file does not load, it
   cannot be made, it raises, it draws what is not a light), a plain picture in its key's
@@ -95,8 +102,8 @@ TINT = 0.32                         # a theme that names no `accent`: its key's 
 FOLDER = 'ORCHESTRATORGB_OWN_THEMES'    # in the environment: a folder of themes a tool's process takes whole, live or not
 
 # One theme of a PC's own: its name, its key's colour, its place, whether the app takes it, its folder,
-# its second colour.
-Theme = namedtuple('Theme', 'name key place live folder accent')
+# its second colour, and the theme of the project's whose place on the deck's page it takes (None: none).
+Theme = namedtuple('Theme', 'name key place live folder accent instead_of', defaults=(None,))
 
 
 def two(theme):
@@ -165,7 +172,11 @@ def read(folder):
     live = told.get('live', False)
     if type(live) is not bool:
         raise Wrong(f'{name}: `live` in its {FILE} must be true or false')
-    return Theme(name, tuple(key), place, live, folder, tuple(accent))
+    instead_of = told.get('instead_of')
+    if instead_of is not None and (type(instead_of) is not str or not NAME.fullmatch(instead_of)):
+        raise Wrong(f'{name}: `instead_of` in its {FILE} must be the name of the theme whose place on the deck\'s '
+                    f'theme page it takes, like instead_of = "firefly"')
+    return Theme(name, tuple(key), place, live, folder, tuple(accent), instead_of)
 
 
 _SAID = set()
@@ -199,6 +210,31 @@ def live(folder=None, say=_say_once):
     (every one found, in a tool's process that was told a folder: FOLDER)."""
     every = folder is None and bool(os.environ.get(FOLDER))
     return tuple(theme for theme in found(folder, say) if theme.live or every)
+
+
+def on_page(ours, folder=None, say=_say_once):
+    """The deck's theme page with this PC's own themes on it: ((name, key colour), ...).
+    `ours` is the project's themes in that form (theme_menu.OURS), and they come first, in
+    their order; then the live themes of this PC's own, each in its place. One that names
+    a theme of `ours` (`instead_of`) stands where that one stood and that one is left out:
+    the first to name it, where two do. One that names what `ours` has not, or what
+    another has taken, is said and stands in its own place."""
+    mine = live(folder, say)
+    names, took = [name for name, _ in ours], {}
+    for theme in mine:
+        if theme.instead_of is None:
+            continue
+        if theme.instead_of not in names:
+            say(f'{theme.name}: `instead_of` in its {FILE} names {theme.instead_of!r}, which is no theme of the '
+                f'project\'s on the deck\'s theme page: it stands in its own place')
+        elif theme.instead_of in took:
+            say(f'{theme.name}: {took[theme.instead_of].name} already stands in the place of {theme.instead_of} '
+                f'on the deck\'s theme page: it stands in its own place')
+        else:
+            took[theme.instead_of] = theme
+    moved = {theme.name for theme in took.values()}
+    return (tuple((took[name].name, took[name].key) if name in took else (name, colour) for name, colour in ours)
+            + tuple((theme.name, theme.key) for theme in mine if theme.name not in moved))
 
 
 def having(file, folder=None):

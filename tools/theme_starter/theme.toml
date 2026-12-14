@@ -6,4 +6,6 @@ key = [0, 200, 255]     # its key's colour on the deck while its picture is not 
                           # saver's key and the Time Warp page's theme key (and the Time Warp key while the fans hold the
                           # theme's picture). See them: python3 tools/theme.py view THEME pad
 place = 1000            # where it stands among this PC's own themes on the deck's theme page: lowest first
+# instead_of = "ember"  # only for a theme that is to take the place of one of the project's on that page: the one
+                        # named is off the page while this one is live, and nothing else of it is touched
 live = false            # true puts the theme on the deck's theme page when the app next starts

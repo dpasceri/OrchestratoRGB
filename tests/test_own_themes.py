@@ -71,7 +71,9 @@ class ReadTests(Folder):
                 ('amber', 'key = [0, 200, 255]\naccent = [1, 2]\n', '`accent`'), ('amber', 'key = [0, 200, 255]\naccent = "red"\n', '`accent`'),
                 ('amber', 'key = [0, 200, 255]\naccent = [20, 30, 40]\n', 'too dark'),
                 ('amber', 'key = [0, 200, 255]\nplace = -1\n', '`place`'), ('amber', 'key = [0, 200, 255]\nplace = "1"\n', '`place`'),
-                ('amber', 'key = [0, 200, 255]\nlive = 1\n', '`live`')):
+                ('amber', 'key = [0, 200, 255]\nlive = 1\n', '`live`'),
+                ('amber', 'key = [0, 200, 255]\ninstead_of = 3\n', '`instead_of`'),
+                ('amber', 'key = [0, 200, 255]\ninstead_of = "Fire Fly"\n', '`instead_of`')):
             with self.subTest(name=name, toml=toml):
                 shutil.rmtree(self.folder / name, ignore_errors=True)
                 with self.assertRaises(own.Wrong) as raised:
@@ -126,6 +128,51 @@ class FoundTests(Folder):
 
     def test_in_a_test_s_own_pc_there_are_none_and_the_deck_s_list_is_the_project_s(self):
         self.assertEqual(theme_menu.THEMES, theme_menu.OURS)
+
+
+OURS = (('ember', (255, 64, 0)), ('beads', (138, 34, 224)), ('firefly', (150, 255, 10)))
+
+
+class PageTests(Folder):
+    def page(self):
+        return own.on_page(OURS, self.folder, self.said.append)
+
+    def test_a_pc_s_own_themes_stand_after_the_project_s_each_in_its_place(self):
+        self.theme('zeta', 'key = [0, 200, 255]\nplace = 1\nlive = true\n')
+        self.theme('alpha', 'key = [9, 200, 255]\nplace = 5\nlive = true\n')
+        self.assertEqual(self.page(), OURS + (('zeta', (0, 200, 255)), ('alpha', (9, 200, 255))))
+        self.assertEqual(own.read(self.folder / 'zeta').instead_of, None)
+        self.assertEqual(self.said, [])
+
+    def test_a_theme_that_names_one_of_the_project_s_stands_where_that_one_stood_and_that_one_is_off_the_page(self):
+        self.theme('zeta', 'key = [0, 200, 255]\nplace = 1\nlive = true\n')
+        self.theme('glow', 'key = [150, 255, 10]\nplace = 8\nlive = true\ninstead_of = "firefly"\n')
+        self.assertEqual(self.page(), (OURS[0], OURS[1], ('glow', (150, 255, 10)), ('zeta', (0, 200, 255))))
+        self.assertEqual(self.said, [])
+
+    def test_the_named_theme_is_back_on_the_page_when_the_one_in_its_place_is_not_live(self):
+        self.theme('glow', 'key = [150, 255, 10]\nlive = false\ninstead_of = "firefly"\n')
+        self.assertEqual(self.page(), OURS)
+        self.assertEqual(self.said, [])
+
+    def test_a_theme_that_names_what_the_project_has_not_is_said_and_stands_in_its_own_place(self):
+        self.theme('glow', 'key = [150, 255, 10]\nlive = true\ninstead_of = "nosuch"\n')
+        self.assertEqual(self.page(), OURS + (('glow', (150, 255, 10)),))
+        self.assertEqual(len(self.said), 1)
+        self.assertIn('nosuch', self.said[0])
+
+    def test_of_two_that_name_the_same_theme_the_first_takes_its_place_and_the_other_is_said(self):
+        self.theme('glow', 'key = [150, 255, 10]\nplace = 2\nlive = true\ninstead_of = "firefly"\n')
+        self.theme('gleam', 'key = [90, 255, 10]\nplace = 4\nlive = true\ninstead_of = "firefly"\n')
+        self.assertEqual(self.page(), (OURS[0], OURS[1], ('glow', (150, 255, 10)), ('gleam', (90, 255, 10))))
+        self.assertEqual(len(self.said), 1)
+        self.assertIn('gleam', self.said[0])
+
+    def test_one_of_a_pc_s_own_is_not_a_place_to_take(self):
+        self.theme('glow', 'key = [150, 255, 10]\nplace = 2\nlive = true\n')
+        self.theme('gleam', 'key = [90, 255, 10]\nplace = 4\nlive = true\ninstead_of = "glow"\n')
+        self.assertEqual(self.page(), OURS + (('glow', (150, 255, 10)), ('gleam', (90, 255, 10))))
+        self.assertEqual(len(self.said), 1)
 
 
 LOOK = '''
@@ -383,6 +430,7 @@ class ToolTests(Folder):
                 'from orchestratorgb.themes import anims, rig\n'
                 'icon = key_icons.load("amber")\n'
                 'print(json.dumps({"themes": theme_menu.THEMES, "press": "theme:amber" in deck_press.KEYS, "screens": backdrops.NAMES,\n'
+                '    "old": "theme:firefly" in deck_press.KEYS, "old key": "firefly" in key_icons.THEMES, "old scene": "firefly" in anims.SCENES,\n'
                 '    "glass": wallpaper.THEMES, "saver": display_link.SCENES, "looks": rig.OWN, "scene": "amber" in anims.SCENES,\n'
                 '    "key": icon is not None and icon[0], "look": rig._class("amber") is not None, "screen": backdrops.create("amber") is not None}))\n')
         done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=ROOT,
@@ -407,6 +455,17 @@ class ToolTests(Folder):
         self.assertEqual(got['looks'], ['amber'])
         self.assertTrue(got['press'] and got['scene'] and got['look'] and got['screen'])
         self.assertEqual(got['key'], 4.0)
+        self.assertTrue(got['old'] and got['old key'] and got['old scene'])
+
+    def test_a_theme_in_the_place_of_one_of_the_project_s_is_what_the_deck_offers_there_and_the_old_one_keeps_its_scene(self):
+        self.run_tool('new', 'amber', '--key', '255,140,0', '--place', '3')
+        toml = self.folder / 'amber' / own.FILE
+        toml.write_text(toml.read_text() + 'instead_of = "firefly"\n')
+        got = self.lists()
+        self.assertEqual(got['themes'], [[name, list(colour)] for name, colour in theme_menu.OURS[:2]] + [['amber', [255, 140, 0]]])
+        self.assertTrue(got['press'] and got['scene'] and got['old scene'])
+        self.assertFalse(got['old'] or got['old key'])
+        self.assertIn('in the place of firefly', self.run_tool('list'))
 
     def test_a_key_s_picture_is_drawn_again_when_the_theme_s_artwork_changes(self):
         self.run_tool('new', 'amber', '--key', '255,140,0')

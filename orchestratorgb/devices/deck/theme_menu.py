@@ -26,7 +26,8 @@ imports that without the engine.
 
 A PC's own themes are on the page too, after the project's (OURS), each in the
 place its own folder gives it: themes/own.py finds them in the PC's own folder
-as this file is loaded, and says what such a theme is.
+as this file is loaded, and says what such a theme is. One of them may stand in
+the place of one of the project's, which is then off the page (own.on_page).
 """
 import re
 
@@ -47,7 +48,7 @@ GUARD_S = 0.35                  # one key pressed twice is one press: for this l
 OURS = (('ember', (255, 64, 0)),
         ('beads', (138, 34, 224)),
         ('firefly', (150, 255, 10)))
-THEMES = OURS + tuple((theme.name, theme.key) for theme in own.live())      # ... and this PC's own, each in its place
+THEMES = own.on_page(OURS)      # ... and this PC's own, each in its place, or in that of the one of OURS it names
 NAMES = tuple(name for name, _ in THEMES)
 # What a theme's name may be: a press on the case viewer's drawn deck names a theme's key
 # `theme:<name>`, and every hop of that takes two to twelve small letters and nothing else.

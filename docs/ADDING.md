@@ -504,7 +504,13 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
     (`accent`; a lighter tint of `key` where it names none), its place
     among the PC's own themes on the deck's theme page (they stand after
     the project's, lowest place first) and whether it is live. Only a
-    live theme is taken, when the app and the viewer next start.
+    live theme is taken, when the app and the viewer next start. One more
+    line is there only where it is wanted: `instead_of = "firefly"` names
+    one of the project's themes, and the theme then stands on the page
+    where that one stood, and that one is off the page for as long as
+    this one is live (`own.on_page`). It is how a rework a person has
+    chosen over the theme it reworks takes that theme's key: nothing of
+    the old theme is touched, and `live = false` puts it back.
   - **What shows such a theme by a wash runs between those two colours**
     (`own_scene.wash_of`: the key's deep shade, the key's colour, then
     the second): the gauges on the deck's screen, the strip, the sticks
