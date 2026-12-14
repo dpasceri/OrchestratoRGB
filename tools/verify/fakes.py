@@ -640,6 +640,16 @@ OWN_PACKET_S = 0.004                                # about what a real hub took
 OWN_STILL = bytes((128, 112, 96))                   # the keeper's one still colour, before it has a theme to show
 OWN_SETTLE_S = 3.0      # a change of theme or brightness has settled on such a hub by then: it is heard within half
                         # a second, begins to show 0.58 s after it was chosen and fades for 1.2 s (ledlab/follow.py)
+# The lights the app lights by the themes' looks on a made-up PC's own map (a hub of its own, the fans on the board's
+# plug), and how long the calibration watches each theme on them. Such a PC has few lights, and a look shows a stretch
+# of its palette on them at a time, moving: over the 3 s every other light is watched, beads and firefly read from
+# 0.20 to 0.50 apart on the plug's fans, by the moment the run began, and a light left in beads' look through both
+# windows up to 0.29, so no bar could tell the two apart (e2e.BEADS_FIREFLY failed one healthy run in eight). Over
+# OWN_WINDOW_S the two never meet: worked out with the app's own looks at every moment of an hour, at three or four
+# points of the year for each made-up PC, a healthy plug read 0.27 at least and one left in beads' look 0.18 at most;
+# a hub of its own 0.34 and 0.13.
+OWN_LIGHTS = ('own-hub', 'plug-fans')
+OWN_WINDOW_S = 8.0
 OWN_FLOOR = 20          # the least a fan of a hub the app drives itself is ever set to, whatever is asked
 # The hub of the part `twelve-fans`, where the app takes it itself: twelve fans in the layout the kept themes were written for
 # (seven QX and five LX, 328 lights) and the power supply the hub is built into, on channel 25, which has no light.
@@ -2194,7 +2204,9 @@ class Control:
     def calibrate(self, window_s=2.5):
         """Each theme's own colours on every light, taken from the sandbox itself:
         the theme set as the API sets it, its switch left to finish, then a
-        window of every light's frames; and the drawn deck's stills' revision."""
+        window of every light's frames; and the drawn deck's stills' revision.
+        The lights of a PC's own map (OWN_LIGHTS) are watched on, from the same
+        moment, for OWN_WINDOW_S in all."""
         box, facts = self.box, self.box.facts
         lights = self.lights()
         settle = max(facts['engine'].SWITCH_S + 1.2, OWN_SETTLE_S if mapped(box.parts) else 0.0)
@@ -2215,6 +2227,11 @@ class Control:
                     [rgb for stick in ('ram-0', 'ram-1') for rgb in window(box, stick, mark['seq'], mark['at'])])
             answer = box.telemetry.deck.answer()
             box.refs[theme]['deck'] = answer['revision'] if answer['page'] == 'main' else None
+            mapped_lights = [light for light in lights if light in OWN_LIGHTS]
+            if mapped_lights and OWN_WINDOW_S > window_s:
+                time.sleep(max(0.0, mark['at'] + OWN_WINDOW_S - time.monotonic()))
+                for light in mapped_lights:
+                    box.refs[theme][light] = signature(seen(box, light, window(box, light, mark['seq'], mark['at'])))
         box.state.controls({'scene': 'beads'})
         separation = {}
         for light in lights:

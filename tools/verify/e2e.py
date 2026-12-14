@@ -1030,6 +1030,11 @@ APART = 0.5     # ember against either other theme, on every light: measured 0.8
 # pair (None): firefly's palette begins in a deep blue that beads has too, and the strip
 # crawls along it, so over a few seconds a healthy strip measured anything from 0.17 to 0.99
 # (and the palette's loss 0.13 to 0.58). A light not named has APART.
+# The lights of a made-up PC's own map (fakes.OWN_LIGHTS) are calibrated over a window of their
+# own (fakes.OWN_WINDOW_S), and their bars come from the app's own looks worked out at every
+# moment of an hour at three or four points of the year, not from a few runs: each one's comment gives a
+# healthy tree's least and the most it read with the light left in beads' look through both
+# windows. Set from two runs as 0.3, the plug's bar failed one healthy run in eight.
 BEADS_FIREFLY = {
     'fans': 0.45,           # 0.65
     'fan-1': 0.3,           # 0.47
@@ -1041,8 +1046,8 @@ BEADS_FIREFLY = {
     'deck-lcd': 0.43,       # 0.505, and never more than 0.52: it takes firefly's palette, steadily
     'case-strip': None,     # 0.17 to 0.99: not a light that tells the two apart
     'board': 0.8,           # 0.96
-    'own-hub': 0.3,         # 0.54: a made-up hub the app drives itself, the themes' looks on its PC's map
-    'plug-fans': 0.3,       # 0.52: fans on the board's plug, the themes' looks on its PC's map
+    'own-hub': 0.24,        # 0.34, left in beads 0.13: a made-up hub the app drives itself, the themes' looks on its PC's map
+    'plug-fans': 0.22,      # 0.27, left in beads 0.18: fans on the board's plug, the themes' looks on its PC's map
 }
 
 

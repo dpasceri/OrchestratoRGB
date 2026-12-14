@@ -94,6 +94,8 @@
 # every report was one of its three, and the interface its movement and buttons come from
 # was written nothing (mouse-reports).
 
+# how long the calibration watches each theme on every light; the lights of a made-up PC's own
+# map, for longer (fakes.OWN_WINDOW_S, which says why)
 calibrate_s = 3.0
 
 out_of_reach = [
