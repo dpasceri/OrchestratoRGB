@@ -286,9 +286,9 @@ class ToolTests(Folder):
         text = look.read_text()
         for change, word in (
                 (('import math\n', 'import math\nimport random\n'), 'loads `random`'),
-                (("r, g, b = palette(0.25 + 0.6 * wave(s, x))\n            k = self.fan_level[i]",
-                  "r, g, b = palette(0.25 + 0.6 * wave(s, x))\n            k = self.fan_level[i] * (0.0 if i == 7 else 1.0)"), 'put out'),
-                (("            frame.mouse[led] = palette(0.25 + 0.6 * wave(s, x))",
+                (("            buf[i] = (r * k, g * k, b * k)",
+                  "            buf[i] = (0.0, 0.0, 0.0) if i == 7 else (r * k, g * k, b * k)"), 'put out'),
+                (("            frame.mouse[led] = palette(0.25 + 0.6 * wave(s, self.mouse[led]))",
                   "            frame.mouse[led] = palette(0.9 if int(s * 3.0) % 2 else 0.1)"), 'jumps'),
                 (("        frame.pad[mm700.LOGO] = logo(s)", "        frame.pad[mm700.LOGO] = palette(0.05)"), 'one voice')):
             with self.subTest(word=word):

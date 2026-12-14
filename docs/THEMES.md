@@ -22,24 +22,45 @@ If the code disagrees with a line here, the line is wrong.
     which way it faces and how it is turned, which way its lights run, and
     what stands beside what. It does not have to be exact. A brief for
     theme work that leaves an agent without this is a faulty brief.
-  - **The designer is handed the map itself and the 3D copy to paint on,
-    never a description of them.** An x-ray is a copy of the map as a
-    picture and a page is a copy of it in words, and a copy is right only
-    until the map changes: a written page is weak and goes stale. The map
-    is built, so the map is what conveys it:
-    1. **The map itself, asked fresh.** The designer asks the code where
-       every light is and is told what the engine paints with, at that
-       moment. Nothing about where things are is written down for it.
-    2. **The 3D copy as a canvas.** The designer lights whatever it likes
+  - **The designer is handed the room itself, three ways, each made by the
+    code and none written by hand.** A page about where things are is a
+    copy in words, and a written page is weak and goes stale. The map is
+    built, so the map is what conveys it:
+    1. **The room table: every light as a point, in one list.**
+       `python3 tools/theme.py room` asks the code and the 3D page where
+       every light of both PCs and the desk is, and keeps the answers as one
+       table: each light with its place, [x, y, z] in millimetres, all in
+       one frame (`orchestratorgb/themes/room.py` says what is in it and
+       how a theme reads it). It is the map itself, joined. The pieces are
+       in five places and two frames, each right for what it is for, and a
+       designer left to join them does it its own way and then draws by the
+       pieces. The table is a copy, right until something on the desk
+       moves: the tool says when it was made before that, and the same
+       command makes it again. Nobody edits it.
+    2. **The bare points.** `python3 tools/theme.py view NAME lights`
+       paints the theme on those points and draws nothing else (a still
+       at each moment asked for and six seconds of film; `tools/dots.py`
+       draws them). A fan there is
+       thirty-odd points on two rings, in the same millimetres as the
+       keyboard beside it and the other PC across the desk. This is where a
+       theme is worked out, with mathematics over places, and where it is
+       judged first: what reads as one thing across the points is one thing
+       in the room, and what was drawn a device at a time shows as exactly
+       that.
+    3. **The 3D copy as a canvas.** The designer lights whatever it likes
        on the drawn machines (one fan red, its own theme at second 12) and
        is given pictures back, from the owner's seat and from wherever
-       else it asks. That is how it learns the setup, the way a person
-       maps a PC's fans with one white light, and how it checks its own
-       work.
+       else it asks. That is how it sees what a thing looks like on the
+       hardware (what reads from the seat, what a fan's face does to a
+       light), the way a person maps a PC's fans with one white light. It
+       is the second look, after the points.
 
     A designer that wants a sketch, a list or notes makes them itself from
-    these two; nobody chooses its view for it. No x-ray is to be built, and
-    no page about where things are is to be written for designers.
+    these; nobody chooses its view for it, and no page about where things
+    are is to be written for designers. Shown only pictures of the
+    hardware, a designer tunes how one device looks, and every fan comes
+    out a small picture of its own: that is why the bare points are drawn,
+    from the table each time, so they are never older than it.
   - **The view is context. It is not an order to make one whole-scene
     theme.** A designer that is shown the whole picture tends to build one
     coherent thing every single time, and nothing forces that. The best
@@ -218,7 +239,9 @@ If the code disagrees with a line here, the line is wrong.
       the beat. Screen: the wallpaper's own moon, crossed by the lights'
       clouds, 263 frames at 10 a second.
     - **Where the twelve fans' lights are, for a theme: the engine's
-      answer, not the page's drawing.** The twelve fans have no map of the
+      answer, not the page's drawing.** (A theme written now asks
+      `stage.fan_lights()`, and the room table for everything else:
+      `room.slots()`.) The twelve fans have no map of the
       mapped kind, so each of the three works their places out, in its own
       file: a fan's middle and turn from the page's saved layout
       (`fan-layout.json`, with a copy to fall back on), a light's angle

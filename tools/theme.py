@@ -5,12 +5,14 @@
     python3 tools/theme.py check NAME [PART ...]
     python3 tools/theme.py view NAME PART --out DIR [--at 0,2,4] [--views pc,desk,second]
     python3 tools/theme.py map --out DIR
+    python3 tools/theme.py room [--out DIR]
     python3 tools/theme.py list
 
 A theme of a PC's own is a folder in the PC's own folder (orchestratorgb/themes/own.py says
 what it is and what takes it): <state folder>/themes/NAME/. This tool works on that folder
 and on nothing else: it opens no device, asks the running app nothing, and changes no file
-but the ones `new` makes. A theme need not be live to be checked or seen.
+but the ones `new` makes and the PC's room table (`room`). A theme need not be live to be
+checked or seen.
 
 `new` makes the folder from the starter (tools/theme_starter/): a plain theme that keeps
 every rule, to be drawn over. NAME is two to twelve small letters; --key is the colour of
@@ -30,7 +32,10 @@ theme.toml; with no PART, every part. It says what is wrong in words and ends wi
 line a part: PASS, FAIL, or "not there". Exit 0 when nothing failed.
 
 `view` gives pictures of one part in DIR, which must be outside the project:
-    lights      the theme painted on the 3D copy of the room at each moment of --at (show
+    lights      the theme on the room's bare points, every light a dot where it is and nothing
+                else drawn (dots-000.png ... at each moment of --at, and dots.webp, six
+                seconds from the first; tools/dots.py; needs the PC's room table, `room`);
+                the theme painted on the 3D copy of the room at each moment of --at (show
                 seconds), from the page's own views (tools/twin.py look; f000-pc.png ...),
                 and strips: every light of a device as a row, time running to the right
                 (strip-*.png), with the largest step any light takes from one frame to the next
@@ -41,6 +46,12 @@ line a part: PASS, FAIL, or "not there". Exit 0 when nothing failed.
 
 `map` writes DIR/map.json: every light of this PC and of the other PC as the code holds it
 right now, with where each is (tools/twin.py map, whose top says what is in it).
+
+`room` makes the PC's room table of that map and keeps it as the PC's own (room.json in its
+folder of themes; orchestratorgb/themes/room.py says what is in it): one list of every
+light of both PCs and the desk, each with its place in one frame, which a theme reads to
+paint by place. Run it again whenever something on the desk has moved. With --out it also
+draws the table as bare points, DIR/room-points.png (tools/dots.py).
 
 The heavy pictures (the 3D copy, the wallpaper, the map) are drawn one to a graphics card,
 whoever asks: on a spare card that holds nothing (under SPARE_MB of its memory in use, so a
@@ -632,6 +643,7 @@ def view_lights(theme, own, args, out):
         frames.append(frame)
     paint = out / 'paint.json'
     paint.write_text(json.dumps({'frames': frames}))
+    dots_of(player, lights if real else (), other, moments, out)
     # strips: a device's lights as rows, three seconds from the first moment, time running to the right
     span, first = 3.0, moments[0]
     rows = {}
@@ -661,6 +673,35 @@ def view_lights(theme, own, args, out):
               'are drawn with their rings turned (only fans 2, 15 and 18 are set by eye): judge which fan lights and where in the '
               'room there, and a pattern round one ring on fans 2, 15 and 18')
     return done.returncode
+
+
+def dots_of(player, lights, other, moments, out):
+    """The theme on the room's bare points (tools/dots.py): a still at each moment and six
+    seconds of film from the first. Said, and passed over, where the PC has no room table."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import dots
+    from orchestratorgb.themes import room
+    table = room.read()
+    if table is None:
+        print(f'no pictures of the bare points: this PC has no room table yet ({room.path()}); python3 tools/theme.py room makes it')
+        return
+    moved = room_moved(table)
+    if moved:
+        print(moved)
+
+    def colours_at(s):
+        second = {}
+        if other is not None and lights:
+            second = {(light.device, light.ring, light.index): colour for light, colour in zip(lights, other.frame(s))}
+        return dots.colours(table, player.at(s), second)
+    looking = dots.views([spot for light in table['lights'] for spot in dots.spots_of(light)])
+    for n, s in enumerate(moments):
+        dots.picture(table, colours_at(s), f'show second {s:g}: every light a dot where it is', looking).save(out / f'dots-{n:03d}.png')
+    first = moments[0]
+    dots.moving(table, [first + k / 12.0 for k in range(72)], out / 'dots.webp', colours_at, f'six seconds from show second {first:g}', ms=83)
+    print(f'the bare points: {out}/dots-000.png ... at show seconds {",".join(f"{s:g}" for s in moments)} and {out}/dots.webp '
+          f'(six seconds from {first:g}): every light a dot where it is in the room, nothing else drawn. Look here first: '
+          'what reads as one thing across these points is one thing in the room')
 
 
 def view_key(theme, own, args, out):
@@ -744,6 +785,73 @@ def room(args):
     return 0
 
 
+def room_print():
+    """What a room table is made from, as one short number: everything the map says without
+    the page (this PC's lights, where its fans stand, each mapped PC's map), this PC's build
+    and the 3D page's own drawing code. A table whose number differs was made before one of
+    them changed. When a map was told, and how old it is, are left out: they change and
+    nothing moves."""
+    import hashlib
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import twin
+    from orchestratorgb.pc import build
+
+    def still(value):
+        if isinstance(value, dict):
+            return {key: still(inner) for key, inner in value.items() if key not in ('told at', 'saved', 'age', 'found at')}
+        return [still(inner) for inner in value] if isinstance(value, (list, tuple)) else value
+    told = hashlib.sha256()
+    told.update(json.dumps(still(twin.whole_map()), sort_keys=True, default=str).encode())
+    told.update(json.dumps(build.read().build, sort_keys=True, default=str).encode())
+    for path in sorted((ROOT / 'orchestratorgb' / 'page').glob('*.js')):
+        told.update(path.read_bytes())
+    return told.hexdigest()[:16]
+
+
+def room_moved(table):
+    """A line of words where `table` was made before something it is made from changed, else None."""
+    try:
+        now = room_print()
+    except Exception as error:      # what it is made from cannot be read: said, and the table stands
+        return f'whether the room table is still true could not be told ({error!r})'
+    if table.get('made', {}).get('from') != now:
+        return ('the room table was made before something on the desk, a map or the 3D page\'s drawing changed: '
+                'python3 tools/theme.py room makes it again')
+    return None
+
+
+def room_table(args):
+    """Make the PC's room table of the map as it stands now, and keep it as the PC's own."""
+    project()
+    from orchestratorgb.themes import room, stage
+    done = heavy([sys.executable, str(ROOT / 'tools' / 'twin.py'), 'map'], 'twin')
+    if done.returncode != 0:
+        print((done.stdout + done.stderr).strip()[-2000:])
+        return done.returncode
+    page = json.loads(done.stdout).get(room.PAGE)
+    if not isinstance(page, dict) or not isinstance(page.get('this'), dict):
+        print(f'the map has no "{room.PAGE}" to make the table of: {str(page)[:300]}')
+        return 1
+    try:
+        fans = stage.fan_lights()
+    except Exception:           # a PC without the twelve fans' stage
+        fans = ()
+    table = room.make(page, fans)
+    table['made'] = {'from': room_print()}
+    where = room.write(table)
+    placed = sum(1 for light in table['lights'] if light['at'] is not None)
+    by = {}
+    for light in table['lights']:
+        by[light['pc']] = by.get(light['pc'], 0) + 1
+    print(f'{where}: the room, {len(table["lights"])} lights ({", ".join(f"{count} of {pc}" for pc, count in by.items())}), '
+          f'{placed} with a place; {room.FRAME}')
+    if args.out:
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import dots
+        return dots.main(['--out', str(out_folder(args.out))])
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     commands = parser.add_subparsers(dest='command', required=True)
@@ -762,10 +870,12 @@ def main(argv=None):
     seen.add_argument('--views', help='lights: the 3D page\'s views (pc, front, back, desk, keyboard, mouse, second, second-front)')
     where = commands.add_parser('map', help='every light of both PCs with where it is, as the code holds it now')
     where.add_argument('--out', required=True, help='a folder outside the project')
+    table = commands.add_parser('room', help='make the PC\'s room table: every light of both PCs and the desk as one list of places')
+    table.add_argument('--out', help='a folder outside the project, for a picture of the table as bare points')
     commands.add_parser('list', help='this PC\'s own themes')
     args = parser.parse_args(argv)
     with contextlib.suppress(BrokenPipeError):
-        return {'new': new, 'check': check, 'view': view, 'list': listing, 'map': room}[args.command](args)
+        return {'new': new, 'check': check, 'view': view, 'list': listing, 'map': room, 'room': room_table}[args.command](args)
 
 
 if __name__ == '__main__':

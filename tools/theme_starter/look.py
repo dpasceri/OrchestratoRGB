@@ -5,6 +5,13 @@ it is a worked example of the agreement and nothing more: one slow wave of two c
 crossing the room. Draw over all of it. Keep the names the app asks for (`Scene` and its
 methods, `Look` and its two) and what each must give; everything else here is yours.
 
+What to keep of its shape: EVERY LIGHT IS COLOURED BY WHERE IT IS IN THE ROOM, by one
+function of place and time (`wave`, here). The fans, the keys, the mouse, the stand and the
+other PC are not painted each in its own way: each is some of the room's points, and the
+same wave passes through them all. The places come from the room table
+(orchestratorgb/themes/room.py: `python3 tools/theme.py room` makes it for a PC), one
+frame for everything, millimetres.
+
 Two halves, one theme:
 
 - `Scene` is the theme on the PC with the twelve fans, and its desk: the fans (render), the
@@ -38,9 +45,9 @@ What holds for both (tools/theme.py check says where a file breaks one):
 """
 import math
 
-from .. import kb_looks, stage
+from .. import kb_looks, room, stage
 from ..anims import DECK_KEYS
-from ..looks import PLACES, RING_ANGLE, make_palette
+from ..looks import PLACES, make_palette
 from ...devices import mm700, nightsword, st100
 
 TAU = 2.0 * math.pi
@@ -52,12 +59,21 @@ palette = make_palette([(0.0, tuple(0.16 * c for c in MAIN)), (0.62, MAIN),
                         (1.0, tuple(c + 0.32 * (255.0 - c) for c in MAIN))])
 
 WAVE_S = 9.0            # seconds the wave takes to cross its own length
-WAVE_MM = 900.0         # its length along the room, front to back
+WAVE_MM = 900.0         # its length
+# the way it runs through the room: toward the first PC's front, a little up, and across the desk away
+# from that PC's glass (made one long)
+WAVE_WAY = tuple(v / math.hypot(0.80, 0.25, -0.55) for v in (0.80, 0.25, -0.55))
 
 
-def wave(s, x_mm):
-    """0..1 at show time s for a thing x_mm toward the case's front: the one wave everything rides."""
-    return 0.5 + 0.5 * math.sin(TAU * (s / WAVE_S - x_mm / WAVE_MM))
+def along(p):
+    """How far along the wave's way a place of the room is, in wave lengths."""
+    return (p[0] * WAVE_WAY[0] + p[1] * WAVE_WAY[1] + p[2] * WAVE_WAY[2]) / WAVE_MM
+
+
+def wave(s, far):
+    """0..1 at show time s for a place `far` wave lengths along the wave's way (along): the one
+    wave everything in the room rides."""
+    return 0.5 + 0.5 * math.sin(TAU * (s / WAVE_S - far))
 
 
 def logo(s):
@@ -67,64 +83,79 @@ def logo(s):
     return palette(0.70 + 0.25 * math.sin(TAU * s / 6.0))
 
 
+def placed(places, slot, count, fallback):
+    """Where each of a slot's `count` lights is, as how far along the wave it stands: from
+    the room table, and at `fallback` (a place the PC's build gives for the whole device)
+    for a light the table has no place for, and on a PC that has made no table yet."""
+    known = places.get(slot, ())
+    return tuple(along(known[i] if i < len(known) and known[i] is not None else fallback) for i in range(count))
+
+
 class Scene:
     """The theme on the PC with the twelve fans, and its desk."""
     palette = staticmethod(palette)
 
     def __init__(self):
-        # every light of the twelve fans with its fan, its ring and its place in millimetres
-        # (stage.FanLight): x toward the case's front, y up, z toward the glass
-        self.fans = stage.fan_lights()
-        self.fan_x = tuple(light.at[0] for light in self.fans)
-        # the blades' lights (outer False) are the fan's face and carry a thing's body; the
-        # outer ring is its halo
-        self.fan_level = tuple(1.0 if not light.outer else 0.8 for light in self.fans)
-        # the keyboard: every key as (its place in frame.kb, x, y) in key widths, x from the
-        # left edge and y from the F row down (kb_looks.KEYS); the bar above the keys as seven
-        # blocks (kb_looks.BAR: (place in frame.kb, x)), the middle one the Corsair logo
-        self.keys = kb_looks.KEYS
-        self.bar = kb_looks.BAR
+        # Where every light is, by where it is painted: places['kb'][i] is the place of
+        # frame.kb[i], (x, y, z) in the room's millimetres (x toward the first PC's front, y
+        # up, z toward its glass). Worked out once, here: what each light needs of its place.
+        places = room.slots()
+        # the twelve fans, with which of a fan's lights is which (stage.FanLight): the blades'
+        # lights (outer False) are the fan's face and carry a thing's body, the outer ring is its halo
+        fans = stage.fan_lights()
+        self.fans = tuple((along(light.at), 1.0 if not light.outer else 0.8) for light in fans)
+        slots = [slot for slot, _, _ in kb_looks.KEYS] + [slot for slot, _ in kb_looks.BAR]
+        self.kb = placed(places, 'kb', max(slots) + 1, PLACES['keys'])
+        self.mouse = placed(places, 'mouse', nightsword.LED_COUNT, PLACES['mouse'])
+        self.pad = placed(places, 'pad', mm700.LED_COUNT, PLACES['pad-edge'])
+        self.stand = placed(places, 'stand', st100.LED_COUNT, PLACES['stand'])
+        self.deck = placed(places, 'deck_keys', 12, PLACES['keys'])
+        self.rings = placed(places, 'rings', 8, PLACES['rings'])
+        self.strip = placed(places, 'strip', 15, (240.0, 60.0, 0.0))
+        self.sticks = tuple(placed(places, f'ram-{side}', 5, (-50.0, 400.0, -30.0)) for side in range(2))
+        # the keyboard's lights by what they are (kb_looks): every key (its place in frame.kb,
+        # x, y in key widths), the bar above the keys as seven blocks, the middle one the logo
+        self.keys = tuple(slot for slot, _, _ in kb_looks.KEYS)
+        self.bar = tuple(slot for slot, _ in kb_looks.BAR)
 
-    # -- the twelve fans: frame.buf, 328 colours, self.fans[i] is light i ------------------
+    # -- the twelve fans: frame.buf, 328 colours, light i of stage.fan_lights() ----------------
     def render(self, frame, t, dt):
         s = frame.show
         buf = frame.buf
-        for i, x in enumerate(self.fan_x):
-            r, g, b = palette(0.25 + 0.6 * wave(s, x))
-            k = self.fan_level[i]
+        for i, (far, k) in enumerate(self.fans):
+            r, g, b = palette(0.25 + 0.6 * wave(s, far))
             buf[i] = (r * k, g * k, b * k)
 
     # -- the keyboard: frame.kb, 146 colours ------------------------------------------------
     def render_kb(self, frame, t, dt):
         s = frame.show
-        kb = frame.kb
-        for slot, x, y in self.keys:
-            kb[slot] = palette(0.2 + 0.55 * wave(s, PLACES['keys'][0] + 19.05 * (x - 9.0)) + 0.03 * y)
-        for slot, x in self.bar:
-            kb[slot] = palette(0.55)
+        kb, far = frame.kb, self.kb
+        for slot in self.keys:
+            kb[slot] = palette(0.2 + 0.6 * wave(s, far[slot]))
+        for slot in self.bar:
+            kb[slot] = palette(0.35 + 0.4 * wave(s, far[slot]))
         kb[kb_looks.LOGO] = logo(s)
 
     # -- the mouse: frame.mouse, four lights (nightsword.FRONT, SCROLL, LOGO, REAR) ----------
     def render_mouse(self, frame, t, dt):
         s = frame.show
-        x = PLACES['mouse'][0]
         for led in (nightsword.FRONT, nightsword.SCROLL, nightsword.REAR):
-            frame.mouse[led] = palette(0.25 + 0.6 * wave(s, x))
+            frame.mouse[led] = palette(0.25 + 0.6 * wave(s, self.mouse[led]))
         frame.mouse[nightsword.LOGO] = logo(s)
 
     # -- the mousepad: frame.pad, three lights (mm700.EDGE its long edge, RIGHT its right end, LOGO)
     def render_pad(self, frame, t, dt):
         s = frame.show
-        frame.pad[mm700.EDGE] = palette(0.25 + 0.6 * wave(s, PLACES['pad-edge'][0]))
-        frame.pad[mm700.RIGHT] = palette(0.25 + 0.6 * wave(s, PLACES['pad-right'][0]))
+        frame.pad[mm700.EDGE] = palette(0.25 + 0.6 * wave(s, self.pad[mm700.EDGE]))
+        frame.pad[mm700.RIGHT] = palette(0.25 + 0.6 * wave(s, self.pad[mm700.RIGHT]))
         frame.pad[mm700.LOGO] = logo(s)
 
-    # -- the headset stand: frame.stand, nine lights: eight round its foot (st100.BAND, each at
-    #    st100.ANGLE[led] turns round it) and the logo on its post (st100.LOGO)
+    # -- the headset stand: frame.stand, nine lights: eight round its foot (st100.BAND) and the
+    #    logo on its post (st100.LOGO)
     def render_stand(self, frame, t, dt):
         s = frame.show
         for led in st100.BAND:
-            frame.stand[led] = palette(0.45 + 0.3 * math.sin(TAU * (st100.ANGLE[led] - s / 12.0)))
+            frame.stand[led] = palette(0.3 + 0.55 * wave(s, self.stand[led]))
         frame.stand[st100.LOGO] = logo(s)
 
     # -- the deck's keys: frame.deck_keys, twelve (three across, four down, from the top left).
@@ -133,16 +164,15 @@ class Scene:
     def render_deck(self, frame, t, dt):
         s = frame.show
         for key in DECK_KEYS:
-            frame.deck_keys[key] = palette(0.35 + 0.4 * wave(s, PLACES['keys'][0] + 30.0 * (key % 3)))
+            frame.deck_keys[key] = palette(0.35 + 0.4 * wave(s, self.deck[key]))
 
     # -- the rings round the deck's two knobs: frame.rings, the left knob's four lights then
-    #    the right's, each at RING_ANGLE[j] turns clockwise from the top. `dials` is the two
-    #    knobs (controls.Dial: angle, spin, stir, pressed, level), or empty in a tool.
+    #    the right's. `dials` is the two knobs (controls.Dial: angle, spin, stir, pressed,
+    #    level), or empty in a tool: the one thing a theme may answer that is not on the clock.
     def render_rings(self, frame, t, dt, dials):
         s = frame.show
-        for knob in range(2):
-            for j, a in enumerate(RING_ANGLE):
-                frame.rings[4 * knob + j] = palette(0.5 + 0.35 * math.sin(TAU * (a + s / 8.0 + 0.5 * knob)))
+        for j, far in enumerate(self.rings):
+            frame.rings[j] = palette(0.45 + 0.4 * wave(s, far))
 
     # -- under the glass: the strip on the case's front, the two lit memory sticks, the board
     def render_case(self, s):
@@ -150,8 +180,8 @@ class Scene:
         first 15 show (its first three bend round the power button); each stick five, the
         top one first; the board three, one for each of its lit sections, which fade slowly
         and take a new colour only now and then, so keep them steady."""
-        strip = [palette(0.3 + 0.5 * wave(s, 240.0 - 14.0 * i)) for i in range(15)]
-        sticks = [[palette(0.4 + 0.08 * i + 0.2 * math.sin(TAU * s / 7.0 + side)) for i in range(5)] for side in range(2)]
+        strip = [palette(0.3 + 0.5 * wave(s, far)) for far in self.strip]
+        sticks = [[palette(0.35 + 0.45 * wave(s, far)) for far in stick] for stick in self.sticks]
         return strip + [strip[-1]] * (64 - len(strip)), sticks, [palette(0.5), palette(0.65), palette(0.8)]
 
 
@@ -165,13 +195,16 @@ class Look:
         # the device and its number in it, its place (x, y, z) in that case's millimetres or
         # None where the place is not known, and which face its ring is on
         self.lights = tuple(lights)
-        self.x = tuple(light.at[0] if light.at is not None else 0.0 for light in self.lights)
+        # each light in the room: room.place() stands a light of this PC's own case where the
+        # room table has that case (None for a light with no place, and with no table: then the
+        # light's own place in its case, and the middle of the case, serve)
+        self.far = tuple(along(room.place(light.at) or light.at or (0.0, 250.0, 0.0)) for light in self.lights)
 
     def frame(self, t, devices=None):
         """The colours at show time t for the lights of the devices named in `devices` (a set
         of names; None for every device), in the order of `lights`. Asked by several threads
         at once, each for its own devices: it keeps nothing between calls."""
         s = float(t)
-        return [palette(0.25 + 0.6 * wave(s, x))
-                for light, x in zip(self.lights, self.x)
+        return [palette(0.25 + 0.6 * wave(s, far))
+                for light, far in zip(self.lights, self.far)
                 if devices is None or light.device in devices]
