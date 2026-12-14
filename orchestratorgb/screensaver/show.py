@@ -16,12 +16,16 @@ import urllib.request
 
 from . import gl as G
 from .control import hold_lock
-from .engine import NAMES, REFERENCE_NITS, Renderer, scene_place
+from .engine import NAMES, REFERENCE_NITS, Renderer, glass_of, scene_place
 from .window import BTN_LEFT, HELD, ZERO_COPY, NoScreen, Window
 
 # the desired settings alone: /v1/state's `desired`, without the observations (1 KB
 # instead of 31, and the app need not gather them twice a second)
 API = 'http://127.0.0.1:27600/v1/controls'
+# the show's clock, as the app goes by it: the show time at a reading of this PC's stopwatch (docs/API.md)
+CLOCK = 'http://127.0.0.1:27600/v1/show'
+PACE_GAIN = 0.02                      # a frame's show time closes this share of a frame on the app's clock, at most
+PACE_JUMP_S = 0.25                    # further off than this it is taken whole: the app started anew, or the picture rested
 RISE_S, DIM_S = 1.6, 0.5              # the fade from black after a theme switch; to black
 FIRST_RISE_S = 1.0                    # the fade from black at the start: the key was pressed to see it
 STANDING = 'beads'                    # shown when the lights are on a scene with no screen saver
@@ -79,6 +83,35 @@ def monitor_peak_nits(default=604.0):
                     return 50.0 * 2 ** (body[3] / 32)
                 at += 1 + length
     return default
+
+
+class Pace:
+    """The show time of each frame that goes to the screen.
+
+    A frame is shown one refresh after the last, whatever moment it happened to be drawn
+    at, so its show time is counted on a refresh at a time: motion on the show's clock is
+    then as even as the scene's own. It is held to the app's clock (`truth`, what the
+    app's show time is as the frame is drawn) by closing a little of the difference each
+    frame (PACE_GAIN of a refresh at most, a fiftieth of the speed, which nothing shows),
+    and taken whole where it is far off (PACE_JUMP_S: the first frame, an app started
+    anew, a picture that rested at a frame a second). With no word from the app it counts
+    on by itself; before the first word it is None, and the scene goes by its own time."""
+
+    def __init__(self):
+        self.at = None
+
+    def frame(self, period, truth):
+        """The show time of the next frame: `period` after the last one's, held to `truth`
+        (None: the app has said nothing)."""
+        if self.at is not None:
+            self.at += period
+        if truth is not None:
+            off = None if self.at is None else truth - self.at
+            if off is None or abs(off) > PACE_JUMP_S:
+                self.at = truth
+            else:
+                self.at += max(-PACE_GAIN * period, min(PACE_GAIN * period, off))
+        return self.at
 
 
 def start_scene(renderer, name, showing=None):
@@ -150,11 +183,15 @@ class Stage:
 
 
 class Follow(threading.Thread):
-    """Asks the RGB app which theme the lights are on, twice a second."""
+    """Asks the RGB app which theme the lights are on, twice a second, and what its show
+    time is: `ahead`, how far the show time is ahead of this PC's stopwatch
+    (time.monotonic, which every program on the PC reads the same), or None while the app
+    has said none."""
 
     def __init__(self, fixed=None):
         super().__init__(name='theme', daemon=True)
         self.fixed, self.name = fixed, fixed or STANDING
+        self.ahead = None
 
     def read(self):
         try:
@@ -164,10 +201,32 @@ class Follow(threading.Thread):
         except (OSError, ValueError):
             return None                           # the app is restarting: keep what is showing
 
+    def clock(self):
+        """How far the app's show time is ahead of this PC's stopwatch, or None: the app does
+        not answer, has no show clock, or said what is no clock."""
+        try:
+            with urllib.request.urlopen(CLOCK, timeout=1.0) as reply:
+                said = json.load(reply)
+            show, stopwatch = said.get('show'), said.get('stopwatch')
+        except (OSError, ValueError, AttributeError):
+            return None
+        if type(show) not in (int, float) or type(stopwatch) not in (int, float):
+            return None
+        ahead = show - stopwatch
+        return ahead if ahead == ahead and abs(ahead) != float('inf') else None
+
+    def show_at(self, stopwatch):
+        """The app's show time at a reading of this PC's stopwatch, or None while it has said none."""
+        ahead = self.ahead
+        return None if ahead is None else stopwatch + ahead
+
     def run(self):
         while True:
             if not self.fixed:
                 self.name = self.read() or self.name
+            ahead = self.clock()
+            if ahead is not None:                 # (an app that is restarting says nothing: the last word stands)
+                self.ahead = ahead
             time.sleep(0.5)
 
 
@@ -182,7 +241,7 @@ def show(args):
     follow = Follow(args.scene)
     if not args.scene:
         follow.name = follow.read() or STANDING
-    follow.start()
+    follow.start()                                 # (it asks for the show's clock at once: the first frames have it)
 
     window, told, asked = None, False, time.monotonic()
     while window is None:                           # started while the monitor sleeps: wait for it
@@ -200,10 +259,15 @@ def show(args):
     reference = window.monitor.get('reference') or REFERENCE_NITS
     headroom = (args.headroom or monitor_peak_nits() / reference) if window.hdr else 1.0
     mode = 'hdr' if window.hdr else 'sdr'
-    stage = Stage(lambda: Renderer(ctx, window.width, window.height, max(1.0, headroom), reference), args.compare)
+    glass = glass_of()
+    stage = Stage(lambda: Renderer(ctx, window.width, window.height, max(1.0, headroom), reference, glass), args.compare)
+    pace = Pace()
     print(f"screen saver: {window.width}x{window.height} at {window.refresh_hz:.2f} Hz on {ctx.node}, "
           f"{'HDR, ' + format(headroom, '.2f') + ' times white' if window.hdr else 'SDR'}, {window.format} buffers",
           flush=True)
+    print("screen saver: " + ("the picture's place in the room is this PC's own (its room table has the monitor)" if glass is not None
+                              else "this PC's room table has no monitor: a scene that draws by place draws on a stand-in"), flush=True)
+    clocked = False                                # the frames are on the lights' clock, as last told
 
     period = 1.0 / window.refresh_hz
     # Black at once, before the scene is built: the press must show on the screen
@@ -283,7 +347,11 @@ def show(args):
             if args.compare and stage.press(key):
                 print(f"screen saver: showing {stage.renderer.name}", flush=True)
         renderer = stage.renderer
-        renderer.step(period)
+        show_time = pace.frame(period, follow.show_at(now))
+        if not clocked and show_time is not None:
+            clocked = True
+            print("screen saver: on the lights' clock (the app's show time)", flush=True)
+        renderer.step(period, show_time)
         # ease the fade so the rise starts gently and the dim ends gently
         eased = fade * fade * (3.0 - 2.0 * fade)
         renderer.encode(slot.target, mode, eased, flip=True)

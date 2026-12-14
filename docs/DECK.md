@@ -332,7 +332,12 @@ Read `orchestratorgb/devices/deck/wallpaper.py`'s header before touching it.
   are turned. Keep it so.
 - **The pictures are the themes' own files, and only pictures are in them**:
   `orchestratorgb/themes/<theme>/deck_wallpaper.py`, two functions whose top
-  says what each is handed and hands back (`panel(t)`, `back_sign()`). The
+  says what each is handed and hands back (`panel(t)`, `back_sign()`). A file
+  that is to be one thing with the lights round the deck names the show time
+  too, `panel(t, show)`, and is handed the lights' own clock as each picture
+  is made (`wallpaper.drawn`; `t` where nothing says one); where the glass is
+  in the room is the room table's (`room.screens()['deck']`,
+  `orchestratorgb/themes/room.py`). The
   fence is the dictation page's (`tests/art_fence.py`); each theme's file has
   a test of its own (`tests/test_deck_wallpaper_ember.py` and the two beside
   it, by `tests/wallpaper_art.py`); and a picture that fails, a file that

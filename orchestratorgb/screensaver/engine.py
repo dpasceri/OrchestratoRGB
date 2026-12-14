@@ -14,7 +14,7 @@ import random
 import struct
 
 from . import gl as G
-from ..themes import own
+from ..themes import own, room
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NAMES = ('ember', 'beads', 'firefly') + own.having('screensaver')     # ... and this PC's own themes that bring a scene (themes/own.py)
@@ -26,16 +26,51 @@ class Frame:
     """One frame's facts. t: seconds since the scene started (it only grows). dt: seconds
     since the last frame (one refresh on the screen, 1/165 at 165 Hz; the tools may step
     coarser). n: the frame's number. w, h: the picture's size in pixels. headroom: how many
-    times brighter than white (1.0) the screen can go."""
-    __slots__ = ('t', 'dt', 'n', 'w', 'h', 'headroom')
+    times brighter than white (1.0) the screen can go. show: the show time of this frame,
+    in seconds on the clock the lights go by (the lights' engine.Frame.show, beat.EPOCH):
+    what a scene takes from it shows the same moment as the lights round the screen. On
+    the monitor it is the app's own clock (show.py asks the app); where nothing says one
+    (the app is not running, a test, an off-screen tool without --show) it is `t`."""
+    __slots__ = ('t', 'dt', 'n', 'w', 'h', 'headroom', 'show')
 
-    def __init__(self, t, dt, n, w, h, headroom):
+    def __init__(self, t, dt, n, w, h, headroom, show=None):
         self.t, self.dt, self.n, self.w, self.h, self.headroom = t, dt, n, w, h, headroom
+        self.show = t if show is None else show
+
+    def turn(self, seconds, ahead=0.0):
+        """How far the show is through a round that takes `seconds`, 0 to under 1 (`ahead`:
+        that many rounds further on). The show time is tens of millions of seconds, which a
+        shader's float keeps only to a second or two: a motion on the show's clock is
+        handed to a shader as this, worked out here, never as the show time itself."""
+        return (self.show / seconds + ahead) % 1.0
 
     def uniforms(self, **more):
         """The uniforms every shader may declare: uRes, uTime, uDt, uFrame, uHeadroom."""
         return {'uRes': (float(self.w), float(self.h)), 'uTime': float(self.t), 'uDt': float(self.dt),
                 'uFrame': int(self.n), 'uHeadroom': float(self.headroom), **more}
+
+
+# The picture's glass where the PC has no room table (themes/room.py): flat, 900 mm across in the picture's own
+# shape, upright, its middle 400 mm over the middle of the room's floor, facing the room's +x. A scene that draws
+# by where its glass is then draws the same way, on a glass that is nowhere in particular.
+STAND_IN_MM, STAND_IN_UP = 900.0, 400.0
+
+
+def stand_in(w, h):
+    """The stand-in glass for a w x h picture, as a room.Screen."""
+    half, high = STAND_IN_MM / 2.0, STAND_IN_MM * h / w
+    return room.Screen({'name': 'monitor', 'pc': 'this', 'shape': 'rect', 'pixels': [int(w), int(h)],
+                        'grid': [[[0.0, STAND_IN_UP + high / 2.0, half], [0.0, STAND_IN_UP + high / 2.0, -half]],
+                                 [[0.0, STAND_IN_UP - high / 2.0, half], [0.0, STAND_IN_UP - high / 2.0, -half]]]})
+
+
+def glass_of(folder=None):
+    """The monitor's picture in this PC's room table (room.Screen), or None: no table, a
+    table made before the screens were in it, or one this PC has no monitor in."""
+    try:
+        return room.screens(room.read(folder)).get('monitor')
+    except Exception:                   # a table that cannot be read is no table: the scene draws on the stand-in
+        return None
 
 
 class Bloom:
@@ -79,7 +114,7 @@ class Kit:
     """Everything a scene builds with. Sizes are in pixels of the picture; `scale`
     makes a target a fraction of it (soft things can be drawn smaller and stay soft)."""
 
-    def __init__(self, ctx, w, h, folder, headroom, seed, options=None, showing=None):
+    def __init__(self, ctx, w, h, folder, headroom, seed, options=None, showing=None, glass=None):
         self.ctx, self.w, self.h, self.folder, self.headroom = ctx, w, h, folder, headroom
         self.rng = random.Random(seed)
         self.seed = seed
@@ -89,7 +124,21 @@ class Kit:
         # that must not lie on the same pixels every showing starts its slow motion there (firefly's sky).
         # None (the tests, the off-screen tools) gives the scene's one fixed start, the same every run.
         self.showing = showing
+        # Where the picture is in the room: the monitor's picture as the PC's room table has it (room.Screen:
+        # at(u, v), middle, right, up, out, size, radius), and `placed`, whether that is this PC's own glass
+        # (True) or the stand-in every PC without a table is given (stand_in).
+        self.placed = glass is not None
+        self.glass = glass if glass is not None else stand_in(w, h)
         self._made = []                    # everything built, so a theme switch can free it
+
+    def room(self, **more):
+        """The uniforms of lib/room.glsl, which gives a shader roomAt(uv): where a point of the
+        picture is in the room, in the frame and the millimetres the lights' places have
+        (themes/room.py). Hand them with the frame's own: {**frame.uniforms(), **kit.room()}."""
+        glass = self.glass
+        return {'uGlassMid': tuple(glass.middle), 'uGlassRight': tuple(glass.right), 'uGlassUp': tuple(glass.up),
+                'uGlassOut': tuple(glass.out), 'uGlassSize': tuple(float(v) for v in glass.size),
+                'uGlassBend': float(glass.radius), **more}
 
     def opt(self, name, default):
         """A named switch of the scene: `default` unless a tool was run with `--set name=value`.
@@ -185,11 +234,12 @@ def scene_place(name):
     return f'{__package__}.scenes.{name}', os.path.join(HERE, 'scenes', name)
 
 
-def load(name, ctx, w, h, headroom, seed=1, options=None, showing=None):
-    """Build the scene `name` (scene_place says where it is) for a w x h picture."""
+def load(name, ctx, w, h, headroom, seed=1, options=None, showing=None, glass=None):
+    """Build the scene `name` (scene_place says where it is) for a w x h picture. glass:
+    where the picture is in the room (room.Screen); None for the stand-in (Kit)."""
     module = importlib.import_module(scene_place(name)[0])
     return module.SCENE(Kit(ctx, w, h, os.path.dirname(os.path.abspath(module.__file__)), headroom, seed, options,
-                            showing))
+                            showing, glass))
 
 
 class Renderer:
@@ -198,12 +248,14 @@ class Renderer:
     'zones' (brightness bands in false colour) or 'clip' (everything above white cut)."""
     MODES = {'hdr': 0, 'sdr': 1, 'zones': 2, 'clip': 3}
 
-    def __init__(self, ctx, w, h, headroom=PREVIEW_HEADROOM, reference=REFERENCE_NITS):
+    def __init__(self, ctx, w, h, headroom=PREVIEW_HEADROOM, reference=REFERENCE_NITS, glass=None):
         self.ctx, self.w, self.h, self.headroom, self.reference = ctx, w, h, headroom, reference
+        self.glass = glass                # where its pictures are in the room (glass_of), or None: the stand-in (Kit)
         self.encode_program = ctx.program(fs='post/encode.frag')
         self.stats_program = None
         self.scene, self.name, self.bloom = None, None, None
         self.t, self.n = 0.0, 0
+        self.show_from = None             # the show time as the scene started, where a tool names one (start)
         self.black = ctx.texture(1, 1, 'rgba16f', data=struct.pack('4f', 0, 0, 0, 0))
         self._last = (self.black, self.black)
 
@@ -215,18 +267,24 @@ class Renderer:
                 self.bloom.delete()
             self.scene, self.name, self.bloom, self._last = None, None, None, (self.black, self.black)
 
-    def start(self, name, seed=1, options=None, showing=None):
+    def start(self, name, seed=1, options=None, showing=None, show=None):
+        """Build the scene. show: the show time as the scene starts, for a tool that draws a
+        moment of the show (each frame's is then that plus the scene's own time); None where
+        step is told each frame's, or nothing says one."""
         self.clear()
-        self.scene = load(name, self.ctx, self.w, self.h, self.headroom, seed, options, showing)
-        self.name, self.t, self.n = name, 0.0, 0
+        self.scene = load(name, self.ctx, self.w, self.h, self.headroom, seed, options, showing, self.glass)
+        self.name, self.t, self.n, self.show_from = name, 0.0, 0, show
         self.bloom = (Bloom(self.ctx, self.w, self.h, self.scene.BLOOM_WEIGHTS)
                       if self.scene.BLOOM > 0 else None)
         return self.scene
 
-    def step(self, dt):
-        """Advance the scene by dt seconds and draw its frame (not yet encoded)."""
+    def step(self, dt, show=None):
+        """Advance the scene by dt seconds and draw its frame (not yet encoded). show: the
+        show time of this frame, where the caller has the lights' clock (Frame.show)."""
         self.t += dt
-        frame = Frame(self.t, dt, self.n, self.w, self.h, self.headroom)
+        if show is None and self.show_from is not None:
+            show = self.show_from + self.t
+        frame = Frame(self.t, dt, self.n, self.w, self.h, self.headroom, show)
         self.n += 1
         drawn = self.scene.render(frame)
         picture = drawn.tex if isinstance(drawn, (G.Target, G.Pair)) else drawn

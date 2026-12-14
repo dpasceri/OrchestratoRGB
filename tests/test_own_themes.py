@@ -6,6 +6,7 @@ file of the theme's (the number pad's, the dictation's, the screen saver's, the 
 page's theme key) wear such a theme's two colours, never another theme's. And the starter a
 new one is made from (tools/theme_starter/, tools/theme.py new) is a theme that keeps every
 rule its check holds (tools/theme.py check)."""
+import ast
 import json
 import os
 from pathlib import Path
@@ -343,6 +344,17 @@ class StageTests(unittest.TestCase):
         self.assertEqual(len(stage.fans()), 12)
 
 
+def fence_of(path):
+    """Every module a file loads, by name (a relative one with its dots), sorted."""
+    found = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            found.add('.' * node.level + (node.module or ''))
+    return sorted(found)
+
+
 @unittest.skipUnless(os.name == 'posix', 'the theme tool queues its heavy pictures with a POSIX lock')
 class ToolTests(Folder):
     def run_tool(self, *words, code=0):
@@ -416,6 +428,130 @@ class ToolTests(Folder):
         for part in ('lights', 'key', 'screen', 'glass', 'pad'):
             self.assertRegex(said, rf'{part}\s+PASS')
         self.assertIn('made from the theme\'s two colours', said)              # the starter brings no number pad of its own
+
+    def test_the_starter_is_one_thing_on_its_lights_its_glass_and_its_wallpaper(self):
+        """What a new theme is drawn over: one function of place and show time, in one file,
+        which the lights, the deck's glass and the monitor's wallpaper each ask."""
+        self.run_tool('new', 'amber', '--key', '255,140,0')
+        home = self.folder / 'amber'
+        code = ('import json\n'
+                'from orchestratorgb.devices.deck import wallpaper\n'
+                'from orchestratorgb.themes.amber import deck_wallpaper, field, look\n'
+                'show = 31_536_000.0\n'
+                'def glass(at):\n'
+                '    return wallpaper.drawn(deck_wallpaper, 5.0, at).tobytes()\n'
+                'print(json.dumps({"one": look.wave is field.wave and deck_wallpaper.wave is field.wave and look.along is field.along,\n'
+                '                  "shown": wallpaper.takes_show(deck_wallpaper), "same": glass(show + 1.0) == glass(show + 1.0),\n'
+                '                  "rides": glass(show + 1.0) != glass(show + 1.0 + field.WAVE_S / 2),\n'
+                '                  "wave": [field.wave(show + s, 0.0) for s in (0.0, field.WAVE_S / 4, field.WAVE_S / 2)],\n'
+                '                  "along": field.along([field.WAVE_MM * v for v in field.WAVE_WAY])}))\n')
+        done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=ROOT,
+                              env={**os.environ, own.FOLDER: str(self.folder)})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        said = json.loads(done.stdout)
+        self.assertEqual((said['one'], said['shown'], said['same'], said['rides']), (True, True, True, True), said)
+        for got, wanted in zip(said['wave'], (0.5, 1.0, 0.5)):         # a round of the show is a round of the wave, a year in
+            self.assertAlmostEqual(got, wanted, places=6)
+        self.assertAlmostEqual(said['along'], 1.0, places=9)           # one wave length along its way is one
+        # the wallpaper's scene takes the same numbers, and its shader asks where each pixel is in the room
+        scene, shader = (home / 'screensaver' / '__init__.py').read_text(), (home / 'screensaver' / 'field.frag').read_text()
+        self.assertIn('from ..field import WAVE_MM, WAVE_S, WAVE_WAY', scene)
+        self.assertIn('kit.room(', scene)
+        self.assertIn('frame.turn(WAVE_S)', scene)
+        self.assertIn('#include "lib/room.glsl"', shader)
+        self.assertIn('roomAt(uv)', shader)
+        self.assertEqual(fence_of(home / 'field.py'), ['math'], 'The one file loads nothing but math, so every other can load it')
+
+    def test_what_a_theme_s_screens_show_is_stood_on_the_bare_points_at_each_moment(self):
+        """tools/theme.py screens_of, with the card's work made up (a scene cut down to dots, all one
+        colour): the monitor's dots on the monitor's glass and the deck's picture on each window of
+        the deck's glass, where the table has them; and nothing where it has no screens."""
+        self.run_tool('new', 'amber', '--key', '255,140,0')
+        code = ('import importlib.util, json, os, sys, types\n'
+                'from pathlib import Path\n'
+                f'spec = importlib.util.spec_from_file_location("theme_tool", {str(TOOL)!r})\n'
+                'tool = importlib.util.module_from_spec(spec)\n'
+                'spec.loader.exec_module(tool)\n'
+                'own, folder = tool.project()\n'
+                'sys.path.insert(0, str(tool.ROOT / "tools"))\n'
+                'from orchestratorgb.devices.deck import panel\n'
+                'from orchestratorgb.themes import room\n'
+                'theme = tool.theme_of(own, folder, "amber")\n'
+                'def flat(x0, z0, x1, z1, y):\n'
+                '    return [[[x0, y, z0], [x0, y, z1]], [[x1, y, z0], [x1, y, z1]]]\n'
+                'def on(box):\n'
+                '    return flat(-700 + box[1] / 10, 660 - box[0] / 10, -700 + box[3] / 10, 660 - box[2] / 10, 30.0)\n'
+                'boxes = {"screen": list(panel.SCREEN), **{f"key-{k}": list(panel.key_box(k)) for k in range(12)}}\n'
+                'table = {"version": 1, "frame": "", "lights": [], "cases": {}, "screens": [\n'
+                '    {"pc": "this", "name": "monitor", "shape": "rect", "pixels": [5120, 2160], "grid": [[[-950.0, 500.0, 1200.0], [-950.0, 500.0, 300.0]], [[-950.0, 120.0, 1200.0], [-950.0, 120.0, 300.0]]]},\n'
+                '    {"pc": "this", "name": "deck", "shape": "rect", "pixels": [panel.W, panel.H], "grid": on([0, 0, panel.W, panel.H]),\n'
+                '     "windows": [{"part": part, "box": box, "grid": on(box)} for part, box in boxes.items()]}]}\n'
+                'asked = []\n'
+                'def heavy(command, kind=None, wait=None):\n'
+                '    asked.append((command[2:4], kind, command[command.index("--at") + 1]))\n'
+                '    cols, rows = (int(n) for n in command[command.index("--dots") + 1].split("x"))\n'
+                '    moments = len(command[command.index("--at") + 1].split(","))\n'
+                '    Path(command[command.index("--out") + 1]).write_bytes(bytes([7, 8, 9]) * (cols * rows * moments))\n'
+                '    return types.SimpleNamespace(returncode=0, stdout="", stderr="")\n'
+                'tool.heavy = heavy\n'
+                'glass, shown = tool.screens_of(theme, own, table, [1.0, 2.5])\n'
+                'monitor, deck = room.screens(table)["monitor"], room.screens(table)["deck"]\n'
+                'first = glass[1.0]\n'
+                'on_monitor = [p for p, c in first if c == (7, 8, 9)]\n'
+                'on_deck = [p for p, c in first if c != (7, 8, 9)]\n'
+                'none, nothing = tool.screens_of(theme, own, {**table, "screens": []}, [1.0])\n'
+                'print(json.dumps({"shown": shown, "asked": asked, "moments": sorted(glass), "monitor": len(on_monitor), "deck": len(on_deck),\n'
+                '    "monitor in": all(abs(p[0] + 950) < 1e-6 and 120 <= p[1] <= 500 and 300 <= p[2] <= 1200 for p in on_monitor),\n'
+                '    "deck in": all(abs(p[1] - 30) < 1e-6 and -700 <= p[0] <= -572 and 588 <= p[2] <= 660 for p in on_deck),\n'
+                '    "none": [none, nothing]}))\n')
+        done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=ROOT,
+                              env={**os.environ, own.FOLDER: str(self.folder)})
+        self.assertEqual(done.returncode, 0, done.stderr[-3000:])
+        said = json.loads(done.stdout.strip().splitlines()[-1])
+        self.assertEqual(said['shown'], ["the monitor's glass", "the deck's glass"])
+        self.assertEqual(said['asked'], [[['samples', 'amber'], 'saver', '1.0,2.5']])      # one drawing for every moment, queued as a wallpaper's
+        self.assertEqual(said['moments'], [1.0, 2.5])
+        self.assertEqual(said['monitor'], 64 * 27)                                         # 900 x 380 mm, cut to its shape
+        self.assertEqual(said['deck'], 12 * 6 + 12 * 3 * 3)                                # the screen and each key's window
+        self.assertTrue(said['monitor in'] and said['deck in'], said)
+        self.assertEqual(said['none'], [{'1.0': []}, []])                                  # a table with no screens: nothing, and no card asked
+
+    def test_the_room_command_keeps_the_map_s_lights_and_screens_as_the_pc_s_table_and_says_when_it_is_old(self):
+        """tools/theme.py room, with the map made up (no page is stood up): the table is written
+        in the PC's folder of themes with its lights and its screens, the line says both, and
+        a table made of another map is said to be older."""
+        code = ('import importlib.util, io, json, contextlib, sys, types\n'
+                f'spec = importlib.util.spec_from_file_location("theme_tool", {str(TOOL)!r})\n'
+                'tool = importlib.util.module_from_spec(spec)\n'
+                'spec.loader.exec_module(tool)\n'
+                'own, folder = tool.project()\n'
+                'from orchestratorgb.themes import room\n'
+                'flat = {"grid": [[[0.0, 100.0, 50.0], [0.0, 100.0, -50.0]], [[0.0, 0.0, 50.0], [0.0, 0.0, -50.0]]], "round": False, "pixels": [1920, 1080]}\n'
+                'page = {"this": {"keyboard": [[[-600.0, 30.0, 400.0]], []]}, "own": None, "slaves": [],\n'
+                '        "screens": {"what": "words", "this": {"monitor": flat}, "second": {"cooler": {**flat, "round": True}}}}\n'
+                'tool.heavy = lambda command, kind=None, wait=None: types.SimpleNamespace(returncode=0, stderr="", stdout=json.dumps({room.PAGE: page}))\n'
+                'tool.room_print = lambda: "made-up-map-1"\n'
+                'said = io.StringIO()\n'
+                'with contextlib.redirect_stdout(said):\n'
+                '    code = tool.room_table(types.SimpleNamespace(out=None))\n'
+                'table = room.read()\n'
+                'fresh = tool.room_moved(table)\n'
+                'tool.room_print = lambda: "made-up-map-2"\n'
+                'print(json.dumps({"code": code, "said": said.getvalue(), "where": str(room.path()), "lights": len(table["lights"]),\n'
+                '    "screens": [[s["pc"], s["name"], s["shape"]] for s in table["screens"]], "made": table["made"], "fresh": fresh,\n'
+                '    "moved": tool.room_moved(table)}))\n')
+        done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=ROOT,
+                              env={**os.environ, own.FOLDER: str(self.folder)})
+        self.assertEqual(done.returncode, 0, done.stderr[-3000:])
+        said = json.loads(done.stdout.strip().splitlines()[-1])
+        self.assertEqual((said['code'], said['where']), (0, str(self.folder / 'room.json')))
+        self.assertTrue((self.folder / 'room.json').is_file())
+        self.assertEqual(said['screens'], [['this', 'monitor', 'rect'], ['second', 'cooler', 'round']])
+        self.assertEqual(said['made'], {'from': 'made-up-map-1'})
+        for words in ('the room,', f'{said["lights"]} lights', "and 2 screens: monitor, second's cooler", 'millimetres'):
+            self.assertIn(words, said['said'])
+        self.assertIsNone(said['fresh'])                                       # made of the map as it stands: nothing to say
+        self.assertIn('python3 tools/theme.py room makes it again', said['moved'])  # the map has changed since: it says so
 
     def test_the_check_and_the_view_know_the_keys_that_wear_the_theme_s_two_colours(self):
         self.run_tool('new', 'amber', '--key', '255,140,0')

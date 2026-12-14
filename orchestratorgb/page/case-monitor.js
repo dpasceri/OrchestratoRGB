@@ -864,6 +864,17 @@ export function createCaseMonitor(T) {
   return {root, cable, cableMaterial, steel: m.steel, screen, inputs};
 }
 
+// Where its picture is, for whoever asks where the screens stand (case-lights.js,
+// screenPlaces): {of: the picture's mesh, grid: rows of points in that mesh's own frame,
+// from the picture's top row to its bottom row, each from the owner's left to their right,
+// a point at each step of the curve the picture is drawn on; pixels: the real screen's}.
+// Only read: nothing of the drawing changes.
+export function monitorScreenGrid(view) {
+  const n = MONITOR_SCREEN.segments, s = Array.from({length: n + 1}, (_, i) => -PIC_W / 2 + PIC_W * i / n);
+  return {of: view.screen, round: false, pixels: [...MONITOR_SCREEN.pixels],
+    grid: [PIC_TOP, PIC_BOTTOM].map(y => s.map(ss => {const [x, z] = onCurve(ss); return [x, y, z];}))};
+}
+
 // ---- the cable ----------------------------------------------------------------------------
 // The DisplayPort cable from the plug in the monitor to a plug in `socket`
 // (its opening's centre and outward direction, case mm), or with no known

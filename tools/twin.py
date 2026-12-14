@@ -44,7 +44,9 @@ single lights in its own order as the spots of the drawing where it shows; this 
 the page does not draw, and why; where the page stands the twelve fans, the middle of each;
 and each mapped PC the page stands (this PC's own map's in the main place, the first
 slave's on the desk), where its case stands and its map's lights (`drawn`) moved into the
-same frame. Where the twelve fans' lights sit round each fan for a theme is linkmap.py's,
+same frame; and each screen the page shows a picture on (the monitor's, the deck's screen
+and its twelve keys, the round screen on the first slave's cooler), where its picture
+stands, corner by corner. Where the twelve fans' lights sit round each fan for a theme is linkmap.py's,
 the engine's answer, not the page's drawing (docs/THEMES.md), so
 none of those is given there. Standing the page takes some seconds and a browser on the
 display card, as `look` does (run it under a memory cap, AGENTS.md, "Checking"); where the
@@ -362,6 +364,14 @@ CASES = ("own, slaves: each mapped PC the page stands, where it stands that PC's
          "millimetres, as its map and its `drawn` above have them, is here at `at` + [x cos t + z sin t, y, -x sin t + z cos t], "
          "t its `turned` in degrees) and the lights of each placed device of `drawn`, ring by ring, moved so")
 NOT_DRAWN = 'the page lists it with its colours and draws none of its lights'
+SCREENS = ("each screen the page shows a picture on, where the picture stands: `grid`, rows of points [x, y, z] from the picture's "
+           "top row to its bottom row, each from the left to the right of the picture as it shows upright (two rows of two, its "
+           "corners, for a flat one; a point at each step of its curve for the monitor's); `round`, whether only the disc inside "
+           "that square is seen; `pixels`, the real screen's [across, down] where the drawing knows them, else null. this: the "
+           "monitor's picture (monitor), the deck's screen (deck-screen) and its twelve keys' pictures (deck-key-0 to deck-key-11, "
+           "row by row from the back left; a key's is the square its picture is spread over, at the top of its cushion). second: "
+           "the round screen on the first slave's cooler (cooler)")
+SCREEN_NAMES = ('monitor', 'deck-screen', *(f'deck-key-{k}' for k in range(12)), 'second-cooler')        # what the page may name
 FANS = ("the twelve fans' middles, where the page stands them (the saved layout); where each one's lights sit round it for a theme "
         "is linkmap.py's (this, fans as the themes paint on them), the engine's answer, not the page's drawing (docs/THEMES.md)")
 
@@ -451,8 +461,9 @@ def asked(run, canvas, scratch, card, drawn_with, limit):
 def page_word(text):
     """The page's word as tools/twin_shot.mjs says it (case-view.js, window.__case), checked:
     {'layout': True, 'lights': {id: [[[x, y, z], ...], ...]}, 'fans': {id: [x, y, z]},
-    'cases': {'own' or 'second': its matrix, 16 numbers column by column}}. ValueError
-    for anything else."""
+    'cases': {'own' or 'second': its matrix, 16 numbers column by column}, 'screens': {a
+    name of SCREEN_NAMES: {'grid': rows of points, 'round': bool, 'pixels': [across, down]
+    or None}}}. ValueError for anything else."""
     said = json.loads(text)
 
     def number(n):
@@ -460,7 +471,15 @@ def page_word(text):
 
     def point(p):
         return type(p) is list and len(p) == 3 and all(number(n) for n in p)
-    if type(said) is not dict or said.get('layout') is not True or not all(type(said.get(part)) is dict for part in ('lights', 'fans', 'cases')):
+    def screen(one):
+        if type(one) is not dict or set(one) != {'grid', 'round', 'pixels'} or type(one['round']) is not bool:
+            return False
+        grid, pixels = one['grid'], one['pixels']
+        if not (pixels is None or (type(pixels) is list and len(pixels) == 2 and all(type(n) is int and n > 0 for n in pixels))):
+            return False
+        return (type(grid) is list and len(grid) >= 2 and all(type(row) is list and len(row) >= 2 and all(point(p) for p in row) for row in grid)
+                and len({len(row) for row in grid}) == 1)
+    if type(said) is not dict or said.get('layout') is not True or not all(type(said.get(part)) is dict for part in ('lights', 'fans', 'cases', 'screens')):
         raise ValueError("it is not the page's word")
     if not all(type(lights) is list and all(type(spots) is list and all(point(p) for p in spots) for spots in lights)
                for lights in said['lights'].values()):
@@ -469,6 +488,8 @@ def page_word(text):
         raise ValueError("a fan's middle is no point")
     if not all(name in ('own', 'second') and type(m) is list and len(m) == 16 and all(number(n) for n in m) for name, m in said['cases'].items()):
         raise ValueError("a case's matrix is not one")
+    if not all(name in SCREEN_NAMES and screen(one) for name, one in said['screens'].items()):
+        raise ValueError('a screen is not one: a name the page may say, with its grid of points')
     return said
 
 
@@ -502,6 +523,9 @@ def placed(whole, said):
     part['slaves'] = [{'machine': one['machine'], **(mapped(one['drawn'], cases['second']) if at == 0 and 'second' in cases
                                                      else {'why': 'the page stands the first slave alone'})}
                       for at, one in enumerate(whole['slaves'])]
+    screens = said['screens']
+    part['screens'] = {'what': SCREENS, 'this': {name: one for name, one in screens.items() if not name.startswith('second-')},
+                       'second': {name[len('second-'):]: one for name, one in screens.items() if name.startswith('second-')}}
     return part
 
 

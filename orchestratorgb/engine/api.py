@@ -42,6 +42,8 @@ class AppAPI:
         self.state, self.telemetry, self.hardware = state, telemetry, hardware
         self.presses, self.slaves, self.own = presses, slaves, own
         self.started = time.monotonic()
+        # the show's clock, once the app has made it (beat.ShowClock: app.py sets it), or None: what GET /v1/show says
+        self.show = None
 
     def snapshot(self):
         desired = self.state.snapshot()
@@ -109,6 +111,14 @@ class AppAPI:
             # slave is told of in; null on a PC that has none. Never a serial.
             if path == '/v1/own':
                 return 200, {'own': self.own.report() if self.own is not None else None}
+            # The show's clock, for a program on this PC that draws with the lights (the screen saver's picture): the
+            # show time, the clock every light of the show goes by (beat.ShowClock), as it was at `stopwatch`, a
+            # reading of this PC's time.monotonic(), which every program on the PC reads the same. So the show
+            # time at any later reading is `show` + (that reading - `stopwatch`). null where the app has no show
+            # clock (its wall clock is not set, or its workers are not running).
+            if path == '/v1/show':
+                clock, at = self.show, time.monotonic()
+                return 200, {'show': None} if clock is None else {'show': clock.now(at), 'stopwatch': at}
         elif method == 'PUT':
             if path == '/v1/controls':
                 desired = self.state.controls(body)

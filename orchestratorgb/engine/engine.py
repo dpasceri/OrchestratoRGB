@@ -1079,7 +1079,7 @@ GLASS_PAGES = ('dictation', 'wallpaper')        # the pages that are one picture
 
 
 class Deck:
-    def __init__(self, ctl, bank, screens=None, view=None, presses=None, wall_own=None):
+    def __init__(self, ctl, bank, screens=None, view=None, presses=None, wall_own=None, show=None):
         """bank: the keys' pictures (deck_icons.IconBank); screens: the themes'
         animated screens (backdrops.Bank), or None for the wash alone. Both
         outlive the deck, so one that drops and is reopened draws at once.
@@ -1087,9 +1087,12 @@ class Deck:
         viewer (deck_view.DeckView, Telemetry.deck), or None. presses: the case
         viewer's presses on its drawn deck (deck_press.Presses), taken on this
         deck's input thread between its own, or None. wall_own: the folder of this PC's
-        own wallpapers for the glass (wallpaper.Art), or None for the project's alone."""
+        own wallpapers for the glass (wallpaper.Art), or None for the project's alone.
+        show: the show's clock (beat.ShowClock), for the wallpaper page's picture, which a
+        theme may draw by the lights' clock; None where there is none."""
         self.ctl = ctl
         self.bank = bank
+        self.show = show
         # the theme key on the main page, and the page it opens (theme_page.py)
         self.theme_icon = theme_page.DoorKey(bank)
         self.theme_keys = theme_page.PageKeys(bank)
@@ -1474,14 +1477,16 @@ class Deck:
         way out. When the lights' theme changes under it, what the glass showed gives way
         to the new theme's picture over wallpaper.FADE_S: from a still of it, so a second
         change in the middle of a fade goes on from what shows and nothing pops. The case
-        viewer's screen is the one under the page (_under)."""
+        viewer's screen is the one under the page (_under). A theme's file that draws by
+        the show time too is handed it (wallpaper.Art.panel): the lights' own clock, as
+        this picture is made."""
         _, _, k, _, scene = payload
         now = time.monotonic()
         theme, t = wallpaper.theme_of(scene), now - wall.since
         if theme != self.wall_theme:
             fading = self.wall_theme is not None and self.glass_up
             self.wall_from, self.wall_theme, self.wall_turned = self.wall_last if fading else None, theme, now
-        img = self.wall_art.panel(theme, t)
+        img = self.wall_art.panel(theme, t, None if self.show is None else self.show.now(now))
         if self.wall_from is not None:
             share = (now - self.wall_turned) / wallpaper.FADE_S
             if share < 1.0 and self.wall_from.size == img.size:
@@ -1771,7 +1776,7 @@ def run(state, telemetry, stop, fps=None, presses=None, typer=None, show=None, s
     kb = Peripheral("keyboard", Keyboard) if 'keyboard' in have else NotHere()
     # this PC's own wallpapers for the deck's glass are in its own folder, beside its settings (wallpaper.OWN)
     wall_own = None if getattr(state, 'path', None) is None else state.path.parent / wallpaper.OWN
-    dk = Peripheral("deck", lambda: Deck(ctl, bank, screens, telemetry.deck, presses, wall_own)) if deck else NotHere()
+    dk = Peripheral("deck", lambda: Deck(ctl, bank, screens, telemetry.deck, presses, wall_own, show)) if deck else NotHere()
     ms = Peripheral("mouse", nightsword.Nightsword) if 'mouse' in have else NotHere()
     st = Peripheral("headset-stand", st100.Stand) if 'headset-stand' in have else NotHere()
     pd = Peripheral("mousepad", mm700.MM700) if 'mousepad' in have else NotHere()

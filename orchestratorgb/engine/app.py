@@ -189,6 +189,7 @@ def main():
             except ValueError as error:         # a wall clock that is not set: this machine's lights go by their own time
                 show = None
                 LOG.warning('no show clock: %s', error)
+            api.show = show                     # ... and for the screen saver's picture, which asks the app (GET /v1/show)
             # the fans' dial reaches the slaves' fans too while they are on it (controls.py): whether
             # they are, and the speed to show for them, worked out here since nothing comes back from a slave
             # Tornado Mode (tornado.py) puts every fan at its most: the hub's through the keeper below,

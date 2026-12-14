@@ -1046,6 +1046,21 @@ export function keyboardLightSpots(view, devices) {
   return out;
 }
 
+// Where the deck's pictures are, for whoever asks where the screens stand (case-lights.js,
+// screenPlaces): {'deck-screen', 'deck-key-0' to 'deck-key-11'}, each {of: the keyboard's
+// root, grid: its picture's four corners in that frame, [[top left, top right], [bottom
+// left, bottom right]] as the owner sees it upright (its top toward the dials)}. The
+// screen's is its strip on the glass; a key's the square its picture is spread over, at
+// the top of its cushion (the picture itself is drawn down over the dome). Only read.
+export function keyboardScreens(view) {
+  const at = (x0, y0, x1, y1, h) => ({of: view.root, round: false, pixels: null, grid: [[top(x0, y1, h), top(x1, y1, h)], [top(x0, y0, h), top(x1, y0, h)]]});
+  const out = {'deck-screen': at(...STRIP, -GLASS.drop + .04)};
+  DECK_Y.forEach((cy, row) => DECK_X.forEach((cx, col) => {
+    out[`deck-key-${row * 3 + col}`] = at(cx - PILLOW_HALF, cy - PILLOW_HALF, cx + PILLOW_HALF, cy + PILLOW_HALF, -GLASS.drop + PILLOW_TOP);
+  }));
+  return out;
+}
+
 // The deck's pictures, as the page last drew them into the textures it handed
 // over: `shown` says which of the twelve keys have one (the others keep the
 // stream's colour), `level` how bright the deck is set (0 to 1), `strip`

@@ -35,6 +35,8 @@ def main(argv=None):
                          "(a name the scene does not read is refused)")
         sub.add_argument('--showing', type=float, help="start as a showing on the monitor that was given this moment "
                          "(seconds, show.moment); without it, the scene's one fixed start")
+        sub.add_argument('--show', type=float, help="the show time as the scene starts, in seconds on the lights' clock: "
+                         "each frame's is that plus the scene's own time (engine.Frame.show); without it, the scene's own time")
         return sub
 
     def pictures(sub):

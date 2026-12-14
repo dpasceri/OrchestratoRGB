@@ -15,7 +15,7 @@ In folders of their own:
   for each part, each one's top its agreement.
 
 Loose here, among others: a PC's own theme made, checked and seen off the hardware
-(`theme.py`), the room as bare points, every light a dot where it is (`dots.py`), the 3D copy as a canvas for designing a theme (`twin.py`), looks
+(`theme.py`), the room as bare points, every light a dot where it is and every screen the line round its picture with what it shows as smaller dots (`dots.py`), the 3D copy as a canvas for designing a theme (`twin.py`), looks
 seen off the hardware (`kbview.py`, `gaugeview.py`, `tornadoview.py`, `talkview.py`, `wallview.py`), those picture drawers
 (`cooler_screen_*.py`), trials that touch nothing real (`map_trial.py`, `hold_trial.py`), and
 `moved.py`, which brings a PC's own tests and notes along when the repository's files move.

@@ -1,7 +1,8 @@
 """What a theme's wallpaper for the deck's glass (orchestratorgb/themes/<theme>/deck_wallpaper.py)
 is held to: what that file's top says. It only draws (tests/art_fence.py); each picture is
 the size asked; the same moment gives the same pixels; Back is plain to see at every
-moment; a picture is drawn in time for 30 a second, minutes and hours in; what is made
+moment (a file that draws by the lights' clock too, `panel(t, show)`, is held to all of
+it at the show times a page opened at SHOW_FROM has, thirty million seconds in); a picture is drawn in time for 30 a second, minutes and hours in; what is made
 once is made in time and kept within bounds; nothing is kept of the frames; and it costs
 a deck no more than the deck's line takes. And the tool that shows the page off the
 hardware (tools/wallview.py) does its one job for the theme.
@@ -43,6 +44,9 @@ MOST_MADE_S = 5.0                   # what is made once, on the first call: this
 MOST_DRAW_S = 0.016                 # and a picture after it
 MOST_KEPT = 96 * 1024 * 1024        # bytes of pictures a file may keep
 BACK_STANDS_OUT = 70                # Back's sign against the rest of its key, of 255
+# the show time as the page opens, for a file that draws by it (wallpaper.drawn): a year into the show's clock,
+# where a show time really is, and off any whole second
+SHOW_FROM = 31_536_000.37
 
 
 def pictures(value, depth=0):
@@ -92,22 +96,29 @@ class Held:
             cls.art = wallpaper.own_art(cls.OWN, cls.THEME)
             if cls.art is None:
                 raise AssertionError(f'this PC has no picture of its own for {cls.THEME} in {cls.OWN}')
-        cls.art.panel(0.0)                      # what is made once is made, here
+        wallpaper.drawn(cls.art, 0.0, SHOW_FROM)        # what is made once is made, here
         cls.made_s = time.thread_time() - began
         cls.source = Path(cls.art.__file__).read_text()
+
+    def picture(self, t):
+        """The file's picture t seconds into its page, at the show time that page would have
+        then (a page opened at SHOW_FROM): the one door every check here draws through."""
+        return wallpaper.drawn(self.art, t, SHOW_FROM + t)
 
     def test_the_file_only_draws(self):
         self.assertEqual(faults(self.source, GLASS), [])
 
     def test_it_has_the_two_functions_the_page_calls(self):
-        for name, args in (('panel', ['t']), ('back_sign', [])):
+        for name, ways in (('panel', (['t'], ['t', 'show'])), ('back_sign', ([],))):       # (panel: by the lights' clock too, or not)
             function = next(node for node in ast.parse(self.source).body
                             if isinstance(node, ast.FunctionDef) and node.name == name)
-            self.assertEqual([arg.arg for arg in function.args.args], args)
+            self.assertIn([arg.arg for arg in function.args.args], ways)
+            self.assertEqual((function.args.vararg, function.args.kwarg, function.args.kwonlyargs, function.args.defaults), (None, None, [], []))
+        self.assertEqual(wallpaper.takes_show(self.art), 'def panel(t, show)' in self.source)
 
     def test_every_picture_is_the_size_asked(self):
         for t in (0.0,) + MOMENTS:
-            img = self.art.panel(t)
+            img = self.picture(t)
             self.assertEqual((img.size, img.mode), ((panel.W, panel.H), 'RGB'), t)
         sign = self.art.back_sign()
         self.assertEqual((sign.size, sign.mode), ((160, 160), 'L'))
@@ -117,24 +128,24 @@ class Held:
     def test_it_is_a_picture_and_no_dark_glass(self):
         box = panel.key_box(wallpaper.BACK)
         for t in MOMENTS[2:]:
-            img = self.art.panel(t)
+            img = self.picture(t)
             img.paste((0, 0, 0), box)                           # Back's own light aside
             self.assertGreater(ImageStat.Stat(img.convert('L')).extrema[0][1], 60, t)
 
     def test_the_same_moment_gives_the_same_pixels_whatever_was_drawn_between(self):
-        first = self.art.panel(MOMENTS[4]).tobytes()
-        self.art.panel(MOMENTS[7])
-        self.art.panel(0.0)
-        self.assertEqual(self.art.panel(MOMENTS[4]).tobytes(), first)
+        first = self.picture(MOMENTS[4]).tobytes()
+        self.picture(MOMENTS[7])
+        self.picture(0.0)
+        self.assertEqual(self.picture(MOMENTS[4]).tobytes(), first)
         self.assertEqual(self.art.back_sign().tobytes(), self.art.back_sign().tobytes())
 
     def test_a_picture_handed_over_is_never_drawn_on_again(self):
-        mine = self.art.panel(MOMENTS[3])
+        mine = self.picture(MOMENTS[3])
         kept = mine.tobytes()
         mine.paste((1, 2, 3), (0, 0, panel.W, panel.H))                 # the caller draws on its own
-        again = self.art.panel(MOMENTS[3])
+        again = self.picture(MOMENTS[3])
         self.assertEqual(again.tobytes(), kept)
-        self.art.panel(MOMENTS[5])
+        self.picture(MOMENTS[5])
         self.assertEqual(again.tobytes(), kept)                         # and a later call leaves this one alone
         sign = self.art.back_sign()
         kept = sign.tobytes()
@@ -149,7 +160,7 @@ class Held:
         off = sign.point(lambda v: 255 if v < 30 else 0)
         box = panel.key_box(wallpaper.BACK)
         for t in MOMENTS + tuple(0.5 + n * 1.618 for n in range(75)):
-            key = self.art.panel(t).crop(box).convert('L')
+            key = self.picture(t).crop(box).convert('L')
             sign_light = ImageStat.Stat(key, on).mean[0]
             round_light = ImageStat.Stat(key, off).mean[0]
             self.assertGreater(abs(sign_light - round_light), BACK_STANDS_OUT,
@@ -166,7 +177,7 @@ class Held:
             took = []
             for n in range(12):
                 began = time.thread_time()
-                self.art.panel(start + n / wallpaper.HZ)
+                self.picture(start + n / wallpaper.HZ)
                 took.append(time.thread_time() - began)
             self.assertLess(min(took), MOST_DRAW_S, f'at {start:.0f} s: {min(took) * 1000:.1f} ms of work at best')
 
@@ -176,14 +187,14 @@ class Held:
         counted before and after: what the file holds in its lists, dicts and sets, and every
         picture alive in the program, wherever a file might keep one."""
         for t in MOMENTS:
-            self.art.panel(t)
+            self.picture(t)
         self.art.back_sign()
         before, pictures = held(self.art), alive()
         self.assertLessEqual(max(before[1], pictures[1]), MOST_KEPT,
                              f'{max(before[1], pictures[1]) / 1048576:.0f} MB of pictures kept')
         for n in range(300):
-            self.art.panel(4.0 + n / wallpaper.HZ)
-            self.art.panel(11.0 + n * 37.3)
+            self.picture(4.0 + n / wallpaper.HZ)
+            self.picture(11.0 + n * 37.3)
         self.assertEqual(held(self.art), before)
         after = alive()
         self.assertLessEqual(after, pictures, f'{after[0] - pictures[0]} more pictures alive after 600 frames')
@@ -194,9 +205,9 @@ class Held:
         frames = 2 * wallpaper.HZ
         for start in (5.0, 65.0, 1805.0):
             glass, pages = panel.Panel(), 0
-            glass.shown = self.art.panel(start)
+            glass.shown = self.picture(start)
             for n in range(1, frames + 1):
-                img = self.art.panel(start + n / wallpaper.HZ)
+                img = self.picture(start + n / wallpaper.HZ)
                 pages += sum(math.ceil(len(deckmod.Deck.jpeg(img.crop(box))) / PAGE) for box in glass.parts(img))
                 glass.shown = img
             kb_s = pages * deckmod.OUT_LEN / 1024 / (frames / wallpaper.HZ)
@@ -205,10 +216,10 @@ class Held:
     def test_the_page_takes_it_as_it_is(self):
         art = wallpaper.Art(own=self.OWN)
         with contextlib.redirect_stdout(io.StringIO()) as said:
-            img = art.panel(self.THEME, 1.0)
+            img = art.panel(self.THEME, 1.0, SHOW_FROM + 1.0)
         self.assertEqual((said.getvalue(), art.failed), ('', set()))
         self.assertEqual(art.mine, set() if self.OWN is None else {self.THEME})
-        self.assertEqual(img.tobytes(), self.art.panel(1.0).tobytes())
+        self.assertEqual(img.tobytes(), self.picture(1.0).tobytes())
 
     def test_the_viewer_draws_it_and_says_what_it_costs(self):
         with tempfile.TemporaryDirectory() as out:

@@ -26,7 +26,10 @@ What holds, and what every change here must keep (docs/DECK.md, "The deck's wall
   deck's line with them (MOST_KB_S) for as long as the screen saver shows, and no more.
 
 The pictures are the themes' own files, orchestratorgb/themes/<theme>/deck_wallpaper.py,
-and only pictures are in them: tests/art_fence.py holds each to that. A picture that
+and only pictures are in them: tests/art_fence.py holds each to that. A file draws by
+the time its page has been open, `panel(t)`; one that is to be one thing with the lights
+round the deck draws by the lights' clock too, `panel(t, show)`, and is handed the show
+time as each picture is made (drawn; engine.Frame.show is the same clock). A picture that
 fails, or a file that does not load, is replaced by the plain page here (Art), so a
 broken drawing never takes the page or the deck down.
 
@@ -43,6 +46,7 @@ It lives in memory only.
 from collections import namedtuple
 import importlib
 import importlib.util
+import inspect
 import os
 from pathlib import Path
 import sys
@@ -114,6 +118,25 @@ def plain_panel():
     return _PLAIN[0].copy()
 
 
+def takes_show(art):
+    """Whether a theme's file draws by the show time too: its panel names two things it is
+    handed, `panel(t, show)`."""
+    try:
+        named = [p for p in inspect.signature(art.panel).parameters.values()
+                 if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return len(named) >= 2
+
+
+def drawn(art, t, show=None):
+    """The picture a theme's file `art` gives t seconds into its page. A file whose panel
+    takes two is handed the show time as well: `show`, in seconds on the clock the lights
+    go by (engine.Frame.show), or t itself where nothing says one (a test, a tool, a PC
+    with no show clock)."""
+    return art.panel(t, t if show is None else show) if takes_show(art) else art.panel(t)
+
+
 def own_art(folder, theme):
     """This PC's own picture of `theme`: what folder/<theme>/deck_wallpaper.py holds, loaded
     as a file of the theme (so it reaches the glass's boxes as the project's does, by
@@ -140,6 +163,7 @@ class Art:
 
     def __init__(self, arts=None, own=None):
         self.arts = dict(arts or {})    # theme -> what draws it (a theme's deck_wallpaper; a test hands its own)
+        self.shows = {}                 # theme -> whether its file draws by the show time too (takes_show), looked at once
         self.own = own
         self.mine = set()
         self.failed = set()
@@ -179,13 +203,17 @@ class Art:
             print(f"deck: the wallpaper page's {theme} picture failed ({type(error).__name__}{where}); the plain one shows",
                   flush=True)
 
-    def panel(self, theme, t):
-        """The whole glass of `theme` at t seconds: a panel.W x panel.H RGB picture, the
-        caller's own."""
+    def panel(self, theme, t, show=None):
+        """The whole glass of `theme` t seconds into its page: a panel.W x panel.H RGB
+        picture, the caller's own. show: the show time now (the lights' clock), for a file
+        that draws by it (drawn); None where nothing says one."""
         if theme not in self.failed:
             try:
                 with self._lock:
-                    img = self._art(theme).panel(t)
+                    art = self._art(theme)
+                    if theme not in self.shows:
+                        self.shows[theme] = takes_show(art)
+                    img = art.panel(t, t if show is None else show) if self.shows[theme] else art.panel(t)
                 if img.size == (panel.W, panel.H) and img.mode == 'RGB':
                     return img
                 raise ValueError(f'a {img.size[0]}x{img.size[1]} {img.mode} picture')
@@ -231,4 +259,4 @@ def shared(own=None):
 
 
 __all__ = ['Art', 'BACK', 'BACK_LEAST', 'ENDED', 'FADE_S', 'HZ', 'KEY', 'MOST_KB_S', 'OWN', 'START_S', 'THEMES',
-           'WARM_TURN_S', 'Wall', 'own_art', 'plain_panel', 'shared', 'smooth', 'theme_of']
+           'WARM_TURN_S', 'Wall', 'drawn', 'own_art', 'plain_panel', 'shared', 'smooth', 'takes_show', 'theme_of']

@@ -39,9 +39,11 @@ theme.toml; with no PART, every part. It says what is wrong in words and ends wi
 line a part: PASS, FAIL, or "not there". Exit 0 when nothing failed.
 
 `view` gives pictures of one part in DIR, which must be outside the project:
-    lights      the theme on the room's bare points, every light a dot where it is and nothing
-                else drawn (dots-000.png ... at each moment of --at, and dots.webp, six
-                seconds from the first; tools/dots.py; needs the PC's room table, `room`);
+    lights      the theme on the room's bare points: every light a dot where it is, each screen
+                the line round its picture with what the theme shows on it then stood there as
+                smaller dots (its wallpaper on the monitor's glass, its picture on the deck's),
+                and nothing else drawn (dots-000.png ... at each moment of --at, and dots.webp,
+                six seconds from the first; tools/dots.py; needs the PC's room table, `room`);
                 the theme painted on the 3D copy of the room at each moment of --at (show
                 seconds), from the page's own views (tools/twin.py look; f000-pc.png ...),
                 and strips: every light of a device as a row, time running to the right
@@ -61,9 +63,11 @@ right now, with where each is (tools/twin.py map, whose top says what is in it).
 
 `room` makes the PC's room table of that map and keeps it as the PC's own (room.json in its
 folder of themes; orchestratorgb/themes/room.py says what is in it): one list of every
-light of both PCs and the desk, each with its place in one frame, which a theme reads to
-paint by place. Run it again whenever something on the desk has moved. With --out it also
-draws the table as bare points, DIR/room-points.png (tools/dots.py).
+light of both PCs and the desk, each with its place in one frame, and every screen a
+picture is drawn on (the monitor's, the deck's glass, the other PC's cooler's) as a surface
+in the same frame, which a theme reads to paint by place. Run it again whenever something
+on the desk has moved. With --out it also draws the table as bare points, DIR/room-points.png
+(tools/dots.py).
 
 The heavy pictures (the 3D copy, the wallpaper, the map) are drawn one to a graphics card,
 whoever asks: on a spare card that holds nothing (under SPARE_MB of its memory in use, so a
@@ -712,7 +716,7 @@ def view_lights(theme, own, args, out):
         frames.append(frame)
     paint = out / 'paint.json'
     paint.write_text(json.dumps({'frames': frames}))
-    dots_of(player, lights if real else (), other, moments, out)
+    dots_of(theme, own, player, lights if real else (), other, moments, out)
     # strips: a device's lights as rows, three seconds from the first moment, time running to the right
     span, first = 3.0, moments[0]
     rows = {}
@@ -744,9 +748,10 @@ def view_lights(theme, own, args, out):
     return done.returncode
 
 
-def dots_of(player, lights, other, moments, out):
+def dots_of(theme, own, player, lights, other, moments, out):
     """The theme on the room's bare points (tools/dots.py): a still at each moment and six
-    seconds of film from the first. Said, and passed over, where the PC has no room table."""
+    seconds of film from the first, with what its screens show stood on them as dots
+    (screens_of). Said, and passed over, where the PC has no room table."""
     sys.path.insert(0, str(ROOT / 'tools'))
     import dots
     from orchestratorgb.themes import room
@@ -763,14 +768,61 @@ def dots_of(player, lights, other, moments, out):
         if other is not None and lights:
             second = {(light.device, light.ring, light.index): colour for light, colour in zip(lights, other.frame(s))}
         return dots.colours(table, player.at(s), second)
-    looking = dots.views([spot for light in table['lights'] for spot in dots.spots_of(light)])
-    for n, s in enumerate(moments):
-        dots.picture(table, colours_at(s), f'show second {s:g}: every light a dot where it is', looking).save(out / f'dots-{n:03d}.png')
     first = moments[0]
-    dots.moving(table, [first + k / 12.0 for k in range(72)], out / 'dots.webp', colours_at, f'six seconds from show second {first:g}', ms=83)
+    film = [round(first + k / 12.0, 4) for k in range(72)]
+    glass, shown = screens_of(theme, own, table, sorted(set(moments) | set(film)))
+    looking = dots.views(dots.points_of(table))
+    for n, s in enumerate(moments):
+        dots.picture(table, colours_at(s), f'show second {s:g}: every light a dot where it is', looking,
+                     glass=glass.get(s, ())).save(out / f'dots-{n:03d}.png')
+    dots.moving(table, film, out / 'dots.webp', colours_at, f'six seconds from show second {first:g}', ms=83,
+                glass_at=lambda s: glass.get(s, ()))
     print(f'the bare points: {out}/dots-000.png ... at show seconds {",".join(f"{s:g}" for s in moments)} and {out}/dots.webp '
-          f'(six seconds from {first:g}): every light a dot where it is in the room, nothing else drawn. Look here first: '
-          'what reads as one thing across these points is one thing in the room')
+          f'(six seconds from {first:g}): every light a dot where it is in the room and each screen the line round its picture'
+          + (f', with what the theme shows on {" and ".join(shown)} then as smaller dots' if shown else '')
+          + ', nothing else drawn. Look here first: what reads as one thing across these points is one thing in the room')
+
+
+def screens_of(theme, own, table, moments):
+    """What the theme's screens show at each of `moments` (show seconds, rising), as dots on
+    the room table's screens: ({moment: [(place, colour)]}, the names of what was drawn).
+    The monitor's glass from the theme's wallpaper scene, drawn off-screen and cut down
+    to dots (tools/dots.py samples); the deck's glass from its picture, window by window.
+    Each only where the theme has the part and the table the screen; a part that fails is
+    said and left out, and the lights' dots stand without it."""
+    import dots
+    from orchestratorgb.themes import room
+    screens, glass, shown = room.screens(table), {s: [] for s in moments}, []
+    monitor = screens.get('monitor')
+    if monitor is not None and (theme.folder / 'screensaver' / '__init__.py').is_file():
+        cols, rows = dots.grid_of(monitor)
+        with tempfile.TemporaryDirectory() as scratch:
+            file = Path(scratch) / 'dots.rgb'
+            done = heavy([sys.executable, str(ROOT / 'tools' / 'dots.py'), 'samples', theme.name, '--at', ','.join(f'{s!r}' for s in moments),
+                          '--dots', f'{cols}x{rows}', '--out', str(file)], 'saver')
+            raw = file.read_bytes() if done.returncode == 0 and file.is_file() else b''
+        one = cols * rows * 3
+        if len(raw) == one * len(moments):
+            from PIL import Image
+            for n, s in enumerate(moments):
+                glass[s] += dots.sampled(monitor, Image.frombytes('RGB', (cols, rows), raw[n * one:(n + 1) * one]), cols, rows)
+            shown.append("the monitor's glass")
+        else:
+            print(f'the wallpaper is not on the bare points: it could not be drawn ({(done.stdout + done.stderr).strip()[-300:]})')
+    deck = screens.get('deck')
+    if deck is not None and deck.windows and (theme.folder / PARTS['glass']).is_file():
+        try:
+            from orchestratorgb.devices.deck import wallpaper
+            art = own.load(theme, 'deck_wallpaper')
+            for s in moments:
+                img = wallpaper.drawn(art, s, s)        # (the page's own time is taken as the show's: a page opened at 0)
+                for window in deck.windows.values():
+                    cols, rows = (12, 6) if window.name == 'screen' else (3, 3)
+                    glass[s] += dots.sampled(window, img.crop(window.box), cols, rows)
+            shown.append("the deck's glass")
+        except Exception as error:
+            print(f"the deck's glass is not on the bare points: its picture failed ({error!r})")
+    return glass, shown
 
 
 def view_key(theme, own, args, out):
@@ -943,8 +995,9 @@ def room_table(args):
     by = {}
     for light in table['lights']:
         by[light['pc']] = by.get(light['pc'], 0) + 1
+    glass = [screen['name'] if screen['pc'] == 'this' else f"{screen['pc']}'s {screen['name']}" for screen in table['screens']]
     print(f'{where}: the room, {len(table["lights"])} lights ({", ".join(f"{count} of {pc}" for pc, count in by.items())}), '
-          f'{placed} with a place; {room.FRAME}')
+          f'{placed} with a place, and {len(glass)} screen{"" if len(glass) == 1 else "s"}{": " if glass else ""}{", ".join(glass)}; {room.FRAME}')
     if args.out:
         sys.path.insert(0, str(ROOT / 'tools'))
         import dots

@@ -10,9 +10,11 @@
 // lights round it as the owner sees the knob; the mouse's front lights ahead of its rear
 // ones; the strip's line from its last LED to its first facing the front, its first three
 // LEDs on the power button's ring as well; a stick's first light at its top end; the stand's
-// ring at its foot and its logo up the post; the pad's rim lights on its rim. And asking
-// draws nothing: every part of the scene, every light's picture and the renderer stand as
-// they were.
+// ring at its foot and its logo up the post; the pad's rim lights on its rim. And where each
+// screen the page shows a picture on stands: the monitor's picture along its curve, the
+// deck's screen and each key's picture, the round screen on the other PC's cooler, each
+// from its top left as it is seen upright. And asking draws nothing: every part of the
+// scene, every light's picture and the renderer stand as they were.
 //
 // No assertion here is handed a thing of the scene (a mesh, a group, a page): only names,
 // numbers and yes or no. tests/case_page.mjs says what that costs.
@@ -27,6 +29,8 @@ const {MOUSE_POSE} = await import(new URL('case-mouse.js', assets));
 const {STAND_POSE, STAND_LEDS} = await import(new URL('case-stand.js', assets));
 const {PAD_POSE, PAD_PERIMETER, RIM_STEP} = await import(new URL('case-mousepad.js', assets));
 const {SECOND_PC_POSE} = await import(new URL('case-second-pc.js', assets));
+const {MONITOR_POSE, MONITOR_SCREEN} = await import(new URL('case-monitor.js', assets));
+const {TITAN_SCREEN} = await import(new URL('case-titan.js', assets));
 const {layoutToCase} = await import(new URL('case-fans.js', assets));
 
 const PARTS = ['twelve-fans', 'galleon-100-sd', 'galleon-100-sd-deck', 'nightsword-rgb', 'it8297-strip', 'trident-z-rgb-ddr4', 'st100-rgb',
@@ -43,6 +47,8 @@ function inFrame({position, rotationY}, [x, y, z]) {
 }
 const mean = spots => [0, 1, 2].map(k => spots.reduce((sum, spot) => sum + spot[k], 0) / spots.length);
 const near = (a, b, within = .11) => a.every((v, k) => Math.abs(v - b[k]) <= within);
+const apart = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
+const KEY_NAMES = Array.from({length: 12}, (_, k) => `deck-key-${k}`);
 // What the page has drawn, as numbers: every part's place and every light's picture and colour. Never the things.
 function drawn(page) {
   const out = [];
@@ -158,7 +164,130 @@ test('the page says where each light it draws shows, read off each drawing, and 
     assert.ok(near([m[12], m[13], m[14]], SECOND_PC_POSE.position, 1e-6) && near([m[0], m[8]], [Math.cos(SECOND_PC_POSE.rotationY * Math.PI / 180),
       Math.sin(SECOND_PC_POSE.rotationY * Math.PI / 180)], 1e-9), 'the other PC\'s case where the page stands it');
     assert.equal(said.cases.own, undefined);
+
+    // The screens: the monitor's picture, the deck's screen and keys, the other PC's cooler's, and nothing else.
+    assert.deepEqual(Object.keys(said.screens), ['monitor', 'deck-screen', ...KEY_NAMES, 'second-cooler']);
+    assert.deepEqual(Object.keys(before.screens), Object.keys(said.screens), 'where the screens stand does not wait for the lights\' layout');
+    for (const [name, screen] of Object.entries(said.screens)) {
+      assert.deepEqual(Object.keys(screen), ['grid', 'round', 'pixels'], name);
+      assert.ok(screen.grid.length >= 2 && screen.grid.every(row => row.length === screen.grid[0].length && row.every(p => p.length === 3 && p.every(Number.isFinite))), `${name}: rows of points`);
+    }
+    // The monitor's, in its own frame (+X the owner's right, +Y up, +Z toward the owner): a point at each step of its curve,
+    // the top row first, each row from the owner's left; every point on the round the glass is bent on.
+    const glass = said.screens.monitor, rows = glass.grid.map(row => row.map(p => inFrame(MONITOR_POSE, p)));
+    assert.deepEqual([glass.round, glass.pixels, rows.length, rows[0].length], [false, [5120, 2160], 2, MONITOR_SCREEN.segments + 1]);
+    rows.forEach((row, j) => row.forEach(([x, y, z], i) => {
+      assert.ok(Math.abs(y - (j === 0 ? MONITOR_SCREEN.top : MONITOR_SCREEN.bottom)) < .11, 'the top row at the picture\'s top, the bottom at its bottom');
+      assert.ok(i === 0 || x > row[i - 1][0], 'from the owner\'s left to their right');
+      assert.ok(Math.abs(Math.hypot(x, z - MONITOR_SCREEN.radius) - MONITOR_SCREEN.radius) < .2, 'on the round');
+    }));
+    assert.ok(rows[0][0][2] > rows[0][MONITOR_SCREEN.segments / 2][2] + 60, 'its ends stand in front of its middle');
+    const along = rows[0].slice(1).reduce((sum, p, i) => sum + apart(p, rows[0][i]), 0);
+    assert.ok(Math.abs(along - MONITOR_SCREEN.width) < .5 && Math.abs(along / (MONITOR_SCREEN.top - MONITOR_SCREEN.bottom) - 5120 / 2160) < .01, 'as wide along its curve as the picture, in the picture\'s shape');
+    // The deck's, in the keyboard's frame: each a flat picture's four corners, its top toward the dials (the back).
+    const corners = name => said.screens[name].grid.map(row => row.map(p => inFrame(KEYBOARD_POSE, p)));
+    for (const name of ['deck-screen', ...KEY_NAMES]) {
+      const [[topLeft, topRight], [bottomLeft, bottomRight]] = corners(name);
+      assert.deepEqual([said.screens[name].round, said.screens[name].pixels, said.screens[name].grid.length, said.screens[name].grid[0].length], [false, null, 2, 2], name);
+      assert.ok(topLeft[0] < topRight[0] && bottomLeft[0] < bottomRight[0] && topLeft[2] < bottomLeft[2] && topRight[2] < bottomRight[2], `${name}: upright as the owner sees it`);
+      assert.ok(Math.abs(topLeft[0] - bottomLeft[0]) < .11 && Math.abs(topLeft[2] - topRight[2]) < .11, `${name}: square to the keyboard`);
+    }
+    const [[stripLeft, stripRight], [stripFoot]] = corners('deck-screen');
+    assert.ok(Math.abs(apart(stripLeft, stripRight) / apart(stripLeft, stripFoot) - 720 / 384) < .02, 'the screen in its picture\'s shape');
+    assert.ok(stripFoot[2] < Math.min(...KEY_NAMES.map(name => corners(name)[0][0][2])), 'the screen behind the keys');
+    KEY_NAMES.forEach((name, k) => {
+      const [[topLeft, topRight], [bottomLeft]] = corners(name), all = said.screens[name].grid.flat();
+      assert.ok(Math.abs(apart(topLeft, topRight) - apart(topLeft, bottomLeft)) < .2 && apart(topLeft, topRight) > 15 && apart(topLeft, topRight) < 18, `${name}: a square the size of its cushion`);
+      assert.ok(near(mean(all), said.lights['deck-keys'][k][0], .16), `${name}: where that key's light is`);
+    });
+    // The cooler's, in the other PC's case: the square its round picture fills, upright, facing the glass side.
+    const cooler = said.screens['second-cooler'], [[coolLeft, coolRight], [coolFoot, coolFar]] = cooler.grid.map(row => row.map(p => inFrame(SECOND_PC_POSE, p)));
+    assert.deepEqual([cooler.round, cooler.pixels], [true, [480, 480]]);
+    assert.ok(Math.abs(apart(coolLeft, coolRight) - TITAN_SCREEN.visibleDiameter) < .2 && Math.abs(apart(coolLeft, coolFoot) - TITAN_SCREEN.visibleDiameter) < .2, 'as wide and as high as the picture');
+    assert.ok(Math.abs(coolLeft[1] - coolFoot[1] - TITAN_SCREEN.visibleDiameter) < .2 && Math.abs(coolLeft[1] - coolRight[1]) < .11 && near([coolFoot[0], coolFoot[2]], [coolLeft[0], coolLeft[2]]), 'upright: its top straight above its bottom');
+    // (to someone facing it, right x up is the way it faces: the case's own +Z, its glass side)
+    const right = coolRight.map((v, k) => v - coolLeft[k]), up = coolLeft.map((v, k) => v - coolFoot[k]);
+    const out = [right[1] * up[2] - right[2] * up[1], right[2] * up[0] - right[0] * up[2], right[0] * up[1] - right[1] * up[0]];
+    assert.ok(out[2] > .99 * Math.hypot(...out), 'not mirrored: it faces the glass side');
+    assert.ok(near(mean([coolLeft, coolRight, coolFoot, coolFar]), mean([coolLeft, coolFar])), 'a flat square');
   } finally {page.close();}
+});
+
+test('a screen is said only while its drawing stands: the other PC\'s cooler goes with the case it is drawn in', async () => {
+  const seen = async caseName => {
+    const {page, layout} = await wholePage();
+    try {
+      page.say('lighting-layout', layout); page.say('machines', {machines: [{...MACHINE, case: caseName}]});
+      for (let n = 0; n < 3; n++) page.frame();
+      const said = page.window.__case.places();
+      return {screens: Object.keys(said.screens).filter(name => !name.startsWith('deck-')), cases: Object.keys(said.cases)};
+    } finally {page.close();}
+  };
+  assert.deepEqual(await seen('7000d'), {screens: ['monitor', 'second-cooler'], cases: ['second']});
+  // a map that names a case the page has no drawing of: the plain box stands there, and the furnished case is put away with its cooler
+  assert.deepEqual(await seen('plain'), {screens: ['monitor'], cases: ['second']});
+});
+
+test('each screen\'s grid lies on its picture as its drawing maps the picture', async () => {
+  const T = await import(new URL('vendor/three/three.module.min.js', assets));
+  const {createCaseMonitor, monitorScreenGrid} = await import(new URL('case-monitor.js', assets));
+  const {createCaseKeyboard, keyboardScreens} = await import(new URL('case-keyboard.js', assets));
+  const {createSecondCooler, coolerScreenGrid} = await import(new URL('case-second-cooler.js', assets));
+  const attr = (geometry, name) => {const a = geometry.attributes[name]; return Array.from({length: a.count}, (_, i) => Array.from({length: a.itemSize}, (__, c) => a.getComponent(i, c)));};
+  // a number of the picture (u or v) as a flat function of where on the drawing it is, fitted to the drawing's own points
+  function fit(points, values) {
+    const n = 4, A = Array.from({length: n}, () => Array(n + 1).fill(0));
+    points.forEach((p, k) => {const row = [1, ...p]; for (let i = 0; i < n; i++) {for (let j = 0; j < n; j++) A[i][j] += row[i] * row[j]; A[i][n] += row[i] * values[k];}});
+    for (let i = 0; i < n; i++) A[i][i] += 1e-9;
+    for (let k = 0; k < n; k++) {
+      let best = k; for (let r = k + 1; r < n; r++) if (Math.abs(A[r][k]) > Math.abs(A[best][k])) best = r;
+      [A[k], A[best]] = [A[best], A[k]];
+      for (let r = 0; r < n; r++) if (r !== k) {const by = A[r][k] / A[k][k]; for (let c = 0; c <= n; c++) A[r][c] -= by * A[k][c];}
+    }
+    const x = A.map((row, k) => row[n] / row[k]);
+    return p => x[0] + x[1] * p[0] + x[2] * p[1] + x[3] * p[2];
+  }
+  const corners = ([[topLeft, topRight], [bottomLeft, bottomRight]]) => [topLeft, topRight, bottomLeft, bottomRight];
+  const WANT = [[0, 1], [1, 1], [0, 0], [1, 0]];          // a picture's own (u, v up) at its top left, top right, bottom left, bottom right
+  const lies = (got, what) => got.forEach((uv, k) => assert.ok(near(uv, WANT[k], 2e-3), `${what}: corner ${k} shows the picture's ${uv.map(v => v.toFixed(3))}`));
+
+  // the monitor: every point of the grid is a point of the picture's own mesh, with that point's u (0 at the left) and v (1 on top)
+  {
+    const view = createCaseMonitor(T), said = monitorScreenGrid(view), at = attr(view.screen.geometry, 'position'), uv = attr(view.screen.geometry, 'uv');
+    assert.equal(said.of === view.screen, true);
+    said.grid.forEach((row, j) => row.forEach((p, i) => {
+      const k = at.reduce((best, q, n) => apart(q, p) < apart(at[best], p) ? n : best, 0);
+      assert.ok(apart(at[k], p) < 1e-3 && near(uv[k], [i / (row.length - 1), j === 0 ? 1 : 0], 1e-6), `monitor ${j}, ${i}`);
+    }));
+  }
+  // the deck: the screen's strip by its own picture, each key by its own cell of the keys' sheet
+  {
+    const dot = () => new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, T.RGBAFormat);
+    const view = createCaseKeyboard(T, {faces: dot(), strip: dot()}), said = keyboardScreens(view);
+    let lcd = null, faces = null;
+    view.root.traverse(o => {if (o.isMesh && o.material === view.lcd) lcd = o; if (o.isMesh && o.material === view.deck.faces) faces = o;});
+    const strip = attr(lcd.geometry, 'position'), stripUv = attr(lcd.geometry, 'uv');
+    const u = fit(strip, stripUv.map(x => x[0])), v = fit(strip, stripUv.map(x => x[1]));
+    lies(corners(said['deck-screen'].grid).map(p => [u(p), v(p)]), 'the deck\'s screen');
+    const at = attr(faces.geometry, 'position'), cell = attr(faces.geometry, 'uv1'), each = view.deck.caps.each;
+    for (let k = 0; k < 12; k++) {
+      const points = at.slice(k * each, (k + 1) * each), uv = cell.slice(k * each, (k + 1) * each), col = k % 3, row = Math.floor(k / 3);
+      const u = fit(points, uv.map(x => x[0])), v = fit(points, uv.map(x => x[1]));
+      // (the keys' sheet: key k in column k % 3 and row k / 3 from its top, each a third across and a quarter down)
+      lies(corners(said[`deck-key-${k}`].grid).map(p => [u(p) * 3 - col, (v(p) - (1 - (row + 1) / 4)) * 4]), `deck key ${k}`);
+    }
+  }
+  // the cooler: through the turn its texture is given (case-second-screen.js: about its middle, by `turn`), as built and at every quarter
+  {
+    const cooler = createSecondCooler(T), at = attr(cooler.screen.mesh.geometry, 'position'), uv = attr(cooler.screen.mesh.geometry, 'uv');
+    const u = fit(at, uv.map(x => x[0])), v = fit(at, uv.map(x => x[1]));
+    assert.ok([0, 180].includes(cooler.screen.turn));
+    for (const turn of [cooler.screen.turn, 0, 90, 180, 270]) {
+      const texture = new T.Texture(); texture.center.set(.5, .5); texture.rotation = turn * Math.PI / 180; texture.updateMatrix();
+      const shows = p => new T.Vector2(u(p), v(p)).applyMatrix3(texture.matrix).toArray();
+      lies(corners(coolerScreenGrid({mesh: cooler.screen.mesh, turn}).grid).map(shows), `the cooler's screen turned ${turn}`);
+    }
+  }
 });
 
 test('a PC in its own map\'s case stands in the main place, and a light the layout does not describe as drawn has no place', async () => {
@@ -176,5 +305,6 @@ test('a PC in its own map\'s case stands in the main place, and a light the layo
     assert.deepEqual(said.fans, {});
     assert.deepEqual(Object.keys(said.cases), ['own']);
     assert.deepEqual(said.cases.own, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 'its case\'s millimetres are the page\'s');
+    assert.deepEqual(Object.keys(said.screens), ['deck-screen', ...KEY_NAMES], 'only the screens that stand on this page: no monitor, no other PC');
   } finally {page.close();}
 });

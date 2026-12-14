@@ -65,6 +65,28 @@ export function lightPlaces(T, {model, mouse, rams = new Map(), stand, towers, p
   return out;
 }
 
+// Where each screen this view shows a picture on stands, read off its drawing as it
+// stands. `grids` is {name: what its drawing's module says of it ({of, grid, round,
+// pixels}: monitorScreenGrid, keyboardScreens, coolerScreenGrid)}; the answer has for
+// each name {grid: rows of points [x, y, z] in the page's own millimetres, to a tenth,
+// from the picture's top row to its bottom row, each from the left to the right of the
+// picture as it shows upright (two rows of two for a flat one, a point at each step of
+// its curve for a curved one); round: whether only the disc inside is seen; pixels: the
+// real screen's [across, down] where its drawing's module knows them, else null}. Only
+// read: nothing on the page is changed, worked out anew or drawn.
+export function screenPlaces(T, grids) {
+  return Object.fromEntries(Object.entries(grids).map(([name, {of, grid, round, pixels}]) =>
+    [name, {grid: grid.map(row => row.map(point => placeOf(T, of, point))), round: Boolean(round), pixels: pixels ?? null}]));
+}
+
+// Whether a part of a drawing stands: it, and everything that holds it up to (not counting)
+// `within`, is shown. A part that was built and then put away (the other PC's furnished
+// case, when its map names another) is in the scene and does not stand.
+export function stands(object, within = null) {
+  for (let o = object; o && o !== within; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
 // Where a part of the scene stands: the matrix from its own millimetres to the page's,
 // made of its own place and those of what holds it, as three.js would make it, without
 // asking three.js to work out or keep anything.

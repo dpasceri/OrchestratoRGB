@@ -58,6 +58,7 @@ def document(lights=None):
             '/v1/deck/screen': "A still of the Stream Deck's screen, made when asked, at most once a second",
             '/v1/machines': "This master's paired slaves as the mapper sees them: each one's number, whether its line is up, and its map as it last told it",
             '/v1/own': "This PC's own mapped devices (on its own iCUE LINK hubs, on the board's light plug): where its map puts each, and what their lights stand on; null on a PC that has none",
+            '/v1/show': "The show's clock, for a program on this PC that draws with the lights: the show time at a reading of this PC's stopwatch (time.monotonic); null where the app has no show clock",
             '/openapi.json': 'This OpenAPI document'}
     paths = {path: {'get': operation(summary)} for path, summary in gets.items()}
     paths['/v1/devices/{id}'] = {'get': operation('One device')}

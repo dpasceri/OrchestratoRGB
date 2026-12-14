@@ -1,14 +1,19 @@
 """The screen saver as any PC meets it: the deck's key starts it in a user unit of its own
 and stops it by stopping that unit, so its stop needs no key or mouse; the hold never locks a person
 out; the off-screen tools draw only on the monitor's own card and stop drawing while the screen saver
-shows; no bright thing lies on the same pixels showing after showing; and every scene builds and
+shows; no bright thing lies on the same pixels showing after showing; a scene is handed the lights'
+own clock and where its glass is in the room; and every scene builds and
 lights the picture, drawn off-screen on the monitor's card (skipped where there is no card, or while
 the screen saver shows). Nothing here opens a window or starts the real screen saver. The other names
 here are helpers a PC's own tests import."""
 import inspect
+import io
+import json
 import math
 import os
+from pathlib import Path
 import struct
+import tempfile
 import threading
 import unittest
 from unittest.mock import Mock, patch
@@ -44,6 +49,135 @@ class SwitchTests(unittest.TestCase):
         switch.press(now=10.0)
         self.assertTrue(done.wait(2))
         self.assertEqual(calls[0], ['systemctl', '--user', 'stop', 'rgb-screensaver.service'])
+
+
+# A glass bent on a round of 1500 mm, 900 mm along its curve and 380 high, a point every 37.5 mm, facing the room's +x
+# with its left at +z: what a room table has for a curved monitor (themes/room.py).
+BEND, ACROSS, HIGH, STEPS = 1500.0, 900.0, 380.0, 24
+
+
+def bent_glass():
+    from orchestratorgb.themes import room
+    def at(s, y):
+        return [-950.0 + BEND * (1.0 - math.cos(s / BEND)), y, 800.0 - BEND * math.sin(s / BEND)]
+    return room.Screen({'name': 'monitor', 'pc': 'this', 'shape': 'rect', 'pixels': [5120, 2160],
+                        'grid': [[at(-ACROSS / 2 + ACROSS * i / STEPS, y) for i in range(STEPS + 1)] for y in (540.0, 540.0 - HIGH)]})
+
+
+class ClockAndPlaceTests(unittest.TestCase):
+    """What a scene is handed to be one thing with the lights: the show time of each frame,
+    and where its picture is in the room."""
+
+    def test_a_frame_has_the_show_time_and_the_scenes_own_where_nothing_says_one(self):
+        from orchestratorgb.screensaver.engine import Frame
+        self.assertEqual(Frame(2.5, 0.1, 3, 100, 50, 3.0).show, 2.5)
+        self.assertEqual(Frame(2.5, 0.1, 3, 100, 50, 3.0, 31_536_000.25).show, 31_536_000.25)
+        self.assertEqual(Frame(2.5, 0.1, 3, 100, 50, 3.0, 0.0).show, 0.0, 'A show time of nought is one')
+        self.assertNotIn('uShow', Frame(2.5, 0.1, 3, 100, 50, 3.0).uniforms(),
+                         "No float holds the show time: a shader is handed a round's share, never the time")
+
+    def test_how_far_through_a_round_the_show_is_holds_thirty_million_seconds_in(self):
+        from orchestratorgb.screensaver.engine import Frame
+        a_year = 31_536_000.0                       # a whole number of rounds of 4 s and of 9 s
+        def frame(show):
+            return Frame(1.0, 0.1, 0, 100, 50, 3.0, show)
+        self.assertEqual(frame(a_year + 1.0).turn(4.0), 0.25)
+        self.assertEqual(frame(a_year + 1.0).turn(4.0, 0.5), 0.75)
+        self.assertAlmostEqual(frame(a_year + 3.999).turn(4.0), 0.99975, places=9)
+        self.assertEqual(frame(a_year).turn(9.0), 0.0)
+        steps = [frame(a_year + n / 165.0).turn(9.0) for n in range(20)]
+        for before, after in zip(steps, steps[1:]):                    # a frame on is a frame's share on, to the millionth
+            self.assertAlmostEqual(after - before, 1.0 / 165.0 / 9.0, places=9)
+        self.assertTrue(all(0.0 <= frame(show).turn(7.3) < 1.0 for show in (0.0, 7.3, 14.59999, a_year + 0.1, 3e9)))
+
+    def test_the_renderer_hands_each_frame_its_show_time(self):
+        from orchestratorgb.screensaver import engine
+        seen = []
+        scene = Mock(BLOOM=0.0, render=lambda frame: seen.append((round(frame.t, 6), frame.show)) or Mock())
+        with patch.object(engine, 'load', return_value=scene) as load:
+            renderer = engine.Renderer(Mock(), 64, 27, glass='the glass')
+            renderer.start('example')
+            self.assertEqual(load.call_args.args[-1], 'the glass', "Every scene is built with the renderer's glass")
+            renderer.step(0.5)                                  # nothing says a show time: the scene's own
+            renderer.step(0.5, 900.25)                          # told this frame's
+            renderer.start('example', show=100.0)               # a tool that draws a moment of the show
+            renderer.step(0.5)
+            renderer.step(0.25)
+            renderer.step(0.25, 7.0)                            # told: that, whatever it started at
+        self.assertEqual(seen, [(0.5, 0.5), (1.0, 900.25), (0.5, 100.5), (0.75, 100.75), (1.0, 7.0)])
+
+    def test_a_frames_show_time_is_counted_on_evenly_and_held_to_the_apps_clock(self):
+        period, pace = 1.0 / 165.0, show.Pace()
+        self.assertIsNone(pace.frame(period, None), 'Before the app has said one there is none')
+        self.assertEqual(pace.frame(period, 5000.0), 5000.0)            # the first word is taken whole
+        # frames drawn at uneven moments (a millisecond early or late) are still a refresh apart, to a fiftieth
+        truth, last = 5000.0, 5000.0
+        for n in range(1, 400):
+            truth += period
+            now = pace.frame(period, truth + (0.001 if n % 3 else -0.001))
+            self.assertAlmostEqual(now - last, period, delta=show.PACE_GAIN * period + 1e-12)
+            last = now
+        self.assertAlmostEqual(last, truth, delta=0.002)               # and stay with the clock
+        # a clock that runs a thousandth fast is followed, never further off than a frame
+        for n in range(2000):
+            truth += period * 1.001
+            last = pace.frame(period, truth)
+            self.assertLess(abs(truth - last), period)
+        # no word (the app is restarting): it counts on by itself
+        self.assertAlmostEqual(pace.frame(period, None), last + period, places=9)
+        # far off (the app started anew; the picture rested): taken whole, one jump
+        self.assertEqual(pace.frame(period, truth + 40.0), truth + 40.0)
+        self.assertEqual(pace.frame(period, truth - 3.0), truth - 3.0)
+
+    def test_the_show_asks_the_app_how_far_its_show_time_is_ahead_of_the_pcs_stopwatch(self):
+        follow = show.Follow()
+        self.assertIsNone(follow.show_at(10.0), 'Nothing said yet')
+        def answer(body):
+            return patch('urllib.request.urlopen', return_value=io.BytesIO(body if isinstance(body, bytes) else json.dumps(body).encode()))
+        with answer({'show': 31_536_100.5, 'stopwatch': 100.25}) as asked:
+            self.assertEqual(follow.clock(), 31_536_000.25)
+            self.assertEqual(asked.call_args.args[0], show.CLOCK)
+        self.assertTrue(show.CLOCK.startswith('http://127.0.0.1:') and show.CLOCK.endswith('/v1/show'))
+        for nothing in ({'show': None}, {'show': 5.0}, {'show': '5', 'stopwatch': 1.0}, {'show': True, 'stopwatch': 1.0},
+                        {'show': float('inf'), 'stopwatch': 1.0}, [1, 2], b'not json', b'NaN'):
+            with self.subTest(said=nothing), answer(nothing):
+                self.assertIsNone(follow.clock())
+        with patch('urllib.request.urlopen', side_effect=OSError('refused')):
+            self.assertIsNone(follow.clock())
+        follow.ahead = 31_536_000.25
+        self.assertEqual(follow.show_at(10.0), 31_536_010.25)
+
+    def test_a_pc_with_no_room_table_is_given_a_stand_in_glass_in_the_pictures_shape(self):
+        from orchestratorgb.screensaver import engine
+        from orchestratorgb.themes import room
+        glass = engine.stand_in(5120, 2160)
+        self.assertEqual(glass.size, (engine.STAND_IN_MM, engine.STAND_IN_MM * 2160 / 5120))
+        self.assertEqual((glass.radius, glass.right, glass.up), (0.0, (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)))
+        self.assertEqual(tuple(round(v, 9) for v in glass.out), (1.0, 0.0, 0.0))
+        self.assertEqual(glass.middle, (0.0, engine.STAND_IN_UP, 0.0))
+        kit = engine.Kit(None, 640, 270, '.', 3.0, 1)
+        self.assertFalse(kit.placed)
+        self.assertEqual(kit.glass.size, (engine.STAND_IN_MM, engine.STAND_IN_MM * 270 / 640))
+        mine = engine.Kit(None, 640, 270, '.', 3.0, 1, glass=bent_glass())
+        self.assertTrue(mine.placed)
+        uniforms = mine.room(uMore=2)
+        self.assertEqual(sorted(uniforms), ['uGlassBend', 'uGlassMid', 'uGlassOut', 'uGlassRight', 'uGlassSize', 'uGlassUp', 'uMore'])
+        self.assertAlmostEqual(uniforms['uGlassBend'], BEND, delta=1.0)
+        self.assertAlmostEqual(uniforms['uGlassSize'][0], ACROSS, delta=0.2)
+        self.assertEqual(kit.room()['uGlassBend'], 0.0)
+        # the PC's own glass is its room table's monitor; no table, an older table and a table with no monitor give none
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIsNone(engine.glass_of(folder))
+            table = {'version': 1, 'frame': '', 'lights': [], 'cases': {}}
+            room.write(table, folder)
+            self.assertIsNone(engine.glass_of(folder))
+            entry = {'pc': 'this', 'name': 'monitor', 'shape': 'rect', 'pixels': [5120, 2160], 'grid': [[list(p) for p in row] for row in bent_glass().grid]}
+            room.write({**table, 'screens': [{**entry, 'pc': 'second'}, {**entry, 'name': 'deck'}]}, folder)
+            self.assertIsNone(engine.glass_of(folder))
+            room.write({**table, 'screens': [entry]}, folder)
+            self.assertEqual(engine.glass_of(folder).grid, bent_glass().grid)
+            Path(folder, room.FILE).write_text('{"version": 1, "lights": 5')
+            self.assertIsNone(engine.glass_of(folder))
 
 
 def spare_card():
@@ -268,6 +402,54 @@ class SceneTests(unittest.TestCase):
             self.assertEqual(rig.ctx.errors(), [])
             self.assertEqual(min(raw[3::4]), 1.)
             self.assertEqual(max(max(raw[c::4]) for c in range(3)), 0.)
+
+    def test_a_shader_finds_each_pixels_place_in_the_room_where_the_table_has_it(self):
+        """lib/room.glsl's roomAt against room.Screen.at, pixel by pixel: on a glass bent on a
+        round, and on the flat stand-in."""
+        import ctypes as C
+        from orchestratorgb.screensaver import engine, gl as G
+        rig = self.rig('example', size=(64, 27))
+        w, h = 16, 6
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'where.frag').write_text('#include "lib/room.glsl"\nin vec2 uv;\nout vec4 color;\n'
+                                                   'void main() { color = vec4(roomAt(uv), 1.0); }\n')
+            program = rig.ctx.program(fs='where.frag', dirs=[folder])
+        target = rig.ctx.target(w, h, 'rgba32f')
+        for glass in (bent_glass(), engine.stand_in(w, h)):
+            with self.subTest(bend=glass.radius):
+                rig.ctx.draw(program, target, engine.Kit(None, w, h, '.', 3.0, 1, glass=glass).room())
+                raw = (C.c_float * (w * h * 4))()
+                G.gl.glBindFramebuffer(G.FRAMEBUFFER, target.fbo)
+                G.gl.glReadPixels(0, 0, w, h, G.RGBA, G.FLOAT, raw)
+                self.assertEqual(rig.ctx.errors(), [])
+                for row in range(h):                                    # (a shader's rows run from the bottom)
+                    for col in range(w):
+                        there = glass.at((col + 0.5) / w, 1.0 - (row + 0.5) / h)
+                        drawn = raw[(row * w + col) * 4:(row * w + col) * 4 + 3]
+                        for a, b in zip(drawn, there):
+                            self.assertAlmostEqual(a, b, delta=0.15, msg=(col, row, list(drawn), there))
+        # (the bent glass really is bent: its ends stand 67 mm nearer whoever looks than its middle)
+        self.assertGreater(bent_glass().at(0.0, 0.5)[0] - bent_glass().at(0.5, 0.5)[0], 60.0)
+
+    def test_a_scene_is_cut_down_to_dots_for_the_bare_points_moment_by_moment(self):
+        """tools/dots.py samples: the wallpaper at each show second as rows of dots, for the room's
+        bare points (tools/theme.py stands them on the monitor's glass)."""
+        import sys
+        from orchestratorgb.screensaver import tools
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+        import dots
+        try:
+            tools.card_for()
+        except tools.Showing as why:
+            self.skipTest(str(why))
+        with tempfile.TemporaryDirectory() as folder, patch('builtins.print') as said:
+            out = Path(folder, 'dots.rgb')
+            self.assertEqual(dots.main(['samples', 'example', '--at', '0.5,1,2', '--dots', '16x7', '--out', str(out)]), 0)
+            raw = out.read_bytes()
+        self.assertEqual(len(raw), 3 * 16 * 7 * 3)                         # three moments, each 16 x 7 dots of three bytes
+        self.assertGreater(max(raw), 8, 'Something of the picture is in them')
+        self.assertNotEqual(raw[:16 * 7 * 3], raw[-16 * 7 * 3:], 'Each moment is its own picture')
+        self.assertIn('3 moments as 16 x 7 dots each', said.call_args.args[0])
 
     def test_every_scene_is_a_theme_of_the_decks_and_draws(self):
         from orchestratorgb.screensaver.engine import NAMES

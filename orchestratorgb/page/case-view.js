@@ -39,8 +39,8 @@ import { createCaseStand, setStandCable, standStatus, STAND_USB, STAND_INFO } fr
 import { createCaseMousepad, setPadCable, padStatus, mousePadPort, PAD_HUB_PORTS, PAD_INFO } from './case-mousepad.js';
 import { createCaseRam, setRamModules, setRamSlots } from './case-ram.js';
 import { createCaseGpus, gpuInfo, gpuStatus, displayPlace, fittedCovers } from './case-gpus.js';
-import { createCaseMonitor, setMonitorCable, monitorStatus, MONITOR_INFO } from './case-monitor.js';
-import { createCaseKeyboard, paintKeyboardDeck, setKeyboardCable, keyboardStatus, KEYBOARD_USB, KEYBOARD_INFO, KEYBOARD_FACES, KEYBOARD_STRIP } from './case-keyboard.js';
+import { createCaseMonitor, setMonitorCable, monitorStatus, monitorScreenGrid, MONITOR_INFO } from './case-monitor.js';
+import { createCaseKeyboard, paintKeyboardDeck, setKeyboardCable, keyboardStatus, keyboardScreens, KEYBOARD_USB, KEYBOARD_INFO, KEYBOARD_FACES, KEYBOARD_STRIP } from './case-keyboard.js';
 // The keyboard module as a whole, for its press hooks (pressKeyboardDeck, keyboardDeckPart): used only when it has them.
 import * as keyboardModule from './case-keyboard.js';
 import { createPalmRest } from './case-palm-rest.js';
@@ -50,11 +50,12 @@ import { SCENE as BEADS_SCREEN } from './case-screen-beads.js';
 import { SCENE as FIREFLY_SCREEN } from './case-screen-firefly.js';
 import { createCaseCpu, cpuStatus, CPU_INFO } from './case-cpu.js';
 import { createSecondPC, createOwnPC, ownPcStatus, MAPPED_DEVICE_WORDS } from './case-second-pc.js';
+import { coolerScreenGrid } from './case-second-cooler.js';
 import { createSecondFans } from './case-second-fans.js';
 import { createCoolerPainters, createCardPainters } from './case-second-lights.js';
 import { createSecondScreen } from './case-second-screen.js';
 import { CASE_7000D_BODY } from './case-7000d.js';
-import { paintLights, lightWords, lightSwatch, listedLights, lightPlaces, placeOf, frameOf } from './case-lights.js';
+import { paintLights, lightWords, lightSwatch, listedLights, lightPlaces, screenPlaces, stands, placeOf, frameOf } from './case-lights.js';
 import { validLayout } from './fan-layout.js';
 import { DeckPictures, FramePlayout, LiveConnection, MachineLighting, MachineScreen, ViewerActivity, pressWords } from './case-live.js';
 import { HOME_VIEW, ORBIT, viewPose as framedPose } from './case-views.js';
@@ -1528,11 +1529,18 @@ updateStatus();
 // (case-lights.js, lightPlaces); `fans`, the middle of each of the twelve fans where
 // the page stands it; `cases`, for each mapped PC that stands here (`own`, this PC in
 // the main place; `second`, the other PC on the desk), the matrix, column by column,
-// that takes its case's own millimetres to the page's. Only read: nothing on the page
-// calls it, and calling it changes and draws nothing.
+// that takes its case's own millimetres to the page's; `screens`, where each screen the
+// page shows a picture on stands (case-lights.js, screenPlaces): the monitor's picture
+// (`monitor`), the deck's screen and its twelve keys (`deck-screen`, `deck-key-0` to
+// `deck-key-11`) and the round screen on the other PC's cooler (`second-cooler`: only
+// while the case that cooler is drawn in stands there, not when that PC's map names
+// another case and the furnished one is put away). Only read: nothing on the page calls
+// it, and calling it changes and draws nothing.
 window.__case = Object.freeze({places: () => ({
   layout: lightingLayout !== null,
   lights: lightPlaces(T, {model, mouse, rams: rack?.sticks, stand, towers, pad, keyboard}, lightingLayout),
   fans: Object.fromEntries([...fanViews].map(([id, view]) => [id, placeOf(T, view.root)])),
   cases: Object.fromEntries([['own', ownPc], ['second', second]].filter(([, pc]) => pc).map(([name, pc]) => [name, frameOf(T, pc.root).toArray()])),
+  screens: screenPlaces(T, {...(monitor ? {monitor: monitorScreenGrid(monitor)} : {}), ...(keyboard ? keyboardScreens(keyboard) : {}),
+    ...(second?.cooler?.screen && stands(second.cooler.screen.mesh, second.root) ? {'second-cooler': coolerScreenGrid(second.cooler.screen)} : {})}),
 })});

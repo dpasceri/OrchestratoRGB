@@ -6,7 +6,8 @@ crossing the room. Draw over all of it. Keep the names the app asks for (`Scene`
 methods, `Look` and its two) and what each must give; everything else here is yours.
 
 What to keep of its shape: EVERY LIGHT IS COLOURED BY WHERE IT IS IN THE ROOM, by one
-function of place and time (`wave`, here). The fans, the keys, the mouse, the stand and the
+function of place and time (`wave`, in field.py: the theme's one thing, which the
+wallpaper and the deck's glass ask too). The fans, the keys, the mouse, the stand and the
 other PC are not painted each in its own way: each is some of the room's points, and the
 same wave passes through them all. The places come from the room table
 (orchestratorgb/themes/room.py: `python3 tools/theme.py room` makes it for a PC), one
@@ -49,31 +50,13 @@ from .. import kb_looks, room, stage
 from ..anims import DECK_KEYS
 from ..looks import PLACES, make_palette
 from ...devices import mm700, nightsword, st100
-
-TAU = 2.0 * math.pi
+from .field import TAU, along, wave
 
 # The theme's colours, as a palette: palette(0.0) its deepest, palette(1.0) its brightest.
 # The deck's screen and everything that shows the theme by a plain wash takes this too.
 MAIN = (0.0, 200.0, 255.0)
 palette = make_palette([(0.0, tuple(0.16 * c for c in MAIN)), (0.62, MAIN),
                         (1.0, tuple(c + 0.32 * (255.0 - c) for c in MAIN))])
-
-WAVE_S = 9.0            # seconds the wave takes to cross its own length
-WAVE_MM = 900.0         # its length
-# the way it runs through the room: toward the first PC's front, a little up, and across the desk away
-# from that PC's glass (made one long)
-WAVE_WAY = tuple(v / math.hypot(0.80, 0.25, -0.55) for v in (0.80, 0.25, -0.55))
-
-
-def along(p):
-    """How far along the wave's way a place of the room is, in wave lengths."""
-    return (p[0] * WAVE_WAY[0] + p[1] * WAVE_WAY[1] + p[2] * WAVE_WAY[2]) / WAVE_MM
-
-
-def wave(s, far):
-    """0..1 at show time s for a place `far` wave lengths along the wave's way (along): the one
-    wave everything in the room rides."""
-    return 0.5 + 0.5 * math.sin(TAU * (s / WAVE_S - far))
 
 
 def logo(s):

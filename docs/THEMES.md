@@ -26,23 +26,39 @@ If the code disagrees with a line here, the line is wrong.
     code and none written by hand.** A page about where things are is a
     copy in words, and a written page is weak and goes stale. The map is
     built, so the map is what conveys it:
-    1. **The room table: every light as a point, in one list.**
+    1. **The room table: every light as a point, in one list, and every
+       screen as a surface beside them.**
        `python3 tools/theme.py room` asks the code and the 3D page where
        every light of both PCs and the desk is, and keeps the answers as one
        table: each light with its place, [x, y, z] in millimetres, all in
        one frame (`orchestratorgb/themes/room.py` says what is in it and
-       how a theme reads it). It is the map itself, joined. The pieces are
+       how a theme reads it). The screens a theme draws a picture on are in
+       it too, in the same frame: the monitor's picture along its curve,
+       the deck's glass, the round screen on a cooler, each as a grid of
+       points from the picture's top left, so that any point of a picture
+       has its place in the room as a light has (`room.screens()`, and each
+       screen's `at(u, v)`). A picture on a screen and the lights round it
+       can then be one thing, worked out from the same places at the same
+       moment: the wallpaper's scene is handed the show time and where its
+       glass is ([SCREENSAVER.md](SCREENSAVER.md), "Writing a scene":
+       `frame.show`, `kit.glass`, `roomAt`), and the deck's glass picture
+       the show time ([DECK.md](DECK.md): `panel(t, show)`). It is the
+       map itself, joined. The pieces are
        in five places and two frames, each right for what it is for, and a
        designer left to join them does it its own way and then draws by the
        pieces. The table is a copy, right until something on the desk
        moves: the tool says when it was made before that, and the same
        command makes it again. Nobody edits it.
     2. **The bare points.** `python3 tools/theme.py view NAME lights`
-       paints the theme on those points and draws nothing else (a still
-       at each moment asked for and six seconds of film; `tools/dots.py`
-       draws them). A fan there is
+       paints the theme on those points and draws no hardware at all (a
+       still at each moment asked for and six seconds of film;
+       `tools/dots.py` draws them). A fan there is
        thirty-odd points on two rings, in the same millimetres as the
-       keyboard beside it and the other PC across the desk. This is where a
+       keyboard beside it and the other PC across the desk; a screen is
+       the bare line round its picture, with what the theme shows on it at
+       that moment stood there as smaller dots (its wallpaper on the
+       monitor's glass, its picture on the deck's), so the lights and the
+       screens are judged as one room of points. This is where a
        theme is worked out, with mathematics over places, and where it is
        judged first: what reads as one thing across the points is one thing
        in the room, and what was drawn a device at a time shows as exactly

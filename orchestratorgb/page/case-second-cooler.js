@@ -648,6 +648,22 @@ function keepsFor(T, {pump, radiator, rows, datum, board, at, frame, lay, dip}) 
   return {keeps, room};
 }
 
+// Where its screen's picture is, for whoever asks where the screens stand (case-lights.js,
+// screenPlaces). `screen` is createSecondCooler's: {of: the glass, grid: the corners of the
+// square the round picture fills, in the glass's own frame (the pump's), [[top left, top
+// right], [bottom left, bottom right]] of the picture as the drawing shows it: the picture
+// as case-titan.js lays it, turned as case-second-screen.js turns its texture by
+// `screen.turn` (the texture's own turn, about its middle; 0 and 180 are what a head is
+// stood at); round: only the disc inside that square is seen; pixels: the real screen's}.
+// Only read.
+export function coolerScreenGrid(screen) {
+  const r = TITAN_SCREEN.visibleDiameter / 2, a = screen.turn * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  // the picture's own right and up on the glass: the glass's (u toward `right`, v toward `up`) turned with the texture
+  const right = TITAN_SCREEN.right.map((v, k) => c * v + s * TITAN_SCREEN.up[k]), up = TITAN_SCREEN.up.map((v, k) => c * v - s * TITAN_SCREEN.right[k]);
+  const at = (x, y) => TITAN_SCREEN.centre.map((v, k) => v + r * (x * right[k] + y * up[k]));
+  return {of: screen.mesh, round: true, pixels: [...TITAN_SCREEN.resolution], grid: [[at(-1, 1), at(1, 1)], [at(-1, -1), at(1, -1)]]};
+}
+
 // ---- the cooler in the case -------------------------------------------------------------
 // The cooler in the case's own millimetres: {root, pump, radiator, tubes,
 // fit, screen, seat, faults}. `pump` and `radiator` are createTitanPump's

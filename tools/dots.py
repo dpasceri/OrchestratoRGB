@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""The room as bare points: every light a dot where it is, and nothing else drawn.
+"""The room as bare points: every light a dot where it is, every screen its bare edge, and
+nothing else drawn.
 
     python3 tools/dots.py --out DIR            the PC's room table as it stands, each device a colour
+    python3 tools/dots.py samples SCENE --at 0,2,4 --out FILE
+                                               a wallpaper scene at those show seconds as rows of dots
+                                               (for tools/theme.py, which stands them on the monitor's glass)
 
 For whoever designs a theme (docs/THEMES.md): the 3D copy shows how a theme looks; this
 shows what it is. A fan here is not a fan, it is thirty-odd points that happen to sit on
@@ -12,7 +16,12 @@ its pictures of the 3D copy (dots-*.png, dots.webp).
 
 picture() draws one moment: the room from a corner above the desk and from straight above,
 side by side, each fitted to the points. A light seen in several places (the mouse pad's
-edge) is a dot at each. moving() makes a short film of many moments. Both take the table
+edge) is a dot at each. A screen of the table (the monitor's picture, the deck's glass, a
+cooler's round screen) is the line round its picture, so a designer sees where the glass
+is among the lights; and what a screen shows can be stood on it as dots too, a grid of
+small ones, each the colour of its part of the picture at its place in the room (sampled,
+and `glass` below), so that the lights and the screens are judged as one room of points.
+moving() makes a short film of many moments. Both take the table
 (orchestratorgb/themes/room.py) and a colour for each of its lights, and need only Pillow:
 no page, no graphics card, no device."""
 import argparse
@@ -28,6 +37,9 @@ SIZE = (1600, 800)              # a picture: two views of 800 x 800 side by side
 DARK = (4, 5, 8)
 WORDS = (150, 158, 170)
 UNLIT = (38, 40, 46)            # a light the painting does not name
+GLASS = (92, 112, 150)          # the line round a screen's picture
+ROUND = 40                      # steps round a round screen
+ACROSS = 64                     # a screen's picture as dots: this many across its longer side at most
 
 
 def spots_of(light):
@@ -35,6 +47,51 @@ def spots_of(light):
     if light.get('spots'):
         return light['spots']
     return [light['at']] if light.get('at') is not None else []
+
+
+def edge_of(screen):
+    """The line round a screen's picture, a closed run of points: round its grid (along a
+    curved one's curve), or for a round screen the disc inside its square."""
+    grid = screen['grid']
+    if screen.get('shape') == 'round':
+        a, b, c = grid[0][0], grid[0][-1], grid[-1][0]                # top left, top right, bottom left
+        mid = [(b[k] + c[k]) / 2.0 for k in range(3)]
+        right, up = [(b[k] - a[k]) / 2.0 for k in range(3)], [(a[k] - c[k]) / 2.0 for k in range(3)]
+        return [[mid[k] + math.cos(2 * math.pi * n / ROUND) * right[k] + math.sin(2 * math.pi * n / ROUND) * up[k] for k in range(3)]
+                for n in range(ROUND + 1)]
+    return [*grid[0], *(row[-1] for row in grid[1:-1]), *reversed(grid[-1]), *(row[0] for row in reversed(grid[1:-1])), grid[0][0]]
+
+
+def points_of(table):
+    """Every point a picture of the table is fitted to: each light's spots, and each screen's
+    edge."""
+    return ([spot for light in table['lights'] for spot in spots_of(light)]
+            + [point for screen in table.get('screens', ()) for point in edge_of(screen)])
+
+
+def grid_of(screen):
+    """How many dots a screen's picture is stood on it as: (across, down), ACROSS along its
+    longer side and the other in the picture's own shape (`screen`: a room.Screen)."""
+    across, down = screen.size
+    if across >= down:
+        return ACROSS, max(1, round(ACROSS * down / across))
+    return max(1, round(ACROSS * across / down)), ACROSS
+
+
+def sampled(screen, img, cols, rows):
+    """A picture on a screen as dots: [(place, (r, g, b))], cols x rows of them, each the mean
+    colour of its part of `img` (the screen's whole picture) at the middle of that part in
+    the room; on a round screen only those inside its disc. `screen`: a room.Screen."""
+    from PIL import Image
+    small = img.convert('RGB').resize((cols, rows), Image.BOX)
+    px, out = small.load(), []
+    for j in range(rows):
+        for i in range(cols):
+            u, v = (i + 0.5) / cols, (j + 0.5) / rows
+            if screen.shape == 'round' and (u - 0.5) ** 2 + (v - 0.5) ** 2 > 0.25:
+                continue
+            out.append((screen.at(u, v), px[i, j]))
+    return out
 
 
 def colours(table, now, second=None):
@@ -91,22 +148,31 @@ def views(points):
     return out
 
 
-def picture(table, colours, words='', looking=None):
+def picture(table, colours, words='', looking=None, names=False, glass=()):
     """One moment: an image of the table's lights as dots, `colours[n]` the (r, g, b) of the
-    table's n-th light (None: a light the painting does not name, drawn dim). `looking`:
-    views(...) made once for many moments."""
+    table's n-th light (None: a light the painting does not name, drawn dim), and the line
+    round each of its screens (with its name beside it when `names`). `glass`: what the
+    screens show, as more dots, [(place, colour)] (sampled), drawn smaller than a light.
+    `looking`: views(...) made once for many moments."""
     from PIL import Image, ImageDraw
     lights = table['lights']
-    dots = [(spot, colours[n]) for n, light in enumerate(lights) for spot in spots_of(light)]
-    looking = looking or views([spot for spot, _ in dots])
+    dots = [(spot, colours[n], 1.0) for n, light in enumerate(lights) for spot in spots_of(light)]
+    dots += [(spot, colour, 0.5) for spot, colour in glass]
+    looking = looking or views(points_of(table))
     img = Image.new('RGB', SIZE, DARK)
     draw = ImageDraw.Draw(img)
     side = SIZE[1]
     for k, name in enumerate(('corner', 'above')):
         project = looking[name]
-        flat = sorted(((project(spot), colour) for spot, colour in dots), key=lambda item: -item[0][2])
-        for (x, y, depth), colour in flat:
-            r = max(1.6, 3.4 / depth)
+        for screen in table.get('screens', ()):
+            line = [(round(k * side + x * side), round(y * side)) for x, y, _ in map(project, edge_of(screen))]
+            draw.line(line, fill=GLASS, width=1)
+            if names:
+                draw.text((min(x for x, _ in line), min(y for _, y in line) - 14),
+                          screen['name'] if screen['pc'] == 'this' else f"{screen['pc']}: {screen['name']}", fill=GLASS)
+        flat = sorted(((project(spot), colour, size) for spot, colour, size in dots), key=lambda item: -item[0][2])
+        for (x, y, depth), colour, size in flat:
+            r = size * max(1.6, 3.4 / depth)
             draw.ellipse((k * side + x * side - r, y * side - r, k * side + x * side + r, y * side + r),
                          fill=UNLIT if colour is None else tuple(max(0, min(255, round(c))) for c in colour))
         draw.text((k * side + 14, side - 24), 'from a corner above the desk' if name == 'corner' else 'from straight above', fill=WORDS)
@@ -115,11 +181,12 @@ def picture(table, colours, words='', looking=None):
     return img
 
 
-def moving(table, moments, out, colours_at, words='', ms=70):
+def moving(table, moments, out, colours_at, words='', ms=70, glass_at=None):
     """A film of `moments` (show seconds), `colours_at(s)` the colours of the table's lights
-    at each, written to `out` (an animated WebP)."""
-    looking = views([spot for light in table['lights'] for spot in spots_of(light)])
-    frames = [picture(table, colours_at(s), words, looking) for s in moments]
+    at each and `glass_at(s)` what its screens show then (picture's `glass`; None: nothing),
+    written to `out` (an animated WebP)."""
+    looking = views(points_of(table))
+    frames = [picture(table, colours_at(s), words, looking, glass=glass_at(s) if glass_at else ()) for s in moments]
     frames[0].save(out, save_all=True, append_images=frames[1:], duration=ms, loop=0, quality=82)
 
 
@@ -140,8 +207,41 @@ def tints(table):
     return [tint[group(light)] for light in table['lights']], tint
 
 
+def samples(argv):
+    """A wallpaper scene drawn off-screen at each show second asked for, each picture cut
+    down to COLS x ROWS dots: written to FILE as those pictures one after the other, RGB, a
+    byte a part. The scene starts at 0 and is stepped to each moment, its show time its own
+    time, as the screen saver's own tools draw it (orchestratorgb/screensaver/tools.py);
+    drawn small, at ten pixels a dot. Never beside the screen saver: it waits for it to end."""
+    from PIL import Image
+    from orchestratorgb.screensaver import tools as saver
+    parser = argparse.ArgumentParser(prog='dots.py samples', description=samples.__doc__.split('\n\n')[0])
+    parser.add_argument('scene')
+    parser.add_argument('--at', required=True, help='show seconds, comma separated, rising')
+    parser.add_argument('--dots', default=f'{ACROSS}x27', help='how many dots a picture is cut down to: ACROSSxDOWN')
+    parser.add_argument('--out', required=True, help='the file the dots are written to')
+    parser.add_argument('--card', default='auto')
+    parser.add_argument('--step-hz', type=float, default=60.0)
+    args = parser.parse_args(argv)
+    cols, rows = (int(n) for n in args.dots.lower().split('x'))
+    times = [float(word) for word in args.at.split(',')]
+    rig = saver.Rig(args.scene, (cols * 10, rows * 10), args.card, step_hz=args.step_hz, wait=True)
+    try:
+        with open(args.out, 'wb') as out:
+            for seconds in times:
+                rig.advance_to(seconds)
+                out.write(rig.picture('sdr').resize((cols, rows), Image.BOX).tobytes())
+    finally:
+        rig.close()
+    print(f'{args.scene}: {len(times)} moments as {cols} x {rows} dots each, in {args.out}')
+    return 0
+
+
 def main(argv=None):
     from orchestratorgb.themes import room
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ['samples']:
+        return samples(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--out', required=True, help='a folder for room-points.png')
     args = parser.parse_args(argv)
@@ -153,14 +253,16 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     colours, tint = tints(table)
     placed = sum(1 for light in table['lights'] if spots_of(light))
-    img = picture(table, colours, f'{placed} of {len(table["lights"])} lights have a place; one frame, millimetres')
+    glass = len(table.get('screens', ()))
+    img = picture(table, colours, f'{placed} of {len(table["lights"])} lights have a place, and {glass} screen{"" if glass == 1 else "s"}; '
+                                  'one frame, millimetres', names=True)
     from PIL import ImageDraw
     draw = ImageDraw.Draw(img)
     for i, (name, colour) in enumerate(tint.items()):
         draw.ellipse((16, 34 + 18 * i, 26, 44 + 18 * i), fill=tuple(round(c) for c in colour))
         draw.text((34, 32 + 18 * i), name, fill=WORDS)
     img.save(out / 'room-points.png')
-    print(f'{out}/room-points.png: {placed} lights as bare points')
+    print(f'{out}/room-points.png: {placed} lights as bare points, and the line round each of {glass} screen{"" if glass == 1 else "s"}')
     return 0
 
 

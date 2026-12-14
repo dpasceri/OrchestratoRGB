@@ -607,6 +607,42 @@ class DeckTests(Quiet):
         self.pass_(0.1)
         self.assertEqual(len(self.looks['beads'].asked), 2)
 
+    def test_a_file_that_draws_by_the_lights_clock_is_handed_the_show_time_and_no_other_is(self):
+        class ByTheShow(Look):
+            def panel(self, t, show):
+                self.asked.append((round(t, 3), show))
+                return Image.new('RGB', (panel.W, panel.H), (self.grey,) * 3)
+        mine, plain = ByTheShow(90), self.looks['beads']
+        self.assertTrue(wallpaper.takes_show(mine))
+        self.assertFalse(wallpaper.takes_show(plain))
+        self.assertFalse(wallpaper.takes_show(Mock()), 'What names no two things to be handed is handed the time alone')
+        self.assertFalse(wallpaper.takes_show(object()))
+        # off the deck: the show time where one is said, and the page's own time where none is
+        wallpaper.drawn(mine, 2.0, 31_536_002.5)
+        wallpaper.drawn(mine, 3.0)
+        self.assertEqual(mine.asked, [(2.0, 31_536_002.5), (3.0, 3.0)])
+        wallpaper.drawn(plain, 4.0, 31_536_004.5)
+        self.assertEqual(plain.asked, [4.0])
+        art = wallpaper.Art({'ember': mine, 'beads': plain})
+        del mine.asked[:], plain.asked[:]
+        art.panel('ember', 1.0, 500.25)
+        art.panel('ember', 1.5)
+        art.panel('beads', 1.0, 500.25)
+        self.assertEqual((mine.asked, plain.asked), ([(1.0, 500.25), (1.5, 1.5)], [1.0]))
+        self.assertEqual(art.failed, set())
+        # on the deck: the lights' own clock, as each picture is made; with no such clock, the page's time
+        self.deck.wall_art.arts['ember'] = mine
+        self.deck.show = Mock(now=lambda at: 31_536_000.0 + at)
+        self.open()
+        del mine.asked[:]
+        self.pass_(0.25)
+        self.pass_(0.5)
+        self.assertEqual(mine.asked, [(0.25, 31_536_000.0 + self.now[0] - 0.5), (0.75, 31_536_000.0 + self.now[0])])
+        self.deck.show = None
+        self.pass_(0.25)
+        self.assertEqual(mine.asked[-1], (1.0, mine.asked[-1][1]))
+        self.assertAlmostEqual(mine.asked[-1][1], 1.0, places=6)
+
     def test_it_is_as_bright_as_the_lights_are_set_and_back_is_never_dimmer_than_its_least(self):
         self.open()
         box = panel.key_box(BACK)
@@ -784,7 +820,7 @@ class DeckTests(Quiet):
         self.addCleanup(deck.close, restore=False)
         shared.assert_called_once_with(Path('/a/pc/themes'))
         self.assertIn("state.path.parent / wallpaper.OWN", inspect.getsource(engine.run))
-        self.assertIn('presses, wall_own)', inspect.getsource(engine.run))
+        self.assertIn('presses, wall_own, show)', inspect.getsource(engine.run))
         with patch.object(wallpaper, '_SHARED', []), patch.object(wallpaper.Art, 'warm', autospec=True):
             self.assertEqual(wallpaper.shared(Path('/a/pc/themes')).own, Path('/a/pc/themes'))
 

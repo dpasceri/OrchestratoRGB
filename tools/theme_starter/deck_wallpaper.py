@@ -3,15 +3,25 @@ twelve keys, for as long as the monitor's wallpaper shows.
 
 THE STARTER: a plain dusk with a few drops that fall. Draw over all of it.
 
+What to keep of its shape: THE GLASS IS A PART OF THE ROOM. The drops take their light
+from the same wave the lights ride (field.py), where the glass is in the room and at the
+show's own time, so they swell with the keys and the knobs' rings round them. The room
+table has the deck's glass as a surface (`room.screens()['deck']`: `at(u, v)` is where a
+point of this picture is, and `windows` each part that is seen).
+
 This file draws. It decides nothing: when the page opens, what a key does and how the
 picture is sent to the deck are wallpaper.py's and panel.py's (orchestratorgb/devices/deck).
 Two functions are called from there (tools/theme.py check holds each to what is written here):
 
-    panel(t)       -> the whole glass at t seconds, 720 x 1280, RGB
+    panel(t, show) -> the whole glass, 720 x 1280, RGB
     back_sign()    -> where Back's sign is on its key, 160 x 160, L: white where the sign is
 
 t       seconds since the page opened. The page stays for as long as the wallpaper shows:
         minutes, often hours.
+show    the show time: the clock the lights go by (`frame.show` in look.py), tens of millions
+        of seconds. What is to be in step with the lights is drawn from it; what belongs to
+        the page alone (Back coming in), from t. A file that needs no show time may leave it
+        out: `panel(t)` is called with t alone.
 
 The glass (panel.py): the screen is the top 384 rows, all of it seen. Under it each key
 is a window, 160 px square, onto the picture: glass.key_box(key) is its box, twelve of
@@ -23,8 +33,8 @@ What holds for every picture here:
 - Back is always there and always plain to see. It is key 9 (wallpaper.BACK), bottom
   left, and its sign is drawn where back_sign() says: from half a second after the page
   opens the check measures the sign against the rest of its key, at many moments.
-- The same t gives the same picture, to the pixel: no clock is read and no dice are
-  rolled here. Motion comes from t alone.
+- The same t and show give the same picture, to the pixel: no clock is read and no dice
+  are rolled here. Motion comes from the two alone.
 - Only what changes between two frames is sent to the deck, in parts cut on a 48 px
   grid, each at least 1 KB. The deck's line takes about 1,000 KB a second, and a picture
   may use all of it: the check adds up what a deck would be sent and fails over 1,000 KB a
@@ -44,6 +54,9 @@ import math
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from ...devices.deck import panel as glass
+from .. import room
+from ..looks import PLACES
+from .field import along, wave
 
 BACK = 9                        # wallpaper.BACK: the key Back is on
 DROPS = 8
@@ -109,14 +122,25 @@ def _base():
     return img
 
 
-def panel(t):
-    """The whole glass at t seconds."""
+def _far():
+    """How far along the room's wave the glass stands (field.along): at its middle where the
+    room table has the deck's glass, else where the PC's build puts the keyboard. Made once."""
+    far = _KEPT.get('far')
+    if far is None:
+        deck = room.screens().get('deck')
+        far = _KEPT['far'] = along(deck.middle if deck is not None else PLACES.get('keys', (0.0, 0.0, 0.0)))
+    return far
+
+
+def panel(t, show):
+    """The whole glass t seconds into the page, at show time `show`."""
     img = _base().copy()
     dots = _dots()
+    swell = 0.35 + 0.65 * wave(show, _far())            # the room's wave, where the glass is
     for drop in range(DROPS):
         fall = (t / (7.0 + 5.0 * _noise(drop * 5 + 1)) + _noise(drop * 5 + 2)) % 1.0
         x = 70 + 580 * _noise(drop * 5 + 3)
-        level = int(LEVELS * max(0.0, math.sin(math.pi * fall)) ** 0.5 * 0.999)
+        level = int(LEVELS * swell * max(0.0, math.sin(math.pi * fall)) ** 0.5 * 0.999)
         img.paste((168, 150, 255), (round(x) - 14, round(40 + 1180 * fall * fall) - 14), dots[level])
     _back(img)
     return img

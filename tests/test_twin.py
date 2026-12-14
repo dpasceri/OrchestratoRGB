@@ -232,11 +232,17 @@ class AskedToo(Asked):
 
 # The page's word, made up (case-view.js, window.__case): the mouse's four lights, the strip's first two (the first seen twice,
 # the second nowhere), a fan of the twelve where the page stands it, and the slave's case turned a quarter round to the left
-# and moved: a point [x, y, z] of the case's own is then at [100 + z, y, 200 - x].
+# and moved: a point [x, y, z] of the case's own is then at [100 + z, y, 200 - x]. And three screens: a monitor's picture
+# as three points along its top and three along its bottom, one deck key's, and the round one on the slave's cooler.
 QUARTER = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 100, 0, 200, 1]
+MONITOR = {'grid': [[[-900, 500, 1200], [-950, 500, 800], [-900, 500, 400]], [[-900, 200, 1200], [-950, 200, 800], [-900, 200, 400]]],
+           'round': False, 'pixels': [5120, 2160]}
+DECK_KEY = {'grid': [[[-690, 28, 664], [-690, 28, 647]], [[-673, 28, 664], [-673, 28, 647]]], 'round': False, 'pixels': None}
+COOLER = {'grid': [[[-996, 417, 1776], [-1033, 417, 1737]], [[-996, 364, 1776], [-1033, 364, 1737]]], 'round': True, 'pixels': [480, 480]}
 WORD = {'layout': True, 'lights': {'mouse': [[[1, 2, 3], [4, 5, 6]], [[7, 8, 9]], [[10, 11, 12]], [[13, 14, 15]]],
                                    'case-strip': [[[277.2, 63.6, -92.9], [278.8, 53.6, 67.6]], []]},
-        'fans': {'fan-1': [-261, 392, 45]}, 'cases': {'second': QUARTER}}
+        'fans': {'fan-1': [-261, 392, 45]}, 'cases': {'second': QUARTER},
+        'screens': {'monitor': MONITOR, 'deck-key-0': DECK_KEY, 'second-cooler': COOLER}}
 # The made-up PC whose page that word is, by its config's parts: the twelve fans, the mouse and the strip, and the board's
 # own three lights, which the page lists and does not draw.
 WORD_PC = ['twelve-fans', 'nightsword-rgb', 'it8297-strip', 'x570-aorus-xtreme']
@@ -305,6 +311,10 @@ class MapPageTests(unittest.TestCase):
             for ring, moved in zip(device['rings'], slave['devices'][name]['rings'], strict=True):
                 for (x, y, z), there in zip(ring, moved, strict=True):
                     self.assertEqual(there, [round(100 + z, 1), round(y, 1), round(200 - x, 1)])
+        # each screen the page shows a picture on, as it said it: this PC's by their names, the slave's cooler's as its own
+        self.assertEqual(page['screens'], {'what': twin.SCREENS, 'this': {'monitor': MONITOR, 'deck-key-0': DECK_KEY}, 'second': {'cooler': COOLER}})
+        for words in ('top row', 'from the left to the right', 'upright', 'round', 'pixels', 'monitor', 'deck-screen', 'deck-key-11', 'cooler'):
+            self.assertIn(words, twin.SCREENS)
         self.assertNotIn('\n', json.dumps(page))
 
     def test_where_the_page_cannot_be_read_the_rest_stands_and_one_line_says_why(self):
@@ -322,7 +332,16 @@ class MapPageTests(unittest.TestCase):
                 self.assertEqual(whole, rest)
         answers = (('failed', None, 'could not be stood up'), ('ready desk', 'saver', 'the screen saver started'),
                    ('ready desk', 'places none', 'did not say where its lights are'), ('ready desk', 'places {"layout": true}', 'not one this tool reads'),
-                   ('ready desk', 'places ' + json.dumps({**WORD, 'cases': {'second': [1, 2]}}), 'not one this tool reads'))
+                   ('ready desk', 'places ' + json.dumps({**WORD, 'cases': {'second': [1, 2]}}), 'not one this tool reads'),
+                   # a page that says nothing of its screens, a screen of one row, rows of two lengths, a point that is none,
+                   # a name the page has no screen by, a size that is none
+                   ('ready desk', 'places ' + json.dumps({k: v for k, v in WORD.items() if k != 'screens'}), 'not one this tool reads'),
+                   *(('ready desk', 'places ' + json.dumps({**WORD, 'screens': screens}), 'not one this tool reads') for screens in (
+                       {'monitor': {**MONITOR, 'grid': MONITOR['grid'][:1]}}, {'monitor': {**MONITOR, 'grid': [MONITOR['grid'][0], MONITOR['grid'][1][:2]]}},
+                       {'monitor': {**MONITOR, 'grid': [[[1, 2], [3, 4, 5]], [[1, 2, 3], [4, 5, 6]]]}}, {'window': DECK_KEY},
+                       {'second-cooler': {**COOLER, 'pixels': [480, 0]}}, {'second-cooler': {**COOLER, 'round': 1}},
+                       # a screen that says more than a screen has, and a row of one point
+                       {'monitor': {**MONITOR, 'name': 'monitor'}}, {'monitor': {**MONITOR, 'grid': [[[1, 2, 3]], [[4, 5, 6]]]}})))
         for ready, said, why in answers:
             with self.subTest(why=why):
                 self.made.clear()
@@ -358,7 +377,8 @@ class MapPageTests(unittest.TestCase):
 # A PC on which nothing is mapped, by its config's parts: a light strip on the board's header and a keyboard, so that its
 # page draws the keyboard and has no FRAME 5000D for the strip to show on; its build names the monitor.
 ITSELF = ['it8297-strip', 'galleon-100-sd']
-ITS_WORD = {'layout': True, 'lights': {'keyboard': [[[-400.0, 760.0, 300.0]], []]}, 'fans': {}, 'cases': {}}
+ITS_WORD = {'layout': True, 'lights': {'keyboard': [[[-400.0, 760.0, 300.0]], []]}, 'fans': {}, 'cases': {},
+            'screens': {'deck-screen': DECK_KEY}}        # (the page draws the keyboard, and so the deck's glass on it)
 
 
 class ItselfTests(unittest.TestCase):
@@ -423,6 +443,7 @@ class ItselfTests(unittest.TestCase):
         self.assertEqual(page["this PC's lights it does not draw"], {'case-strip': twin.NOT_DRAWN})    # no FRAME 5000D to show it on
         self.assertNotIn(twin.FANS, page)
         self.assertIsNone(page['own'])
+        self.assertEqual((page['screens']['this'], page['screens']['second']), ({'deck-screen': DECK_KEY}, {}))    # its own, and no other PC's
 
     def test_look_shows_this_pc_itself(self):
         run = self.run_shooter(ready='ready desk,screen,keyboard')

@@ -633,6 +633,24 @@ PC, or by the mapper's page through `POST
 mapper" above). Either way it is the map's file that is written, and `map`
 here is read from it at every asking.
 
+## The show's clock
+
+For a program on the same PC that draws with the lights (the screen saver's
+picture does):
+
+```bash
+curl -s http://127.0.0.1:27600/v1/show
+```
+
+`GET /v1/show` gives `{"show": s, "stopwatch": m}`: the show time, the one
+clock every light of the show goes by (`beat.ShowClock`,
+[MULTI_MACHINE.md](MULTI_MACHINE.md)), as it was at `m`, a reading of this
+PC's `time.monotonic()`. Every program on a PC reads that stopwatch the same,
+so the show time at any later reading is `s + (that reading - m)`; a reader
+keeps the difference and asks again now and then. `{"show": null}` where the
+app has no show clock (its wall clock is not set, or it runs without its
+workers). It sets nothing and tells nothing but the time.
+
 ## Command and connection behavior
 
 Writes return **202 Accepted** after validation and atomic persistence. Worker

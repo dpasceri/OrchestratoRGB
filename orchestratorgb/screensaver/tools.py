@@ -14,7 +14,11 @@ timing is never spoilt by another picture being drawn beside it.
 A scene always starts at t = 0 and is stepped frame by frame to the moments
 asked for, exactly as it runs on screen. They make no showing's moment
 (`show.moment`): a scene starts at its one fixed start, the same every run,
-unless `--showing` names one.
+unless `--showing` names one. The show time of each frame (the lights' clock,
+`engine.Frame.show`) is the scene's own time, so a picture at 12 s is the
+moment the lights show at show second 12; `--show` starts it elsewhere. The
+picture's glass is this PC's own where its room table has the monitor
+(`engine.glass_of`), else the stand-in.
 """
 import os
 import statistics
@@ -23,7 +27,7 @@ import time
 from PIL import Image, ImageChops
 
 from . import gl as G
-from .engine import PREVIEW_HEADROOM, Renderer
+from .engine import PREVIEW_HEADROOM, Renderer, glass_of
 
 FULL = (5120, 2160)
 SCREEN_HZ = 165.0
@@ -177,7 +181,7 @@ class Rig:
     (`lookout`): `wait` says whether it then waits for it to end or raises Showing."""
 
     def __init__(self, scene, size, card='auto', headroom=PREVIEW_HEADROOM, seed=1, step_hz=SCREEN_HZ, options=None,
-                 wait=False, showing=None):
+                 wait=False, showing=None, show=None):
         self.node = take_card(card, wait)
         try:
             self.ctx = G.Context(self.node)
@@ -187,7 +191,9 @@ class Rig:
         self.lookout = Lookout(card, wait, self.ctx.finish)
         self.w, self.h = size
         self.renderer = Renderer(self.ctx, self.w, self.h, headroom)
-        self.renderer.start(scene, seed, options, showing)       # (showing None: the scene's one fixed start)
+        self.renderer.glass = glass_of()        # this PC's own glass, as its room table has the monitor, or the stand-in
+        # (showing None: the scene's one fixed start; show None: the show time is the scene's own time)
+        self.renderer.start(scene, seed, options, showing, show)
         kit = self.renderer.scene.kit
         unread = kit.unread()
         if unread:                                               # it would run as if they were not set
@@ -246,7 +252,7 @@ def shots(args):
     times = sorted(float(t) for t in args.at.split(','))
     os.makedirs(args.out, exist_ok=True)
     rig = Rig(args.scene, size, args.card, args.headroom, args.seed, args.step_hz, switches(args), wait=True,
-              showing=args.showing)
+              showing=args.showing, show=args.show)
     crop = tuple(int(v) for v in args.crop.split(',')) if args.crop else None
     thumbs, started = [], time.perf_counter()
     for seconds in times:
@@ -282,7 +288,7 @@ def strip(args):
     size = parse_size(args.size)
     os.makedirs(args.out, exist_ok=True)
     rig = Rig(args.scene, size, args.card, args.headroom, args.seed, args.step_hz, switches(args), wait=True,
-              showing=args.showing)
+              showing=args.showing, show=args.show)
     crop = tuple(int(v) for v in args.crop.split(',')) if args.crop else None
     rig.advance_to(args.at)
     frames, trail = [], None
@@ -313,7 +319,7 @@ def bench(args):
     stutter, and a timing beside it, or across a pause, says nothing about the scene."""
     size = parse_size(args.size)
     rig = Rig(args.scene, size, args.card, args.headroom, args.seed, options=switches(args), wait=True,
-              showing=args.showing)
+              showing=args.showing, show=args.show)
     final = rig.ctx.target(size[0], size[1], 'rgb10a2')
     renderer = rig.renderer
     times = []

@@ -190,9 +190,12 @@ In `orchestratorgb/screensaver/`:
   as BT.2020 + PQ when the monitor's signal is HDR, and records when frames were shown.
   When none has been shown for a second (the monitor sleeps, the picture is covered)
   it hands out one frame a second, so the card rests until the screen is back.
-- `engine.py`: what a scene is; the shared glow; the encode to the screen's signal.
-- `show.py`: the loop on the monitor: theme following, fades, each showing's moment (`moment`), a
-  frame-rate line in the journal.
+- `engine.py`: what a scene is, and what it is handed (each frame's facts with its show time,
+  the kit, where the picture's glass is in the room); the shared glow; the encode to the
+  screen's signal.
+- `show.py`: the loop on the monitor: theme following, fades, each showing's moment (`moment`),
+  each frame's show time by the app's clock (`Follow.clock`, `Pace`), a frame-rate line in the
+  journal.
 - `tools.py`: stills, motion strips and timing, off-screen.
 
 No extra packages: Python's standard library, Pillow (previews only) and the
@@ -305,6 +308,19 @@ SCENE = Mine
 standard uniforms `uRes`, `uTime`, `uDt`, `uFrame`, `uHeadroom`; a shader declares
 the ones it uses.
 
+`frame.show` is the **show time** of the frame: seconds on the clock the lights go
+by (the lights' own `Frame.show`, [THEMES.md](THEMES.md)). What a scene takes from
+it shows the same moment as the lights round the screen. On the monitor it is the
+app's clock: the show asks the app (`GET /v1/show`, [API.md](API.md)), counts each
+frame's show time on a refresh at a time so motion on it is even, and holds it to
+the app's (`show.Pace`). Where nothing says one (the app is not running, a test) it
+is `t`; so it is in the off-screen tools, where a picture at 12 s is the moment the
+lights show at show second 12 (`--show SECONDS` starts it elsewhere). The show time
+is tens of millions of seconds, which a shader's float keeps only to a second or
+two: never hand it to a shader. `frame.turn(seconds, ahead=0.0)` is how far the show
+is through a round that takes `seconds`, 0 to under 1, worked out in Python: hand a
+shader that, for each motion on the show's clock.
+
 **`self.kit`** (see `engine.Kit` and `gl.Context` for every argument):
 
 | Call | Gives |
@@ -321,6 +337,8 @@ the ones it uses.
 | `bloom(weights, scale)` then `.run(texture)` | the scene's own glow of any picture |
 | `rng` | a seeded `random.Random`: use it, never the global one |
 | `showing` | this showing's own moment in seconds, which the show picks at random for every showing (`show.moment`); `None` off-screen |
+| `glass`, `placed` | where the picture is in the room: the monitor's picture as the PC's room table has it (`room.Screen`: `at(u, v)`, `middle`, `right`, `up`, `out`, `size`, `radius`), in the frame and the millimetres the lights' places have; `placed` is `False` on a PC whose table has no monitor, where `glass` is a stand-in (flat, 900 mm across, `engine.stand_in`) and a scene draws the same way |
+| `room(**more)` | the uniforms of `lib/room.glsl`, for a shader that asks where a pixel is in the room |
 
 A scene whose bright things move slowly starts that motion at `kit.showing`, so that
 showing after showing their light falls on other pixels (firefly's sky and moon).
@@ -339,6 +357,16 @@ pastes a file from the scene's folder or from `orchestratorgb/screensaver/glsl/`
 - `lib/noise.glsl`: `vnoise`, `gnoise` (2D, 3D), `snoise`, `fbm(p, octaves, gain)`, `curl(p, t)`, `cells`
 - `lib/color.glsl`: `rgb8`, `p3rgb8`, `fromP3`, `luma`, `mixOklab`, `blackbody(kelvin)`, `ramp4`
 - `lib/shape.glsl`: `edge`, `stroke`, `sdCircle/Segment/Box`, `smin/smax`, `glow`, `glowCut`, `rot`
+- `lib/room.glsl`: `roomAt(uv)`, where a point of the picture is in the room (millimetres,
+  the room table's frame), along the glass's curve where it is bent. Its uniforms are
+  `kit.room()`: `kit.draw(program, target, kit.room(**frame.uniforms()))`
+
+**One thing with the lights.** A theme whose lights are painted by where they are
+(`orchestratorgb/themes/room.py`, [THEMES.md](THEMES.md)) can put the same thing on the
+glass: the same function of place and show time, asked in the shader for each pixel's
+place (`roomAt`) at the frame's moment (`frame.turn`). The starter a PC's own theme is
+made from does it with one wave (`tools/theme_starter/`: `field.py` holds the wave,
+`look.py` and `screensaver/` both ask it).
 
 A GL call the table in `gl.py` lacks can be added from the scene's own module:
 `G._GL.setdefault('glFoo', (None, [C.c_uint]))`, then `G.gl.glFoo(...)`.
@@ -405,6 +433,9 @@ python3 -m orchestratorgb.screensaver bench ember                               
   `--step-hz 30` reaches a late moment quickly (also a test of dt-independence).
   The tools give the scene no showing's moment, so it starts at its one fixed start;
   `--showing SECONDS` starts it as a showing given that moment would.
+  The show time of each frame is the scene's own time; `--show SECONDS` is the show
+  time as the scene starts. The glass is this PC's own where its room table has the
+  monitor, else the stand-in.
 - `sdr` previews roll the highlights off toward white, as an SDR screen would: the
   real screen shows them about three times brighter than the preview's white, on true
   black. `zones` shows brightness bands: black (under 0.002), dark blue (to 0.05),

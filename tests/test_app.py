@@ -470,6 +470,20 @@ class HTTPTests(unittest.TestCase):
                 with self.subTest(path=path):
                     self.assertEqual(self.request('GET', path)[0], 200)
 
+    def test_the_show_clock_is_said_as_the_show_time_at_a_reading_of_the_stopwatch(self):
+        self.assertEqual(self.request('GET', '/v1/show'), (200, {'show': None}))     # an app with no show clock says so
+        from orchestratorgb.link import beat
+        ticks = iter([50.0])
+        self.api.show = beat.ShowClock(lambda: beat.EPOCH + 31_536_000.25, lambda: next(ticks))    # began at 50 on the stopwatch
+        with patch.object(time, 'monotonic', return_value=62.5):
+            status, said = self.api.dispatch('GET', '/v1/show')
+        self.assertEqual((status, said), (200, {'show': 31_536_012.75, 'stopwatch': 62.5}))
+        self.assertEqual(said['show'] - said['stopwatch'], 31_536_000.25 - 50.0)        # how far the show is ahead: what a reader keeps
+        status, said = self.request('GET', '/v1/show')                                 # ... and through the door, as JSON keeps it
+        self.assertEqual((status, sorted(said)), (200, ['show', 'stopwatch']))
+        self.assertAlmostEqual(said['show'] - said['stopwatch'], 31_536_000.25 - 50.0, places=5)
+        self.assertEqual(self.request('PUT', '/v1/show', {'show': 1})[0], 404)          # read only
+
     def test_batch_and_per_device_roundtrip(self):
         body = {'fan-1': {'mode': 'solid', 'color': [12, 34, 56]}, 'ram-1': {'mode': 'off'}}
         self.assertEqual(self.request('PUT', '/v1/lighting', body)[0], 202)

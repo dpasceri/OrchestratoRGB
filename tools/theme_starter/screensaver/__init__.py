@@ -7,12 +7,20 @@ in use: a full-screen program, a half-size target for soft things, a pair that f
 own last frame, and instanced sprites placed from a storage buffer. Draw over all of it,
 and add as many shader files beside this one as the scene needs.
 
+What to keep of its shape: THE PICTURE IS A PART OF THE ROOM. The field swells with the
+same wave the lights ride (field.py), at the same moment: the shader asks where each pixel
+is in the room (`roomAt`, lib/room.glsl, by the kit's `room()` numbers) and how far the
+show is through the wave's round (`frame.turn`: the show time is the lights' clock, and a
+shader's float cannot hold it, so a round's share is handed instead). On a PC whose room
+table has no monitor yet the glass is a stand-in and the scene draws the same way.
+
 docs/SCREENSAVER.md, "Writing a scene", is the whole agreement: the kit, light and colour
 (linear light, 1.0 the desktop's white, true black, up to about three times white for
 highlights), time and size (dt-based, measured in picture heights, hours without a visible
 loop), and the budget `bench` checks (a median of 4.5 ms a frame at 5120 x 2160).
 """
 from ....screensaver.engine import Scene
+from ..field import WAVE_MM, WAVE_S, WAVE_WAY
 
 MOTES = 400
 
@@ -37,7 +45,9 @@ class Example(Scene):
 
     def render(self, frame):
         kit, u = self.kit, frame.uniforms()
-        kit.draw(self.field, self.soft, u)
+        # the room's wave on the glass: where the glass is, the wave's way and length, and how far the show is
+        # through its round
+        kit.draw(self.field, self.soft, kit.room(**u, uWaveWay=WAVE_WAY, uWaveMm=WAVE_MM, uWaveTurn=frame.turn(WAVE_S)))
         # trails: fade what was there, then add this frame's motes on top
         kit.draw(self.fade, self.trails.back, {**u, 'uLast': self.trails.front})
         kit.draw_instances(self.mote, self.trails.back, MOTES, uniforms=u, blend='add',

@@ -16,7 +16,9 @@ repository, and what stays on the PC"), so it is a folder of the PC's own:
         pad_keys.py     the number pad's keys, where it draws its own (devices/deck/pad_keys.py)
         screensaver_key.py  the screen saver's key, where it draws its own (devices/deck/key_icons)
     Only theme.toml must be there: each of the others is taken where it is, and what it
-    would show is shown as for any theme without it (docs/ADDING.md, "A theme").
+    would show is shown as for any theme without it (docs/ADDING.md, "A theme"). A theme
+    may keep files of its own beside them (the starter's field.py: what the theme is, as
+    one function of place and show time, which its other files load).
 
 theme.toml:
 
