@@ -8,6 +8,13 @@ The left dial is the main brightness, except while Time Warp is on: then it
 turns the held fans' blades (warp_page.TURNS) and the lights are at full
 brightness (warp_page.Warp.brightness). The right dial is the fans' speed.
 
+While the wallpaper page has the deck's glass (wallpaper.py), the real deck's knobs
+are that page's: a press of either changes the lights' theme instead of doing its own
+job, the right knob's to the next theme of the theme page's list and the left's to the
+one before, round from the last to the first (_step_theme); the fans are not set from
+there at all (no turn of the fans' knob, no press, no double tap, no hold of both);
+the left knob turns as ever.
+
 The fans' dial has three ways: PC 1 (this PC's fans), PC 2 (a slave's) and
 SYNC (one number for both). PC 1 and PC 2 each have a number of their own; coming
 into SYNC both PCs go to 50, every time, and leaving it both keep what it stood at
@@ -50,8 +57,9 @@ opens the dictation page (_open_talk) and presses its Back (_talk_key), and
 remote() has no name for either. While that page has the real deck, a press
 from the drawn deck does what it would do without it, on the page under it. The
 same holds for the wallpaper page: only on_event opens it (_open_wall, with the
-screen saver's key) and presses its keys (_wall_key), and a press from the drawn
-deck goes to the page under it."""
+screen saver's key), presses its keys (_wall_key) and steps the theme with its knobs
+(_step_theme), and a press from the drawn deck, of a key or a knob, goes to the page
+under it."""
 import math
 import threading
 import time
@@ -495,9 +503,14 @@ class Controls:
         with self.state.lock:
             kind = ev[0]
             storm = self.storm
-            # Tornado Mode has the knobs from the hold that arms it until the fans go, and
-            # the fans' knob for as long as they blow: a turn or a press then does nothing
-            idle = kind in ('rotate', 'enc') and (storm.has_knobs or (storm.blowing and ev[1] == 1))
+            # Tornado Mode has the knobs from the hold that arms it until the fans go, and the
+            # fans' knob for as long as they blow: a turn or a press then does nothing. While the
+            # wallpaper page has the glass the real deck's knobs are its own: a press of either
+            # steps the theme (_step_theme), while the fans blow too, and the fans' knob does
+            # nothing else (the fans are not set from there)
+            walled = real and self._walled()
+            step = kind == 'enc' and ev[2] and walled
+            idle = kind in ('rotate', 'enc') and (storm.has_knobs or (ev[1] == 1 and not step and (storm.blowing or walled)))
             if kind == 'key' and ev[2] and self.storm_keys and not storm.has_keys(self.clock()):
                 self._storm(storm)          # the show let the keys go since the last look (tick): the quiet second starts now
             if kind == 'enc' and real and ev[2]:
@@ -517,6 +530,8 @@ class Controls:
                 self.dials.press(ev[1])
                 if idle:
                     pass
+                elif step:
+                    self._step_theme(1 if ev[1] == 1 else -1)    # the wallpaper page: the next theme, or the one before
                 elif ev[1] == 0 and self.warp.choice is not None:
                     self._blades(self.warp.stood())          # Time Warp: back to standing still
                 elif ev[1] == 0:
@@ -582,16 +597,22 @@ class Controls:
         return (data['brightness_percent'], self.warp, data['fan_percent'], dict(data['fan_dial']),
                 self.way_shown, self.way_at)
 
+    def _walled(self):
+        """The wallpaper page has the deck's glass (no dictation page over it): the real
+        deck's knobs are its own (on_event, _knob)."""
+        return self.wall.page and not self.talk.page
+
     def _knob(self, enc, down, now):
         """The real deck's knob `enc` went down or came up, after whatever its press
         does by itself was done. Both down together are Tornado Mode's hold: to arm
-        it from the main page, or to end it from anywhere."""
+        it from the main page, or to end it from anywhere but the wallpaper page,
+        whose knobs set no fan."""
         self.down[enc] = now if down else None
         if not down:
             self._storm(self.storm.let_go(now))
-        elif None not in self.down and (self.storm.stage != 'off'
-                                        or not (self.pad.page or self.warp.page or self.picker.page or self.talk.page
-                                                or self.wall.page)):
+        elif None not in self.down and not self._walled() and (
+                self.storm.stage != 'off'
+                or not (self.pad.page or self.warp.page or self.picker.page or self.talk.page or self.wall.page)):
             self._take_back()
             self._storm(self.storm.both(now))
 
@@ -878,17 +899,42 @@ class Controls:
         if name is not None:
             self._theme(name, remote)
 
-    def _theme(self, name, remote=False):
-        """A theme chosen on the theme page: the lights' scene. A name the engine has no
-        scene for (a theme listed before it was written) is said and chooses nothing."""
+    def _theme(self, name, remote=False, by=''):
+        """A theme chosen on the theme page, or stepped to with a knob on the wallpaper page
+        (_step_theme): the lights' scene. Whether the lights are on it now: a name the engine
+        has no scene for (a theme listed before it was written) is said and chooses nothing.
+        by: how it was chosen, for the journal, where it was not on the theme page."""
         if self.state.data['scene'] == name:
-            return
+            return True
         try:
             self.state.controls({'scene': name})
         except ValueError:
             print(f"deck: theme {name} is on the theme page and the engine has no scene of that name", flush=True)
-            return
-        print(f"deck: theme -> {name}{' (remote)' if remote else ''}", flush=True)
+            return False
+        print(f"deck: theme -> {name}{' (remote)' if remote else by}", flush=True)
+        return True
+
+    def _step_theme(self, step):
+        """A press of the real deck's knob while the wallpaper page has the glass (on_event):
+        the lights go to the next theme of the theme page's list (step 1, the right knob) or
+        to the one before (-1, the left), in the page's order, after the last the first and
+        before the first the last, so every theme on the page is reached however many there
+        are. The list is read at each press (self.themes, theme_menu.THEMES unless a test
+        hands in its own). A place kept for a theme that is not live yet (None) is passed
+        over, and so is a theme the engine has no scene for (_theme says so). From a scene
+        the page does not offer, the right knob goes to the first theme and the left to the
+        last. Each press is one step, at once: nothing waits for a second press. The change
+        is the theme page's own (_theme): the lights, the glass's picture and the screen
+        saver follow it as they follow any."""
+        names = [entry[0] for entry in self.themes if entry is not None]
+        scene = self.state.data['scene']
+        at = names.index(scene) if scene in names else (-1 if step > 0 else len(names))
+        for n in range(1, len(names) + 1):
+            name = names[(at + step * n) % len(names)]
+            if name == scene:
+                return                  # round to where it began: no other theme could be chosen
+            if self._theme(name, by=' (a knob, on the wallpaper page)'):
+                return
 
     def _blades(self, warp):
         """The left dial moved the held fans' blades (warp_page.Warp.turned, stood)."""

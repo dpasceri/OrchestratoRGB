@@ -6,9 +6,10 @@
 // clock, and the real screen shows the frame one function names for the show
 // time (rig.py, screen_frame). This PC's viewer asks that function too and
 // says the answer on the stream (fan_map.py):
-// - `machine-screen-pictures`: each theme's pictures, shrunk, on one sheet (a
-//   JPEG in a `data:` URL, first frame top left), sent once and again only
-//   when the pictures change;
+// - `machine-screen-pictures`: the pictures of the themes in play (the one that
+//   stands and any it still fades from), shrunk, a sheet a theme (a JPEG in a
+//   `data:` URL, first frame top left), sent again when another theme comes in
+//   (ahead of the half turn that cuts to it) or the pictures change;
 // - `machine-screen`: which theme's picture and which frame that screen shows
 //   now, and how bright it is set. No entry for that PC: its screen shows its
 //   own picture, or the PC is not on the line, and the glass here is dark.

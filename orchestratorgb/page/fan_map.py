@@ -636,7 +636,9 @@ class Server(ThreadingHTTPServer):
         # The slaves that have a cooler with a screen and follow the beat (stream_machines), and the
         # pictures such a screen shows, small, for the page (screen_sheet.py): made when first asked for.
         self.machine_screens = ()
-        self.sheets = screen_sheet.Sheets(made=lambda value: self.machine_screens and self.feed.publish_now('machine-screen-pictures', value))
+        # Only the sheets of the themes in play go to the page (stream_screen_pictures), sent again as that changes (screen_pictures_at).
+        self.screen_play = frozenset()
+        self.sheets = screen_sheet.Sheets(made=lambda value: self.machine_screens and self.feed.publish_now('machine-screen-pictures', self.stream_screen_pictures()))
         # The engine's frame stream names a new revision the moment the stills change:
         # they are then fetched and sent at once, on a thread of their own so the
         # frames' relay never waits for it (push_frames, _deck_now).
@@ -739,6 +741,7 @@ class Server(ThreadingHTTPServer):
         except Exception:
             pass
         try:
+            self.screen_pictures_at(engine_ms)
             self.feed.publish_now('machine-screen', self.machine_screen(engine_ms))
         except Exception:
             pass
@@ -808,13 +811,31 @@ class Server(ThreadingHTTPServer):
                 machines = [{'machine': number, 'theme': theme, 'key': key, 'frame': frame, 'level': level} for number in self.machine_screens]
         return {'machines': machines}
 
+    def screen_pictures_at(self, engine_ms):
+        """At the moment of an engine frame: the themes in play for the slaves' cooler
+        screens (screen_sheet.in_play, by the show time as machine_screen works it out),
+        and when they are others than before, `machine-screen-pictures` sent at once with
+        theirs, so a new theme's sheet is there with its beat, ahead of the half turn
+        that cuts the screen to it, and an old one is let go once its fade is over."""
+        standing = self.standing
+        playing = (screen_sheet.in_play(standing['held'], engine_ms / 1000 + standing['ahead'])
+                   if standing is not None and self.machine_screens else frozenset())
+        if playing != self.screen_play:
+            self.screen_play = playing
+            if self.machine_screens:
+                self.feed.publish_now('machine-screen-pictures', self.stream_screen_pictures())
+
     def stream_screen_pictures(self):
         """The `machine-screen-pictures` event: {'themes': [a sheet a theme]}
         (screen_sheet.sheet), the pictures a slave's cooler screen shows, shrunk, for
-        the page to show the frame `machine-screen` names. They are this checkout's
-        own files. Empty while no slave with such a screen follows the beat, and
-        until the sheets are made (a few seconds, once, on a thread of their own)."""
-        return self.sheets.read() if self.machine_screens else screen_sheet.NO_PICTURES
+        the page to show the frame `machine-screen` names: of the themes in play only
+        (screen_play, screen_pictures_at: the one that stands and those it still fades
+        from), so a page never loads every theme's. They are this checkout's own files. Empty
+        while no slave with such a screen follows the beat, and until the sheets are
+        made (a few seconds, once, on a thread of their own)."""
+        if not self.machine_screens:
+            return screen_sheet.NO_PICTURES
+        return self.sheets.read(self.screen_play)      # read() starts the making all the same, so the sheets are ready early
 
     def color_delay(self, interval):
         """Seconds until the next colour sample: half-periods of the engine's

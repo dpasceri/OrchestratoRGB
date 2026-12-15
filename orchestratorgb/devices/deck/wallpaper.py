@@ -5,8 +5,10 @@ The screen saver's key (KEY, controls.SCREEN_KEY) starts the screen saver, and w
 this page takes the deck's glass: one picture over the screen and the twelve keys, the
 theme's own, drawn by that theme's file. Two keys of the page end it: Back (BACK), which
 stops the screen saver, and the place the screen saver's key has under the picture,
-which does what that key always does. No other key does anything; both knobs do what
-they always do.
+which does what that key always does. No other key does anything. The real deck's knobs
+are the page's: a press of the right one puts the lights on the next theme of the theme
+page's list and of the left one on the one before, round and round, and no knob sets a
+fan here (controls.Controls._step_theme).
 
 What holds, and what every change here must keep (docs/DECK.md, "The deck's wallpaper page"):
 
@@ -20,8 +22,11 @@ What holds, and what every change here must keep (docs/DECK.md, "The deck's wall
   fails has it too, and its key is never dimmer than BACK_LEAST, however low the lights
   are turned. With the screen saver up the keyboard is held and the pointer pinned
   (screensaver/window.py), so the deck is where the way out is.
-- The case viewer's drawn deck is told what it would be told if this page did not exist:
-  the page under it, whose screen saver key shows awake (engine.Deck.send).
+- The case viewer's drawn deck shows this page's picture too, while the page under it is
+  the main page: each key's still is the piece of the picture in that key's window and its
+  screen the picture's top, made anew each SEEN_EVERY_S (Seen, engine.Deck.send). Its names
+  and its page are still the page under it, so a press from there goes to that page; once
+  such a press opens another page there, the drawn deck shows that page.
 - The glass is sent as changed parts (panel.py), and a theme's picture may fill the
   deck's line with them (MOST_KB_S) for as long as the screen saver shows, and no more.
 
@@ -64,6 +69,7 @@ HZ = 30                         # the page's pictures a second
 START_S = 6.0                   # a screen saver that has not shown this long after its key: the page closes; and
                                 # for this long after a key closed the page it is not opened again by itself
 FADE_S = 1.2                    # one theme's picture gives way to the next over this long, as the lights do (engine.FADE_S)
+SEEN_EVERY_S = 1.0              # the drawn deck's stills of the page: a new one this often (deck_view.SCREEN_EVERY_S)
 BACK_LEAST = 0.35               # Back's own key is never dimmer than this share, however low the lights are turned:
                                 # with the screen saver up it is the way out
 # the themes that have a picture (the project's, and this PC's own themes that bring one: themes/own.py); another scene's is beads'
@@ -260,3 +266,32 @@ def shared(own=None):
 
 __all__ = ['Art', 'BACK', 'BACK_LEAST', 'ENDED', 'FADE_S', 'HZ', 'KEY', 'MOST_KB_S', 'OWN', 'START_S', 'THEMES',
            'WARM_TURN_S', 'Wall', 'drawn', 'own_art', 'plain_panel', 'shared', 'smooth', 'takes_show', 'theme_of']
+
+
+class Seen:
+    """The page as the case viewer's drawn deck shows it: an owner of deck_view's, whose
+    `steady` names each key's still and whose still() makes it, the piece of the page's
+    picture in that key's window (panel.key_box). take() is handed each picture as made, at
+    full brightness, on the screen's worker; each SEEN_EVERY_S, and with the theme, it keeps
+    the one it was handed then and names the stills anew, so the twelve are pieces of one
+    picture and the drawn keys move about as often as the drawn screen. What the deck's other
+    thread reads (`steady`, `held`) is replaced whole, never changed, and a still asked for
+    after forget() is dark rather than an error."""
+
+    def __init__(self):
+        self.steady, self.mark, self.held = {}, None, None
+
+    def take(self, picture, theme, now):
+        mark = (theme, int(now // SEEN_EVERY_S))
+        if mark != self.mark:
+            self.held, self.mark = picture, mark        # the picture is never drawn on once made (engine.Deck.wall_last)
+            self.steady = {key: ('wallpaper', theme, mark[1], key) for key in range(panel.KEYS)}
+
+    def forget(self):
+        self.steady, self.mark, self.held = {}, None, None
+
+    def still(self, identity):
+        held = self.held
+        if held is None:
+            return Image.new('RGB', (panel.KEY_PX, panel.KEY_PX))
+        return held.crop(panel.key_box(identity[3]))

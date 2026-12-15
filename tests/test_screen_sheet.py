@@ -76,5 +76,37 @@ class PickedFrameTests(unittest.TestCase):
             load.assert_not_called()
 
 
+
+class InPlayTests(unittest.TestCase):
+    """Only the sheets of the themes in play go to the 3D page (screen_sheet.in_play,
+    Sheets.read): every theme's together are megabytes for every page that opens."""
+
+    def test_the_theme_that_stands_and_every_one_it_still_fades_from(self):
+        from orchestratorgb.link import follow
+        from orchestratorgb.page import screen_sheet
+        settings = {'theme': 'ember', 'theme_at': 0.0, 'brightness': 1.0, 'warp': False, 'warp_colour': (0, 0, 0), 'warp_turn': 0}
+        held = follow.Following()
+        self.assertEqual(screen_sheet.in_play(held.held()), frozenset())              # no beat yet
+        held.take(settings, 0.0)
+        self.assertEqual(screen_sheet.in_play(held.held()), {'ember'})
+        held.take(dict(settings, theme='beads', theme_at=10.0), 10.0)
+        held.take(dict(settings, theme='firefly', theme_at=10.5), 10.5)
+        self.assertEqual(screen_sheet.in_play(held.held()), {'ember', 'beads', 'firefly'})   # each fade still shows
+        self.assertEqual(screen_sheet.in_play(held.held(), 11.0), {'ember', 'beads', 'firefly'})
+        fade = follow.ROLL + follow.FADE
+        self.assertEqual(screen_sheet.in_play(held.held(), 10.0 + fade + 0.01), {'beads', 'firefly'})   # ember's fade is over
+        self.assertEqual(screen_sheet.in_play(held.held(), 10.5 + fade + 0.01), {'firefly'})           # and beads'
+        held.take(dict(settings, theme='ember', theme_at=70.0), 70.0)
+        self.assertEqual(screen_sheet.in_play(held.held(), 69.0), {'ember', 'firefly'})                # a change not yet begun: both
+
+    def test_read_gives_only_the_sheets_asked_for_and_all_without_a_list(self):
+        from orchestratorgb.page import screen_sheet
+        sheets = screen_sheet.Sheets(Path('/nonexistent'))
+        sheets.value = {'themes': [{'theme': 'beads'}, {'theme': 'ember'}, {'theme': 'firefly'}]}
+        with mock.patch.object(screen_sheet, 'stamp', return_value=sheets.stamp):     # nothing to make again
+            self.assertIs(sheets.read(), sheets.value)
+            self.assertEqual(sheets.read({'ember', 'firefly'}), {'themes': [{'theme': 'ember'}, {'theme': 'firefly'}]})
+            self.assertEqual(sheets.read(frozenset()), {'themes': []})
+
 if __name__ == '__main__':
     unittest.main()

@@ -311,8 +311,7 @@ Read `orchestratorgb/devices/deck/wallpaper.py`'s header before touching it.
   by the wait after a start, which is for a second press of the key that
   started it). The place the screen saver's key has under the picture does
   what that key always does, so a press there ends both too. No other key
-  does anything; both knobs do what they always do, and Tornado Mode is not
-  armed from the page. However the page closed, the glass shows its picture
+  does anything; the knobs are the next point. However the page closed, the glass shows its picture
   a moment longer (for as long as a slow or hung deck takes), so the main
   page's keys act only once the deck has drawn that page again
   (`Controls.main_shown`), and a number pad page under it types only once
@@ -321,6 +320,26 @@ Read `orchestratorgb/devices/deck/wallpaper.py`'s header before touching it.
   (`Controls.wall_left`): Back is where a colour of the Time Warp page is,
   and where a theme of the theme page can be. After the screen saver's own key there is no
   quiet second: it is the press it always was.
+- **The knobs change the theme, and set no fan.** On the page the real
+  deck's knobs are its own (`Controls._step_theme`): a press of the right
+  knob puts the lights on the next theme of the theme page's list
+  (`theme_menu.THEMES`, in the page's order) and a press of the left on the
+  one before; after the last comes the first and before the first the last,
+  so every theme on the page is reached, however many there are. The list is
+  read at each press. A place kept for a theme not live yet and a theme the
+  engine has no scene for are passed over; from a scene the page does not
+  offer, the right knob goes to the first theme and the left to the last.
+  Each press is one step, at once. The change is the theme page's own
+  (`Controls._theme`): the lights, the page's picture and the screen saver
+  follow it as they follow any. No fan is set from the page: the fans' knob
+  does not turn them, a press does not set them to 50, a double tap does not
+  step the fans' dial ("The fans' dial", below), and a hold of both knobs
+  neither arms Tornado Mode nor ends it (it ends from the page under it).
+  The left knob turns as ever: the brightness, which dims the picture too,
+  or Time Warp's blades. A press of the drawn deck's knob goes to the page
+  under it, as its keys do; with a dictation page over the wallpaper the
+  knobs are that page's, as they always are. `tests/test_deck_wallpaper.py`
+  (`KnobTests`) holds it.
 - **The page goes with the screen saver** (`Controls._wall_tick`). It closes
   when the screen saver that was seen showing shows no longer, however it
   ended, and when none has shown `wallpaper.START_S` after the key. In the
@@ -384,11 +403,16 @@ Read `orchestratorgb/devices/deck/wallpaper.py`'s header before touching it.
   whatever is set for `deck-keys` and `deck-lcd`: the page is one picture
   over both. A change of theme under the page fades from a still of what
   the glass showed to the new theme's picture (`wallpaper.FADE_S`).
-- **The case viewer's drawn deck is told the page under it**, its screen
-  saver key awake, as it would be told if this page did not exist
-  (`engine.Deck.send`), and a press from there goes to that page. The
-  wallpaper page is not drawn there, and no name stands for its Back or for
-  the screen saver's key in `deck_press.KEYS` or `controls.REMOTE_KEYS`.
+- **The case viewer's drawn deck shows the page's picture over the main
+  page**: while the main page is under it, each drawn key is the piece of the
+  picture in that key's window and the drawn screen the picture's top, made
+  anew each second (`wallpaper.Seen`, `engine.Deck.send`, `_under`), as bright
+  as the lights are set (the real Back's floor, `BACK_LEAST`, is not drawn). Its `page` and `names` stay the main page's, and a press
+  from there goes to that page; once such a press opens another page there,
+  the drawn deck shows that page as it would without the wallpaper. Every
+  theme's own `deck_wallpaper.py` is all this needs: no theme brings anything
+  for the 3D page's deck. No name stands for the page's Back or for the screen
+  saver's key in `deck_press.KEYS` or `controls.REMOTE_KEYS`.
 - A test that sends key 7 through a real `Controls` still mocks its
   `screensaver` ("Tests that press a key", above). The page opens only
   where that says a press started one (`'start'`), which a plain `Mock`
@@ -415,7 +439,9 @@ holds for anyone touching it:
   normal timing for a double tap, on purpose: do not tune it. A single press
   therefore waits that long before it sets 50. The fans go by a new way
   `SETTLE_S` after the last double tap; stepping past a way must never touch
-  a fan (`tests/test_fan_dial.py` holds it).
+  a fan (`tests/test_fan_dial.py` holds it). On the wallpaper page the knob
+  sets no fan at all: a press there changes the theme ("The deck's wallpaper
+  page", above).
 - **With no slave's fans on the dial, nothing may differ from a PC on its
   own**: the knob to the letter (a press sets 50 at once), and the screen
   byte for byte (`GaugeTests` holds that too). The dial is then one single
@@ -455,7 +481,8 @@ Read `orchestratorgb/devices/deck/tornado.py`'s header before touching it.
   them the launch goes. It takes every fan the app turns and pushes it to 100 %:
   every one, the fans the ordinary fan control leaves alone too (the
   graphics cards'). Fans on the board's light plug get their lights from the
-  app, not their speed. A press and hold of both knobs ends it. The hold that
+  app, not their speed. A press and hold of both knobs ends it, anywhere but
+  on the wallpaper page, whose knobs set no fan. The hold that
   arms it is four seconds (two proved too short). The other times: six
   seconds for each key, three of countdown, a second and a half to end.
 - **It changes nothing that is kept.** `state.State.blast` is in memory

@@ -15,7 +15,10 @@ brightness. So a still is made once per picture, not per frame:
 - A still is the player's own picture at full brightness (the poster frame of
   a loop; a sleeping key dimmed and greyed as the deck shows it), halved to
   STILL_PX and JPEG-encoded once per identity (kept in `cache`). The page
-  scales it by `level`, as the deck scales its pictures.
+  scales it by `level`, as the deck scales its pictures. One page is drawn
+  anew: the deck's wallpaper page over the main page (wallpaper.Seen), whose
+  twelve stills are named anew each second while it shows, so the drawn deck
+  moves with it; they pass through the cache like any others.
 - The screen: engine.Deck.send_lcd keeps a reference to its last finished
   picture (`lcd`, one attribute store a frame); screen() makes a small JPEG of
   it only when asked, at most once every SCREEN_EVERY_S.

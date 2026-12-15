@@ -409,8 +409,10 @@ page; what is typed there is in no answer of this API). The deck's dictation
 page is never told here: while it has the deck's glass, `page`, the pictures
 and the names are those of the page under it, and nothing in any answer of
 this API says that a dictation is going or has been. Nor is its wallpaper page,
-which the deck wears while the screen saver shows: `page`, the pictures and the
-names are then those of the page under it, whose screen saver key shows awake;
+which the deck wears while the screen saver shows: `page` and the names are then
+those of the page under it; while that is `main` the pictures are the wallpaper's
+own, each key the piece of it in its window, made anew each second, and the
+screen's still is the wallpaper's top; under any other page they are that page's;
 and what is set for `deck-keys` and `deck-lcd` does not reach the real deck's
 glass meanwhile, which is that page's one picture at the main brightness. A change is published once the deck's look has stood
 for half a second (a theme's key ignites, the Time Warp door settles, a page flip

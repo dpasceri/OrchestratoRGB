@@ -798,7 +798,9 @@ four down, numbered from 0 at the top left, two dials and a screen.
   theme's own, `orchestratorgb/themes/<theme>/deck_wallpaper.py`): the whole glass,
   the screen and the keys as one picture of the theme, for as long as the
   screen saver shows on the monitor. Back, bottom left, ends both, and so
-  does a press where the screen saver's key is under the picture
+  does a press where the screen saver's key is under the picture. A press of
+  the right knob puts the lights on the next theme and of the left on the one
+  before, and no knob sets a fan there
   ([DECK.md](DECK.md), "The deck's wallpaper page", has what holds;
   `python3 tools/wallview.py` draws it off the hardware).
 - **The Time Warp page** (`orchestratorgb/devices/deck/warp_page.py`, `orchestratorgb/devices/deck/warp_menu.py`; its

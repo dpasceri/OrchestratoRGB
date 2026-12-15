@@ -163,6 +163,9 @@ class CoolerScreenTests(Folder):
             rate, got = coolerscreen.theme_loop('amber')
             self.assertEqual((rate, len(got)), (10, 3))
             self.assertIn('amber', screen_sheet.themes())
+            held = screen_sheet.Sheets()                                # what the viewer makes the 3D page's sheets with
+            self.assertIn('amber', screen_sheet.themes(held.folder))
+            self.assertIn('amber', [theme for theme, *_ in screen_sheet.stamp(held.folder)])
             self.assertEqual(screen_sheet.sheet('amber')['count'], 3)
             self.assertIsNone(coolerscreen.theme_picture('nosuch'))
             self.assertTrue(coolerscreen.theme_loop('ember'))           # the project's own are where they were

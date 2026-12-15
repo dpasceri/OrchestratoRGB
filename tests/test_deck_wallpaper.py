@@ -2,7 +2,9 @@
 saver shows on the monitor the deck's whole glass is one picture of the theme too.
 
 What is held here: the screen saver's key opens the page as it starts one; Back and the
-place of that key end it, and no other key does anything; the page goes with the screen
+place of that key end it, and no other key does anything; a press of the real deck's knob
+steps the lights' theme along the theme page's list, round and round, and no knob sets a
+fan there (KnobTests); the page goes with the screen
 saver (it closes when that ends or never shows, and in the app itself it opens for one
 that shows without it); the glass is the page's and the keys are sent nothing; the case
 viewer's drawn deck is told the page under it; a picture that fails is the plain page
@@ -12,9 +14,11 @@ press did, a stop outright, one call to the desktop at a time).
 The pictures are the themes' own files, each held by its own test
 (tests/test_deck_wallpaper_ember.py and the two beside it, by tests/wallpaper_art.py).
 """
+import base64
 import contextlib
 import inspect
 import io
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -326,14 +330,6 @@ class ControlsTests(Quiet):
         self.ctl.remote({'key': 'warp:back'})                   # the Time Warp page's Back is the same key as this page's
         self.assertEqual((self.ctl.warp.page, self.ctl.wall.page, self.saver.ends), (False, True, 0))
 
-    def test_both_knobs_do_what_they_always_do(self):
-        self.open()
-        self.ctl.on_event(('rotate', 0, -5))
-        self.ctl.on_event(('rotate', 1, 3))
-        self.assertEqual((self.state.data['brightness_percent'], self.state.data['fan_percent']),
-                         (100 - 5 * controlsmod.STEP_BRIGHT, 50 + 3 * controlsmod.STEP_FAN))
-        self.assertTrue(self.ctl.wall.page)
-
     def test_tornado_mode_is_not_armed_from_the_page(self):
         self.open()
         self.ctl.on_event(('enc', 0, True))
@@ -407,6 +403,128 @@ class ControlsTests(Quiet):
             self.tick(0.5)
         self.assertEqual((self.ctl.wall.page, self.saver.looks), (False, 0))
         self.assertFalse(Controls(State(None), Mock(wraps=Telemetry()), launchers=LAUNCHERS).follows)
+
+
+class KnobTests(Quiet):
+    """On the page the real deck's knobs are its own: a press of either steps the lights'
+    theme along the theme page's list, the right knob's to the next and the left's to the
+    one before, after the last the first and before the first the last, by the list as it
+    stands at the press (controls.Controls._step_theme). No fan is set from there: the
+    fans' knob neither turns them nor sets them to 50, no double tap steps the fans' dial,
+    and a hold of both neither arms nor ends Tornado Mode. The left knob turns as ever."""
+    LEFT, RIGHT = 0, 1
+
+    def setUp(self):
+        super().setUp()
+        self.saver = Saver()
+        self.state = State(None)
+        self.state.controls({'scene': 'beads', 'brightness_percent': 40, 'fan_percent': 30})
+        self.ctl = controls(self.saver, self.state)
+        self.offer('ember', 'beads', 'firefly')         # the project's three, whatever a PC's own add to the page
+        press(self.ctl, KEY)
+        self.assertTrue(self.ctl.wall.page)
+
+    def offer(self, *names):
+        """The theme page offers these, in this order (None: a place kept for a theme not live yet)."""
+        self.ctl.themes = tuple(None if name is None else (name, (200, 200, 200)) for name in names)
+
+    def knob(self, enc, real=True):
+        self.ctl.on_event(('enc', enc, True), real=real)
+        self.ctl.on_event(('enc', enc, False), real=real)
+
+    def steps(self, enc, count):
+        """The lights' theme after each of `count` presses of the knob."""
+        scenes = []
+        for _ in range(count):
+            self.knob(enc)
+            scenes.append(self.state.data['scene'])
+        return scenes
+
+    def fans(self):
+        data = self.state.data
+        return data['fan_percent'], dict(data['fan_dial']), self.ctl.way_shown, self.ctl.press_at
+
+    def test_the_right_knob_is_the_next_theme_and_the_left_the_one_before_round_and_round(self):
+        self.assertEqual(self.steps(self.RIGHT, 4), ['firefly', 'ember', 'beads', 'firefly'])
+        self.assertEqual(self.steps(self.LEFT, 4), ['beads', 'ember', 'firefly', 'beads'])
+        self.assertTrue(self.ctl.wall.page)
+        self.assertIn('deck: theme -> firefly (a knob, on the wallpaper page)\n', self.said.getvalue())
+
+    def test_every_theme_on_the_page_is_reached_and_the_list_is_read_at_each_press(self):
+        self.offer('ember', None, 'beads', 'unwritten', 'firefly', None)    # a place kept for a theme not live yet,
+        self.assertEqual(self.steps(self.RIGHT, 3), ['firefly', 'ember', 'beads'])     # and one with no scene: passed over
+        self.assertIn('deck: theme unwritten is on the theme page and the engine has no scene of that name\n',
+                      self.said.getvalue())
+        self.offer('ember', 'beads', 'lavalamp', 'firefly')                 # one more on the page: the next press has it
+        self.assertEqual(self.steps(self.RIGHT, 2), ['lavalamp', 'firefly'])
+        self.assertEqual(self.steps(self.LEFT, 4), ['lavalamp', 'beads', 'ember', 'firefly'])
+
+    def test_from_a_scene_the_page_does_not_offer_the_right_knob_goes_to_the_first_and_the_left_to_the_last(self):
+        for enc, first in ((self.RIGHT, 'ember'), (self.LEFT, 'firefly')):
+            self.state.controls({'scene': 'lavalamp'})
+            self.knob(enc)
+            self.assertEqual(self.state.data['scene'], first)
+
+    def test_with_one_theme_or_none_on_the_page_a_press_changes_nothing(self):
+        for offered in ((), (None,), ('beads',), ('beads', 'unwritten')):
+            self.offer(*offered)
+            self.knob(self.RIGHT)
+            self.knob(self.LEFT)
+            self.assertEqual(self.state.data['scene'], 'beads')
+
+    def test_no_knob_sets_a_fan_and_each_press_is_one_step_at_once(self):
+        for there in (False, True):                     # the plain fans' knob, and a slave's fans on the dial
+            with self.subTest(there=there):
+                self.state.controls({'scene': 'beads', 'brightness_percent': 40})
+                self.ctl.second = lambda: there
+                before = self.fans()
+                self.ctl.on_event(('rotate', 1, 5))     # the fans' knob turned: nothing
+                self.assertEqual(self.steps(self.LEFT, 1) + self.steps(self.RIGHT, 2), ['ember', 'beads', 'firefly'])
+                self.tick(controlsmod.DOUBLE_TAP_S + controlsmod.SETTLE_S)      # a press, or two in a double tap's time:
+                self.assertEqual(self.fans(), before)                           # no 50 and no way of the fans' dial
+                self.ctl.on_event(('rotate', 0, -5))    # the left knob turns as ever
+                self.assertEqual((self.state.data['scene'], self.state.data['brightness_percent']),
+                                 ('firefly', 40 - 5 * controlsmod.STEP_BRIGHT))
+        self.assertTrue(self.ctl.wall.page)
+
+    def test_a_hold_of_both_neither_arms_nor_ends_tornado_mode_and_the_presses_still_step(self):
+        self.ctl.on_event(('enc', self.LEFT, True))
+        self.now[0] += 0.05
+        self.ctl.on_event(('enc', self.RIGHT, True))
+        self.tick(controlsmod.tornado.ARM_S + 0.1)
+        self.assertEqual((self.ctl.storm.stage, self.state.data['scene']), ('off', 'beads'))   # back, then on again
+        self.ctl.on_event(('enc', self.LEFT, False))
+        self.ctl.on_event(('enc', self.RIGHT, False))
+        self.ctl.storm = controlsmod.tornado.OFF._replace(stage='on', since=self.now[0] - 10.0)    # it blows
+        self.assertEqual(self.steps(self.RIGHT, 1), ['firefly'])    # the fans' knob, though the fans blow: the next theme
+        self.ctl.on_event(('enc', self.LEFT, True))
+        self.now[0] += 0.05
+        self.ctl.on_event(('enc', self.RIGHT, True))
+        self.tick(controlsmod.tornado.STOP_S + 0.1)
+        self.assertEqual((self.ctl.storm.stage, self.ctl.storm.held), ('on', None))     # not ended from the page,
+        self.ctl.on_event(('enc', self.LEFT, False))
+        self.ctl.on_event(('enc', self.RIGHT, False))
+        press(self.ctl, BACK)                                       # but from the page under it, as ever
+        self.ctl.on_event(('enc', self.LEFT, True))
+        self.now[0] += 0.05
+        self.ctl.on_event(('enc', self.RIGHT, True))
+        self.tick(controlsmod.tornado.STOP_S + 0.1)
+        self.assertEqual(self.ctl.storm.stage, 'calm')
+
+    def test_a_press_of_the_drawn_decks_knob_goes_to_the_page_under_it(self):
+        self.ctl.remote({'dial': 'left', 'press': True})
+        self.ctl.remote({'dial': 'right', 'press': True})
+        data = self.state.data
+        self.assertEqual((data['scene'], data['brightness_percent'], data['fan_percent']), ('beads', 100, 50))
+        self.assertTrue(self.ctl.wall.page)
+
+    def test_with_a_dictation_page_over_it_the_knobs_do_what_they_always_do(self):
+        self.ctl.talk = controlsmod.dictation.Talk(True, self.now[0])
+        self.knob(self.LEFT)
+        self.ctl.on_event(('rotate', 1, 5))
+        data = self.state.data
+        self.assertEqual((data['scene'], data['brightness_percent'], data['fan_percent']),
+                         ('beads', 100, 30 + 5 * controlsmod.STEP_FAN))
 
 
 class FollowTests(Quiet):
@@ -697,23 +815,67 @@ class DeckTests(Quiet):
                 self.assertTrue(self.ctl.main_shown)
                 self.assertEqual(self.deck.on_page, 'main')
 
-    def test_the_drawn_deck_is_told_the_page_under_it(self):
+    def seen(self):
+        """Passes from the start of a second of the show until the drawn deck's look has stood
+        (wallpaper.SEEN_EVERY_S names its stills anew each second), then the case viewer's answer."""
+        self.now[0] = math.floor(self.now[0]) + 1.01
+        for _ in range(4):
+            self.pass_()
+        self.now[0] += deck_view.STAND_S
+        for _ in range(8):
+            self.pass_()
+        return self.view.answer()
+
+    @staticmethod
+    def grey_of(still):
+        with Image.open(io.BytesIO(base64.b64decode(still))) as img:
+            return img.convert('RGB').getpixel((img.width // 2, img.height // 2))
+
+    @staticmethod
+    def keyed(red):
+        """A theme's picture in which each key's window and the screen have colours of their own."""
+        def draw(t):
+            img = Image.new('RGB', (panel.W, panel.H), (red, red, red))
+            img.paste((red, 0, 0), panel.SCREEN)
+            for key in range(12):
+                img.paste((red, 10 + 15 * key, 200), panel.key_box(key))
+            return img
+        return draw
+
+    def near(self, got, want):
+        self.assertTrue(all(abs(a - b) <= 4 for a, b in zip(got, want)), (got, want))
+
+    def test_the_drawn_deck_shows_the_wallpaper_over_the_main_page_and_a_press_goes_under_it(self):
+        self.looks['ember'].panel, self.looks['beads'].panel = self.keyed(60), self.keyed(120)
         before = self.stand()
         self.assertEqual(before['page'], 'main')
         self.open()
-        during = self.stand()
-        self.assertEqual((during['page'], during['names']), ('main', before['names']))
-        self.assertNotEqual(during['keys'][KEY], before['keys'][KEY])       # whose screen saver key is awake now,
-        self.assertEqual([during['keys'][key] for key in range(12) if key != KEY],
-                         [before['keys'][key] for key in range(12) if key != KEY])  # and nothing else changed
-        self.assertEqual(self.view.summary()['page'], 'main')
-        self.assertEqual(self.view.lcd.size, (panel.W, 384))    # its screen is the screen under the page, never the glass
+        during = self.seen()
+        self.assertEqual((during['page'], during['names']), ('main', before['names']))     # a press goes to the main page
+        for key in range(12):                                   # every key its own window of the picture, the empty ones too
+            self.near(self.grey_of(during['keys'][key]), (60, 10 + 15 * key, 200))
+        self.assertEqual(self.view.lcd.size, (panel.W, 384))    # its screen is the picture's top
+        self.assertEqual(self.view.lcd.getpixel((10, 10)), (60, 0, 0))
+        self.state.controls({'scene': 'beads'})
+        self.pass_()                                            # the glass begins to fade to beads,
+        self.pass_(wallpaper.FADE_S + 0.1)                      # and is beads
+        self.view.screen(now=self.now[0])                       # the drawn deck asks for its screen
+        changed = self.seen()
+        self.near(self.grey_of(changed['keys'][KEY]), (120, 10 + 15 * KEY, 200))   # the new theme's picture
+        self.assertEqual(self.view.lcd.getpixel((10, 10)), (120, 0, 0))
         self.ctl.remote({'key': 'warp:open'})
-        self.assertEqual(self.stand()['page'], 'time-warp')     # as it would be told without the wallpaper page
+        warp = self.stand()
+        self.assertEqual(warp['page'], 'time-warp')            # another page under it: the drawn deck shows that page
+        self.assertNotIn(changed['keys'][KEY], warp['keys'])
         self.assertEqual([call for call in self.pass_(1 / 30) if call[0] in ('picture', 'color')], [])
         self.ctl.remote({'key': 'warp:back'})
+        self.near(self.grey_of(self.seen()['keys'][KEY]), (120, 10 + 15 * KEY, 200))   # the wallpaper again
         press(self.ctl, BACK)
+        self.state.controls({'scene': 'ember'})
         self.assertEqual(self.stand(), before)
+        self.assertFalse(self.deck.wall_seen.steady)            # closed: nothing of the picture is kept for the drawn deck
+        self.assertIsNone(self.deck.wall_seen.held)
+        self.assertEqual(self.deck.wall_seen.still(('wallpaper', 'ember', 0, KEY)).getpixel((5, 5)), (0, 0, 0))   # asked late: dark
 
     def test_the_screen_under_the_page_is_drawn_anew_each_time_the_drawn_deck_asked(self):
         self.open()

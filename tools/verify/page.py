@@ -1008,6 +1008,15 @@ def serve_tree(tree, ports, painting, world, say=note, ready=print, stop=None, h
         def push_frames(self, publish):
             raise OSError('the canvas has no frames but the painted one')
 
+        def stream_screen_pictures(self):
+            """Every theme's sheets of the cooler's screen: the canvas has no beat, so no
+            theme is in play, and its screen shows the first theme whose sheet is made
+            (machine_screen_frame). A tree that sends only the themes in play's sheets
+            (screen_sheet.in_play) would send none, and the drawn screen would stay dark."""
+            if not getattr(self, 'machine_screens', ()) or not hasattr(self, 'sheets'):
+                return {'themes': []}
+            return self.sheets.read()
+
         def machine_lighting(self, engine_ms=0.0):
             machines = []
             for number, plan in self.machine_plans:

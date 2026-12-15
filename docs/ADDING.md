@@ -462,11 +462,11 @@ to the next nine ([DECK.md](DECK.md), "The deck's theme page").
   | The number pad page | `pad_keys.py`, a family of thirteen signs | `STYLES` in `orchestratorgb/devices/deck/pad_keys.py` | beads' family |
   | The Time Warp page's theme key | a branch in `_theme_light` in `orchestratorgb/devices/deck/warp_keys.py` | nothing | a fan lit plain |
   | The dictation page | its two colours in `dictation_art.COLORS` | `THEMES` in `orchestratorgb/devices/deck/dictation.py` | beads' |
-  | The deck's wallpaper page | `deck_wallpaper.py` ([DECK.md](DECK.md), "The deck's wallpaper page") | `THEMES` in `orchestratorgb/devices/deck/wallpaper.py` | beads' |
+  | The deck's wallpaper page (on the 3D page's drawn deck too, from the same file) | `deck_wallpaper.py` ([DECK.md](DECK.md), "The deck's wallpaper page") | `THEMES` in `orchestratorgb/devices/deck/wallpaper.py` | beads' |
   | Tornado Mode's show | its sky in `orchestratorgb/devices/deck/tornado_show.py` | nothing | a sky from its palette |
   | The screen saver on the monitor | `screensaver/` ([SCREENSAVER.md](SCREENSAVER.md)) | `NAMES` in `orchestratorgb/screensaver/engine.py`, `SCENES` in `orchestratorgb/pc/display_link.py` | beads' |
   | The drawn monitor on the 3D page | `orchestratorgb/page/case-screen-<theme>.js` (a theme of a PC's own: `monitor_copy.js`, [VIEWER.md](VIEWER.md), "The drawn monitor's glass and socket") | where `case-view.js` hands the scenes to `createScreen`, `fan_map.ASSETS`, a `modulepreload` line in `case-view.html` (a theme of a PC's own: nothing) | the plain glow of a lit monitor |
-  | A cooler's screen | `cooler_screen.py`, `cooler_pictures/`, `cooler_still.jpg` ([PARTS.md](PARTS.md), "The cooler screen's pictures") | `THEMES` in `orchestratorgb/themes/rig.py` | the screen's own picture |
+  | A cooler's screen (on the 3D page's drawn cooler too, from the same pictures) | `cooler_screen.py`, `cooler_pictures/`, `cooler_still.jpg` ([PARTS.md](PARTS.md), "The cooler screen's pictures") | `THEMES` in `orchestratorgb/themes/rig.py` | the screen's own picture |
 
   [PARTS.md](PARTS.md), "Themes and looks", says what each of the three
   themes has. A theme of a PC's own (next) never shows another theme's

@@ -530,13 +530,18 @@ step 6).
   nothing at all on the line (AGENTS.md, "What holds for every change"). Do not
   propose a reading from that PC.
 - The stream has two events for it (docs/VIEWER_API.md).
-  `machine-screen-pictures`: each theme's pictures shrunk onto one sheet
+  `machine-screen-pictures`: a theme's pictures shrunk onto one sheet
   (`screen_sheet.py`: every frame, 128 dots each, or less so that a sheet
   stays within 1,536 dots a side: 61 dots for the 600 frames a loop may
-  have), sent once a page and again only when the pictures change; with the
-  three themes' loops, 0.4 to 0.7 MB a theme and 1.8 MB for the three, made
-  in a few seconds on a thread of their own (at 2,048 dots a side they were
-  2.7 MB, too much to hand every page). No frame is ever left off a sheet:
+  have), of the themes in play only (`screen_sheet.in_play`: the one that
+  stands and any it still fades from), sent again as another theme comes in
+  (with its beat, ahead of the half turn that cuts the screen to it) and when
+  the pictures change. A sheet is 0.4 to 1.3 MB, all of them are made in a few
+  seconds on a thread of their own, and ten themes' together came to
+  nearly 10 MB, too much to hand every page (at 2,048 dots
+  a side the project's three alone were 2.7 MB). A PC's own theme is
+  looked for only through `coolerscreen.PICTURES` itself, so `Sheets` keeps
+  the folder it is handed, never a copy of it. No frame is ever left off a sheet:
   a theme that picks its own frames jumps from clip to clip, and a page that
   showed "the frame before" would flash another clip's picture.
   `machine-screen`: the theme, the frame's number and the brightness, sent
@@ -617,9 +622,9 @@ step 6).
   turned on at the real deck alone: docs/DECK.md, "The deck's dictation page") and
   anything for the keyboard. The dictation page is never drawn there and
   never named: while it has the real deck, the drawn one shows the page
-  under it. The wallpaper page is not drawn there either: the drawn deck
-  shows the page under it, its screen saver key awake (docs/DECK.md, "The
-  deck's wallpaper page"). No hop and not the page
+  under it. The wallpaper page is drawn there over the main page, each key
+  and the screen a piece of its picture, a new one each second, while presses
+  still go to the page under it (docs/DECK.md, "The deck's wallpaper page"). No hop and not the page
   ever sends a press twice. The
   app's `POST /v1/deck/press` is the gate (`deck_press.py`); the press goes to
   the deck's own input thread and through the same code as a real one

@@ -5,7 +5,9 @@ theme that plays, the frame rig.screen_frame names for the show time (keeper.py)
 holds the same pictures, since they travel by git, and can ask the same function. So the
 3D page can show what that screen shows without anything coming from that PC: the viewer
 says which frame (fan_map.py, the stream's `machine-screen`), and this file gives the
-page the pictures themselves, once (`machine-screen-pictures`).
+page the pictures themselves (`machine-screen-pictures`): only the sheets of the themes in play
+(in_play), sent again when another comes in, since every theme's together are megabytes for
+every page that opens.
 
 A sheet is one JPEG: every frame of the theme, shrunk and laid in rows, first frame top
 left, so frame n is cell n. A frame is CELL dots across, or less when the theme has so
@@ -26,6 +28,7 @@ import re
 import threading
 
 from ..devices import coolerscreen
+from ..link import follow
 from ..themes import own
 
 CELL = 128              # dots across one picture on a sheet, at the most
@@ -53,6 +56,22 @@ def themes(folder=coolerscreen.PICTURES):
             if theme.name not in found and ((theme.folder / 'cooler_pictures').is_dir() or (theme.folder / 'cooler_still.jpg').is_file()):
                 found.add(theme.name)
     return sorted(found)
+
+
+def in_play(held, show=None):
+    """The themes a screen may show while `held` stands (follow.Following.held: the settings
+    that stand and the ones they still fade from, each with its own 'before'), at the show
+    time `show`: the one that stands, even before its change begins, and each one under it
+    while the fade from it is not over (follow.ROLL and FADE after the change from it was
+    chosen). Without a show time, every one it holds. None held: none."""
+    if held is None:
+        return frozenset()
+    level, before = held[:2]
+    found = {level['theme']}
+    while before is not None and (show is None or show < level['theme_at'] + follow.ROLL + follow.FADE):
+        found.add(before['theme'])
+        level, before = before, before.get('before')
+    return frozenset(found)
 
 
 def stamp(folder=coolerscreen.PICTURES):
@@ -129,18 +148,22 @@ class Sheets:
     with."""
 
     def __init__(self, folder=coolerscreen.PICTURES, made=None):
-        self.folder, self.made = Path(folder), made
+        # The folder as handed, never a copy of it: themes() and coolerscreen.theme_folder
+        # look among this PC's own themes only for coolerscreen.PICTURES itself.
+        self.folder, self.made = folder, made
         self.lock = threading.Lock()
         self.value, self.stamp, self.making = NO_PICTURES, None, False
         self.by_theme = {}
 
-    def read(self):
+    def read(self, themes=None):
+        """The sheets last made: all of them, or only those of `themes` (the same order)."""
         now = stamp(self.folder)
         with self.lock:
             if now != self.stamp and not self.making:
                 self.making = True
                 threading.Thread(target=self._make, args=(now,), daemon=True, name='viewer-screen-sheets').start()
-            return self.value
+            value = self.value
+        return value if themes is None else {'themes': [one for one in value['themes'] if one['theme'] in themes]}
 
     def _make(self, stamped):
         try:

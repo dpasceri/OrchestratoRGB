@@ -171,7 +171,9 @@ Events:
   deck's glass this event goes on telling the page under it, and a press from
   the drawn deck does what it would do on that page. Nor is the deck's
   wallpaper page, which the real deck wears while the screen saver shows:
-  this event then tells the page under it, its screen saver key awake. A still is
+  this event then tells the page under it and its names; while that is `main`
+  every still is the piece of the wallpaper in that key's window, made anew each
+  second (and `deck-screen` the wallpaper's top). Otherwise a still is
   what the key shows standing (its poster frame, asleep as the deck shows a
   sleeping key), published once the deck's look has stood for half a second:
   never a frame of a loop, the brightness or a press. `names` says what a press
@@ -301,8 +303,10 @@ Events:
   for a long loop, so that a sheet is at most 1,536 dots a side. `key` is
   eight letters that name these very pictures. They are this PC's own copy of
   the files that slave plays (`orchestratorgb/themes/<theme>/cooler_pictures/`, which travel by
-  git); nothing comes from the slave. Sent once a connection and again
-  only when the pictures change; `{"themes":[]}` while no slave with such a
+  git); nothing comes from the slave. Only the themes in play are in it
+  (the one that stands and any it still fades from); sent once a connection and
+  again as another theme comes in, ahead of the moment the screen cuts to it, or
+  the pictures change; `{"themes":[]}` while no slave with such a
   screen follows the beat and for the few seconds the sheets take to make.
   It is large (0.4 to 0.6 MB a theme): a reader decodes a sheet only when
   it is to show.

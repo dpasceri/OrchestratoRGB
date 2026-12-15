@@ -1124,6 +1124,8 @@ class Deck:
         # change of theme is fading from and since when (None: no fade)
         self.wall_art = wallpaper.shared(wall_own)
         self.wall_theme = self.wall_last = self.wall_from = self.wall_turned = None
+        self.wall_seen = wallpaper.Seen()       # its picture as the case viewer's drawn deck shows it
+        self.drawn = 'main'             # the page the case viewer was last told (send)
         ctl.pad_shown = None            # this deck has drawn no page yet: its keys type nothing (Controls._pad_key)
         ctl.knobs_up()                  # nor is a knob of it held: Tornado Mode's hold begins anew (Controls._knob)
         ctl.typer.wake()                # the typist's keyboard is there long before the first digit
@@ -1232,7 +1234,8 @@ class Deck:
         the keys from here: the page is one picture over the screen and the keys,
         and send_lcd sends it. The page under it is worked out all the same, for the
         case viewer alone, which is told what it would be told if that page did not
-        exist."""
+        exist; but for the wallpaper page's picture, which its drawn deck shows over
+        the main page's keys while that page is under it (wallpaper.Seen)."""
         keys, k, settings, scene, t = payload
         if self.error is not None:
             raise self.error
@@ -1325,7 +1328,12 @@ class Deck:
             dials = (('brightness', settings['brightness_percent']) if warp.choice is None else ('blades', warp.turn),
                      ('fans', ctl.fans_face()[1]))
             names = self._theme_names(picker.sheet, themes) if drawn == 'themes' else self.names[drawn]
-            self.view.note(now, deck_view.shown(owners, covered), owners, level, drawn, names, dials)
+            seen, told = covered, level
+            if page == 'wallpaper' and drawn == 'main' and self.wall_seen.steady:
+                # the wallpaper's picture over the main page's keys, as bright as the real glass shows it
+                owners, seen, told = (self.wall_seen,) * len(keys), set(range(len(keys))), k
+            self.drawn = drawn
+            self.view.note(now, deck_view.shown(owners, seen), owners, told, drawn, names, dials)
         if page in GLASS_PAGES:
             return                      # the glass is the page's: no colour and no picture goes from here
         colored = [i for i in range(len(keys)) if i not in covered]
@@ -1428,6 +1436,7 @@ class Deck:
             self._send_wall(wall, payload)
             return
         self.wall_theme = self.wall_last = self.wall_from = None
+        self.wall_seen.forget()
         if self.glass_up:               # the page closed: its picture comes off the keys, and they are send's again
             self.d.clear_below_screen()
             self.glass.forget()
@@ -1461,13 +1470,14 @@ class Deck:
         self.ctl.talk_drawn = now       # the page is seen: what keeps its dictation going (run)
         self._under(payload)
 
-    def _under(self, payload):
+    def _under(self, payload, glass=None):
         """The case viewer's screen while a page has the whole glass: the screen under that
-        page, drawn for the viewer alone, each time a still of it was asked for."""
+        page, drawn for the viewer alone, each time a still of it was asked for; or, given
+        the page's picture as the glass shows it (`glass`), that picture's screen."""
         asked = self.view.asked if self.view is not None else self.talk_seen
         if asked != self.talk_seen:     # the case viewer asked for the screen since the last one drawn for it: its next
             self.talk_seen = asked      # still is the screen under the page as it stands now, never the same one twice
-            self.view.lcd = self._screen(payload)
+            self.view.lcd = self._screen(payload) if glass is None else glass.crop(panel.SCREEN)
 
     def _send_wall(self, wall, payload):
         """The wallpaper page's picture: the theme's own, drawn by that theme's file over the
@@ -1477,7 +1487,8 @@ class Deck:
         way out. When the lights' theme changes under it, what the glass showed gives way
         to the new theme's picture over wallpaper.FADE_S: from a still of it, so a second
         change in the middle of a fade goes on from what shows and nothing pops. The case
-        viewer's screen is the one under the page (_under). A theme's file that draws by
+        viewer's drawn deck shows the picture while the main page is under it (send,
+        wallpaper.Seen; its screen: _under), else the screen under the page. A theme's file that draws by
         the show time too is handed it (wallpaper.Art.panel): the lights' own clock, as
         this picture is made."""
         _, _, k, _, scene = payload
@@ -1494,6 +1505,7 @@ class Deck:
             else:
                 self.wall_from = None
         self.wall_last = img            # as made, at full brightness: what a change of theme fades from; never drawn on
+        self.wall_seen.take(img, theme, now)
         if k < 1.0:
             shown = deck_icons._scaled(img, k)
             if k < wallpaper.BACK_LEAST:
@@ -1504,7 +1516,7 @@ class Deck:
         img = shown
         self.glass_page, self.glass_up = 'wallpaper', True      # from the first write on the glass is the page's (send)
         self.glass.send(self.d, img)
-        self._under(payload)
+        self._under(payload, img if self.drawn == 'main' else None)
 
     def _screen(self, payload):
         """The screen's usual picture for a frame: the theme's screen under the gauges."""
